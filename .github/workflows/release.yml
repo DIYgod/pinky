@@ -210,12 +210,15 @@ jobs:
         run: |
           # A static build, so that no other FFmpeg DLLs are around. Through
           # GitHub's API (gh), as in ci.yml, since the releases' download
-          # links have answered 504 for hours at a time. For up to ten
-          # minutes: FFmpeg-Builds deletes its latest release and makes it
-          # again with each new build, so it is missing while some 5 GB of
-          # builds upload, a few minutes.
+          # links have answered 504 for hours at a time. Any FFmpeg 9: the
+          # archive is named after the newest release of it, which
+          # FFmpeg-Builds changes without notice (n9.0 became n9.1 on
+          # 28 November 2026, and v2026.1128.4's run found nothing). For up
+          # to ten minutes: FFmpeg-Builds deletes its latest release and
+          # makes it again with each new build, so it is missing while some
+          # 5 GB of builds upload, a few minutes.
           for try in {1..20}; do
-            gh release download latest --repo FFmpeg-Builds/FFmpeg-Builds --pattern ffmpeg-n9.0-latest-win64-gpl-9.0.zip --dir "$RUNNER_TEMP" --clobber && exit 0
+            gh release download latest --repo FFmpeg-Builds/FFmpeg-Builds --pattern 'ffmpeg-n9.*-latest-win64-gpl-9.*.zip' --dir "$RUNNER_TEMP/ffmpeg-zip" --clobber && exit 0
             sleep 30
           done
           exit 1
@@ -225,7 +228,8 @@ jobs:
           $ProgressPreference = 'SilentlyContinue'
           $version = $env:TAG.TrimStart('v')
           Expand-Archive "$env:RUNNER_TEMP\dist\pinky-$version-windows-amd64.zip" -DestinationPath "$env:RUNNER_TEMP\windows-package"
-          Expand-Archive "$env:RUNNER_TEMP\ffmpeg-n9.0-latest-win64-gpl-9.0.zip" -DestinationPath "$env:RUNNER_TEMP\ffmpeg"
+          $ffmpeg = Get-ChildItem "$env:RUNNER_TEMP\ffmpeg-zip\*.zip" | Sort-Object Name | Select-Object -Last 1
+          Expand-Archive $ffmpeg.FullName -DestinationPath "$env:RUNNER_TEMP\ffmpeg"
           (Get-ChildItem "$env:RUNNER_TEMP\ffmpeg" -Directory | Select-Object -First 1).FullName + "\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
           Get-ChildItem "$env:RUNNER_TEMP\windows-package"
       - name: Check that the Windows package's FFmpeg decodes
@@ -310,6 +314,15 @@ jobs:
         with:
           name: companion
           path: ${{ runner.temp }}/companion
+      # The iPhone app kit, from which desktop Pinky builds Pinky's iPhone
+      # app with the person's team to host WebDriverAgent
+      # (internal/driver/ios/appinstall.go). Packed before the apps, which
+      # carry its SHA-256 and build no other kit.
+      - name: Pack the iPhone app kit
+        run: |
+          command -v xcodegen >/dev/null || brew install --quiet xcodegen
+          mkdir -p "$RUNNER_TEMP/dist"
+          ios/build.sh kit "$RUNNER_TEMP/dist/pinky-iphone-${TAG#v}.tar.gz" "${TAG#v}"
       - name: Build, sign and notarize
         env:
           STRICT: "1"
@@ -318,14 +331,26 @@ jobs:
           GH_TOKEN: ${{ github.token }} # scripts/adb.sh, when github.com's release downloads fail
         run: |
           go run ./scripts/release stamp "${TAG#v}"
-          scripts/dist.sh darwin "$RUNNER_TEMP/dist"
-      # The iPhone app kit, from which desktop Pinky builds Pinky's iPhone
-      # app with the person's team to host WebDriverAgent
-      # (internal/driver/ios/appinstall.go).
-      - name: Pack the iPhone app kit
+          IPHONE_KIT="$RUNNER_TEMP/dist/pinky-iphone-${TAG#v}.tar.gz" scripts/dist.sh darwin "$RUNNER_TEMP/dist"
+      # The apps refuse any other kit only if they carry this one's hash. Go
+      # writes the -ldflags into the binary's build info even when -X sets
+      # nothing, so the hash must be there more often than "=<hash>" is:
+      # once more, as the value of main.iphoneKitSHA256.
+      - name: Check that the apps carry the iPhone app kit's SHA-256
         run: |
-          command -v xcodegen >/dev/null || brew install --quiet xcodegen
-          ios/build.sh kit "$RUNNER_TEMP/dist/pinky-iphone-${TAG#v}.tar.gz" "${TAG#v}"
+          sum=$(shasum -a 256 "$RUNNER_TEMP/dist/pinky-iphone-${TAG#v}.tar.gz" | cut -d' ' -f1)
+          case $sum in *[!0-9a-f]* | '') echo "::error::no SHA-256 for the iPhone app kit"; exit 1 ;; esac
+          for arch in arm64 amd64; do
+            dir="$RUNNER_TEMP/check-kit-$arch"
+            ditto -x -k "$RUNNER_TEMP/dist/pinky-${TAG#v}-darwin-$arch.zip" "$dir"
+            bin="$dir/Pinky.app/Contents/MacOS/Pinky"
+            all=$(grep -a -o "$sum" "$bin" | wc -l)
+            flags=$(grep -a -o "=$sum" "$bin" | wc -l)
+            if [ "$all" -le "$flags" ]; then
+              echo "::error::Pinky.app for $arch doesn't carry the iPhone app kit's SHA-256 ($sum) in main.iphoneKitSHA256"
+              exit 1
+            fi
+          done
       - name: Check that the apps' adb runs a server
         run: |
           for arch in arm64 amd64; do

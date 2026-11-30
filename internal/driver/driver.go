@@ -130,6 +130,8 @@ const (
 	SetupNoDiskImage   = "no_disk_image"  // the computer has no developer disk image; Detail says where to get one
 	SetupDiskImage     = "disk_image"     // the developer disk image did not mount; Detail says why
 	SetupUpdate        = "update"         // the phone's OS is too old for Pinky
+	SetupWDAUSB        = "wda_usb"        // connect a pre-17.4 iPhone over USB
+	SetupWDAExternal   = "wda_external"   // prepare or start WebDriverAgent outside Pinky
 	SetupPasscode      = "passcode"       // enter the passcode where the phone asks for it: iOS does now and then before the WebDriverAgent helper may control it
 	SetupConnection    = "connection"     // the connection chosen for the phone (Settings › Phones) does not work with it; Detail says why and what to choose
 	// SetupSimulatorHelper: an iOS Simulator that Pinky cannot drive yet,
@@ -160,6 +162,12 @@ const (
 	// no longer lists it, and will not for up to an hour. Restarting the
 	// service (DeviceServiceRestarter) brings it back.
 	SetupDeviceService = "device_service"
+	// SetupOwnHotspot: the computer is on the phone's own Personal Hotspot,
+	// where its device service (usbmuxd on a Mac) does not reach the phone
+	// over the network, though the phone is there. Restarting the service
+	// does not help: a cable brings the phone back, or the computer and the
+	// phone on the same other Wi-Fi network.
+	SetupOwnHotspot = "own_hotspot"
 	// SetupPhoneChanged: an Android phone reached over the network is not
 	// the phone Pinky set up under its id: it lacks the identity mark
 	// Pinky left on that phone (a phone that was reset, or another device
@@ -553,8 +561,10 @@ type Waker interface {
 }
 
 // Unlocker enters the phone's PIN or passcode on its lock screen. Only the
-// person can trigger it, from the client after Touch ID or the system's
-// equivalent; agents never reach it and never see the PIN. It wakes the
+// person can allow it, from the client after Touch ID or the system's
+// equivalent: for one unlock, or for the agents' steps that find the phone
+// locked during an unlock window they confirmed once (gateway's
+// unlockwindow.go). Agents never reach it and never see the PIN. It wakes the
 // screen, brings up the PIN pad, enters pin and confirms, then returns nil
 // once the lock screen is gone, ErrLocked when it is still there after the
 // PIN was entered (a wrong PIN: one attempt used), or ErrPINNotEntered when
@@ -600,6 +610,13 @@ const (
 	SetupInstallHelper = FixInstallHelper // also a setup step: install the helper (again), from the client on a Mac with Xcode (HelperInstaller) or with pinkyctl helper install, as it is missing or its profile ran out (Info.HelperExpires); also while Pinky installs it
 )
 
+// An iPhone's checkup item about reading its screen, which goes through
+// the phone's accessibility service (axauditd), and its fix.
+const (
+	CheckReading    = "reading"       // screen reads get answers: the accessibility service is not stuck
+	FixRestartStuck = "restart_stuck" // restart the phone: its accessibility service stopped answering, and only a restart brings it back
+)
+
 // HelperReminder is how long before Info.HelperExpires clients remind the
 // person to install the WebDriverAgent helper again.
 const HelperReminder = 48 * time.Hour
@@ -632,6 +649,13 @@ const (
 	HelperBuilding   HelperStep = "building"   // Xcode builds and signs it: a minute or two
 	HelperInstalling HelperStep = "installing" // installing it and starting it once; the phone may ask for its passcode
 	HelperUnlock     HelperStep = "unlock"     // Xcode waits for the phone to be unlocked
+	// HelperLite is news rather than a step: the app Pinky installs is its
+	// lite build, without a VPN of its own (the team cannot sign one, as a
+	// free Apple ID's cannot), which needs LocalDevVPN from the App Store to
+	// run tasks on the phone itself. It comes once Xcode has built that
+	// app, and the steps go on; clients tell the person once the install
+	// is done, and keep showing the step before it meanwhile.
+	HelperLite HelperStep = "lite"
 )
 
 // HelperTeam is a developer team the computer can sign the helper for.
@@ -839,6 +863,12 @@ type LogResult struct {
 	// From is when the lines start: the time asked for, or later when the
 	// phone has nothing older (an iPhone listens from the first call).
 	From time.Time
+	// Hidden counts lines that passed the query but were left out, apart
+	// from Max, as noise Pinky's own screen reads make in the app's log (an
+	// iPhone's accessibility string-table lookups). They all carry the tag
+	// HiddenTag, and a Filter that names it keeps them.
+	Hidden    int
+	HiddenTag string
 }
 
 // CrashReport is one crash of an app.
@@ -1205,7 +1235,38 @@ type Away struct {
 	Missing string
 	// Detail says the same in a sentence.
 	Detail string
+	// Manual reports whether the person entered the phone's tailnet
+	// address by hand (TailnetByHand): the provider then reaches it
+	// without reading Tailscale on this computer.
+	Manual bool
 }
+
+// TailnetByHand is a Tailnet provider that also reaches a phone at a
+// tailnet address the person enters, for a computer that reaches the
+// tailnet some other way than Tailscale's own app (a proxy with a
+// Tailscale outbound, say), so that the provider cannot read Tailscale's
+// status here. The provider cannot see how this computer routes the
+// traffic either: the connection is only as private as that route.
+type TailnetByHand interface {
+	// SetAwayAt sets a phone up as SetAway does, at addr, the phone's
+	// tailnet address. The phone must be connected by cable or Wi-Fi.
+	// The address must be in Tailscale's ranges (else ErrNotTailnetAddr)
+	// and the phone's own on its VPN (else ErrAddrNotOnPhone): on its VPN
+	// interface, or on none of its interfaces while a VPN that runs
+	// Tailscale in userspace is up; this
+	// computer must reach the phone there (else ErrAddrUnreachable, or
+	// ErrNotListening when something answers but not the phone's adb);
+	// and what answers there must be this phone (else ErrNotThePhone).
+	SetAwayAt(ctx context.Context, id, addr string) (Away, error)
+}
+
+// Errors of TailnetByHand.SetAwayAt.
+var (
+	ErrNotTailnetAddr  = errors.New("not a tailnet address: it must be in 100.64.0.0/10 or fd7a:115c:a1e0::/48")
+	ErrAddrNotOnPhone  = errors.New("the address is not the phone's own on its VPN")
+	ErrAddrUnreachable = errors.New("this computer does not reach the phone at that address")
+	ErrNotThePhone     = errors.New("the device that answers at that address is not this phone")
+)
 
 // What keeps a phone from being set up to be reached away from home, in
 // Away.Missing.
@@ -1395,13 +1456,36 @@ type PhoneTruster interface {
 // DeviceServiceRestarter is a Provider whose phones go through a service of
 // the computer that it can restart when that service lost a phone
 // (SetupDeviceService): usbmuxd on a Mac. The system asks an administrator
-// to allow it, and every phone of the platform, also on a cable,
-// disconnects for a moment.
+// to allow it, unless the person allowed restarts without a password
+// (QuietDeviceServiceRestarter), and every phone of the platform, also on
+// a cable, disconnects for a moment.
 type DeviceServiceRestarter interface {
 	// RestartDeviceService restarts the service. reason is shown in the
 	// system's request for an administrator's password. It returns
 	// ErrCanceled when the person declines.
 	RestartDeviceService(ctx context.Context, reason string) error
+}
+
+// QuietDeviceServiceRestarter is a DeviceServiceRestarter that the person
+// can allow, once, to restart the service without asking for an
+// administrator's password each time: on a Mac, a sudoers rule that lets
+// the person's account run exactly `/usr/bin/killall usbmuxd`. Allowing it
+// and taking it back each ask an administrator once. While it is allowed,
+// RestartDeviceService asks nobody, and the gateway may restart the
+// service by itself when it lost a phone an agent uses.
+type QuietDeviceServiceRestarter interface {
+	// QuietRestart reports whether the provider can restart the service
+	// without a password at all (supported: on a Mac), and whether the
+	// person allowed it (allowed). Allowed is false until they do.
+	QuietRestart() (supported, allowed bool)
+	// AllowQuietRestart allows (on) or stops allowing restarts without a
+	// password. The system asks an administrator, showing reason. It
+	// returns ErrCanceled when the person declines.
+	AllowQuietRestart(ctx context.Context, on bool, reason string) error
+	// RestartDeviceServiceQuietly restarts the service without asking
+	// anyone, and fails when that is not allowed. Every phone of the
+	// platform, also on a cable, disconnects for a moment.
+	RestartDeviceServiceQuietly(ctx context.Context) error
 }
 
 // ErrCanceled is a request the person declined, such as the system's
@@ -1492,6 +1576,12 @@ var (
 	// driver returns it from Observe and the actions until the agent stops
 	// working (WorkWatcher).
 	ErrStoppedOnPhone = errors.New("the person stopped this task on the phone")
+	// ErrConnDropped: the connection to the phone closed before the phone
+	// answered a request that is safe to send again (opening an app), and
+	// it did so again when the driver sent the request once more on a new
+	// connection. Whether the phone did it is not known, but the caller
+	// may simply try again.
+	ErrConnDropped = errors.New("the connection to the phone dropped before it answered")
 )
 
 // BusyError is ErrBusy with who holds the phone: By "phone" for Pinky on

@@ -49,6 +49,11 @@ type Options struct {
 	SettleMax        time.Duration // default 3 s
 	PollInterval     time.Duration // default 250 ms, for settling and phone_wait_for
 	DiscoverEvery    time.Duration // default 2 s
+	// SwitchGrace is how long after input to the phone, or the read that
+	// ended an action, a change of the app in front still counts as the
+	// input's doing, as a link may open its app late (appswitch.go);
+	// default 5 s, and a negative value means none (tests).
+	SwitchGrace time.Duration
 	// RulesEvery is how often the policy's files are checked for hand
 	// edits (policy.Engine.Refresh); default 2 s.
 	RulesEvery time.Duration
@@ -65,6 +70,11 @@ type Options struct {
 	// it through driver.Unlocker and forgets it. Nil means unlocking from
 	// the computer is not available.
 	PIN func(ctx context.Context, deviceID string) (string, error)
+	// UnlockWindowPIN returns a phone's saved PIN when the person opens an
+	// unlock window of length for it, after they confirm once (Touch ID),
+	// for the gateway to keep in memory while the window is open
+	// (unlockwindow.go). Nil means no unlock windows.
+	UnlockWindowPIN func(ctx context.Context, deviceID string, length time.Duration) (string, error)
 
 	// Pinky's traffic capture (capture.go). TrafficPort is the proxy's
 	// port, default TrafficPort; TrafficSetupPort the port of its setup
@@ -108,6 +118,9 @@ func (o *Options) defaults() {
 	set(&o.SettleMax, 3*time.Second)
 	set(&o.PollInterval, 250*time.Millisecond)
 	set(&o.DiscoverEvery, 2*time.Second)
+	if o.SwitchGrace == 0 {
+		o.SwitchGrace = 5 * time.Second
+	}
 	set(&o.RulesEvery, 2*time.Second)
 	if o.DefaultScope.Mode == "" {
 		o.DefaultScope = Scope{Mode: ScopeEverything}
@@ -150,22 +163,35 @@ type Gateway struct {
 	hubsClosed bool
 
 	// Guarded by mu.
-	recordOn   bool                      // record the screen of new tasks
-	background map[string]bool           // the person's choice per phone: agents on a background display, or not
-	removed    map[string]bool           // phones the person removed, kept off the list while listed over the network (remove.go)
-	paused     map[string]bool           // phones the person paused: listed, but not opened (pause.go)
-	known      map[string]bool           // phones that are the person's, which providers may open over Wi-Fi (wifi.go)
-	names      map[string]history.Device // what the history store calls the phones Pinky has seen (wifi.go)
-	chosen     map[string]string         // the connection the person chose per phone, none for Automatic (connection.go)
-	started    map[string]bool           // virtual phones started with StartVirtual in this run, by platform and VirtualID (virtual.go)
-	wifiOn     bool                      // the providers use phones over Wi-Fi (SetWiFi)
-	keepDays   int                       // history retention; 0 keeps everything
+	recordOn         bool                      // record the screen of new tasks
+	background       map[string]bool           // the person's choice per phone: agents on a background display, or not
+	removed          map[string]bool           // phones the person removed, kept off the list while listed over the network (remove.go)
+	removedUnplugged map[string]bool           // of those, the ones seen away from their cable since the removal: unlisted, or listed over Wi-Fi; in memory only, false after a restart (remove.go)
+	paused           map[string]bool           // phones the person paused: listed, but not opened (pause.go)
+	known            map[string]bool           // phones that are the person's, which providers may open over Wi-Fi (wifi.go)
+	names            map[string]history.Device // what the history store calls the phones Pinky has seen (wifi.go)
+	chosen           map[string]string         // the connection the person chose per phone, none for Automatic (connection.go)
+	started          map[string]bool           // virtual phones started with StartVirtual in this run, by platform and VirtualID (virtual.go)
+	wifiOn           bool                      // the providers use phones over Wi-Fi (SetWiFi)
+	keepDays         int                       // history retention; 0 keeps everything
 	// trafficOn lists the phones whose network traffic agents may read
 	// (traffic.go), trafficRoute the Android phones Pinky routes through
 	// itself during tasks (capture.go).
 	trafficOn    map[string]bool
 	trafficRoute map[string]bool
 	prune        chan struct{} // asks the retention loop to run now
+	// serviceRestarts is when the device service of each platform last
+	// restarted through Pinky, by the person's click or by itself
+	// (servicerestart.go).
+	serviceRestarts map[driver.Platform]time.Time
+	// windows are the open unlock windows by phone (unlockwindow.go);
+	// pinRefused the phones that did not accept the PIN one entered, until
+	// the person unlocks them, saves the PIN again or opens a window.
+	// windowEpoch counts the ends of windows, so a window the person
+	// confirms while it is ended does not open.
+	windows     map[string]*unlockWindow
+	pinRefused  map[string]bool
+	windowEpoch uint64
 
 	cap captureState // Pinky's traffic proxy (capture.go)
 
@@ -187,25 +213,28 @@ var _ API = (*Gateway)(nil)
 func New(o Options) (*Gateway, error) {
 	o.defaults()
 	g := &Gateway{
-		opt:          o,
-		log:          o.Logger,
-		policy:       o.Policy,
-		devices:      map[string]*device{},
-		sessions:     map[string]*Session{},
-		agents:       map[string]*agentState{},
-		apSteps:      map[string]stepRef{},
-		subs:         map[chan Event]struct{}{},
-		hubs:         map[string]*hub{},
-		background:   map[string]bool{},
-		removed:      map[string]bool{},
-		paused:       map[string]bool{},
-		known:        map[string]bool{},
-		names:        map[string]history.Device{},
-		chosen:       map[string]string{},
-		started:      map[string]bool{},
-		prune:        make(chan struct{}, 1),
-		trafficOn:    map[string]bool{},
-		trafficRoute: map[string]bool{},
+		opt:              o,
+		log:              o.Logger,
+		policy:           o.Policy,
+		devices:          map[string]*device{},
+		sessions:         map[string]*Session{},
+		agents:           map[string]*agentState{},
+		apSteps:          map[string]stepRef{},
+		subs:             map[chan Event]struct{}{},
+		hubs:             map[string]*hub{},
+		background:       map[string]bool{},
+		removed:          map[string]bool{},
+		removedUnplugged: map[string]bool{},
+		paused:           map[string]bool{},
+		known:            map[string]bool{},
+		names:            map[string]history.Device{},
+		chosen:           map[string]string{},
+		started:          map[string]bool{},
+		prune:            make(chan struct{}, 1),
+		trafficOn:        map[string]bool{},
+		trafficRoute:     map[string]bool{},
+		windows:          map[string]*unlockWindow{},
+		pinRefused:       map[string]bool{},
 	}
 	if g.policy == nil {
 		g.policy = policy.Default()
@@ -216,6 +245,21 @@ func New(o Options) (*Gateway, error) {
 			return nil, fmt.Errorf("history: %w", err)
 		}
 		g.store = st
+		// What ran when the Pinky before this one crashed or was killed
+		// ended as when a gateway stops in order (Close), and the
+		// approvals it left open are taken back.
+		if n, err := st.EndUnfinished(context.Background(), string(stateForOutcome(outcomeGatewayStopped)),
+			outcomeGatewayStopped, OutcomeDisconnected, "withdrawn"); err != nil {
+			g.log.Warn("history: unfinished tasks", "err", err)
+		} else if n > 0 {
+			g.log.Info("history: ended the tasks a Pinky that did not stop in order left running", "tasks", n)
+		}
+		// An action the person had allowed and that was under way then
+		// may have happened or not.
+		if _, err := st.EndAllowedSteps(context.Background(), string(StatusPending), string(StatusUncertain),
+			string(approval.AllowOnce), string(approval.AllowTask), string(approval.AllowAlways)); err != nil {
+			g.log.Warn("history: allowed steps", "err", err)
+		}
 		if bg, err := st.BackgroundDevices(context.Background()); err == nil {
 			g.background = bg
 		} else {
@@ -273,10 +317,11 @@ func (g *Gateway) Close() error {
 	}
 	g.mu.Unlock()
 	for _, s := range sessions {
-		s.end("gateway stopped", false)
+		s.end(outcomeGatewayStopped, false)
 	}
 	g.mu.Lock()
-	g.endKeptLocked("gateway stopped", false)
+	g.endKeptLocked(outcomeGatewayStopped, false)
+	g.endWindowsLocked("Pinky stopped")
 	g.mu.Unlock()
 	// The proxy stops and the phones' proxy settings go back, while the
 	// providers still reach the phones.
@@ -380,15 +425,19 @@ func (g *Gateway) discover(ctx context.Context) {
 	// opens run outside the turn: a pass waits for another's listing, not
 	// for its opens.
 	g.listMu.Lock()
+	seenAll := map[string]bool{}
+	listFailed := false
 	for _, p := range g.opt.Providers {
 		infos, err := p.List(ctx)
 		if err != nil {
 			g.log.Warn("list devices", "platform", p.Platform(), "err", err)
+			listFailed = true
 			continue
 		}
 		seen := map[string]bool{}
 		for _, info := range infos {
 			seen[info.ID] = true
+			seenAll[info.ID] = true
 			if d := g.updateDevice(p, info); d != nil {
 				wg.Add(1)
 				go func() {
@@ -421,6 +470,7 @@ func (g *Gateway) discover(ctx context.Context) {
 			case foundLocked(d) && !g.known[id] && d.lease == nil:
 				// Found on Wi-Fi and never used: nothing to keep once it
 				// is gone (wifi.go).
+				g.dropWindowLocked(id)
 				delete(g.devices, id)
 				left = append(left, id)
 			case !d.opened && !d.opening && d.lease == nil && !g.known[id] && now.Sub(d.unlistedAt) >= unopenedGrace:
@@ -430,6 +480,7 @@ func (g *Gateway) discover(ctx context.Context) {
 				// without a USB driver once the driver is installed). One
 				// that is the person's (wifi.go), such as an iPhone that
 				// stayed locked on Wi-Fi, stays.
+				g.dropWindowLocked(id)
 				delete(g.devices, id)
 				left = append(left, id)
 				g.log.Info("device forgotten", "device", id, "why", "never opened, and no longer listed")
@@ -458,8 +509,23 @@ func (g *Gateway) discover(ctx context.Context) {
 			g.emit(Event{Kind: EventDevices, DeviceID: id})
 		}
 	}
+	// A removed phone no provider listed this pass has left its cable:
+	// its next plug-in is the person's doing (updateDevice). A pass with
+	// a failed listing says nothing about that provider's phones, so it
+	// marks nothing: one hiccup must not unplug a phone that never left
+	// its cable.
+	if !listFailed {
+		g.mu.Lock()
+		for id := range g.removed {
+			if !seenAll[id] {
+				g.removedUnplugged[id] = true
+			}
+		}
+		g.mu.Unlock()
+	}
 	g.listMu.Unlock()
 	wg.Wait()
+	g.restartLost(ctx, nil)
 }
 
 // unopenedGrace is how long a phone the gateway never opened stays listed,
@@ -526,11 +592,21 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 			// The person removed it; the provider lists it over the
 			// network by itself, or it is a Simulator or an emulator
 			// they run for other work. It is back once they start or use
-			// it from Add phone (StartVirtual).
+			// it from Add phone (StartVirtual). Listed over Wi-Fi, it
+			// has left its cable: a later plug-in adds it back.
+			g.removedUnplugged[info.ID] = true
 			g.mu.Unlock()
 			return nil
 		}
-		// Plugged in: the person adds it back.
+		if !g.removedUnplugged[info.ID] {
+			// Still on the cable it was removed from: a phone kept
+			// plugged in, such as an iPhone charging from the computer,
+			// is not the person adding it back (pausedListedLocked).
+			g.mu.Unlock()
+			return nil
+		}
+		// Seen away from its cable since the removal: plugging it in is
+		// the person adding it back.
 		g.addedBackLocked(info.ID)
 	}
 	d, ok := g.devices[info.ID]
@@ -559,6 +635,11 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 	d.nameV.Store(info.Name)
 	d.provider = p
 	d.unlistedAt = time.Time{}
+	if serviceListed(info) {
+		// A restart since which the device service has not listed it did
+		// not bring it back (servicerestart.go).
+		d.serviceListedAt = time.Now()
+	}
 	if waitsForStep(old.State) && info.State == driver.StateOffline {
 		// It no longer waits: a lease kept while it did has the grace of
 		// any phone that drops from now (expireOffline).
@@ -574,13 +655,14 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 	moved := info.State == driver.StateOnline && d.dev != nil && from != "" && info.Connection != "" && info.Connection != from
 	if moved {
 		d.moving = time.Now().Add(moveWait)
-	}
-	g.mu.Unlock()
-	if moved {
+		g.mu.Unlock()
 		g.log.Info("device moving", "device", d.id, "from", from, "to", info.Connection)
 		g.setOffline(d, movingWhy(info.Connection))
+		g.mu.Lock()
 	}
-	g.mu.Lock()
+	// Else g.mu stays held until the phone is marked opening below: a call
+	// in between would find a phone listed online that is neither open nor
+	// opening, and tell its agent it is offline (a lost phone coming back).
 	if d.switching != "" && waitsForStep(info.State) {
 		// Moving to another connection for a task, it waits for the
 		// person (the passcode before the helper starts): the task's
@@ -590,7 +672,7 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 	}
 	open := info.State == driver.StateOnline && d.dev == nil && !d.opening && !d.removed && !g.paused[d.id]
 	if open {
-		d.opening, d.openingAt = true, time.Now()
+		d.opening, d.openingAt, d.openGen = true, time.Now(), d.switchGen
 		if time.Now().Before(d.moving) {
 			// Back on its other connection: calls wait while it opens.
 			d.moving = time.Now().Add(moveWait)
@@ -648,10 +730,15 @@ func (g *Gateway) open(ctx context.Context, d *device, p driver.Provider) {
 				step = true
 			}
 		}
-		if err != nil && d.switching != "" {
+		if err != nil && d.switching != "" && d.openGen == d.switchGen {
 			// It did not open over the connection a task moved it to:
 			// the task goes back at once (taskconn.go), or waits with
-			// the phone for the person.
+			// the phone for the person. An open that began before the
+			// move, over the way it left, says nothing about the new
+			// one: a pass that listed the phone between a failed move to
+			// Pinky on the iPhone and the move back opened it over the
+			// helper again, and its failure ended the move back before
+			// the phone opened over CoreDevice.
 			d.moving = time.Time{}
 		}
 		g.wakeLocked(d) // calls waiting for the open (connectWait) go on
@@ -842,6 +929,8 @@ func (g *Gateway) pollLocks(ctx context.Context) {
 	g.mu.Lock()
 	var report, read, screens, unwatched []*device
 	now := time.Now()
+	// Their timers miss the time a sleeping computer spent asleep.
+	g.expireWindowsLocked(now)
 	for _, d := range g.devices {
 		if d.dev == nil || !d.online {
 			continue
@@ -918,6 +1007,11 @@ func (g *Gateway) setLocked(d *device, locked bool) {
 // setLockedLocked is setLocked with g.mu held, which it releases.
 func (g *Gateway) setLockedLocked(d *device, locked bool) {
 	d.lockSeq++
+	if !locked {
+		// Whoever unlocked it, the unlock card no longer says the phone
+		// did not take the PIN (unlockwindow.go).
+		delete(g.pinRefused, d.id)
+	}
 	if d.locked == locked {
 		g.mu.Unlock()
 		return

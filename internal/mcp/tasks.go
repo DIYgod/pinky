@@ -9,6 +9,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
 )
 
@@ -72,6 +73,9 @@ type TaskStep struct {
 	// From is, for a message (gateway.PersonStep), the agent that sent it;
 	// empty for the person's.
 	From string
+	// Quoted is, for a message, how many passages of Pinky's reply the
+	// person quoted with it. The agent learns that they quoted, not what.
+	Quoted int
 }
 
 // TaskError is why Tasks cannot do what was asked, for the agent.
@@ -310,7 +314,8 @@ func (s *Server) taskRun(req *sdk.CallToolRequest, remote bool, in taskRunIn) *s
 }
 
 // taskDevice resolves the phone of phone_task_run to its device id: by id,
-// name, or the start of its id; with none, the one phone online.
+// name, or the start of its id; with none, as phone_connect does, the one
+// phone online, or with none online the one that waits for a step.
 func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 	var devs []gateway.DeviceView
 	if s.g != nil {
@@ -318,6 +323,9 @@ func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 	}
 	var list []string
 	for _, d := range devs {
+		if found(d) {
+			continue
+		}
 		list = append(list, fmt.Sprintf("%s (device %q, %s)", d.Info.Name, d.Info.ID, d.Status))
 	}
 	listed := strings.Join(list, ", ")
@@ -344,19 +352,32 @@ func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 		}
 		return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("No phone matches %q. Connected phones: %s.", ref, listed)})
 	}
-	var online []string
+	var online, waiting []string
 	for _, d := range devs {
-		if d.Status != gateway.DeviceOffline {
+		switch {
+		case found(d), d.Status == gateway.DeviceOffline, d.Status == gateway.DeviceConnecting:
+		case d.Status == gateway.DeviceNeedsSetup:
+			waiting = append(waiting, d.Info.ID)
+		default:
 			online = append(online, d.Info.ID)
 		}
 	}
+	if len(online) == 0 {
+		online = waiting
+	}
 	switch len(online) {
 	case 0:
-		return "", render(&gateway.Result{Error: gateway.ErrDeviceOffline, Message: "No phone is connected to Pinky. Ask the person to connect one."})
+		return "", render(&gateway.Result{Error: gateway.ErrDeviceOffline, Message: gateway.NoPhoneMessage(devs)})
 	case 1:
 		return online[0], nil
 	}
 	return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("Several phones are connected: %s. Pass device.", listed)})
+}
+
+// found reports whether the phone was found on Wi-Fi and waits for the
+// person to say whether it is theirs: agents do not hear of it.
+func found(d gateway.DeviceView) bool {
+	return d.Status == gateway.DeviceNeedsSetup && d.Info.Setup == driver.SetupConfirmWiFi
 }
 
 func (s *Server) phoneName(id string) string {
@@ -521,13 +542,22 @@ func taskLimits(t Task) string {
 	return fmt.Sprintf("%d steps, %d minutes and %s", t.MaxSteps, int(t.MaxTime.Minutes()), cost)
 }
 
-// stepLine is a step on a line: tool, status, and why.
+// stepLine is a step on a line: tool, status, and why. A message of the
+// person's that quoted Pinky's reply says so, without the passages: they
+// are Pinky's words, which may hold the phone's screen.
 func stepLine(st TaskStep) string {
 	if st.Tool == gateway.PersonStep {
-		if st.From != "" {
+		switch {
+		case st.From != "":
 			return "your message: “" + st.Note + "”"
+		case st.Quoted == 0:
+			return "the person's message in Pinky: “" + st.Note + "”"
+		case st.Note != "":
+			return "the person's message in Pinky, quoting Pinky's reply: “" + st.Note + "”"
+		case st.Quoted == 1:
+			return "the person's message in Pinky: a quote of Pinky's reply, with no words of their own"
 		}
-		return "the person's message in Pinky: “" + st.Note + "”"
+		return fmt.Sprintf("the person's message in Pinky: %d quotes of Pinky's reply, with no words of their own", st.Quoted)
 	}
 	line := st.Tool + " " + st.Status
 	if st.Intent != "" {

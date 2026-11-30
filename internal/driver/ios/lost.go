@@ -2,9 +2,13 @@ package ios
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net"
+	"net/netip"
 	"os/exec"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -41,7 +45,22 @@ import (
 // or else by the Wi-Fi address in the name, "<Wi-Fi MAC>@<link-local
 // address>-supportsRP-26"), and lists a phone seen there for lostAfter in a
 // row with SetupDeviceService. RestartDeviceService restarts usbmuxd through
-// macOS's request for an administrator's password, only when the person asks.
+// macOS's request for an administrator's password when the person asks, or
+// without one once the person allowed that (quietrestart.go), which also
+// lets the gateway restart it by itself for a phone an agent uses.
+//
+// A Mac on the iPhone's own Personal Hotspot is another matter (#235,
+// 2026-11-26): there usbmuxd matched the phone's record but connected only
+// to its IPv6 link-local address, gave up after 75 s and ignored the phone,
+// while lockdown answered at the phone's address on the hotspot,
+// 172.20.10.1, and restarting usbmuxd did not help. So for a missing phone
+// whose records name hotspotPhone while this Mac has an address in
+// hotspotNet, Pinky reaches the phone there with a usbmuxd of its own,
+// started at once (hotspotMux, netmux.go). Only when that has not reached
+// the phone either, the same wait later, counted from then, is the phone
+// listed with driver.SetupOwnHotspot, which the gateway never restarts the
+// service for: a cable brings it back, or the Mac and the phone on the same
+// other Wi-Fi network.
 
 const (
 	// lostAfter is how long a missing phone must show up on the network
@@ -79,6 +98,14 @@ const (
 // mobdevService is the service type a phone advertises for Wi-Fi sync.
 const mobdevService = "_apple-mobdev2._tcp"
 
+// hotspotNet is the network of an iPhone's Personal Hotspot, where the
+// phone is hotspotPhone: netmux's phoneLink, which a phone also makes with
+// a computer on its cable.
+var (
+	hotspotNet   = netip.MustParsePrefix("172.20.10.0/28")
+	hotspotPhone = netip.MustParseAddr("172.20.10.1")
+)
+
 // lostState is the provider's search for phones usbmuxd lost. Its zero value
 // is ready.
 type lostState struct {
@@ -92,14 +119,16 @@ type lostState struct {
 	pairs   map[string]pairState // by UDID
 	seen    map[string]time.Time // by UDID: on the network since, while missing from usbmuxd's list
 	names   map[string]driver.Info
-	reports map[string]bool      // logged as lost
+	reports map[string]string    // by UDID: the step it was logged as lost with (SetupDeviceService, SetupOwnHotspot)
 	cabled  map[string]time.Time // by UDID: when usbmuxd last listed it on a cable
 	netted  map[string]time.Time // by UDID: when usbmuxd last listed it over the network
 	notSeen map[string]bool      // logged as not seen on Wi-Fi
+	hotspot map[string]time.Time // by UDID: on its own Personal Hotspot since, while missing (hotspotMux looks for it there)
 
 	// For tests.
 	browseFn func() (bonjourSource, error)
 	pairFn   func(udid string) (netmux.PairInfo, error)
+	localFn  func() []netip.Addr // this Mac's addresses
 	anyOS    bool
 }
 
@@ -141,6 +170,11 @@ func (p *Provider) remember(infos []driver.Info) {
 // those it lists over the network. A phone usbmuxd listed over the network
 // after its pull came through it, and may be asleep now: the slow rule. It
 // starts and stops the search as needed.
+//
+// A phone whose own Personal Hotspot this Mac is on (ownHotspot) goes to
+// Pinky's own usbmuxd at once (hotspotMux), and is listed with
+// driver.SetupOwnHotspot only once that has not reached it for the same
+// wait, counted from when it was first seen there.
 func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.Info {
 	w := &p.lost
 	if runtime.GOOS != "darwin" && !w.anyOS {
@@ -185,10 +219,13 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 	if w.pairs == nil {
 		w.pairs = map[string]pairState{}
 		w.seen = map[string]time.Time{}
-		w.reports = map[string]bool{}
+		w.reports = map[string]string{}
 	}
 	if w.notSeen == nil {
 		w.notSeen = map[string]bool{}
+	}
+	if w.hotspot == nil {
+		w.hotspot = map[string]time.Time{}
 	}
 	var toRead []string
 	for _, id := range missing {
@@ -214,6 +251,11 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 		w.mu.Unlock()
 	}
 
+	// The phones on their own Personal Hotspot go to Pinky's own usbmuxd
+	// once w.mu is released.
+	var onHotspot []string
+	var hotspotAt netip.Addr
+	defer func() { p.hotspotMux(onHotspot, hotspotAt) }()
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	var wanted []string
@@ -254,10 +296,10 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 	for _, id := range wanted {
 		pairs[id] = w.pairs[id].info
 	}
-	onNet := map[string]bool{}
+	found := map[string][]mdns.Service{} // by UDID: its records on the network
 	for _, s := range w.src.Services() {
 		if id := netmux.Match(s, pairs); id != "" {
-			onNet[id] = true
+			found[id] = append(found[id], s)
 		}
 	}
 	var out []driver.Info
@@ -266,9 +308,10 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 		mac := w.pairs[id].info.WiFiMAC
 		pulled := w.cabled[id]
 		recent := connOn[id] && !pulled.IsZero() && now.Sub(pulled) < unplugRecent && !w.netted[id].After(pulled)
-		if !paired || !onNet[id] {
+		if !paired || len(found[id]) == 0 {
 			delete(w.seen, id)
 			delete(w.reports, id)
+			delete(w.hotspot, id)
 			if paired && recent && now.Sub(pulled) >= notSeenAfter && now.Sub(w.started) >= notSeenSearch {
 				if !w.notSeen[id] {
 					w.notSeen[id] = true
@@ -287,6 +330,21 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 		if !ok {
 			w.seen[id], since = now, now
 		}
+		// On its own Personal Hotspot: Pinky's own usbmuxd looks for it
+		// there from now on, and it is out of reach only once that has not
+		// reached it either.
+		local, hotspot := w.ownHotspot(found[id])
+		at := since
+		if hotspot {
+			onHotspot, hotspotAt = append(onHotspot, id), local
+			if t, had := w.hotspot[id]; had && !t.Before(since) {
+				at = t
+			} else {
+				w.hotspot[id], at = now, now
+			}
+		} else {
+			delete(w.hotspot, id)
+		}
 		wait := lostAfter
 		if recent {
 			// Just unplugged: usbmuxd lists a phone over Wi-Fi within
@@ -296,16 +354,31 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 			}
 			wait = 0
 		}
-		if now.Sub(since) < wait || (!recent && !ok) {
+		switch {
+		case hotspot:
+			// Pinky's own usbmuxd gets a moment, also right after a pull.
+			if now.Sub(at) < max(wait, unplugGrace) {
+				continue
+			}
+		case now.Sub(since) < wait || (!recent && !ok):
 			continue
 		}
-		if !w.reports[id] {
-			w.reports[id] = true
-			p.logger().Warn("iphone: usbmuxd lost the phone on Wi-Fi; it is on the network", "device", id, "wifi_mac", mac, "since", since)
+		setup, detail := driver.SetupDeviceService, lostDetail
+		if hotspot {
+			setup, detail = driver.SetupOwnHotspot, ownHotspotDetail
+		}
+		if w.reports[id] != setup {
+			w.reports[id] = setup
+			if hotspot {
+				p.logger().Warn("iphone: usbmuxd does not list the phone, which is on the network: this Mac is on the phone's own Personal Hotspot, where usbmuxd does not reach it",
+					"device", id, "wifi_mac", mac, "addr", hotspotPhone, "local", local, "since", since)
+			} else {
+				p.logger().Warn("iphone: usbmuxd lost the phone on Wi-Fi; it is on the network", "device", id, "wifi_mac", mac, "since", since)
+			}
 		}
 		info := w.names[id]
 		info.ID, info.Platform, info.Connection, info.Backend = id, driver.IOS, "wifi", backendCoreDevice
-		info.State, info.Setup, info.Detail = driver.StateNeedsSetup, driver.SetupDeviceService, lostDetail
+		info.State, info.Setup, info.Detail = driver.StateNeedsSetup, setup, detail
 		out = append(out, info)
 	}
 	for id := range w.seen {
@@ -319,6 +392,11 @@ func (p *Provider) lostPhones(listed, cabled, netted map[string]bool) []driver.I
 			delete(w.notSeen, id)
 		}
 	}
+	for id := range w.hotspot {
+		if listed[id] {
+			delete(w.hotspot, id)
+		}
+	}
 	return out
 }
 
@@ -330,12 +408,57 @@ func (w *lostState) stopLocked() {
 	}
 }
 
+// ownHotspot returns this Mac's address on a missing phone's own Personal
+// Hotspot: when the phone's records (svcs) name its address there,
+// hotspotPhone, and this Mac has an address in hotspotNet. A phone that is
+// only a client of a hotspot has another address there. The caller holds
+// w.mu.
+func (w *lostState) ownHotspot(svcs []mdns.Service) (netip.Addr, bool) {
+	if !slices.ContainsFunc(svcs, func(s mdns.Service) bool { return slices.Contains(s.Addrs, hotspotPhone) }) {
+		return netip.Addr{}, false
+	}
+	local := w.localFn
+	if local == nil {
+		local = localAddrs
+	}
+	for _, a := range local() {
+		if hotspotNet.Contains(a) {
+			return a, true
+		}
+	}
+	return netip.Addr{}, false
+}
+
+// localAddrs returns this computer's addresses.
+func localAddrs() []netip.Addr {
+	ifAddrs, err := net.InterfaceAddrs()
+	if err != nil {
+		return nil
+	}
+	var out []netip.Addr
+	for _, a := range ifAddrs {
+		if n, ok := a.(*net.IPNet); ok {
+			if ip, ok := netip.AddrFromSlice(n.IP); ok {
+				out = append(out, ip.Unmap())
+			}
+		}
+	}
+	return out
+}
+
 // notSeenDetail is the Detail of a phone not seen on Wi-Fi since its cable
 // was pulled, which the gateway's status line shows.
 const notSeenDetail = "Not seen on Wi-Fi"
 
 // lostDetail says what is wrong with a phone usbmuxd lost.
 const lostDetail = "This Mac's device service (usbmuxd) lost the iPhone on Wi-Fi: the iPhone is on the network, but the service no longer lists it, and may not for up to an hour. Restarting the service brings it back."
+
+// ownHotspotDetail says what is wrong with a phone usbmuxd does not list
+// while this Mac is on the phone's own Personal Hotspot, and that Pinky's
+// own usbmuxd did not reach there either.
+const ownHotspotDetail = "This Mac is on the iPhone's own Personal Hotspot, where macOS's device service (usbmuxd) does not reach the iPhone over the network, " +
+	"and the iPhone does not answer Pinky over the hotspot either. " +
+	"A cable brings it back, or the Mac and the iPhone on the same other Wi-Fi network. Restarting the service does not help."
 
 // readPairInfo reads what matches the phone on the network from this
 // computer's pair record, through usbmuxd. It does not contact the phone.
@@ -348,35 +471,52 @@ func readPairInfo(udid string) (netmux.PairInfo, error) {
 }
 
 // RestartDeviceService implements driver.DeviceServiceRestarter on macOS:
-// it quits usbmuxd, which launchd starts again, through macOS's request for
-// an administrator's password (osascript's "with administrator
-// privileges"), with reason in it. Every iPhone and iPad drops for a second
-// or two, on a cable too.
+// it quits usbmuxd, which launchd starts again. While the person allows it
+// without a password (quietrestart.go), it does so through sudo, asking
+// nobody; otherwise, or when sudo refuses, through macOS's request for an
+// administrator's password (osascript's "with administrator privileges"),
+// with reason in it. Every iPhone and iPad drops for a second or two, on a
+// cable too.
 func (p *Provider) RestartDeviceService(ctx context.Context, reason string) error {
 	if runtime.GOOS != "darwin" && p.restartFn == nil {
 		return fmt.Errorf("restarting the device service: %w", driver.ErrUnsupported)
 	}
-	run := p.restartFn
-	if run == nil {
-		run = runAsAdmin
+	if p.quiet.installed() {
+		err := p.restartQuietly(ctx)
+		if err == nil {
+			p.logger().Info("iphone: restarted usbmuxd at the person's request, without a password")
+			p.afterRestart()
+			return nil
+		}
+		if !errors.Is(err, errNeedsPassword) {
+			return err
+		}
+		p.logger().Warn("iphone: sudo refused to restart usbmuxd without a password; asking for it", "err", err)
 	}
 	p.logger().Info("iphone: restarting usbmuxd at the person's request")
-	if err := run(ctx, "/usr/bin/killall usbmuxd", reason); err != nil {
-		return err
+	if err := p.runAdmin(ctx, restartCommand, reason); err != nil {
+		return fmt.Errorf("restarting the device service: %w", err)
 	}
+	p.afterRestart()
+	return nil
+}
+
+// afterRestart forgets what usbmuxd listed before it restarted: every phone
+// reattaches.
+func (p *Provider) afterRestart() {
 	p.mu.Lock()
 	for id := range p.known {
-		delete(p.known, id) // every phone reattaches
+		delete(p.known, id)
 	}
 	p.mu.Unlock()
 	p.lost.mu.Lock()
 	p.lost.seen = map[string]time.Time{}
 	p.lost.mu.Unlock()
-	return nil
 }
 
 // runAsAdmin runs a shell command as root through macOS's request for an
-// administrator's password, showing reason in it.
+// administrator's password, showing reason in it. It returns
+// driver.ErrCanceled when the person declines.
 func runAsAdmin(ctx context.Context, command, reason string) error {
 	script := fmt.Sprintf("do shell script %s with administrator privileges with prompt %s", appleScriptString(command), appleScriptString(reason))
 	out, err := exec.CommandContext(ctx, "/usr/bin/osascript", "-e", script).CombinedOutput()
@@ -384,9 +524,9 @@ func runAsAdmin(ctx context.Context, command, reason string) error {
 		return nil
 	}
 	if strings.Contains(string(out), "-128") || strings.Contains(strings.ToLower(string(out)), "user canceled") {
-		return fmt.Errorf("restarting the device service: %w", driver.ErrCanceled)
+		return driver.ErrCanceled
 	}
-	return fmt.Errorf("restarting the device service: %v: %s", err, strings.TrimSpace(string(out)))
+	return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
 }
 
 // appleScriptString quotes s as an AppleScript string literal.

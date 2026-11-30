@@ -36,6 +36,7 @@ func newTwoWayPhone() (*twoWayPhone, *demo.Device) {
 	dev := demo.NewDevice("iphone", "iPhone 13 mini", driver.IOS)
 	dev.AddApp("com.dbs.sg.dbsmbanking", "digibank")
 	dev.AddApp("cmb.pb", "招商银行")
+	dev.AddApp("com.apple.camera", "Camera")
 	return &twoWayPhone{Provider: demo.NewProvider(driver.IOS, dev)}, dev
 }
 
@@ -175,8 +176,13 @@ func TestTaskConnectionWords(t *testing.T) {
 		t.Error("an unknown word is taken")
 	}
 	for _, app := range []string{"com.dbs.sg.dbsmbanking", "digibank", "招商银行", "cmb.pb", "com.cmbchina.MPBBank", "China Merchants Bank"} {
-		if _, ok := refusesSharing(app); !ok {
+		if got, ok := refusesSharing(app); !ok || got.why != refusesToRun {
 			t.Errorf("%s is not known to refuse screen sharing", app)
+		}
+	}
+	for _, app := range []string{"com.apple.camera", "Camera", "相机", "カメラ"} {
+		if got, ok := refusesSharing(app); !ok || got != camera {
+			t.Errorf("%s = %v, %v; want the Camera, which gets no picture while the screen is shared", app, got, ok)
 		}
 	}
 	if _, ok := refusesSharing("com.apple.calculator"); ok {
@@ -215,6 +221,25 @@ func TestConnectAsksForTheHelper(t *testing.T) {
 	if way, _ := p.state(); way != "" {
 		t.Fatalf("provider way %q after the task", way)
 	}
+}
+
+// TestLaunchCameraMovesToTheHelper: opening the system Camera moves the
+// task too, and says why in the Camera's own words: it is not refused, it
+// shows black.
+func TestLaunchCameraMovesToTheHelper(t *testing.T) {
+	shortSwitchBack(t)
+	p, _ := newTwoWayPhone()
+	g := twoWayGateway(t, p)
+	s, _ := connect(t, g, "Scan a receipt")
+	res := launchAllowed(g, s, "com.apple.camera")
+	if !strings.Contains(res.Message, "Camera gets no picture while the screen is shared") || strings.Contains(res.Message, "refuses") {
+		t.Fatalf("launch: %+v", res)
+	}
+	if b := backendOf(g); b != wayHelper {
+		t.Fatalf("backend %q after launching the Camera", b)
+	}
+	mustStatus(t, s.Release(context.Background(), ReleaseRequest{}), StatusSettled)
+	waitUntil(t, "the phone back on CoreDevice", func() bool { return backendOf(g) == wayCoreDevice })
 }
 
 func TestLaunchMovesToTheHelper(t *testing.T) {
@@ -350,6 +375,42 @@ func TestSwitchOutlastsGrace(t *testing.T) {
 	mustStatus(t, s.Observe(context.Background(), ObserveRequest{}), StatusSettled)
 	if b := backendOf(g); b != wayCoreDevice {
 		t.Fatalf("backend %q", b)
+	}
+}
+
+// An open that began before a move to another connection, and fails, does
+// not end the move's wait: a pass that listed the phone between a failed
+// move to the helper and the move back opened it over the helper again,
+// and its failure ended the move back with the phone still offline, so the
+// task's next call found it offline (TestSwitchOutlastsGrace, now and
+// then). An open the move began still ends it when it fails.
+func TestStaleOpenKeepsSwitchWaiting(t *testing.T) {
+	p, _ := newTwoWayPhone()
+	p.helperErr = errors.New("the runner quit")
+	g := twoWayGateway(t, p, func(o *Options) { o.DiscoverEvery = time.Hour })
+	g.mu.Lock()
+	d := g.devices["iphone"]
+	g.mu.Unlock()
+	g.setOffline(d, "the phone disconnected")
+	if err := p.SetConnection("iphone", wayHelper); err != nil { // the open fails
+		t.Fatal(err)
+	}
+	waiting := func(began func()) bool {
+		g.mu.Lock()
+		d.opening, d.openGen = true, d.switchGen
+		began()
+		d.switching, d.moving = wayCoreDevice, time.Now().Add(time.Minute)
+		g.mu.Unlock()
+		g.open(context.Background(), d, p)
+		g.mu.Lock()
+		defer g.mu.Unlock()
+		return !d.moving.IsZero()
+	}
+	if !waiting(func() { d.switchGen++ }) { // the move began after the open
+		t.Fatal("a failed open from before the move ended its wait")
+	}
+	if waiting(func() {}) {
+		t.Fatal("a failed open the move began left it waiting")
 	}
 }
 

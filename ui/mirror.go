@@ -35,7 +35,7 @@ type mirror struct {
 	gen     int
 	cancel  context.CancelFunc
 	player  *video.Player
-	bitmap  *mg.Bitmap
+	bitmap  *mg.Bitmap   // the picture at its own size
 	frame   *video.Frame // the picture the bitmap shows
 	state   string       // "connecting", "playing", "failed", "still" (held: no stream, the last picture kept)
 	opening bool         // a try to open the stream is under way
@@ -43,6 +43,10 @@ type mirror struct {
 	retry   time.Time
 	used    int
 	closed  bool
+
+	// halves are the picture halved, once and more, for the surfaces that
+	// show it at half its size or less (mirrorLevel), made as they draw.
+	halves halvings
 
 	// A mirror paints again while pictures come and stops a moment after
 	// the last (mirrorPaintFor): a still screen costs no frames. asleep
@@ -54,6 +58,12 @@ type mirror struct {
 	firstAt  time.Time // when this stream's first picture came, zero before it
 	holdDue  bool      // a build is asked for once the picture may be held (stillFor)
 	asleep   atomic.Bool
+	// stalls counts the times the mirror's decoder gave no picture for
+	// what came (video.ErrStalled); from the second on, or after one that
+	// hung (video.ErrHung), it decodes in software. lateAt is when a late
+	// picture was last logged.
+	stalls int
+	lateAt time.Time
 
 	picW, picH int     // the stream's picture size the right way up: the device's pixels
 	turn       int     // quarter turns clockwise that put the picture upright (driver.Packet.Turn)
@@ -76,6 +86,12 @@ type mirror struct {
 	wheelTick bool         // wheel's finger is gliding, a tick to come
 	pinch     *mirrorPinch // two fingers are down (mirrorpinch.go)
 	compose   string       // an input method's composition
+
+	// pointerOn and lookedAt track recent pointer/input activity on the
+	// phone's page so a locked iPhone stays live while in use (pageStill).
+	pointerOn bool
+	lookedAt  time.Time
+	lookDue   bool // timer pending to recheck pageStill after pageLookFor
 }
 
 // surface is where a mirror shows. One mirror, and its one stream, may show
@@ -90,15 +106,23 @@ const (
 )
 
 // mirrorFor returns the phone's mirror, opening its stream if needed: a
-// still opens it again, showing its picture until the stream's first.
+// still opens it again, showing its picture until the stream's first. A
+// build of a window that shows nothing (unseen) opens none.
 func (a *app) mirrorFor(id string) *mirror {
 	m := a.mirrors[id]
 	if m == nil {
 		m = &mirror{a: a, id: id}
 		a.mirrors[id] = m
-		m.open()
+		if a.unseen {
+			m.state = "still"
+		} else {
+			m.open()
+		}
 	}
 	m.used = a.buildSeq
+	if a.unseen {
+		return m
+	}
 	if m.state == "still" {
 		m.open()
 	}
@@ -155,13 +179,14 @@ func (a *app) stillFor(id string) *mirror {
 	return m
 }
 
-// sweepMirrors lets go of the mirrors this build did not show. A phone's
+// sweepMirrors lets go of the mirrors this build did not show, and of
+// all of them while nothing of the main window shows on screen (unseen). A phone's
 // own mirror that has a picture holds it, so that All phones shows it
 // again without opening the stream for it; agents' displays, and phones
 // gone or offline, close.
 func (a *app) sweepMirrors() {
 	for id, m := range a.mirrors {
-		if m.used == a.buildSeq || a.inWindow(m) {
+		if (m.used == a.buildSeq && !a.unseen) || a.inWindow(m) {
 			continue
 		}
 		if d := a.device(m.id); !m.agent && m.bitmap != nil && d != nil && d.Info.State == driver.StateOnline && d.Status != gateway.DeviceOffline {
@@ -173,6 +198,19 @@ func (a *app) sweepMirrors() {
 		m.close()
 		delete(a.mirrors, id)
 	}
+}
+
+// hideSettle is how long the main window stays marked unseen after hiding
+// or minimizing: macOS updates WindowHidden ~0.3 s later, so without this
+// window an intervening build would reopen the streams.
+const hideSettle = time.Second
+
+// mainHid closes mirrors when the main window hides or minimizes, and
+// keeps builds from reopening them for hideSettle while WindowHidden catches up.
+func (a *app) mainHid() {
+	a.hidAt = time.Now()
+	a.closeMirrors()
+	time.AfterFunc(hideSettle, func() { a.post(func() {}) })
 }
 
 // closeMirrors closes the mirrors as the main window hides or minimizes,
@@ -212,7 +250,7 @@ func (m *mirror) open() {
 	}
 	m.opening = true
 	m.openedAt, m.firstAt, m.holdDue = time.Now(), time.Time{}, false
-	a, task := m.a, m.task
+	a, task, software := m.a, m.task, m.stalls > 1
 	go func() {
 		logf("pinky: mirror %s: opening the stream (gen %d, agent %v)", m.id, gen, m.agent)
 		if m.agent {
@@ -233,7 +271,8 @@ func (m *mirror) open() {
 		}
 		var p *video.Player
 		if err == nil {
-			p, err = video.NewPlayer(s, video.PlayerOptions{YUV: true, SkipRepeats: true, OnFrame: m.wake})
+			p, err = video.NewPlayer(s, video.PlayerOptions{YUV: true, SkipRepeats: true, OnFrame: m.wake,
+				OnWaiting: m.nudge, StallAfter: mirrorStallAfter, Decoder: video.DecoderOptions{Software: software}})
 			if err != nil {
 				s.Close()
 			}
@@ -285,9 +324,33 @@ func (m *mirror) open() {
 	}()
 }
 
+// mirrorStallAfter is how long a mirror's decoder may take the stream's
+// packets without giving a picture before the mirror opens the stream again
+// (video.PlayerOptions.StallAfter).
+const mirrorStallAfter = 3 * time.Second
+
+// mirrorLate is how long a picture may wait to be painted before the mirror
+// logs it: the windows stopped painting the mirror while pictures came.
+const mirrorLate = 2 * time.Second
+
 // ended records that the mirror's stream ended after it played, and writes
-// it to the log: the mirror tries again in two seconds.
+// it to the log: the mirror tries again in two seconds. A decoder that
+// stalled is no failure of the stream: the mirror opens it again at once,
+// with a new decoder, and shows its picture meanwhile; from the second
+// stall on, the decoder works in software, and so it does at once after a
+// decoder that hung (video.ErrHung): a hardware decoder stuck in the GPU's
+// driver may well take the next one down with it.
 func (m *mirror) ended(err error) {
+	if errors.Is(err, video.ErrStalled) {
+		m.stalls++
+		if errors.Is(err, video.ErrHung) {
+			m.stalls = max(m.stalls, 2)
+		}
+		m.a.logInfo(fmt.Sprintf("pinky: mirror %s: the picture stalled; opening the stream again", m.id),
+			"err", err, "stalls", m.stalls, "software", m.stalls > 1)
+		m.open()
+		return
+	}
 	const wait = 2 * time.Second
 	m.state, m.err = "failed", err
 	m.retry = time.Now().Add(wait)
@@ -353,6 +416,16 @@ func (m *mirror) wake() {
 	}
 }
 
+// nudge has the windows paint the mirror again: pictures have waited for
+// over a second while new ones came, so painting stopped though the mirror
+// was not asleep, and wake, which posts only for a sleeping mirror, would
+// never start it again. The player calls it, on its goroutine, at most
+// once a second.
+func (m *mirror) nudge() {
+	m.asleep.Store(false)
+	m.a.post(func() {})
+}
+
 // hold lets the mirror's stream go and keeps its picture: a still, until
 // mirrorFor opens the stream again. A stream still opening is dropped.
 func (m *mirror) hold() {
@@ -403,13 +476,16 @@ func (m *mirror) lastPicture() (pic *video.YUV, turn int) {
 	return m.frame.YUV.Clone(), m.turn
 }
 
-// drawTurned draws a picture into r turned turn quarter turns clockwise,
-// which puts a phone's picture the right way up when the phone sends its
-// display as mounted (an iPhone or iPad on iOS 27; driver.Packet.Turn).
-func drawTurned(pt *mg.Painter, bm *mg.Bitmap, r mg.Rect, turn int) {
+// drawTurned draws a picture into r, as large as it fits, turned turn
+// quarter turns clockwise, which puts a phone's picture the right way up
+// when the phone sends its display as mounted (an iPhone or iPad on iOS
+// 27; driver.Packet.Turn). src is the part of bm that holds the picture,
+// in bm's pixels, or empty for all of it: the picture halved (halvings)
+// takes up the last row or column of an odd size only in part.
+func drawTurned(pt *mg.Painter, bm *mg.Bitmap, src, r mg.Rect, turn int) {
 	turn &= 3
 	if turn == 0 {
-		pt.Image(bm, r, mg.Contain)
+		drawContained(pt, bm, src, r)
 		return
 	}
 	cx, cy := r.X+r.W/2, r.Y+r.H/2
@@ -418,7 +494,131 @@ func drawTurned(pt *mg.Painter, bm *mg.Bitmap, r mg.Rect, turn int) {
 		// Drawn sideways into the box turned the other way, then turned.
 		in = mg.Rect{X: cx - r.H/2, Y: cy - r.W/2, W: r.H, H: r.W}
 	}
-	pt.Transform(mg.Rotation(float32(90*turn)), cx, cy, func() { pt.Image(bm, in, mg.Contain) })
+	pt.Transform(mg.Rotation(float32(90*turn)), cx, cy, func() { drawContained(pt, bm, src, in) })
+}
+
+// drawContained draws the part src of bm, or all of it when src is empty,
+// as large as it fits in box, in the middle, as Painter.Image does with
+// Contain.
+func drawContained(pt *mg.Painter, bm *mg.Bitmap, src, box mg.Rect) {
+	if src.W <= 0 || src.H <= 0 {
+		pt.Image(bm, box, mg.Contain)
+		return
+	}
+	s := min(box.W/src.W, box.H/src.H)
+	w, h := src.W*s, src.H*s
+	// On the screen's pixels, as Image places a bitmap, which ImageRegion
+	// leaves to a transform.
+	scale := pt.Scale()
+	snap := func(v float32) float32 { return float32(math.Round(float64(v*scale))) / scale }
+	x0, y0 := snap(box.X+(box.W-w)/2), snap(box.Y+(box.H-h)/2)
+	x1, y1 := snap(box.X+(box.W+w)/2), snap(box.Y+(box.H+h)/2)
+	pt.ImageRegion(bm, src, mg.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}, mg.ImageOptions{})
+}
+
+// mirrorHalvings is the most times a mirror, or the recording player,
+// halves its picture: 32 times smaller, as a 4K screen in a tile of All
+// phones.
+const mirrorHalvings = 5
+
+// mirrorLevel returns how many times to halve a w×h picture, which turn
+// quarter turns put the right way up, for a surface that shows it in a box
+// of bw×bh DIPs, as large as it fits, at scale pixels a DIP. MyGo's
+// renderers take one sample of a picture of video for each pixel they
+// draw, so a picture at half its size or less shows only some of its
+// pixels, and fine lines and text break up (#233). As MyGo halves a bitmap
+// it shows smaller: the most halvings that leave the picture no smaller
+// than it shows, whose pixels each average the 2×2 under them.
+func mirrorLevel(w, h, turn int, bw, bh, scale float32) int {
+	if turn&1 == 1 {
+		w, h = h, w
+	}
+	if w <= 0 || h <= 0 || bw <= 0 || bh <= 0 || scale <= 0 {
+		return 0
+	}
+	// The picture's pixels to one of the screen's.
+	shrink := 1 / (min(bw/float32(w), bh/float32(h)) * scale)
+	if shrink < 2 {
+		return 0
+	}
+	return min(int(math.Log2(float64(shrink))), mirrorHalvings)
+}
+
+// halvings are a picture of video halved once and more, for the surfaces
+// that show it at half its size or less (mirrorLevel): a mirror's, which
+// its surfaces share, and the recording player's. A level is made as the
+// first surface that shows it draws after a new picture, from the level
+// above: once a picture, none that no surface shows, and nothing between
+// pictures, however often the surfaces draw.
+type halvings struct {
+	pic    *video.YUV // the picture, as its own bitmap shows it; nil for none
+	n      uint64     // counts the pictures: pic is picture n
+	levels [mirrorHalvings]pictureHalf
+}
+
+// pictureHalf is the picture halved some times, and the bitmap that shows
+// it. A new picture is halved into the planes the bitmap does not show, as
+// MyGo reads those it shows until the bitmap's next picture; the two keep
+// their memory from one picture to the next.
+type pictureHalf struct {
+	planes [2]video.YUV
+	cur    int    // the planes of picture pic
+	pic    uint64 // the picture (halvings.n) planes[cur] holds, 0 for none
+	bitmap *mg.Bitmap
+	shows  int    // the planes the bitmap shows
+	shown  uint64 // the picture it shows, 0 for none
+}
+
+// next takes pic as the picture, a new one, which its own bitmap shows
+// from now on. Its planes must hold it until the next, as the bitmap's do:
+// the levels are made from them as the surfaces draw.
+func (h *halvings) next(pic *video.YUV) {
+	h.pic = pic
+	h.n++
+}
+
+// pictureFor returns the bitmap that shows the picture, which turn quarter
+// turns put the right way up, in a box of r's size at scale pixels a DIP,
+// and the part of it that holds the picture, in its pixels (empty for all
+// of it): full, the picture's own bitmap, or the picture halved as often
+// as the box's pixels need (mirrorLevel). The surfaces that show it at the
+// same level share its bitmap.
+func (h *halvings) pictureFor(full *mg.Bitmap, turn int, r mg.Rect, scale float32) (*mg.Bitmap, mg.Rect) {
+	pic := h.pic
+	if pic == nil {
+		return full, mg.Rect{}
+	}
+	k := mirrorLevel(pic.Width, pic.Height, turn, r.W, r.H, scale)
+	if k == 0 {
+		return full, mg.Rect{}
+	}
+	l := &h.levels[k-1]
+	if l.shown != h.n {
+		l.bitmap = showPlanes(l.bitmap, h.halved(k))
+		l.shows, l.shown = l.cur, h.n
+	}
+	n := float32(int(1) << k)
+	return l.bitmap, mg.Rect{W: float32(pic.Width) / n, H: float32(pic.Height) / n}
+}
+
+// halved returns the picture halved k times, made from the picture halved
+// k-1 times unless it is made already: once a picture for each level a
+// surface shows, and for those above it.
+func (h *halvings) halved(k int) *video.YUV {
+	if k == 0 {
+		return h.pic
+	}
+	l := &h.levels[k-1]
+	if l.pic != h.n {
+		src := h.halved(k - 1)
+		into := 0
+		if l.bitmap != nil {
+			into = 1 - l.shows
+		}
+		video.Halve(&l.planes[into], src)
+		l.cur, l.pic = into, h.n
+	}
+	return &l.planes[l.cur]
 }
 
 // toPicture turns a point of the upright picture back into the picture as
@@ -502,12 +702,25 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 		way = a.waitingWay(t, step)
 	}
 	scr := mg.Box(c).Fill().Radius(radius).Clip().Background(hex("#000000"))
+	if where == onPage && !m.agent {
+		// Keep a locked iPhone live while hovered and briefly after (pageStill).
+		// pageStill ran earlier in this build, so rebuild when hover changes.
+		on := scr.Hovered()
+		if on || m.pointerOn {
+			m.lookedAt = time.Now()
+		}
+		if on != m.pointerOn {
+			a.post(func() {})
+		}
+		m.pointerOn = on
+	}
 	switch {
 	case m.agent:
 		scr.Label(locales.MirrorAgentScreenLabel(agentOrTheAgent(t), d.Info.Name))
 	case !tile:
 		scr.Focusable().FocusRing(false).Cursor(mg.CursorPointer).Label(locales.MirrorScreenLabel(d.Info.Name)).
 			HandleInput(func(ev mg.InputEvent) bool {
+				m.lookedAt = time.Now()
 				// The event's position is on this surface, at its size.
 				m.boxW, m.boxH = m.boxes[where][0], m.boxes[where][1]
 				m.inputOn = where
@@ -528,14 +741,27 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 					// again, and a still screen sends nothing else.
 					a.post(func() {})
 				}
+				if late := time.Since(f.Ready); late >= mirrorLate && time.Since(m.lateAt) >= time.Minute {
+					// The windows stopped painting the mirror while pictures
+					// came (nudge): say so, as it looks like a frozen phone.
+					m.lateAt = time.Now()
+					a.logInfo(fmt.Sprintf("pinky: mirror %s: painted a picture late", m.id), "waited", late.Round(100*time.Millisecond))
+				}
 				if m.firstAt.IsZero() {
 					// A tile waiting to hold its picture (stillFor) waits
 					// from now.
 					m.firstAt, m.holdDue = time.Now(), false
 					a.post(func() {})
 				}
+				// The bitmap of the picture's own size follows the
+				// player's pictures, whose planes it shows: those of the
+				// one before go back to the player, which writes them
+				// again. Showing NV12's costs nothing, nor does a bitmap
+				// no surface draws cost the GPU an upload. The halvings
+				// are made as surfaces draw them (halvings).
 				m.bitmap = showPlanes(m.bitmap, f.YUV)
 				m.frame = f
+				m.halves.next(f.YUV)
 				w, h := f.Width, f.Height
 				if f.Turn%2 == 1 {
 					w, h = h, w
@@ -556,9 +782,10 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			}
 		}
 		// A still, or a still opening its stream again, shows the picture
-		// it holds.
+		// it holds: halved as often as this surface's pixels need.
 		if m.bitmap != nil && (m.state == "playing" || m.state == "still" || m.state == "connecting") {
-			pt.Clip(r, radius, func() { drawTurned(pt, m.bitmap, r, m.turn) })
+			bm, src := m.halves.pictureFor(m.bitmap, m.turn, r, pt.Scale())
+			pt.Clip(r, radius, func() { drawTurned(pt, bm, src, r, m.turn) })
 		}
 		if outline && !locked && m.picW > 0 {
 			// Clipped to the screen: targets are in screen pixels, which on
@@ -624,6 +851,11 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 					mg.Text(c, locales.MirrorScreenOffWake()).FontSize(fsSmall).TextColor(hex("#d0d0d8")).PassThrough()
 				}
 			})
+		case tile && m.state == "still" && m.bitmap != nil:
+			// An idle iPhone's tile holds its last picture (stillFor): say so,
+			// or the phone seems to have frozen while it goes on changing.
+			mg.Text(c, locales.MirrorNotLiveTile()).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(10).Padding(3, 8).Radius(999).
+				Background(mg.RGBA(20, 20, 24, 0.72)).TextColor(hex("#ffffff")).FontSize(fsSmall).NoWrap().PassThrough()
 		case (m.state == "connecting" || m.state == "playing") && m.bitmap == nil:
 			mg.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(10).PassThrough().Children(func() {
 				spinner(c)

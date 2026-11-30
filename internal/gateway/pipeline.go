@@ -65,6 +65,11 @@ type Action struct {
 	// list shapes a swipe by direction that phone_read_list sends
 	// (read_list.go); nil for every other swipe.
 	list *listSwipe
+	// seen, for a phone_batch step, is the screen the agent had received
+	// when the batch began: the screen the step's refs come from. The
+	// steps before it end on screens the agent sees only once the batch
+	// returns (prepare's relocate).
+	seen *screen.Screen
 }
 
 // listSwipe shapes a phone_read_list swipe: area, when set, takes the
@@ -309,19 +314,33 @@ func (s *Session) Act(ctx context.Context, c Call, a Action) *Result {
 }
 
 // gate refuses a call the device cannot take now. Reads (action false) pass
-// while the person is in control or an approval is open.
+// while the person is in control or an approval is open. An action on a
+// locked phone unlocks it through an unlock window, when one may
+// (unlockwindow.go), and goes on; the caller does not hold d.act.
 func (g *Gateway) gate(l *lease, approvalID string, action bool) *Result {
-	return g.gateOnce(l, approvalID, action, true)
+	return g.gateOnce(l, approvalID, action, true, windowTake)
+}
+
+// gateHeld is gate for a caller that holds d.act.
+func (g *Gateway) gateHeld(l *lease, approvalID string, action bool) *Result {
+	return g.gateOnce(l, approvalID, action, true, windowHeld)
 }
 
 // gateOnce is gate. With fresh, an action on a phone the gateway last saw
 // locked asks the phone once more before it is refused (unlockedNow): the
 // phone may have been unlocked since, by a script or by hand, and the
-// gateway reads the lock state only every few seconds (pollLocks).
-func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool) *Result {
+// gateway reads the lock state only every few seconds (pollLocks). use says
+// how an unlock window may unlock it then.
+func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use windowUse) *Result {
+	// The wait leaves the call time to act within its budget: a phone
+	// moving to another connection for the task may take a minute
+	// (switchWait).
+	wctx, cancel := context.WithTimeout(l.ctx, max(g.opt.CallBudget-switchReserve, g.opt.CallBudget/2))
+	defer cancel()
+	g.recoverLost(wctx, l) // the device service lost it (servicerestart.go)
 	g.mu.Lock()
 	d := l.dev
-	for !l.ended && g.waitMovingLocked(l.ctx, d) {
+	for !l.ended && g.waitMovingLocked(wctx, d) {
 		// It was moving between its cable and Wi-Fi, or Pinky was opening
 		// it again (wifi.go).
 	}
@@ -334,6 +353,10 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool) *Res
 		return statusResult(StatusStopped, "The lease ended (%s). End the task, or call phone_connect again.", l.endedBy)
 	case waitingLocked(d):
 		res := setupResultLocked(d, fmt.Sprintf("%s is connected but waits for a step before Pinky can use it. Nothing was done.", d.name()))
+		g.mu.Unlock()
+		return res
+	case !d.online && d.switching != "":
+		res := errResult(ErrDeviceOffline, "%s", stillMovingMessage(d.name(), d.switching))
 		g.mu.Unlock()
 		return res
 	case !d.online:
@@ -371,10 +394,22 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool) *Res
 		g.mu.Unlock()
 		if fresh && g.unlockedNow(l, seq) {
 			// Everything above may have changed while the phone answered.
-			return g.gateOnce(l, approvalID, action, false)
+			return g.gateOnce(l, approvalID, action, false, use)
 		}
-		return g.withCurrentScreen(l, statusResult(StatusLocked,
-			"The phone is locked. Nothing was done. Call phone_handoff so the person can unlock it."))
+		const locked = "The phone is locked. Nothing was done. Call phone_handoff so the person can unlock it."
+		if use == windowNone {
+			return g.withCurrentScreen(l, statusResult(StatusLocked, locked))
+		}
+		switch r := g.windowUnlock(l, approvalID, use != windowTake); {
+		case r.unlocked() && use == windowStale:
+			// The action was aimed at a screen read before the lock.
+			return g.withCurrentScreen(l, statusResult(StatusStale, "%s", windowStaleMessage))
+		case r.unlocked():
+			// Everything above may have changed meanwhile.
+			return g.gateOnce(l, approvalID, action, false, windowNone)
+		default:
+			return g.withCurrentScreen(l, statusResult(StatusLocked, "%s", lockedNote(r, locked)))
+		}
 	}
 	l.handedBack, l.handBackNote = false, ""
 	g.mu.Unlock()
@@ -451,6 +486,12 @@ type prep struct {
 	settleFull bool
 	// follow follows a home screen's page under a drag (dragfollow.go).
 	follow *dragFollow
+	// secret is set when the action may enter a password, a one-time code
+	// or a passcode: typing into such a field, typing where Pinky cannot
+	// tell the field and the screen has one, or a tap on an app's hidden
+	// passcode keypad. What Pinky keeps and shows of it hides the text and
+	// the key (secret.go).
+	secret bool
 }
 
 // personAllowed reports whether an action that runs with verdict v runs
@@ -476,11 +517,11 @@ func (g *Gateway) act(ctx context.Context, l *lease, c Call, a Action) *Result {
 		if ctx.Err() != nil {
 			return errResult(ErrInternal, "The call was cancelled. Nothing was done.")
 		}
-		return errResult(ErrInternal, "Another action on the phone was still running when the call's %s ran out. Nothing was done. Observe, then try again.", human(g.opt.CallBudget))
+		return busyOutOfTime(g.opt.CallBudget)
 	}
 	// Check again under the device's action lock: another call may have
 	// opened an approval, or the person may have taken over, meanwhile.
-	if res := g.gate(l, "", true); res != nil {
+	if res := g.gateHeld(l, "", true); res != nil {
 		d.act.Unlock()
 		return res
 	}
@@ -497,15 +538,41 @@ func (g *Gateway) act(ctx context.Context, l *lease, c Call, a Action) *Result {
 			return res
 		}
 	}
+	readAt := time.Now()
 	cur, err := g.startScreen(ctx, l, c)
 	if err != nil {
+		if res := g.homeUnread(ctx, l, c, a, err); res != nil {
+			d.act.Unlock()
+			return res
+		}
 		d.act.Unlock()
 		return g.readError(l, err)
 	}
 	if cur.Locked {
-		d.act.Unlock()
-		return g.attachScreen(l, statusResult(StatusLocked,
-			"The phone is locked. Nothing was done. Call phone_handoff so the person can unlock it."), cur)
+		// It locked since the gateway last looked: an unlock window
+		// unlocks it, when one may, and the action starts from the screen
+		// after the unlock.
+		var r windowResult
+		cur, r, err = g.windowRead(l, "", true, cur, func() (*screen.Screen, error) {
+			g.settleOwed(ctx, d)
+			readAt = time.Now()
+			return g.observe(ctx, d, false)
+		})
+		if err != nil {
+			d.act.Unlock()
+			return g.readError(l, err)
+		}
+		if cur.Locked {
+			d.act.Unlock()
+			return g.attachScreen(l, statusResult(StatusLocked, "%s",
+				lockedNote(r, "The phone is locked. Nothing was done. Call phone_handoff so the person can unlock it.")), cur)
+		}
+	}
+	if aimed(a) {
+		if from, to, ok := g.switchedApp(l, cur, readAt, true); ok {
+			d.act.Unlock()
+			return g.attachScreen(l, statusResult(StatusStale, "%s", switchedStale(from, to)), cur)
+		}
 	}
 	p, res := g.prepare(ctx, l, a, cur)
 	if res != nil && p.unplaced {
@@ -590,6 +657,42 @@ func (g *Gateway) launchUnread(ctx context.Context, l *lease, c Call, a Action) 
 	if !reports || waits {
 		return nil
 	}
+	return g.runUnread(ctx, l, c, a)
+}
+
+// homeUnread presses Home when the read before it failed, as it fails on a
+// screen the driver cannot read (one that never stops changing, GitHub
+// issue #174, or a stalled app): Home is the way out of such a screen, the
+// rules allow it in any app, and the read after it says where the phone
+// went. Not when the phone is gone, locked or held by someone else, or the
+// call is out of time; then, and for any other action, it returns nil and
+// the read's error stands.
+func (g *Gateway) homeUnread(ctx context.Context, l *lease, c Call, a Action, err error) *Result {
+	if a.Tool != "key" || a.Key != "home" || ctx.Err() != nil {
+		return nil
+	}
+	for _, stop := range []error{driver.ErrOffline, driver.ErrLocked, driver.ErrStoppedOnPhone, driver.ErrBusy, errOutOfTime, context.Canceled} {
+		if errors.Is(err, stop) {
+			return nil
+		}
+	}
+	var be *driver.BusyError
+	if errors.As(err, &be) {
+		return nil
+	}
+	g.mu.Lock()
+	waits := g.stepWaitsLocked(l.dev)
+	g.mu.Unlock()
+	if waits {
+		return nil
+	}
+	return g.runUnread(ctx, l, c, a)
+}
+
+// runUnread runs an action without a read of the screen it starts from:
+// the rules see no screen, and an Ask they return without the person's
+// allowance for the task makes it return nil, for the usual path.
+func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Result {
 	p, res := g.prepare(ctx, l, a, nil)
 	if res != nil {
 		g.recordRefusal(l, c, a, p, res)
@@ -807,6 +910,9 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		p.input.Scoped, p.input.ScopeApps = true, scope.Apps
 	}
 
+	// Until the field is known, any password or code field on the screen
+	// may be the one typed into.
+	p.secret = a.Tool == "type" && (cur == nil || credentialOnScreen(cur))
 	if rule, blocked := g.policy.Blocked(fg); blocked && !fgAllowed && a.Tool != "launch" && !(a.Tool == "key" && a.Key == "home") {
 		p.desc = describe(a, p)
 		res := &Result{Status: StatusBlocked, Rule: rule,
@@ -818,6 +924,14 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		e, ok := cur.Find(ref)
 		if !ok {
 			e, ok = relocate(seen, cur, ref)
+		}
+		if !ok && a.seen != nil && a.seen != seen {
+			// A phone_batch step whose ref the screen the step before it
+			// ended on lacks: its refs come from the screen the agent had
+			// when the batch began (field report, an iPad on iPadOS 26,
+			// 2026-11-26: refs that changed between the two made a step
+			// "not on the screen anymore" with its element in place).
+			e, ok = relocate(a.seen, cur, ref)
 		}
 		if !ok {
 			return nil, g.attachScreen(l, errResult(ErrNotFound, "[%d] is not on the screen anymore. Nothing was done.", ref), cur)
@@ -853,7 +967,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			p.target = hitTest(cur, p.point)
 		}
 		p.hasPt = true
-		if pad, ok := policy.HiddenKeypad(cur); ok && pad.Contains(p.point) && !g.policy.CredentialTypingAllowed(virtual) {
+		pad, onPad := policy.HiddenKeypad(cur)
+		onPad = onPad && pad.Contains(p.point)
+		p.secret = onPad
+		if onPad && !g.policy.CredentialTypingAllowed(virtual) {
 			// The app's own passcode keypad, which the person watching
 			// cannot see: a tap on it enters their passcode.
 			p.input.Target = p.target
@@ -866,6 +983,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		if a.Ref > 0 {
 			e, res := byRef(a.Ref)
 			if res != nil {
+				// The field is not known, so the text may be a password, as
+				// for a type refused before the screen is read: the ref may
+				// be of a password field that is gone.
+				p.secret = true
 				return p, res
 			}
 			// An app that draws its own search box shows only its
@@ -873,11 +994,14 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			// that focuses the box. A search button would search instead.
 			placeholder := e.Role != screen.RoleButton && e.Role != screen.RoleLink && policy.IsSearchField(e)
 			if e.Role != screen.RoleInput && !e.Has(screen.StateEditable) && !e.Has(screen.StateFocused) && !placeholder {
+				p.secret = true // nothing is typed, and the text may be a password all the same
 				return p, errResult(ErrInvalidArgument, "[%d] is a %s, not a text field. Nothing was done.", a.Ref, e.Role)
 			}
 			p.target, p.point, p.hasPt = e, e.Bounds.Center(), true
+			p.secret = policy.IsCredentialField(e)
 		} else if f, ok := cur.Focused(); ok {
 			p.target = &f
+			p.secret = policy.IsCredentialField(&f)
 		} else if credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(virtual) {
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
@@ -940,6 +1064,9 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	case "key":
 		p.input.Op = policy.OpKey
 		p.input.Key = a.Key
+		if cur == nil {
+			break // home pressed without a read (homeUnread)
+		}
 		if f, ok := cur.Focused(); ok {
 			p.target = &f
 		}
@@ -1001,6 +1128,9 @@ const hiddenKeypadRefusal = "This tap is on the app's passcode keypad, which it 
 	"Call phone_handoff so the person can enter the passcode."
 
 func credentialOnScreen(s *screen.Screen) bool {
+	if s == nil {
+		return false
+	}
 	for i := range s.Elements {
 		e := &s.Elements[i]
 		if (e.Role == screen.RoleInput || e.Has(screen.StateEditable)) && policy.IsCredentialField(e) {
@@ -1314,9 +1444,17 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	case p.hasPt:
 		point = p.point
 	}
+	if p.secret && a.Tool == "tap" {
+		// A key of the app's hidden passcode keypad: the card shows neither
+		// which nor where, as its step does not (secret.go).
+		target, point = screen.Rect{}, screen.Point{}
+	}
+	// What the card and history show: the text typed into a password
+	// field hidden (secret.go). The binding keeps the action itself.
+	sa, sc := shown(a, c, p)
 	detail := l.session.agent.Name
-	if c.Intent != "" {
-		detail += " · " + c.Intent
+	if sc.Intent != "" {
+		detail += " · " + sc.Intent
 	} else {
 		detail += " · " + l.task.title
 	}
@@ -1325,7 +1463,7 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 		app = appLabel(p.input.Launch) // the card is about the app to open
 	}
 	info := g.approvals.Open(approval.Request{
-		Kind: approval.KindAction, Binding: g.binding(l, a), Rule: v.Rule, Title: approvalTitle(a, p, v),
+		Kind: approval.KindAction, Binding: g.binding(l, a), Rule: v.Rule, Title: approvalTitle(sa, p, v),
 		Detail: detail, App: app, Agent: l.session.agent.Name, TaskID: l.task.id,
 		DeviceName: l.dev.name(), Screenshot: shot, Target: target, Point: point, To: to, Point2: point2, To2: to2, Path: path, Data: takeSnapshot(cur, p, v),
 	})
@@ -1333,7 +1471,11 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 		return info, res
 	}
 	before := g.shotID(g.keepImage(l.dev, cur, shot, false))
-	g.openStep(l, info, "phone_"+a.Tool, a.args(c), "Waiting for you: "+p.desc, target, p.point, before)
+	point = p.point
+	if p.secret && a.Tool == "tap" {
+		target, point = screen.Rect{}, screen.Point{} // which key of the passcode
+	}
+	g.openStep(l, info, "phone_"+a.Tool, sa.args(sc), "Waiting for you: "+p.desc, target, point, before)
 	return info, nil
 }
 
@@ -1379,9 +1521,12 @@ func approvalTitle(a Action, p *prep, v policy.Verdict) string {
 	label := ""
 	switch {
 	case p.decider != nil:
-		label = p.decider.Label
+		label = shownLabel(p.decider)
 	case p.target != nil:
-		label = p.target.Label
+		label = shownLabel(p.target)
+	}
+	if p.secret && a.Tool == "tap" && label != "" {
+		label = secretKey // a key of the passcode keypad
 	}
 	switch {
 	case v.Has(policy.Payment) && label != "":
@@ -1571,9 +1716,37 @@ func (g *Gateway) pendingResult(l *lease, info approval.Info) *Result {
 	if info.Kind == approval.KindHandoff {
 		what = "hand control back"
 	}
-	return &Result{Status: StatusPending, ApprovalID: info.ID, Rule: info.Rule,
-		Message: fmt.Sprintf("Still waiting for the person to %s (%s). Nothing was done yet. Repeat the same call with approval_id %q; the person has %s left.",
-			what, info.Title, info.ID, approval.Human(left))}
+	msg := fmt.Sprintf("Still waiting for the person to %s (%s). Nothing was done yet. Repeat the same call with approval_id %q; the person has %s left.",
+		what, info.Title, info.ID, approval.Human(left))
+	g.mu.Lock()
+	waiting := info.Kind == approval.KindHandoff && waitingLocked(l.dev)
+	lost := waiting && l.dev.info.Setup == driver.SetupDeviceService
+	hotspot := waiting && l.dev.info.Setup == driver.SetupOwnHotspot
+	quiet, inVain := l.dev.quietRestart, restartInVainLocked(l.dev)
+	g.mu.Unlock()
+	switch {
+	case hotspot:
+		// Restarts never help there (driver.SetupOwnHotspot).
+		msg += " The phone is still out of reach on its own Personal Hotspot, where restarting the computer's device service does not help: " +
+			"a person brings it back with a cable, or with the computer and the phone on the same other Wi-Fi network. " +
+			"If nobody is at the computer, as in a scheduled or unattended run, stop waiting: release the phone with phone_release and use another one, or end the task."
+	case lost && inVain:
+		// Pinky's restart did not bring it back, and it does not restart
+		// again for it (servicerestart.go).
+		msg += " The phone is still lost, and Pinky's restart of the computer's device service did not bring it back: " +
+			"a person brings it back with a cable, or by checking its network. " +
+			"If nobody is at the computer, as in a scheduled or unattended run, stop waiting: release the phone with phone_release and use another one, or end the task."
+	case lost && quiet:
+		// Pinky restarts the service by itself (servicerestart.go).
+		msg += " The phone still waits for the computer's device service, which Pinky restarts by itself without a password, as the person allowed: " +
+			"the handoff ends once the phone is back. If it stays lost for minutes, release the phone with phone_release and use another one, or end the task."
+	case lost:
+		// Only a person at the computer can bring the phone back; an agent
+		// nobody watches would wait out the whole handoff.
+		msg += " The phone still waits for the computer's device service to be restarted, which needs a person at the computer and its administrator password. " +
+			"If nobody is at the computer, as in a scheduled or unattended run, stop waiting: release the phone with phone_release and use another one, or end the task."
+	}
+	return &Result{Status: StatusPending, ApprovalID: info.ID, Rule: info.Rule, Message: msg}
 }
 
 func (g *Gateway) withdrawnResult(l *lease, out approval.Outcome) *Result {
@@ -1646,12 +1819,22 @@ func (g *Gateway) runApproved(ctx context.Context, l *lease, c Call, a Action, i
 	g.readyScreen(ctx, l)
 	d.act.Lock()
 	defer d.act.Unlock()
-	if res := g.gate(l, info.ID, true); res != nil {
+	if res := g.gateHeld(l, info.ID, true); res != nil {
 		g.closeStep(info.ID, notRunStatus(res), out.Waited)
 		return res
 	}
 	g.settleOwed(ctx, d)
 	cur, err := g.observe(ctx, d, false)
+	var r windowResult
+	if err == nil {
+		// An unlock window unlocks a phone that locked while the approval
+		// waited, when one may; the screen is then checked as for any
+		// approved action.
+		cur, r, err = g.windowRead(l, info.ID, true, cur, func() (*screen.Screen, error) {
+			g.settleOwed(ctx, d)
+			return g.observe(ctx, d, false)
+		})
+	}
 	if err != nil {
 		res := g.readError(l, err)
 		g.closeStep(info.ID, notRunStatus(res), out.Waited)
@@ -1659,8 +1842,8 @@ func (g *Gateway) runApproved(ctx context.Context, l *lease, c Call, a Action, i
 	}
 	if cur.Locked {
 		g.closeStep(info.ID, string(StatusLocked), out.Waited)
-		return g.attachScreen(l, statusResult(StatusLocked,
-			"The phone locked while the approval waited, so nothing was done. Call phone_handoff so the person can unlock it."), cur)
+		return g.attachScreen(l, statusResult(StatusLocked, "%s", lockedNote(r,
+			"The phone locked while the approval waited, so nothing was done. Call phone_handoff so the person can unlock it.")), cur)
 	}
 	snap, _ := info.Data.(*snapshot)
 	p, res := g.prepare(ctx, l, a, cur)
@@ -1715,9 +1898,12 @@ func notRunStatus(res *Result) string {
 
 // preflight checks, right before the driver acts, that nothing changed
 // since the gate: the lease is still there, the person did not take over,
-// no approval opened and the call was not cancelled.
-func (g *Gateway) preflight(ctx context.Context, l *lease) *Result {
-	if res := g.gate(l, "", true); res != nil {
+// no approval opened and the call was not cancelled. The caller holds
+// d.act; use says what an unlock window does for a phone that locked
+// meanwhile: it unlocks it, and the action runs only where it is aimed at
+// no screen (windowHeld, a launch).
+func (g *Gateway) preflight(ctx context.Context, l *lease, use windowUse) *Result {
+	if res := g.gateOnce(l, "", true, true, use); res != nil {
 		return res
 	}
 	if ctx.Err() != nil {
@@ -1741,7 +1927,7 @@ func (g *Gateway) execute(ctx context.Context, l *lease, c Call, a Action, p *pr
 	// (taskconn.go). Only here, once the gate and the rules let the
 	// launch run: a launch that is refused, or waits for the person,
 	// leaves the phone's connection alone.
-	if g.preflight(ctx, l) != nil {
+	if g.preflight(ctx, l, windowHeld) != nil {
 		return g.executeOn(ctx, l, c, a, p, cur, step) // it records the refusal
 	}
 	start := time.Now()
@@ -1760,7 +1946,11 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	bshot := g.beforeShot(d, cur)
 	before := g.shotID(bshot)
 	from := g.leftFrom(d, cur)
-	if res := g.preflight(ctx, l); res != nil {
+	use := windowStale
+	if a.Tool == "launch" {
+		use = windowHeld
+	}
+	if res := g.preflight(ctx, l, use); res != nil {
 		g.recordStep(l, step, a, c, p, res, start, before, "", "")
 		return res
 	}
@@ -1838,6 +2028,17 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	if n, ok := dev.(driver.InputNoter); ok && (a.Tool == "type" || a.Tool == "key") {
 		inputNote = n.TakeInputNote()
 	}
+	if c.unread {
+		// The settle owed since the input went out stays owed: the call
+		// that reads the screen next waits it out first (settleOwed).
+		g.mu.Lock()
+		d.inputAt = time.Now()
+		g.mu.Unlock()
+		res := &Result{Status: StatusUncertain, unread: true,
+			Message: "The swipe was sent; phone_read_list reads the screen it led to when it continues."}
+		g.recordStep(l, step, a, c, p, res, start, before, "", "")
+		return res
+	}
 	limit := g.opt.SettleMax
 	if !p.settleFull {
 		limit = a.settleLimit(limit)
@@ -1866,8 +2067,17 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	// early: settle_ms ended the wait while the screen was still changing,
 	// so the read may come before the action's effect shows.
 	early := !settled && limit < g.opt.SettleMax
+	g.mu.Lock()
+	// An app the action opens late still counts as its doing for a while
+	// from this read (appswitch.go).
+	d.inputAt = time.Now()
+	g.mu.Unlock()
 	res := g.screenResult(l, next, false)
 	res.Status = StatusSettled
+	if next.TreeTooSlow {
+		// Not uncertain: the phone took the input, only its tree is slow.
+		res.Message = strings.TrimSpace("The action was delivered to the phone; the screen after it is read without its elements. " + res.Message)
+	}
 	if unread {
 		// GitHub issue #30: not an empty settled screen, but what it is.
 		res.Status = StatusUncertain
@@ -1894,6 +2104,7 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	}
 	if n := unflipped(a, p, next); n != "" {
 		res.Message = strings.TrimSpace(res.Message + " " + n)
+		res.unchanged = true
 	}
 	if f := p.follow; f != nil && f.note != "" {
 		res.Message = strings.TrimSpace(res.Message + " " + f.note)
@@ -1904,7 +2115,7 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 		// not have changed yet: its picture would pass for the result.
 		shot = nil
 	}
-	text := body(res.Screen)
+	text := body(hideTyped(res.Screen))
 	if _, blocked := g.policy.Blocked(next.App); blocked {
 		text = "" // allowed for the task: history keeps the steps only
 	}
@@ -2135,6 +2346,10 @@ func (g *Gateway) actionError(l *lease, err error) *Result {
 	case errors.Is(err, driver.ErrOffline):
 		g.setOffline(l.dev, "")
 		return statusResult(StatusUncertain, "The phone dropped during the action, which may or may not have happened. Observe when it is back before anything else; do not repeat it blindly.")
+	case errors.Is(err, driver.ErrConnDropped):
+		// The driver sends only requests that are safe to repeat again
+		// (opening an app), and it already did once.
+		return statusResult(StatusUncertain, "The phone did not answer (%v). This action is safe to repeat: look at the screen, and if it did not happen, simply try again.", err)
 	case errors.Is(err, context.DeadlineExceeded):
 		return statusResult(StatusUncertain, "The phone did not answer in time (%v), so the action may or may not have happened. Observe before anything else; do not repeat it blindly.", err)
 	}
@@ -2484,6 +2699,7 @@ func (g *Gateway) screenResult(l *lease, raw *screen.Screen, full bool) *Result 
 	view.Events = evs
 	prev := l.baseline
 	l.baseline = view
+	l.mark = inputMark{inputs: d.inputs, calls: l.calls}
 	name := d.name()
 	g.mu.Unlock()
 	res := &Result{Device: d.id, DeviceName: name, Screen: view}
@@ -2496,9 +2712,41 @@ func (g *Gateway) screenResult(l *lease, raw *screen.Screen, full bool) *Result 
 	if rule != "" {
 		res.Rule = rule
 		res.Message = fmt.Sprintf("The foreground app is blocked by the rule %q; Pinky hides its screen. Press home or launch another app.", rule)
+	} else if raw.Unsettled {
+		res.Message = unsettledMessage
+	} else if raw.AppHidden {
+		res.Message = appHiddenMessage
+	} else if raw.TreeTooSlow {
+		res.Message = treeTooSlowMessage
 	}
 	return res
 }
+
+// treeTooSlowMessage goes with a read whose element tree the phone did not
+// give in time (screen.Screen.TreeTooSlow): Pinky on the iPhone on a
+// screen whose tree takes it tens of seconds, such as a long list.
+const treeTooSlowMessage = "Pinky on the iPhone did not give this screen's elements in time (some screens, such as long lists " +
+	"in some apps, take it tens of seconds), so this read has no refs: only the app, the lock state and any text OCR read " +
+	"from a picture of the screen. Tap by x and y, ask for a screenshot (phone_observe screenshot: true) to see the screen, " +
+	"or use phone_key (back, home) to leave the page; keys work as usual. For the next few minutes, reads of this app " +
+	"ask the phone for fewer of its elements, or none, so that they come sooner."
+
+// appHiddenMessage goes with a read where the phone gave Pinky's
+// accessibility service no window of the app in front, so that the
+// driver named the app from the window manager (screen.Screen.AppHidden,
+// GitHub issue #191).
+const appHiddenMessage = "Android did not give this app's window to Pinky's accessibility service (some phones keep certain apps, " +
+	"such as WeChat on ColorOS, from accessibility services), so Pinky gets none of the app's elements: " +
+	"this read has only other windows' elements and any text OCR read from a picture of the screen (phone_observe ocr: true). " +
+	"Tap the app by x and y, or ask for a screenshot where the app's rules allow one. " +
+	"If the app has just started, observe again in a few seconds: it may not have shown its window yet."
+
+// unsettledMessage goes with a read whose screen kept changing, so that the
+// driver could read no element tree (screen.Screen.Unsettled).
+const unsettledMessage = "The screen kept changing (an animation or a live page), so Pinky could not read its elements: " +
+	"this read has no refs, only the app, lock and keyboard state and any text OCR read from a picture of the screen, " +
+	"which may already be out of date. Tap by x and y, ask for a screenshot (phone_observe screenshot: true) to see the screen, " +
+	"or use phone_key (back, home) to leave the page; keys work as usual."
 
 // settle waits until the screen stops changing, up to limit. A limit of 0,
 // or under a millisecond, does not wait, and reports the screen as not
@@ -2789,7 +3037,13 @@ func question(a Action, p *prep) string { return sayAction(a, p, true) }
 func sayAction(a Action, p *prep, ask bool) string {
 	label := ""
 	if p != nil && p.target != nil && p.target.Label != "" {
-		label = "“" + clip(p.target.Label, 60) + "”"
+		label = "“" + clip(shownLabel(p.target), 60) + "”"
+	}
+	if p != nil && p.secret {
+		a = hideSecret(a)
+		if a.Tool == "tap" && label != "" {
+			label = "“" + secretKey + "”" // a key of the passcode keypad
+		}
 	}
 	tense := func(past, imperative string) string {
 		if ask {

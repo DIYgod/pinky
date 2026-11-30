@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"compress/flate"
 	"compress/gzip"
+	"compress/zlib"
 	"io"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Bounds of what a Store keeps, all phones together.
@@ -17,6 +19,9 @@ const (
 	MaxBytes    = 32 << 20
 	// BodyMax is how much of each body a Store keeps.
 	BodyMax = 16 << 10
+	// BlockedGap is how close blocked connections to one host follow each
+	// other for the store to keep them as one row (Request.Count).
+	BlockedGap = time.Minute
 )
 
 // Store keeps captured requests in memory only, oldest dropped first once
@@ -89,6 +94,24 @@ func (s *Store) add(gen *int, r Request, b Bodies) (string, bool) {
 	if gen != nil && *gen != s.gens[r.Device] {
 		return "", false
 	}
+	if r.Blocked {
+		if e := s.repeatLocked(r); e != nil {
+			e.r.Count = e.r.Connections() + r.Connections()
+			// Connections are kept as they open, nearly in order.
+			last := e.r.Latest()
+			if l := r.Latest(); l.After(last) {
+				last = l
+			}
+			if r.Start.Before(e.r.Start) {
+				e.r.Start = r.Start
+			}
+			e.r.Last = last
+			if last.After(e.r.End) {
+				e.r.End = last
+			}
+			return e.r.ID, true
+		}
+	}
 	s.next++
 	r.ID = strconv.Itoa(s.next)
 	s.list = append(s.list, &entry{r: r, bodies: b, size: size})
@@ -105,6 +128,23 @@ func (s *Store) add(gen *int, r Request, b Bodies) (string, bool) {
 		s.list = slices.Delete(s.list, 0, n)
 	}
 	return r.ID, true
+}
+
+// repeatLocked returns the phone's blocked row that a blocked connection
+// r repeats: the newest one to the same URL whose span reaches within
+// BlockedGap of r's start. The caller holds s.mu.
+func (s *Store) repeatLocked(r Request) *entry {
+	for i := len(s.list) - 1; i >= 0; i-- {
+		e := s.list[i]
+		if e.r.Device != r.Device || !e.r.Blocked || e.r.URL != r.URL || e.r.Method != r.Method {
+			continue
+		}
+		if r.Start.Sub(e.r.Latest()) <= BlockedGap && e.r.Start.Sub(r.Latest()) <= BlockedGap {
+			return e
+		}
+		return nil
+	}
+	return nil
 }
 
 func cutBody(b []byte, cut bool) ([]byte, bool) {
@@ -144,31 +184,49 @@ func (s *Store) Bodies(device, id string, max int) (Bodies, error) {
 	if !found {
 		return Bodies{}, ErrGone
 	}
-	b.Request, b.RequestCut = decoded(b.Request, b.RequestEncoding, b.RequestCut, max)
-	b.Response, b.ResponseCut = decoded(b.Response, b.ResponseEncoding, b.ResponseCut, max)
+	b.Request, b.RequestCut, b.RequestEncoding = decoded(b.Request, b.RequestEncoding, b.RequestCut, max)
+	b.Response, b.ResponseCut, b.ResponseEncoding = decoded(b.Response, b.ResponseEncoding, b.ResponseCut, max)
 	return b, nil
 }
 
 // decoded returns a body as the app reads it: decompressed when it can
-// be, as far as the kept part goes, and at most max bytes.
-func decoded(body []byte, enc string, cut bool, max int) ([]byte, bool) {
+// be, as far as the kept part goes, and at most max bytes. The encoding
+// it returns is empty when the body is no longer encoded, and enc when
+// it could not be decoded (br, zstd, a broken gzip or deflate stream).
+func decoded(body []byte, enc string, cut bool, max int) ([]byte, bool, string) {
 	var r io.Reader
 	switch strings.ToLower(strings.TrimSpace(enc)) {
+	case "", "identity":
+		b, c := clip(body, cut, max)
+		return b, c, ""
 	case "gzip", "x-gzip":
 		zr, err := gzip.NewReader(bytes.NewReader(body))
 		if err != nil {
-			return clip(body, cut, max)
+			b, c := clip(body, cut, max)
+			return b, c, enc
 		}
 		r = zr
 	case "deflate":
-		r = flate.NewReader(bytes.NewReader(body))
+		// HTTP's deflate is a zlib stream (RFC 9110); some servers send
+		// raw DEFLATE instead, which apps accept too.
+		if zr, err := zlib.NewReader(bytes.NewReader(body)); err == nil {
+			r = zr
+		} else {
+			r = flate.NewReader(bytes.NewReader(body))
+		}
 	default:
-		return clip(body, cut, max)
+		b, c := clip(body, cut, max)
+		return b, c, enc
 	}
 	var out bytes.Buffer
 	// A cut stream ends early with an error; what came before it stands.
-	_, _ = io.Copy(&out, io.LimitReader(r, int64(max)+1))
-	return clip(out.Bytes(), cut, max)
+	// When nothing came before it, the body is not one Pinky can decode.
+	if _, err := io.Copy(&out, io.LimitReader(r, int64(max)+1)); err != nil && out.Len() == 0 {
+		b, c := clip(body, cut, max)
+		return b, c, enc
+	}
+	b, c := clip(out.Bytes(), cut, max)
+	return b, c, ""
 }
 
 func clip(b []byte, cut bool, max int) ([]byte, bool) {

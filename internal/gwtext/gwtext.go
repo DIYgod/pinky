@@ -530,28 +530,31 @@ var (
 	reConnected = re(`^Connected to (.*) for “(.*)”(, read only)?(, on the phone's own screen)?$`)
 	reFinished  = re(`^Finished: (.*)$`)
 	reWaited    = re(`^Waited for “(.*)”$`)
-	reAskedYou  = re(`^Asked you: (.*)$`)
-	reYouSaid   = re(`^You said: “(.*)”$`)
-	reAgentSaid = re(`^(.+?) said: “(.*)”$`)
-	reAskedTake = re(`^Asked you to take over: (.*)$`)
-	reListed    = re(`^Listed the phone's Pinky folder \((\d+) files?\)$`)
-	reListedPC  = re(`^Listed the phone's folder on the computer \((\d+) files?\)$`)
-	reInstalled = re(`^Installed “(.*?)”(?: (.+?))? from (“.*)$`)
-	reUpdated   = re(`^Updated “(.*?)”(?: to (.+?))? from (“.*)$`)
-	reRemoved   = re(`^Uninstalled “(.*)”$`)
-	reStopped   = re(`^Stopped “(.*)”$`)
-	reCopied    = re(`^Copied (\d+) files? (from|to) the phone(: .*)?$`)
-	reReceived  = re(`^Received “(.*)” \(([^()]+)\) from the agent$`)
-	reSavedShot = re(`^Saved a screenshot as “(.*)”$`)
-	reGiveVideo = re(`^[Gg]ive (.+) the screen recording of “(.*)”$`)
-	reGiveVids  = re(`^[Gg]ive (.+) the screen recordings of (\d+) tasks$`)
-	reLogLines  = re(`^Read (\d+) log lines? of (.+)$`)
-	reCrashes   = re(`^Read (\d+) crash reports? of (.+)$`)
-	reTraffic   = re(`^Read (\d+) network requests? of (.+)$`)
-	reTraffic1  = re(`^Read network request (\S+) of (.+)$`)
-	reYouDid    = re(`^You (allowed|denied): (.*)$`)
-	reYourNote  = re(`^Your note: (.*)$`)
-	reAlways    = re(`^Always allowed: “(.*?)” in (.+)$`)
+	// Unlock without asking (gateway/unlockwindow.go); its failures are
+	// whole steps of their own.
+	reUnlockedWin = re(`^Unlocked without asking \(until ([^()]+)\)$`)
+	reAskedYou    = re(`^Asked you: (.*)$`)
+	reYouSaid     = re(`^You said: “(.*)”$`)
+	reAgentSaid   = re(`^(.+?) said: “(.*)”$`)
+	reAskedTake   = re(`^Asked you to take over: (.*)$`)
+	reListed      = re(`^Listed the phone's Pinky folder \((\d+) files?\)$`)
+	reListedPC    = re(`^Listed the phone's folder on the computer \((\d+) files?\)$`)
+	reInstalled   = re(`^Installed “(.*?)”(?: (.+?))? from (“.*)$`)
+	reUpdated     = re(`^Updated “(.*?)”(?: to (.+?))? from (“.*)$`)
+	reRemoved     = re(`^Uninstalled “(.*)”$`)
+	reStopped     = re(`^Stopped “(.*)”$`)
+	reCopied      = re(`^Copied (\d+) files? (from|to) the phone(: .*)?$`)
+	reReceived    = re(`^Received “(.*)” \(([^()]+)\) from the agent$`)
+	reSavedShot   = re(`^Saved a screenshot as “(.*)”$`)
+	reGiveVideo   = re(`^[Gg]ive (.+) the screen recording of “(.*)”$`)
+	reGiveVids    = re(`^[Gg]ive (.+) the screen recordings of (\d+) tasks$`)
+	reLogLines    = re(`^Read (\d+) log lines? of (.+)$`)
+	reCrashes     = re(`^Read (\d+) crash reports? of (.+)$`)
+	reTraffic     = re(`^Read (\d+) network requests? of (.+)$`)
+	reTraffic1    = re(`^Read network request (\S+) of (.+)$`)
+	reYouDid      = re(`^You (allowed|denied): (.*)$`)
+	reYourNote    = re(`^Your note: (.*)$`)
+	reAlways      = re(`^Always allowed: “(.*?)” in (.+)$`)
 )
 
 var outcomes = map[string]func() string{
@@ -587,10 +590,18 @@ func stepText(s string) string {
 	switch s {
 	case "Unlocked from the computer":
 		return locales.GwStepUnlocked()
+	case "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended":
+		return locales.GwStepUnlockWindowWrongPIN()
+	case "Unlocking without asking failed: Pinky could not get to the passcode screen and entered nothing. Unlock without asking has ended":
+		return locales.GwStepUnlockWindowNoPad()
+	case "Unlocking without asking failed. Unlock without asking has ended":
+		return locales.GwStepUnlockWindowFailed()
 	case "You took over":
 		return locales.GwStepYouTookOver()
 	case "You stopped the task":
 		return locales.GwStepYouStopped()
+	case "You quoted Pinky's reply":
+		return locales.GwStepYouQuoted()
 	case "Saved the task's report for the agent":
 		return locales.GwStepSavedReport()
 	case "Saved the task's report and screen recording for the agent":
@@ -629,6 +640,9 @@ func stepText(s string) string {
 	}
 	if m := reWaited.FindStringSubmatch(s); m != nil {
 		return locales.GwStepWaited(m[1])
+	}
+	if m := reUnlockedWin.FindStringSubmatch(s); m != nil {
+		return locales.GwStepUnlockedWindow(m[1])
 	}
 	if m := reAskedTake.FindStringSubmatch(s); m != nil {
 		return locales.GwStepAskedTakeOver(m[1])
@@ -891,6 +905,17 @@ func giveRecordings(s string) (string, bool) {
 	return "", false
 }
 
+// lostSetupTitle starts the title of the card of a task that waits for a
+// phone the computer's device service lost (gateway setupNeedLocked).
+const lostSetupTitle = "Restart the device service for "
+
+// LostSetup reports whether a Needs you card is a task waiting for a phone
+// the computer's device service lost on Wi-Fi, rather than for a step on
+// the phone.
+func LostSetup(n gateway.NeedView) bool {
+	return n.Kind == gateway.NeedSetup && strings.HasPrefix(n.Title, lostSetupTitle)
+}
+
 // needTitle is a Needs you card's title.
 func needTitle(n gateway.NeedView) string {
 	if !translated() {
@@ -906,6 +931,9 @@ func needTitle(n gateway.NeedView) string {
 		if name, ok := strings.CutPrefix(n.Title, "Enter the passcode on "); ok {
 			return locales.GwSetupPasscodeTitle(name)
 		}
+		if name, ok := strings.CutPrefix(n.Title, lostSetupTitle); ok {
+			return locales.GwSetupLostTitle(name)
+		}
 		return n.Title
 	case n.Kind == gateway.NeedHandoff, n.Rule == "Agent request":
 		return n.Title // the agent's own words
@@ -916,6 +944,7 @@ func needTitle(n gateway.NeedView) string {
 var (
 	reUnlockDetail = re(`^(.+) is waiting for the phone to unlock · (.*)$`)
 	reSetupDetail  = re(`^iOS asks for it on the phone before (?:Pinky on the iPhone|Pinky for iPhone|the WebDriverAgent helper) can control it, and stops asking after a while\. (.+) is waiting · (.*)$`)
+	reLostDetail   = re(`^This computer's device service lost the phone on Wi-Fi, and only someone at the computer can restart it\. (.+) is waiting · (.*)$`)
 	reAgentWants   = re(`^(.+) wants to connect for “(.*)”\.(?: Allowing gives it (\S+) access\.)?$`)
 	reFilesDetail  = re(`^(.+) · into the phone's Pinky folder(: .*)?$`)
 	reSettingsBack = re(`^(.+) · Pinky puts it back when the task ends$`)
@@ -931,6 +960,9 @@ func needDetail(n gateway.NeedView) string {
 	}
 	if m := reSetupDetail.FindStringSubmatch(n.Detail); m != nil && n.Kind == gateway.NeedSetup {
 		return locales.GwSetupPasscodeDetail(m[1], m[2])
+	}
+	if m := reLostDetail.FindStringSubmatch(n.Detail); m != nil && n.Kind == gateway.NeedSetup {
+		return locales.GwSetupLostDetail(m[1], m[2])
 	}
 	if m := reAgentWants.FindStringSubmatch(n.Detail); m != nil && newAgentNeed(n) {
 		d := locales.GwAgentWants(m[1], m[2])
@@ -1037,6 +1069,8 @@ func statusLine(d gateway.DeviceView) string {
 		return locales.GwStatusLockedOnWiFi()
 	case "Lost on Wi-Fi":
 		return locales.GwStatusLostOnWiFi()
+	case "Lost on its hotspot":
+		return locales.GwStatusLostOnHotspot()
 	case "Not seen on Wi-Fi":
 		return locales.GwStatusNotSeenOnWiFi()
 	case "Connecting":

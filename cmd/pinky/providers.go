@@ -140,7 +140,9 @@ func newIOSProvider(log *slog.Logger) (driver.Provider, error) {
 	p.Only = onlyDevices()
 	// On Linux and Windows, Pinky finds iPhones on Wi-Fi itself: the
 	// system's usbmuxd lists them there not at all, or only while they are
-	// on a cable too.
+	// on a cable too. On macOS it does so only for an iPhone whose own
+	// Personal Hotspot the Mac is on, where Apple's usbmuxd does not reach
+	// it.
 	p.WiFiMux = true
 	if dirs, err := api.DefaultDirs(); err == nil {
 		// Where Pinky looks for Apple's developer disk image before Xcode's.
@@ -298,6 +300,32 @@ func (p *onlyProvider) Open(ctx context.Context, id string) (driver.Device, erro
 	return p.Provider.Open(ctx, id)
 }
 
+func (p *onlyProvider) CanInstallHelper() bool {
+	h, ok := p.Provider.(driver.HelperInstaller)
+	return ok && h.CanInstallHelper()
+}
+
+func (p *onlyProvider) InstallHelper(ctx context.Context, id, team string, progress func(driver.HelperStep)) error {
+	h, ok := p.Provider.(driver.HelperInstaller)
+	if !ok {
+		return driver.ErrUnsupported
+	}
+	if id == "" {
+		phones, err := p.List(ctx)
+		if err != nil {
+			return err
+		}
+		if len(phones) != 1 {
+			return &driver.HelperInstallError{Fix: driver.HelperFixPhone, Err: errors.New("connect one allowed iPhone or select it in Pinky")}
+		}
+		id = phones[0].ID
+	}
+	if !p.allowed(id) {
+		return driver.ErrNotFound
+	}
+	return h.InstallHelper(ctx, id, team, progress)
+}
+
 // onlyPairer is an onlyProvider whose provider pairs phones over Wi-Fi: it
 // keeps pairing available, and a phone the person pairs joins the phones
 // Pinky may use.
@@ -336,7 +364,7 @@ func (p *onlyPairer) ConnectWiFi(ctx context.Context, addr string) (driver.Info,
 	return info, err
 }
 
-// Tailnet, ConnectTailnet, Away and SetAway pass Tailscale on
+// Tailnet, ConnectTailnet, Away, SetAway and SetAwayAt pass Tailscale on
 // (driver.Tailnet); a phone connected through it joins the phones Pinky
 // may use, as a pairing does.
 func (p *onlyPairer) Tailnet(ctx context.Context) (driver.TailnetStatus, error) {
@@ -373,6 +401,14 @@ func (p *onlyPairer) SetAway(ctx context.Context, id string, on bool) (driver.Aw
 		return driver.Away{}, fmt.Errorf("tailscale: %w", driver.ErrUnsupported)
 	}
 	return t.SetAway(ctx, id, on)
+}
+
+func (p *onlyPairer) SetAwayAt(ctx context.Context, id, addr string) (driver.Away, error) {
+	t, ok := p.pairer.(driver.TailnetByHand)
+	if !ok || !p.allowed(id) {
+		return driver.Away{}, fmt.Errorf("tailscale: %w", driver.ErrUnsupported)
+	}
+	return t.SetAwayAt(ctx, id, addr)
 }
 
 // PhoneWiFi and SetPhoneWiFi pass the Wi-Fi switch for Android phones
@@ -438,6 +474,29 @@ func (p *onlyWiFi) Disconnect(ctx context.Context, id string) error {
 func (p *onlyWiFi) RestartDeviceService(ctx context.Context, reason string) error {
 	if r, ok := p.wifi.(driver.DeviceServiceRestarter); ok {
 		return r.RestartDeviceService(ctx, reason)
+	}
+	return fmt.Errorf("restarting the device service: %w", driver.ErrUnsupported)
+}
+
+// QuietRestart, AllowQuietRestart and RestartDeviceServiceQuietly pass on
+// restarts of usbmuxd without a password, when the provider can.
+func (p *onlyWiFi) QuietRestart() (supported, allowed bool) {
+	if q, ok := p.wifi.(driver.QuietDeviceServiceRestarter); ok {
+		return q.QuietRestart()
+	}
+	return false, false
+}
+
+func (p *onlyWiFi) AllowQuietRestart(ctx context.Context, on bool, reason string) error {
+	if q, ok := p.wifi.(driver.QuietDeviceServiceRestarter); ok {
+		return q.AllowQuietRestart(ctx, on, reason)
+	}
+	return fmt.Errorf("restarting the device service without a password: %w", driver.ErrUnsupported)
+}
+
+func (p *onlyWiFi) RestartDeviceServiceQuietly(ctx context.Context) error {
+	if q, ok := p.wifi.(driver.QuietDeviceServiceRestarter); ok {
+		return q.RestartDeviceServiceQuietly(ctx)
 	}
 	return fmt.Errorf("restarting the device service: %w", driver.ErrUnsupported)
 }

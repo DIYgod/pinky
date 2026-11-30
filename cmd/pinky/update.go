@@ -130,6 +130,9 @@ func runUpdate(args []string) error {
 	fs := flag.NewFlagSet("pinky update", flag.ContinueOnError)
 	checkOnly := fs.Bool("check", false, "only say whether a newer version is out")
 	if err := fs.Parse(args); err != nil {
+		return flagError(err)
+	}
+	if err := wordsUsageError(fs); err != nil {
 		return err
 	}
 	if !update.IsRelease(version) {

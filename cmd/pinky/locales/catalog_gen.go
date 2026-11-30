@@ -2431,6 +2431,24 @@ func (msgs Messages) AddPhoneIPhoneNoImageMac() string {
 	return Catalog.Format(msgs.locale, "addPhoneIPhoneNoImageMac", nil)
 }
 
+// AddPhoneIPhoneNoImageLegacy says "Current Xcode does not include an iOS 16 developer disk image. In Add phone › iPhone, choose Download to get a matc…"
+// in the language the app shows.
+//
+// Add phone › iPhone and the phone's page when an iOS 16 phone needs a
+// developer disk image. The download offer follows on the Add phone page;
+// current Xcode has no iOS 16 DeviceSupport image.
+func AddPhoneIPhoneNoImageLegacy() string { return In(i18n.Locale()).AddPhoneIPhoneNoImageLegacy() }
+
+// AddPhoneIPhoneNoImageLegacy says "Current Xcode does not include an iOS 16 developer disk image. In Add phone › iPhone, choose Download to get a matc…"
+// in the language of msgs.
+//
+// Add phone › iPhone and the phone's page when an iOS 16 phone needs a
+// developer disk image. The download offer follows on the Add phone page;
+// current Xcode has no iOS 16 DeviceSupport image.
+func (msgs Messages) AddPhoneIPhoneNoImageLegacy() string {
+	return Catalog.Format(msgs.locale, "addPhoneIPhoneNoImageLegacy", nil)
+}
+
 // AddPhoneIPhoneNoImageTitle says "This computer has no developer disk image yet"
 // in the language the app shows.
 //
@@ -3091,7 +3109,7 @@ func (msgs Messages) AddPhoneIPhoneTitle() string {
 	return Catalog.Format(msgs.locale, "addPhoneIPhoneTitle", nil)
 }
 
-// AddPhoneIPhoneTooOld says "This iPhone runs iOS {version}. Pinky needs iOS 17.4 or later: update it in Settings › General › Software Update."
+// AddPhoneIPhoneTooOld says "This iPhone runs iOS {version}. Pinky needs iOS 16 or later. Update it in Settings › General › Software Update."
 // in the language the app shows.
 //
 // Add phone › iPhone: the text of the box shown when the iPhone's iOS is
@@ -3101,7 +3119,7 @@ func AddPhoneIPhoneTooOld(version string) string {
 	return In(i18n.Locale()).AddPhoneIPhoneTooOld(version)
 }
 
-// AddPhoneIPhoneTooOld says "This iPhone runs iOS {version}. Pinky needs iOS 17.4 or later: update it in Settings › General › Software Update."
+// AddPhoneIPhoneTooOld says "This iPhone runs iOS {version}. Pinky needs iOS 16 or later. Update it in Settings › General › Software Update."
 // in the language of msgs.
 //
 // Add phone › iPhone: the text of the box shown when the iPhone's iOS is
@@ -4509,6 +4527,76 @@ func (msgs Messages) AskPlaceholder(phone string) string {
 	return Catalog.Format(msgs.locale, "askPlaceholder", map[string]any{"phone": phone})
 }
 
+// AskQuote says "Quote"
+// in the language the app shows.
+//
+// Ask Pinky's ended task: the item of the menu on Pinky's reply
+// (right-click), with Copy and Select All, that adds the selected part of
+// the reply to the next message, to show which part the message is about.
+func AskQuote() string { return In(i18n.Locale()).AskQuote() }
+
+// AskQuote says "Quote"
+// in the language of msgs.
+//
+// Ask Pinky's ended task: the item of the menu on Pinky's reply
+// (right-click), with Copy and Select All, that adds the selected part of
+// the reply to the next message, to show which part the message is about.
+func (msgs Messages) AskQuote() string {
+	return Catalog.Format(msgs.locale, "askQuote", nil)
+}
+
+// AskQuoteRemove says "Remove quote"
+// in the language the app shows.
+//
+// Ask Pinky's ended task: the tooltip of the button that takes a quoted
+// part of Pinky's reply out of the next message.
+func AskQuoteRemove() string { return In(i18n.Locale()).AskQuoteRemove() }
+
+// AskQuoteRemove says "Remove quote"
+// in the language of msgs.
+//
+// Ask Pinky's ended task: the tooltip of the button that takes a quoted
+// part of Pinky's reply out of the next message.
+func (msgs Messages) AskQuoteRemove() string {
+	return Catalog.Format(msgs.locale, "askQuoteRemove", nil)
+}
+
+// AskQuoteRemoveLabel says "Remove quote “{quote}”"
+// in the language the app shows.
+//
+// Ask Pinky's ended task: the accessible name of the button that takes a
+// quoted part of Pinky's reply out of the next message. The quote may be
+// cut short.
+func AskQuoteRemoveLabel(quote string) string { return In(i18n.Locale()).AskQuoteRemoveLabel(quote) }
+
+// AskQuoteRemoveLabel says "Remove quote “{quote}”"
+// in the language of msgs.
+//
+// Ask Pinky's ended task: the accessible name of the button that takes a
+// quoted part of Pinky's reply out of the next message. The quote may be
+// cut short.
+func (msgs Messages) AskQuoteRemoveLabel(quote string) string {
+	return Catalog.Format(msgs.locale, "askQuoteRemoveLabel", map[string]any{"quote": quote})
+}
+
+// AskQuoted says "Quoted from Pinky's reply: {quote}"
+// in the language the app shows.
+//
+// The accessible name of a quoted part of Pinky's reply: above the field
+// for the next message on Ask Pinky's ended task, and above the person's
+// message among a task's steps.
+func AskQuoted(quote string) string { return In(i18n.Locale()).AskQuoted(quote) }
+
+// AskQuoted says "Quoted from Pinky's reply: {quote}"
+// in the language of msgs.
+//
+// The accessible name of a quoted part of Pinky's reply: above the field
+// for the next message on Ask Pinky's ended task, and above the person's
+// message among a task's steps.
+func (msgs Messages) AskQuoted(quote string) string {
+	return Catalog.Format(msgs.locale, "askQuoted", map[string]any{"quote": quote})
+}
+
 // AskRead says "Pinky has already read it."
 // in the language the app shows.
 //
@@ -4847,6 +4935,252 @@ func AwayBusy() string { return In(i18n.Locale()).AwayBusy() }
 // Under awayTitle while it changes.
 func (msgs Messages) AwayBusy() string {
 	return Catalog.Format(msgs.locale, "awayBusy", nil)
+}
+
+// AwayByHandButton says "Enter address…"
+// in the language the app shows.
+//
+// Button by awayNoTailscaleHere: opens the dialog to enter the phone's
+// tailnet address by hand.
+func AwayByHandButton() string { return In(i18n.Locale()).AwayByHandButton() }
+
+// AwayByHandButton says "Enter address…"
+// in the language of msgs.
+//
+// Button by awayNoTailscaleHere: opens the dialog to enter the phone's
+// tailnet address by hand.
+func (msgs Messages) AwayByHandButton() string {
+	return Catalog.Format(msgs.locale, "awayByHandButton", nil)
+}
+
+// AwayByHandOffer says "If this computer reaches your tailnet another way, such as a proxy with a Tailscale outbound, you can enter {name}'s …"
+// in the language the app shows.
+//
+// Under awayNoTailscaleHere for a connected phone: the alternative to
+// Tailscale on this computer. A Tailscale outbound is a proxy's (sing-box)
+// way to join a tailnet.
+func AwayByHandOffer(name string) string { return In(i18n.Locale()).AwayByHandOffer(name) }
+
+// AwayByHandOffer says "If this computer reaches your tailnet another way, such as a proxy with a Tailscale outbound, you can enter {name}'s …"
+// in the language of msgs.
+//
+// Under awayNoTailscaleHere for a connected phone: the alternative to
+// Tailscale on this computer. A Tailscale outbound is a proxy's (sing-box)
+// way to join a tailnet.
+func (msgs Messages) AwayByHandOffer(name string) string {
+	return Catalog.Format(msgs.locale, "awayByHandOffer", map[string]any{"name": name})
+}
+
+// AwayByHandTitle says "Reach {name} at its tailnet address?"
+// in the language the app shows.
+//
+// The dialog that turns Use away from home on at a tailnet address entered
+// by hand: its title.
+func AwayByHandTitle(name string) string { return In(i18n.Locale()).AwayByHandTitle(name) }
+
+// AwayByHandTitle says "Reach {name} at its tailnet address?"
+// in the language of msgs.
+//
+// The dialog that turns Use away from home on at a tailnet address entered
+// by hand: its title.
+func (msgs Messages) AwayByHandTitle(name string) string {
+	return Catalog.Format(msgs.locale, "awayByHandTitle", map[string]any{"name": name})
+}
+
+// AwayByHandWhat says "Pinky has {name}'s adb listen on the network at port 5555, as adb tcpip does, and connects to it at the address you e…"
+// in the language the app shows.
+//
+// The address dialog: what turning it on does. adb tcpip is a command; keep
+// it.
+func AwayByHandWhat(name string) string { return In(i18n.Locale()).AwayByHandWhat(name) }
+
+// AwayByHandWhat says "Pinky has {name}'s adb listen on the network at port 5555, as adb tcpip does, and connects to it at the address you e…"
+// in the language of msgs.
+//
+// The address dialog: what turning it on does. adb tcpip is a command; keep
+// it.
+func (msgs Messages) AwayByHandWhat(name string) string {
+	return Catalog.Format(msgs.locale, "awayByHandWhat", map[string]any{"name": name})
+}
+
+// AwayByHandField says "Tailnet address"
+// in the language the app shows.
+//
+// The address dialog: the label of the field for the phone's tailnet
+// address.
+func AwayByHandField() string { return In(i18n.Locale()).AwayByHandField() }
+
+// AwayByHandField says "Tailnet address"
+// in the language of msgs.
+//
+// The address dialog: the label of the field for the phone's tailnet
+// address.
+func (msgs Messages) AwayByHandField() string {
+	return Catalog.Format(msgs.locale, "awayByHandField", nil)
+}
+
+// AwayByHandPrivacy says "Pinky can't see how this computer routes traffic to that address, and adb's own connection isn't encrypted. The conne…"
+// in the language the app shows.
+//
+// The address dialog, and under awayOnByHandDesc while it is on: what Pinky
+// cannot vouch for. Say it plainly.
+func AwayByHandPrivacy() string { return In(i18n.Locale()).AwayByHandPrivacy() }
+
+// AwayByHandPrivacy says "Pinky can't see how this computer routes traffic to that address, and adb's own connection isn't encrypted. The conne…"
+// in the language of msgs.
+//
+// The address dialog, and under awayOnByHandDesc while it is on: what Pinky
+// cannot vouch for. Say it plainly.
+func (msgs Messages) AwayByHandPrivacy() string {
+	return Catalog.Format(msgs.locale, "awayByHandPrivacy", nil)
+}
+
+// AwayByHandChecks says "Before it turns on, Pinky checks over the cable or Wi-Fi that the address is on {name}'s own VPN, then that this comp…"
+// in the language the app shows.
+//
+// The address dialog: what Pinky checks before it turns on.
+func AwayByHandChecks(name string) string { return In(i18n.Locale()).AwayByHandChecks(name) }
+
+// AwayByHandChecks says "Before it turns on, Pinky checks over the cable or Wi-Fi that the address is on {name}'s own VPN, then that this comp…"
+// in the language of msgs.
+//
+// The address dialog: what Pinky checks before it turns on.
+func (msgs Messages) AwayByHandChecks(name string) string {
+	return Catalog.Format(msgs.locale, "awayByHandChecks", map[string]any{"name": name})
+}
+
+// AwayByHandExposure says "The phone listens on every network it joins: on a café's Wi-Fi, another device there could ask to debug it. The phon…"
+// in the language the app shows.
+//
+// The address dialog: what it exposes (awayDialogExposure without the
+// promise of Tailscale's encryption).
+func AwayByHandExposure() string { return In(i18n.Locale()).AwayByHandExposure() }
+
+// AwayByHandExposure says "The phone listens on every network it joins: on a café's Wi-Fi, another device there could ask to debug it. The phon…"
+// in the language of msgs.
+//
+// The address dialog: what it exposes (awayDialogExposure without the
+// promise of Tailscale's encryption).
+func (msgs Messages) AwayByHandExposure() string {
+	return Catalog.Format(msgs.locale, "awayByHandExposure", nil)
+}
+
+// AwayByHandNotAddr says "Enter an IP address, such as 100.101.2.2."
+// in the language the app shows.
+//
+// The address dialog: what was typed is not an IP address.
+func AwayByHandNotAddr() string { return In(i18n.Locale()).AwayByHandNotAddr() }
+
+// AwayByHandNotAddr says "Enter an IP address, such as 100.101.2.2."
+// in the language of msgs.
+//
+// The address dialog: what was typed is not an IP address.
+func (msgs Messages) AwayByHandNotAddr() string {
+	return Catalog.Format(msgs.locale, "awayByHandNotAddr", nil)
+}
+
+// AwayByHandRange says "{addr} isn't a tailnet address. Tailscale's addresses are in 100.64.0.0/10 or fd7a:115c:a1e0::/48."
+// in the language the app shows.
+//
+// The address dialog: the address is outside Tailscale's ranges; keep the
+// ranges as they are.
+func AwayByHandRange(addr string) string { return In(i18n.Locale()).AwayByHandRange(addr) }
+
+// AwayByHandRange says "{addr} isn't a tailnet address. Tailscale's addresses are in 100.64.0.0/10 or fd7a:115c:a1e0::/48."
+// in the language of msgs.
+//
+// The address dialog: the address is outside Tailscale's ranges; keep the
+// ranges as they are.
+func (msgs Messages) AwayByHandRange(addr string) string {
+	return Catalog.Format(msgs.locale, "awayByHandRange", map[string]any{"addr": addr})
+}
+
+// AwayByHandNotOnPhone says "{addr} isn't on {name}'s VPN. Check the address in Tailscale on the phone, and that Tailscale is connected there."
+// in the language the app shows.
+//
+// The address dialog: the phone does not have the address on its VPN
+// interface.
+func AwayByHandNotOnPhone(name string, addr string) string {
+	return In(i18n.Locale()).AwayByHandNotOnPhone(name, addr)
+}
+
+// AwayByHandNotOnPhone says "{addr} isn't on {name}'s VPN. Check the address in Tailscale on the phone, and that Tailscale is connected there."
+// in the language of msgs.
+//
+// The address dialog: the phone does not have the address on its VPN
+// interface.
+func (msgs Messages) AwayByHandNotOnPhone(name string, addr string) string {
+	return Catalog.Format(msgs.locale, "awayByHandNotOnPhone", map[string]any{"name": name, "addr": addr})
+}
+
+// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that your route to the tailnet is on, then try again."
+// in the language the app shows.
+//
+// The address dialog: nothing answered at the address from this computer.
+func AwayByHandUnreachable(name string, addr string) string {
+	return In(i18n.Locale()).AwayByHandUnreachable(name, addr)
+}
+
+// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that your route to the tailnet is on, then try again."
+// in the language of msgs.
+//
+// The address dialog: nothing answered at the address from this computer.
+func (msgs Messages) AwayByHandUnreachable(name string, addr string) string {
+	return Catalog.Format(msgs.locale, "awayByHandUnreachable", map[string]any{"name": name, "addr": addr})
+}
+
+// AwayByHandNotThePhone says "Something other than {name} answered at {addr}, so Pinky didn't use it."
+// in the language the app shows.
+//
+// The address dialog: another device answered at the address (it lacks the
+// mark Pinky left on the phone).
+func AwayByHandNotThePhone(name string, addr string) string {
+	return In(i18n.Locale()).AwayByHandNotThePhone(name, addr)
+}
+
+// AwayByHandNotThePhone says "Something other than {name} answered at {addr}, so Pinky didn't use it."
+// in the language of msgs.
+//
+// The address dialog: another device answered at the address (it lacks the
+// mark Pinky left on the phone).
+func (msgs Messages) AwayByHandNotThePhone(name string, addr string) string {
+	return Catalog.Format(msgs.locale, "awayByHandNotThePhone", map[string]any{"name": name, "addr": addr})
+}
+
+// AwayByHandNotListening says "Something answered at {addr}, but not {name}'s adb. Try again in a moment."
+// in the language the app shows.
+//
+// The address dialog: something answered at the address, but did not take
+// adb's connection.
+func AwayByHandNotListening(name string, addr string) string {
+	return In(i18n.Locale()).AwayByHandNotListening(name, addr)
+}
+
+// AwayByHandNotListening says "Something answered at {addr}, but not {name}'s adb. Try again in a moment."
+// in the language of msgs.
+//
+// The address dialog: something answered at the address, but did not take
+// adb's connection.
+func (msgs Messages) AwayByHandNotListening(name string, addr string) string {
+	return Catalog.Format(msgs.locale, "awayByHandNotListening", map[string]any{"name": name, "addr": addr})
+}
+
+// AwayOnByHandDesc says "On, at {addr}, the address you entered. When {name} is away from this computer's network, Pinky reaches it through th…"
+// in the language the app shows.
+//
+// Use away from home, on at a tailnet address entered by hand (awayOnDesc
+// for Tailscale on this computer).
+func AwayOnByHandDesc(name string, addr string) string {
+	return In(i18n.Locale()).AwayOnByHandDesc(name, addr)
+}
+
+// AwayOnByHandDesc says "On, at {addr}, the address you entered. When {name} is away from this computer's network, Pinky reaches it through th…"
+// in the language of msgs.
+//
+// Use away from home, on at a tailnet address entered by hand (awayOnDesc
+// for Tailscale on this computer).
+func (msgs Messages) AwayOnByHandDesc(name string, addr string) string {
+	return Catalog.Format(msgs.locale, "awayOnByHandDesc", map[string]any{"name": name, "addr": addr})
 }
 
 // AwayDialogCancel says "Cancel"
@@ -5855,18 +6189,48 @@ func (msgs Messages) TrafficProblemNoAddress(phone string) string {
 	return Catalog.Format(msgs.locale, "trafficProblemNoAddress", map[string]any{"phone": phone})
 }
 
-// TrafficProblemListenFailed says "Another program on this computer uses the proxy's port, so Pinky can't listen."
+// TrafficProblemListenFailed says "Another program on this computer uses port {port} at {address}, so {phone}'s Wi-Fi proxy can't reach Pinky. Quit that…"
 // in the language the app shows.
 //
-// Why Pinky's proxy does not listen: its port is taken.
-func TrafficProblemListenFailed() string { return In(i18n.Locale()).TrafficProblemListenFailed() }
+// Why Pinky's proxy does not listen for the phone's Wi-Fi proxy: another
+// program holds the port of the proxy or of its setup link at this
+// computer's address on the phone's network. The cable route
+// (trafficRouteTitle) is not affected. port is the port, address this
+// computer's address, phone the phone's name.
+func TrafficProblemListenFailed(port string, address string, phone string) string {
+	return In(i18n.Locale()).TrafficProblemListenFailed(port, address, phone)
+}
 
-// TrafficProblemListenFailed says "Another program on this computer uses the proxy's port, so Pinky can't listen."
+// TrafficProblemListenFailed says "Another program on this computer uses port {port} at {address}, so {phone}'s Wi-Fi proxy can't reach Pinky. Quit that…"
 // in the language of msgs.
 //
-// Why Pinky's proxy does not listen: its port is taken.
-func (msgs Messages) TrafficProblemListenFailed() string {
-	return Catalog.Format(msgs.locale, "trafficProblemListenFailed", nil)
+// Why Pinky's proxy does not listen for the phone's Wi-Fi proxy: another
+// program holds the port of the proxy or of its setup link at this
+// computer's address on the phone's network. The cable route
+// (trafficRouteTitle) is not affected. port is the port, address this
+// computer's address, phone the phone's name.
+func (msgs Messages) TrafficProblemListenFailed(port string, address string, phone string) string {
+	return Catalog.Format(msgs.locale, "trafficProblemListenFailed", map[string]any{"port": port, "address": address, "phone": phone})
+}
+
+// TrafficProblemRouteListenFailed says "Pinky couldn't listen on this computer's loopback (127.0.0.1), so {phone} isn't routed over its cable. The Wi-Fi prox…"
+// in the language the app shows.
+//
+// Why the cable route (trafficRouteTitle) does not start: Pinky could not
+// listen on this computer's loopback address at any port. The Wi-Fi proxy
+// still works. phone is the phone's name.
+func TrafficProblemRouteListenFailed(phone string) string {
+	return In(i18n.Locale()).TrafficProblemRouteListenFailed(phone)
+}
+
+// TrafficProblemRouteListenFailed says "Pinky couldn't listen on this computer's loopback (127.0.0.1), so {phone} isn't routed over its cable. The Wi-Fi prox…"
+// in the language of msgs.
+//
+// Why the cable route (trafficRouteTitle) does not start: Pinky could not
+// listen on this computer's loopback address at any port. The Wi-Fi proxy
+// still works. phone is the phone's name.
+func (msgs Messages) TrafficProblemRouteListenFailed(phone string) string {
+	return Catalog.Format(msgs.locale, "trafficProblemRouteListenFailed", map[string]any{"phone": phone})
 }
 
 // TrafficProblemNoCA says "Pinky couldn't read or make its certificate."
@@ -7817,6 +8181,68 @@ func CheckNotFound() string { return In(i18n.Locale()).CheckNotFound() }
 // A check of the model: HTTP 404.
 func (msgs Messages) CheckNotFound() string {
 	return Catalog.Format(msgs.locale, "checkNotFound", nil)
+}
+
+// CheckReadingPass says "Pinky has not found the iPhone's accessibility service stuck."
+// in the language the app shows.
+//
+// The checkup of an iPhone on iOS 27 or later, reading the screen: passed.
+// Pinky reads the screen's text and elements through the iPhone's
+// accessibility service; this item sends nothing to the phone and only says
+// that no recent read found the service no longer answering.
+func CheckReadingPass() string { return In(i18n.Locale()).CheckReadingPass() }
+
+// CheckReadingPass says "Pinky has not found the iPhone's accessibility service stuck."
+// in the language of msgs.
+//
+// The checkup of an iPhone on iOS 27 or later, reading the screen: passed.
+// Pinky reads the screen's text and elements through the iPhone's
+// accessibility service; this item sends nothing to the phone and only says
+// that no recent read found the service no longer answering.
+func (msgs Messages) CheckReadingPass() string {
+	return Catalog.Format(msgs.locale, "checkReadingPass", nil)
+}
+
+// CheckReadingStuck says "The iPhone's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps…"
+// in the language the app shows.
+//
+// The checkup of an iPhone on iOS 27 or later, reading the screen: failed.
+// The iPhone's accessibility service (axauditd), which Pinky reads the
+// screen's text and elements through, answered no read for minutes while
+// the phone still sent pictures; only restarting the iPhone brings it back,
+// and Pinky never restarts a phone itself. The driver's details (in
+// English) follow.
+func CheckReadingStuck() string { return In(i18n.Locale()).CheckReadingStuck() }
+
+// CheckReadingStuck says "The iPhone's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps…"
+// in the language of msgs.
+//
+// The checkup of an iPhone on iOS 27 or later, reading the screen: failed.
+// The iPhone's accessibility service (axauditd), which Pinky reads the
+// screen's text and elements through, answered no read for minutes while
+// the phone still sent pictures; only restarting the iPhone brings it back,
+// and Pinky never restarts a phone itself. The driver's details (in
+// English) follow.
+func (msgs Messages) CheckReadingStuck() string {
+	return Catalog.Format(msgs.locale, "checkReadingStuck", nil)
+}
+
+// CheckReadingTitle says "Reading the screen"
+// in the language the app shows.
+//
+// The checkup of an iPhone on iOS 27 or later: the item for reading the
+// screen's text and elements through the phone's accessibility service.
+// checkScreenTitle is the item for screenshots and the live picture.
+func CheckReadingTitle() string { return In(i18n.Locale()).CheckReadingTitle() }
+
+// CheckReadingTitle says "Reading the screen"
+// in the language of msgs.
+//
+// The checkup of an iPhone on iOS 27 or later: the item for reading the
+// screen's text and elements through the phone's accessibility service.
+// checkScreenTitle is the item for screenshots and the live picture.
+func (msgs Messages) CheckReadingTitle() string {
+	return Catalog.Format(msgs.locale, "checkReadingTitle", nil)
 }
 
 // CheckRejected says "The service refused the request."
@@ -9905,6 +10331,34 @@ func (msgs Messages) ConnectCopyOther() string {
 	return Catalog.Format(msgs.locale, "connectCopyOther", nil)
 }
 
+// ConnectDoneByHand says "{agent} isn't set to open Pinky's extension file on this computer, as happens with its Microsoft Store version. Drag …"
+// in the language the app shows.
+//
+// Under Claude Desktop in Settings › Agents, and on the sidebar's card,
+// on Windows only: Connect found that Windows doesn't open Pinky's
+// extension (.mcpb) with Claude Desktop, as with Claude Desktop from the
+// Microsoft Store, which doesn't register such files. So Pinky showed the
+// file in File Explorer instead of opening it, for the person to drag into
+// Claude Desktop. file is the file's name, Pinky.mcpb. Keep Settings ›
+// Extensions as Claude Desktop names it.
+func ConnectDoneByHand(agent string, file string) string {
+	return In(i18n.Locale()).ConnectDoneByHand(agent, file)
+}
+
+// ConnectDoneByHand says "{agent} isn't set to open Pinky's extension file on this computer, as happens with its Microsoft Store version. Drag …"
+// in the language of msgs.
+//
+// Under Claude Desktop in Settings › Agents, and on the sidebar's card,
+// on Windows only: Connect found that Windows doesn't open Pinky's
+// extension (.mcpb) with Claude Desktop, as with Claude Desktop from the
+// Microsoft Store, which doesn't register such files. So Pinky showed the
+// file in File Explorer instead of opening it, for the person to drag into
+// Claude Desktop. file is the file's name, Pinky.mcpb. Keep Settings ›
+// Extensions as Claude Desktop names it.
+func (msgs Messages) ConnectDoneByHand(agent string, file string) string {
+	return Catalog.Format(msgs.locale, "connectDoneByHand", map[string]any{"agent": agent, "file": file})
+}
+
 // ConnectDoneNow says "Connected. Ask {agent} to do something on your phone."
 // in the language the app shows.
 //
@@ -10307,6 +10761,24 @@ func (msgs Messages) ConnectRemovedRestart(agent string) string {
 	return Catalog.Format(msgs.locale, "connectRemovedRestart", map[string]any{"agent": agent})
 }
 
+// ConnectShowBundle says "Show {file}"
+// in the language the app shows.
+//
+// The link after connectDoneByHand, under Claude Desktop in Settings ›
+// Agents and on the sidebar's card (Windows only), which shows Pinky's
+// extension file in File Explorer again. file is its name, Pinky.mcpb.
+func ConnectShowBundle(file string) string { return In(i18n.Locale()).ConnectShowBundle(file) }
+
+// ConnectShowBundle says "Show {file}"
+// in the language of msgs.
+//
+// The link after connectDoneByHand, under Claude Desktop in Settings ›
+// Agents and on the sidebar's card (Windows only), which shows Pinky's
+// extension file in File Explorer again. file is its name, Pinky.mcpb.
+func (msgs Messages) ConnectShowBundle(file string) string {
+	return Catalog.Format(msgs.locale, "connectShowBundle", map[string]any{"file": file})
+}
+
 // ConnectShowCopy says "Show"
 // in the language the app shows.
 //
@@ -10483,6 +10955,24 @@ func ConnectTitle() string { return In(i18n.Locale()).ConnectTitle() }
 // then.
 func (msgs Messages) ConnectTitle() string {
 	return Catalog.Format(msgs.locale, "connectTitle", nil)
+}
+
+// ConnectToastByHand says "Showed Pinky's extension in File Explorer: drag it into {agent}"
+// in the language the app shows.
+//
+// A toast on Windows once Connect showed Pinky's extension (.mcpb) in File
+// Explorer instead of opening it in Claude Desktop, which isn't set to open
+// such files (connectDoneByHand).
+func ConnectToastByHand(agent string) string { return In(i18n.Locale()).ConnectToastByHand(agent) }
+
+// ConnectToastByHand says "Showed Pinky's extension in File Explorer: drag it into {agent}"
+// in the language of msgs.
+//
+// A toast on Windows once Connect showed Pinky's extension (.mcpb) in File
+// Explorer instead of opening it in Claude Desktop, which isn't set to open
+// such files (connectDoneByHand).
+func (msgs Messages) ConnectToastByHand(agent string) string {
+	return Catalog.Format(msgs.locale, "connectToastByHand", map[string]any{"agent": agent})
 }
 
 // ConnectToastConnected says "Connected {agent}"
@@ -10807,7 +11297,7 @@ func (msgs Messages) ConnectionCoreDeviceDesc() string {
 	return Catalog.Format(msgs.locale, "connectionCoreDeviceDesc", nil)
 }
 
-// ConnectionIOSTooOld says "Pinky needs iOS 17.4 or later; this iPhone runs iOS {version}."
+// ConnectionIOSTooOld says "Pinky needs iOS 16 or later. This iPhone runs iOS {version}."
 // in the language the app shows.
 //
 // Settings › Phones, an iPhone's connection choice: why no way works on
@@ -10816,7 +11306,7 @@ func ConnectionIOSTooOld(version string) string {
 	return In(i18n.Locale()).ConnectionIOSTooOld(version)
 }
 
-// ConnectionIOSTooOld says "Pinky needs iOS 17.4 or later; this iPhone runs iOS {version}."
+// ConnectionIOSTooOld says "Pinky needs iOS 16 or later. This iPhone runs iOS {version}."
 // in the language of msgs.
 //
 // Settings › Phones, an iPhone's connection choice: why no way works on
@@ -10975,20 +11465,66 @@ func (msgs Messages) ConnectionWDA() string {
 	return Catalog.Format(msgs.locale, "connectionWDA", nil)
 }
 
-// ConnectionWDADesc says "Works from iOS 17.4, and shares no screen, so banking apps that refuse screen sharing keep working. Needs Pinky on th…"
+// ConnectionWDADesc says "Pinky on the iPhone needs to be installed once from a Mac with Xcode. On iOS 16, use Install Pinky on the iPhone and …"
 // in the language the app shows.
 //
 // Settings › Phones, an iPhone's connection choice: what Pinky on the
 // iPhone gives and costs.
 func ConnectionWDADesc() string { return In(i18n.Locale()).ConnectionWDADesc() }
 
-// ConnectionWDADesc says "Works from iOS 17.4, and shares no screen, so banking apps that refuse screen sharing keep working. Needs Pinky on th…"
+// ConnectionWDADesc says "Pinky on the iPhone needs to be installed once from a Mac with Xcode. On iOS 16, use Install Pinky on the iPhone and …"
 // in the language of msgs.
 //
 // Settings › Phones, an iPhone's connection choice: what Pinky on the
 // iPhone gives and costs.
 func (msgs Messages) ConnectionWDADesc() string {
 	return Catalog.Format(msgs.locale, "connectionWDADesc", nil)
+}
+
+// LegacyWDAExternal says "Set USE_IP=127.0.0.1 in Xcode's test scheme before starting the signed WebDriverAgentRunner test. Without it, anyone …"
+// in the language the app shows.
+//
+// Setup for an iPhone on iOS 17.0 to 17.3. WebDriverAgentRunner is the name
+// of an Xcode test target.
+func LegacyWDAExternal() string { return In(i18n.Locale()).LegacyWDAExternal() }
+
+// LegacyWDAExternal says "Set USE_IP=127.0.0.1 in Xcode's test scheme before starting the signed WebDriverAgentRunner test. Without it, anyone …"
+// in the language of msgs.
+//
+// Setup for an iPhone on iOS 17.0 to 17.3. WebDriverAgentRunner is the name
+// of an Xcode test target.
+func (msgs Messages) LegacyWDAExternal() string {
+	return Catalog.Format(msgs.locale, "legacyWDAExternal", nil)
+}
+
+// LegacyWDALockdown says "Install Pinky on the iPhone from a Mac with Xcode. Keep the iPhone connected over USB and unlocked during installation."
+// in the language the app shows.
+//
+// Setup for an iPhone on iOS 16.
+func LegacyWDALockdown() string { return In(i18n.Locale()).LegacyWDALockdown() }
+
+// LegacyWDALockdown says "Install Pinky on the iPhone from a Mac with Xcode. Keep the iPhone connected over USB and unlocked during installation."
+// in the language of msgs.
+//
+// Setup for an iPhone on iOS 16.
+func (msgs Messages) LegacyWDALockdown() string {
+	return Catalog.Format(msgs.locale, "legacyWDALockdown", nil)
+}
+
+// LegacyWDAUSB says "Connect this iPhone to the computer with a USB cable to use WebDriverAgent."
+// in the language the app shows.
+//
+// Setup and connection settings for a pre-iOS 17.4 iPhone that requires a
+// USB cable.
+func LegacyWDAUSB() string { return In(i18n.Locale()).LegacyWDAUSB() }
+
+// LegacyWDAUSB says "Connect this iPhone to the computer with a USB cable to use WebDriverAgent."
+// in the language of msgs.
+//
+// Setup and connection settings for a pre-iOS 17.4 iPhone that requires a
+// USB cable.
+func (msgs Messages) LegacyWDAUSB() string {
+	return Catalog.Format(msgs.locale, "legacyWDAUSB", nil)
 }
 
 // DayOtherYear says "{day, date, ::yMMMMd}"
@@ -11621,6 +12157,26 @@ func FlyoutPasscode() string { return In(i18n.Locale()).FlyoutPasscode() }
 // the iPhone may control it.
 func (msgs Messages) FlyoutPasscode() string {
 	return Catalog.Format(msgs.locale, "flyoutPasscode", nil)
+}
+
+// FlyoutLost says "Restart the device service"
+// in the language the app shows.
+//
+// Menu bar flyout: what the Needs you row of an iPhone says after the
+// phone's name when the Mac's device service (usbmuxd) lost the phone on
+// Wi-Fi and an agent's task waits for someone at the computer to restart
+// the service.
+func FlyoutLost() string { return In(i18n.Locale()).FlyoutLost() }
+
+// FlyoutLost says "Restart the device service"
+// in the language of msgs.
+//
+// Menu bar flyout: what the Needs you row of an iPhone says after the
+// phone's name when the Mac's device service (usbmuxd) lost the phone on
+// Wi-Fi and an agent's task waits for someone at the computer to restart
+// the service.
+func (msgs Messages) FlyoutLost() string {
+	return Catalog.Format(msgs.locale, "flyoutLost", nil)
 }
 
 // FlyoutReview says "Review"
@@ -15383,6 +15939,28 @@ func (msgs Messages) GwStatusScreenOff() string {
 	return Catalog.Format(msgs.locale, "gwStatusScreenOff", nil)
 }
 
+// GwStatusLostOnHotspot says "Lost on its hotspot"
+// in the language the app shows.
+//
+// A phone's status line: this Mac is on the iPhone's own Personal Hotspot,
+// where macOS's device service (usbmuxd) doesn't reach the iPhone over the
+// network, and the iPhone doesn't answer Pinky there either; a cable or
+// another Wi-Fi network brings it back. Shown only in other languages; in
+// English the gateway's own words show.
+func GwStatusLostOnHotspot() string { return In(i18n.Locale()).GwStatusLostOnHotspot() }
+
+// GwStatusLostOnHotspot says "Lost on its hotspot"
+// in the language of msgs.
+//
+// A phone's status line: this Mac is on the iPhone's own Personal Hotspot,
+// where macOS's device service (usbmuxd) doesn't reach the iPhone over the
+// network, and the iPhone doesn't answer Pinky there either; a cable or
+// another Wi-Fi network brings it back. Shown only in other languages; in
+// English the gateway's own words show.
+func (msgs Messages) GwStatusLostOnHotspot() string {
+	return Catalog.Format(msgs.locale, "gwStatusLostOnHotspot", nil)
+}
+
 // GwStatusLostOnWiFi says "Lost on Wi-Fi"
 // in the language the app shows.
 //
@@ -16305,6 +16883,62 @@ func (msgs Messages) GwStepSavedScreenshot(path string) string {
 	return Catalog.Format(msgs.locale, "gwStepSavedScreenshot", map[string]any{"path": path})
 }
 
+// GwStepUnlockWindowFailed says "Unlocking without asking failed. Unlock without asking has ended"
+// in the language the app shows.
+//
+// A step: Pinky could not unlock the locked phone with its saved PIN for an
+// agent's step, so unlock without asking (unlockWindowTitle) ended. Shown
+// only in other languages; in English the gateway's own words show.
+func GwStepUnlockWindowFailed() string { return In(i18n.Locale()).GwStepUnlockWindowFailed() }
+
+// GwStepUnlockWindowFailed says "Unlocking without asking failed. Unlock without asking has ended"
+// in the language of msgs.
+//
+// A step: Pinky could not unlock the locked phone with its saved PIN for an
+// agent's step, so unlock without asking (unlockWindowTitle) ended. Shown
+// only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwStepUnlockWindowFailed() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockWindowFailed", nil)
+}
+
+// GwStepUnlockWindowNoPad says "Unlocking without asking failed: Pinky could not get to the passcode screen and entered nothing. Unlock without askin…"
+// in the language the app shows.
+//
+// A step: unlocking without asking (unlockWindowTitle) for an agent's step
+// failed before Pinky entered anything, so it ended. Shown only in other
+// languages; in English the gateway's own words show.
+func GwStepUnlockWindowNoPad() string { return In(i18n.Locale()).GwStepUnlockWindowNoPad() }
+
+// GwStepUnlockWindowNoPad says "Unlocking without asking failed: Pinky could not get to the passcode screen and entered nothing. Unlock without askin…"
+// in the language of msgs.
+//
+// A step: unlocking without asking (unlockWindowTitle) for an agent's step
+// failed before Pinky entered anything, so it ended. Shown only in other
+// languages; in English the gateway's own words show.
+func (msgs Messages) GwStepUnlockWindowNoPad() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockWindowNoPad", nil)
+}
+
+// GwStepUnlockWindowWrongPIN says "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended"
+// in the language the app shows.
+//
+// A step: the phone refused the saved PIN that unlock without asking
+// (unlockWindowTitle) entered for an agent's step, so it ended and Pinky
+// does not try the PIN again. Shown only in other languages; in English the
+// gateway's own words show.
+func GwStepUnlockWindowWrongPIN() string { return In(i18n.Locale()).GwStepUnlockWindowWrongPIN() }
+
+// GwStepUnlockWindowWrongPIN says "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended"
+// in the language of msgs.
+//
+// A step: the phone refused the saved PIN that unlock without asking
+// (unlockWindowTitle) entered for an agent's step, so it ended and Pinky
+// does not try the PIN again. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwStepUnlockWindowWrongPIN() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockWindowWrongPIN", nil)
+}
+
 // GwStepUnlocked says "Unlocked from the computer"
 // in the language the app shows.
 //
@@ -16319,6 +16953,28 @@ func GwStepUnlocked() string { return In(i18n.Locale()).GwStepUnlocked() }
 // Shown only in other languages; in English the gateway's own words show.
 func (msgs Messages) GwStepUnlocked() string {
 	return Catalog.Format(msgs.locale, "gwStepUnlocked", nil)
+}
+
+// GwStepUnlockedWindow says "Unlocked without asking (until {time})"
+// in the language the app shows.
+//
+// A step: Pinky unlocked the locked phone with its saved PIN for an agent's
+// step, as unlock without asking (unlockWindowTitle) allows until time,
+// such as 18:30, or 2026-11-30 09:30 when it ends on a later day than the
+// step. Shown only in other languages; in English the gateway's own words
+// show.
+func GwStepUnlockedWindow(time_ string) string { return In(i18n.Locale()).GwStepUnlockedWindow(time_) }
+
+// GwStepUnlockedWindow says "Unlocked without asking (until {time})"
+// in the language of msgs.
+//
+// A step: Pinky unlocked the locked phone with its saved PIN for an agent's
+// step, as unlock without asking (unlockWindowTitle) allows until time,
+// such as 18:30, or 2026-11-30 09:30 when it ends on a later day than the
+// step. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwStepUnlockedWindow(time_ string) string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockedWindow", map[string]any{"time": time_})
 }
 
 // GwStepWaited says "Waited for “{text}”"
@@ -16403,6 +17059,24 @@ func GwStepAgentSaid(agent string, message string) string {
 // Shown only in other languages; in English the gateway's own words show.
 func (msgs Messages) GwStepAgentSaid(agent string, message string) string {
 	return Catalog.Format(msgs.locale, "gwStepAgentSaid", map[string]any{"agent": agent, "message": message})
+}
+
+// GwStepYouQuoted says "You quoted Pinky's reply"
+// in the language the app shows.
+//
+// A step: the person continued the task of Pinky's own agent with parts of
+// Pinky's reply quoted and no words of their own; the parts show with it.
+// Shown only in other languages; in English the gateway's own words show.
+func GwStepYouQuoted() string { return In(i18n.Locale()).GwStepYouQuoted() }
+
+// GwStepYouQuoted says "You quoted Pinky's reply"
+// in the language of msgs.
+//
+// A step: the person continued the task of Pinky's own agent with parts of
+// Pinky's reply quoted and no words of their own; the parts show with it.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwStepYouQuoted() string {
+	return Catalog.Format(msgs.locale, "gwStepYouQuoted", nil)
 }
 
 // GwStepYouSaid says "You said: “{message}”"
@@ -16565,6 +17239,50 @@ func GwSetupPasscodeTitle(phone string) string { return In(i18n.Locale()).GwSetu
 // gateway's own words show.
 func (msgs Messages) GwSetupPasscodeTitle(phone string) string {
 	return Catalog.Format(msgs.locale, "gwSetupPasscodeTitle", map[string]any{"phone": phone})
+}
+
+// GwSetupLostDetail says "This computer's device service lost the phone on Wi-Fi, and only someone at the computer can restart it. {agent} is w…"
+// in the language the app shows.
+//
+// The second line of the card Pinky shows when an agent's task waits for a
+// phone that the Mac's device service (usbmuxd) lost on Wi-Fi: restarting
+// the service needs the computer's administrator password, so only someone
+// at the computer can do it. Shown only in other languages; in English the
+// gateway's own words show.
+func GwSetupLostDetail(agent string, task string) string {
+	return In(i18n.Locale()).GwSetupLostDetail(agent, task)
+}
+
+// GwSetupLostDetail says "This computer's device service lost the phone on Wi-Fi, and only someone at the computer can restart it. {agent} is w…"
+// in the language of msgs.
+//
+// The second line of the card Pinky shows when an agent's task waits for a
+// phone that the Mac's device service (usbmuxd) lost on Wi-Fi: restarting
+// the service needs the computer's administrator password, so only someone
+// at the computer can do it. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwSetupLostDetail(agent string, task string) string {
+	return Catalog.Format(msgs.locale, "gwSetupLostDetail", map[string]any{"agent": agent, "task": task})
+}
+
+// GwSetupLostTitle says "Restart the device service for {phone}"
+// in the language the app shows.
+//
+// The title of the card Pinky shows when an agent's task waits for a phone
+// that the Mac's device service (usbmuxd) lost on Wi-Fi; the card has the
+// Restart device service button. Shown only in other languages; in English
+// the gateway's own words show.
+func GwSetupLostTitle(phone string) string { return In(i18n.Locale()).GwSetupLostTitle(phone) }
+
+// GwSetupLostTitle says "Restart the device service for {phone}"
+// in the language of msgs.
+//
+// The title of the card Pinky shows when an agent's task waits for a phone
+// that the Mac's device service (usbmuxd) lost on Wi-Fi; the card has the
+// Restart device service button. Shown only in other languages; in English
+// the gateway's own words show.
+func (msgs Messages) GwSetupLostTitle(phone string) string {
+	return Catalog.Format(msgs.locale, "gwSetupLostTitle", map[string]any{"phone": phone})
 }
 
 // GwUnlockDetail says "{agent} is waiting for the phone to unlock · {task}"
@@ -17109,6 +17827,134 @@ func (msgs Messages) HelperInstalledToast(phone string) string {
 	return Catalog.Format(msgs.locale, "helperInstalledToast", map[string]any{"phone": phone})
 }
 
+// HelperLiteDone says "Done"
+// in the language the app shows.
+//
+// Button closing the dialog on LocalDevVPN that shows once Pinky installed
+// the lite version of Pinky on the iPhone.
+func HelperLiteDone() string { return In(i18n.Locale()).HelperLiteDone() }
+
+// HelperLiteDone says "Done"
+// in the language of msgs.
+//
+// Button closing the dialog on LocalDevVPN that shows once Pinky installed
+// the lite version of Pinky on the iPhone.
+func (msgs Messages) HelperLiteDone() string {
+	return Catalog.Format(msgs.locale, "helperLiteDone", nil)
+}
+
+// HelperLiteIntro says "Your Apple ID can't sign Pinky's own VPN (that takes a paid Apple Developer account), so Pinky installed the lite ver…"
+// in the language the app shows.
+//
+// Dialog after Pinky installed the lite version of Pinky on the iPhone
+// (built for a free Apple ID, without its own VPN): why, and that Pinky on
+// the iPhone needs the App Store app LocalDevVPN (a name, never translated)
+// to run tasks by itself. Numbered steps follow. phone is the iPhone's
+// name, or "the iPhone".
+func HelperLiteIntro(phone string) string { return In(i18n.Locale()).HelperLiteIntro(phone) }
+
+// HelperLiteIntro says "Your Apple ID can't sign Pinky's own VPN (that takes a paid Apple Developer account), so Pinky installed the lite ver…"
+// in the language of msgs.
+//
+// Dialog after Pinky installed the lite version of Pinky on the iPhone
+// (built for a free Apple ID, without its own VPN): why, and that Pinky on
+// the iPhone needs the App Store app LocalDevVPN (a name, never translated)
+// to run tasks by itself. Numbered steps follow. phone is the iPhone's
+// name, or "the iPhone".
+func (msgs Messages) HelperLiteIntro(phone string) string {
+	return Catalog.Format(msgs.locale, "helperLiteIntro", map[string]any{"phone": phone})
+}
+
+// HelperLiteStepAddresses says "In LocalDevVPN, open Settings › Network Configuration, set Tunnel IP to {tunnel} and Device IP to {device}, and save."
+// in the language the app shows.
+//
+// Second step in the LocalDevVPN dialog. Settings, Network Configuration,
+// Tunnel IP and Device IP are LocalDevVPN's own words, which it shows in
+// English on a phone in Simplified Chinese; keep them as LocalDevVPN shows
+// them in the language (Japanese: 設定 › ネットワーク設定,
+// トンネル IP, デバイス IP). tunnel and device are addresses.
+func HelperLiteStepAddresses(tunnel string, device string) string {
+	return In(i18n.Locale()).HelperLiteStepAddresses(tunnel, device)
+}
+
+// HelperLiteStepAddresses says "In LocalDevVPN, open Settings › Network Configuration, set Tunnel IP to {tunnel} and Device IP to {device}, and save."
+// in the language of msgs.
+//
+// Second step in the LocalDevVPN dialog. Settings, Network Configuration,
+// Tunnel IP and Device IP are LocalDevVPN's own words, which it shows in
+// English on a phone in Simplified Chinese; keep them as LocalDevVPN shows
+// them in the language (Japanese: 設定 › ネットワーク設定,
+// トンネル IP, デバイス IP). tunnel and device are addresses.
+func (msgs Messages) HelperLiteStepAddresses(tunnel string, device string) string {
+	return Catalog.Format(msgs.locale, "helperLiteStepAddresses", map[string]any{"tunnel": tunnel, "device": device})
+}
+
+// HelperLiteStepConnect says "Tap Connect in LocalDevVPN, then open Pinky on the iPhone and follow its steps."
+// in the language the app shows.
+//
+// Third step in the LocalDevVPN dialog. Connect is LocalDevVPN's button
+// (Japanese: 接続; English in Simplified Chinese).
+func HelperLiteStepConnect() string { return In(i18n.Locale()).HelperLiteStepConnect() }
+
+// HelperLiteStepConnect says "Tap Connect in LocalDevVPN, then open Pinky on the iPhone and follow its steps."
+// in the language of msgs.
+//
+// Third step in the LocalDevVPN dialog. Connect is LocalDevVPN's button
+// (Japanese: 接続; English in Simplified Chinese).
+func (msgs Messages) HelperLiteStepConnect() string {
+	return Catalog.Format(msgs.locale, "helperLiteStepConnect", nil)
+}
+
+// HelperLiteStepInstall says "On the iPhone, install LocalDevVPN from the App Store."
+// in the language the app shows.
+//
+// First step in the LocalDevVPN dialog after Pinky installed the lite
+// version of Pinky on the iPhone.
+func HelperLiteStepInstall() string { return In(i18n.Locale()).HelperLiteStepInstall() }
+
+// HelperLiteStepInstall says "On the iPhone, install LocalDevVPN from the App Store."
+// in the language of msgs.
+//
+// First step in the LocalDevVPN dialog after Pinky installed the lite
+// version of Pinky on the iPhone.
+func (msgs Messages) HelperLiteStepInstall() string {
+	return Catalog.Format(msgs.locale, "helperLiteStepInstall", nil)
+}
+
+// HelperLiteStore says "LocalDevVPN in the App Store"
+// in the language the app shows.
+//
+// Link in the LocalDevVPN dialog: opens LocalDevVPN's App Store page in the
+// browser.
+func HelperLiteStore() string { return In(i18n.Locale()).HelperLiteStore() }
+
+// HelperLiteStore says "LocalDevVPN in the App Store"
+// in the language of msgs.
+//
+// Link in the LocalDevVPN dialog: opens LocalDevVPN's App Store page in the
+// browser.
+func (msgs Messages) HelperLiteStore() string {
+	return Catalog.Format(msgs.locale, "helperLiteStore", nil)
+}
+
+// HelperLiteTitle says "One more step on {phone}: LocalDevVPN"
+// in the language the app shows.
+//
+// Title of the dialog after Pinky installed the lite version of Pinky on
+// the iPhone, which needs the App Store app LocalDevVPN on the phone. phone
+// is the iPhone's name, or "the iPhone".
+func HelperLiteTitle(phone string) string { return In(i18n.Locale()).HelperLiteTitle(phone) }
+
+// HelperLiteTitle says "One more step on {phone}: LocalDevVPN"
+// in the language of msgs.
+//
+// Title of the dialog after Pinky installed the lite version of Pinky on
+// the iPhone, which needs the App Store app LocalDevVPN on the phone. phone
+// is the iPhone's name, or "the iPhone".
+func (msgs Messages) HelperLiteTitle(phone string) string {
+	return Catalog.Format(msgs.locale, "helperLiteTitle", map[string]any{"phone": phone})
+}
+
 // HelperShowLog says "Show the log"
 // in the language the app shows.
 //
@@ -17305,6 +18151,26 @@ func (msgs Messages) LostConfirmMessage(phone string) string {
 	return Catalog.Format(msgs.locale, "lostConfirmMessage", map[string]any{"phone": phone})
 }
 
+// LostConfirmMessageQuiet says "Pinky restarts macOS's device service, usbmuxd, so that it looks for {phone} again. Every iPhone and iPad connected t…"
+// in the language the app shows.
+//
+// The message of the dialog that asks before Pinky restarts macOS's device
+// service, once the person allowed restarts without a password
+// (settingsPhonesQuietRestart). phone is the lost iPhone's name.
+func LostConfirmMessageQuiet(phone string) string {
+	return In(i18n.Locale()).LostConfirmMessageQuiet(phone)
+}
+
+// LostConfirmMessageQuiet says "Pinky restarts macOS's device service, usbmuxd, so that it looks for {phone} again. Every iPhone and iPad connected t…"
+// in the language of msgs.
+//
+// The message of the dialog that asks before Pinky restarts macOS's device
+// service, once the person allowed restarts without a password
+// (settingsPhonesQuietRestart). phone is the lost iPhone's name.
+func (msgs Messages) LostConfirmMessageQuiet(phone string) string {
+	return Catalog.Format(msgs.locale, "lostConfirmMessageQuiet", map[string]any{"phone": phone})
+}
+
 // LostConfirmTitle says "Restart the device service?"
 // in the language the app shows.
 //
@@ -17331,6 +18197,46 @@ func LostDetail(phone string) string { return In(i18n.Locale()).LostDetail(phone
 // Under lostTitle, and in Add phone and the checkup. phone is its name.
 func (msgs Messages) LostDetail(phone string) string {
 	return Catalog.Format(msgs.locale, "lostDetail", map[string]any{"phone": phone})
+}
+
+// LostHotspotDetail says "This Mac is connected to {phone}'s own Personal Hotspot, where macOS's device service (usbmuxd) doesn't reach it over…"
+// in the language the app shows.
+//
+// Under lostHotspotTitle, and in Add phone and the checkup. Personal
+// Hotspot is Apple's name for the iPhone's feature that shares its internet
+// connection (Settings › Personal Hotspot). Shown only when Pinky can't
+// reach the iPhone over the hotspot by itself either. phone is its name.
+func LostHotspotDetail(phone string) string { return In(i18n.Locale()).LostHotspotDetail(phone) }
+
+// LostHotspotDetail says "This Mac is connected to {phone}'s own Personal Hotspot, where macOS's device service (usbmuxd) doesn't reach it over…"
+// in the language of msgs.
+//
+// Under lostHotspotTitle, and in Add phone and the checkup. Personal
+// Hotspot is Apple's name for the iPhone's feature that shares its internet
+// connection (Settings › Personal Hotspot). Shown only when Pinky can't
+// reach the iPhone over the hotspot by itself either. phone is its name.
+func (msgs Messages) LostHotspotDetail(phone string) string {
+	return Catalog.Format(msgs.locale, "lostHotspotDetail", map[string]any{"phone": phone})
+}
+
+// LostHotspotTitle says "This Mac can't reach {phone} on its Personal Hotspot"
+// in the language the app shows.
+//
+// The page of an iPhone that macOS's device service doesn't reach because
+// this Mac is connected to that iPhone's own Personal Hotspot (Apple's name
+// for the feature), and that doesn't answer Pinky over the hotspot either.
+// phone is its name.
+func LostHotspotTitle(phone string) string { return In(i18n.Locale()).LostHotspotTitle(phone) }
+
+// LostHotspotTitle says "This Mac can't reach {phone} on its Personal Hotspot"
+// in the language of msgs.
+//
+// The page of an iPhone that macOS's device service doesn't reach because
+// this Mac is connected to that iPhone's own Personal Hotspot (Apple's name
+// for the feature), and that doesn't answer Pinky over the hotspot either.
+// phone is its name.
+func (msgs Messages) LostHotspotTitle(phone string) string {
+	return Catalog.Format(msgs.locale, "lostHotspotTitle", map[string]any{"phone": phone})
 }
 
 // LostManual says "Or restart it yourself: run sudo killall usbmuxd in Terminal."
@@ -17409,6 +18315,22 @@ func LostRestartNote() string { return In(i18n.Locale()).LostRestartNote() }
 // Under the Restart device service button.
 func (msgs Messages) LostRestartNote() string {
 	return Catalog.Format(msgs.locale, "lostRestartNote", nil)
+}
+
+// LostRestartNoteQuiet says "Every iPhone and iPad connected to this Mac, also on a cable, disconnects for a second or two. No password needed: yo…"
+// in the language the app shows.
+//
+// Under the Restart device service button, once the person allowed restarts
+// without a password (settingsPhonesQuietRestart).
+func LostRestartNoteQuiet() string { return In(i18n.Locale()).LostRestartNoteQuiet() }
+
+// LostRestartNoteQuiet says "Every iPhone and iPad connected to this Mac, also on a cable, disconnects for a second or two. No password needed: yo…"
+// in the language of msgs.
+//
+// Under the Restart device service button, once the person allowed restarts
+// without a password (settingsPhonesQuietRestart).
+func (msgs Messages) LostRestartNoteQuiet() string {
+	return Catalog.Format(msgs.locale, "lostRestartNoteQuiet", nil)
 }
 
 // LostRestarted says "Restarted the device service. {phone} shows up again in a few seconds."
@@ -17783,6 +18705,26 @@ func MirrorLockedTile() string { return In(i18n.Locale()).MirrorLockedTile() }
 // points wide.
 func (msgs Messages) MirrorLockedTile() string {
 	return Catalog.Format(msgs.locale, "mirrorLockedTile", nil)
+}
+
+// MirrorNotLiveTile says "Not live"
+// in the language the app shows.
+//
+// A small pill at the bottom of an iPhone's tile in All phones while the
+// tile shows the phone's last picture instead of its live screen (so that
+// the idle iPhone can lock). The tile can be 168 points wide; opening the
+// phone's page shows it live.
+func MirrorNotLiveTile() string { return In(i18n.Locale()).MirrorNotLiveTile() }
+
+// MirrorNotLiveTile says "Not live"
+// in the language of msgs.
+//
+// A small pill at the bottom of an iPhone's tile in All phones while the
+// tile shows the phone's last picture instead of its live screen (so that
+// the idle iPhone can lock). The tile can be 168 points wide; opening the
+// phone's page shows it live.
+func (msgs Messages) MirrorNotLiveTile() string {
+	return Catalog.Format(msgs.locale, "mirrorNotLiveTile", nil)
 }
 
 // MirrorNoPicture says "No picture: {detail}"
@@ -21257,6 +22199,26 @@ func (msgs Messages) PhoneTailnetAway(name string) string {
 	return Catalog.Format(msgs.locale, "phoneTailnetAway", map[string]any{"name": name})
 }
 
+// PhoneByHandAway says "Pinky can't reach {name} at {addr} now. It tries again by itself; check that this computer's route to your tailnet is…"
+// in the language the app shows.
+//
+// An offline phone's page, for a phone used away from home at a tailnet
+// address entered by hand that does not answer there (phoneTailnetAway for
+// Tailscale on this computer).
+func PhoneByHandAway(name string, addr string) string {
+	return In(i18n.Locale()).PhoneByHandAway(name, addr)
+}
+
+// PhoneByHandAway says "Pinky can't reach {name} at {addr} now. It tries again by itself; check that this computer's route to your tailnet is…"
+// in the language of msgs.
+//
+// An offline phone's page, for a phone used away from home at a tailnet
+// address entered by hand that does not answer there (phoneTailnetAway for
+// Tailscale on this computer).
+func (msgs Messages) PhoneByHandAway(name string, addr string) string {
+	return Catalog.Format(msgs.locale, "phoneByHandAway", map[string]any{"name": name, "addr": addr})
+}
+
 // PhoneTakeOver says "Take over"
 // in the language the app shows.
 //
@@ -22545,14 +23507,14 @@ func (msgs Messages) RemovePhoneButtonLabel(name string) string {
 	return Catalog.Format(msgs.locale, "removePhoneButtonLabel", map[string]any{"name": name})
 }
 
-// RemovePhoneCable says "It's connected with a cable, so it shows up again right away, as a new phone. Unplug it first to keep it off the list."
+// RemovePhoneCable says "It's connected with a cable. It stays off the list while it stays plugged in; unplug it and plug it in again to add i…"
 // in the language the app shows.
 //
 // In the Remove phone dialog, for a phone connected with a USB cable now:
 // removing it does not keep it away.
 func RemovePhoneCable() string { return In(i18n.Locale()).RemovePhoneCable() }
 
-// RemovePhoneCable says "It's connected with a cable, so it shows up again right away, as a new phone. Unplug it first to keep it off the list."
+// RemovePhoneCable says "It's connected with a cable. It stays off the list while it stays plugged in; unplug it and plug it in again to add i…"
 // in the language of msgs.
 //
 // In the Remove phone dialog, for a phone connected with a USB cable now:
@@ -23127,6 +24089,24 @@ func (msgs Messages) RuleActionCommits() string {
 	return Catalog.Format(msgs.locale, "ruleActionCommits", nil)
 }
 
+// RuleActionCredentials says "typing passwords and codes"
+// in the language the app shows.
+//
+// What the Passwords and codes rule covers, inside "Always allow typing
+// passwords and codes in Dinely" on a phone where the person allows
+// passwords (Settings › Safety).
+func RuleActionCredentials() string { return In(i18n.Locale()).RuleActionCredentials() }
+
+// RuleActionCredentials says "typing passwords and codes"
+// in the language of msgs.
+//
+// What the Passwords and codes rule covers, inside "Always allow typing
+// passwords and codes in Dinely" on a phone where the person allows
+// passwords (Settings › Safety).
+func (msgs Messages) RuleActionCredentials() string {
+	return Catalog.Format(msgs.locale, "ruleActionCredentials", nil)
+}
+
 // RuleActionEveryAction says "every action"
 // in the language the app shows.
 //
@@ -23371,18 +24351,20 @@ func (msgs Messages) RuleCommits() string {
 	return Catalog.Format(msgs.locale, "ruleCommits", nil)
 }
 
-// RuleCredentials says "credentials"
+// RuleCredentials says "Passwords and codes"
 // in the language the app shows.
 //
-// The name of the built-in rule that denies typing into password and
-// one-time-code fields.
+// The name of the built-in rule about typing into password and
+// one-time-code fields, as approvals and steps name it: it refuses, or asks
+// on a phone where the person allows passwords (Settings › Safety).
 func RuleCredentials() string { return In(i18n.Locale()).RuleCredentials() }
 
-// RuleCredentials says "credentials"
+// RuleCredentials says "Passwords and codes"
 // in the language of msgs.
 //
-// The name of the built-in rule that denies typing into password and
-// one-time-code fields.
+// The name of the built-in rule about typing into password and
+// one-time-code fields, as approvals and steps name it: it refuses, or asks
+// on a phone where the person allows passwords (Settings › Safety).
 func (msgs Messages) RuleCredentials() string {
 	return Catalog.Format(msgs.locale, "ruleCredentials", nil)
 }
@@ -26097,6 +27079,96 @@ func (msgs Messages) SettingsPhonesWiFiDesc() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesWiFiDesc", nil)
 }
 
+// SettingsPhonesQuietRestart says "Restart device service without a password"
+// in the language the app shows.
+//
+// Settings › Phones, on a Mac: the switch that lets Pinky restart macOS's
+// device service (usbmuxd) by itself, without the administrator password,
+// when it lost an iPhone on Wi-Fi that a task uses. Agents are told this
+// name, in English.
+func SettingsPhonesQuietRestart() string { return In(i18n.Locale()).SettingsPhonesQuietRestart() }
+
+// SettingsPhonesQuietRestart says "Restart device service without a password"
+// in the language of msgs.
+//
+// Settings › Phones, on a Mac: the switch that lets Pinky restart macOS's
+// device service (usbmuxd) by itself, without the administrator password,
+// when it lost an iPhone on Wi-Fi that a task uses. Agents are told this
+// name, in English.
+func (msgs Messages) SettingsPhonesQuietRestart() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesQuietRestart", nil)
+}
+
+// SettingsPhonesQuietRestartDesc says "macOS's device service (usbmuxd) sometimes loses an iPhone or iPad on Wi-Fi for up to an hour. With this on, Pinky re…"
+// in the language the app shows.
+//
+// Settings › Phones: under settingsPhonesQuietRestart.
+func SettingsPhonesQuietRestartDesc() string {
+	return In(i18n.Locale()).SettingsPhonesQuietRestartDesc()
+}
+
+// SettingsPhonesQuietRestartDesc says "macOS's device service (usbmuxd) sometimes loses an iPhone or iPad on Wi-Fi for up to an hour. With this on, Pinky re…"
+// in the language of msgs.
+//
+// Settings › Phones: under settingsPhonesQuietRestart.
+func (msgs Messages) SettingsPhonesQuietRestartDesc() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesQuietRestartDesc", nil)
+}
+
+// SettingsPhonesQuietRestartOnReason says "Pinky wants to let your account restart the device service (usbmuxd) without a password, so that it can bring back an…"
+// in the language the app shows.
+//
+// Shown in macOS's own request for an administrator's password when the
+// person turns settingsPhonesQuietRestart on.
+func SettingsPhonesQuietRestartOnReason() string {
+	return In(i18n.Locale()).SettingsPhonesQuietRestartOnReason()
+}
+
+// SettingsPhonesQuietRestartOnReason says "Pinky wants to let your account restart the device service (usbmuxd) without a password, so that it can bring back an…"
+// in the language of msgs.
+//
+// Shown in macOS's own request for an administrator's password when the
+// person turns settingsPhonesQuietRestart on.
+func (msgs Messages) SettingsPhonesQuietRestartOnReason() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesQuietRestartOnReason", nil)
+}
+
+// SettingsPhonesQuietRestartOffReason says "Pinky wants to remove the rule that lets your account restart the device service (usbmuxd) without a password."
+// in the language the app shows.
+//
+// Shown in macOS's own request for an administrator's password when the
+// person turns settingsPhonesQuietRestart off.
+func SettingsPhonesQuietRestartOffReason() string {
+	return In(i18n.Locale()).SettingsPhonesQuietRestartOffReason()
+}
+
+// SettingsPhonesQuietRestartOffReason says "Pinky wants to remove the rule that lets your account restart the device service (usbmuxd) without a password."
+// in the language of msgs.
+//
+// Shown in macOS's own request for an administrator's password when the
+// person turns settingsPhonesQuietRestart off.
+func (msgs Messages) SettingsPhonesQuietRestartOffReason() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesQuietRestartOffReason", nil)
+}
+
+// SettingsPhonesQuietRestartFailed says "Couldn't change how the device service restarts: {error}"
+// in the language the app shows.
+//
+// A notice when turning settingsPhonesQuietRestart on or off failed. error
+// is what went wrong.
+func SettingsPhonesQuietRestartFailed(error string) string {
+	return In(i18n.Locale()).SettingsPhonesQuietRestartFailed(error)
+}
+
+// SettingsPhonesQuietRestartFailed says "Couldn't change how the device service restarts: {error}"
+// in the language of msgs.
+//
+// A notice when turning settingsPhonesQuietRestart on or off failed. error
+// is what went wrong.
+func (msgs Messages) SettingsPhonesQuietRestartFailed(error string) string {
+	return Catalog.Format(msgs.locale, "settingsPhonesQuietRestartFailed", map[string]any{"error": error})
+}
+
 // SettingsPrivacyCannotDelete says "This gateway cannot delete its history"
 // in the language the app shows.
 //
@@ -27873,7 +28945,6 @@ func (msgs Messages) SettingsSafetyVirtualCredentials() string {
 // in the language the app shows.
 //
 // Settings › Safety: the line under Allow passwords on virtual phones.
-// Phones means real phones, as opposed to virtual ones.
 func SettingsSafetyVirtualCredentialsDesc() string {
 	return In(i18n.Locale()).SettingsSafetyVirtualCredentialsDesc()
 }
@@ -27882,9 +28953,50 @@ func SettingsSafetyVirtualCredentialsDesc() string {
 // in the language of msgs.
 //
 // Settings › Safety: the line under Allow passwords on virtual phones.
-// Phones means real phones, as opposed to virtual ones.
 func (msgs Messages) SettingsSafetyVirtualCredentialsDesc() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyVirtualCredentialsDesc", nil)
+}
+
+// SettingsSafetyPhoneCredentials says "Allow passwords on phones"
+// in the language the app shows.
+//
+// Settings › Safety: the switch that lets agents type passwords and
+// one-time codes on real phones, asking the person in each app. Off by
+// default.
+func SettingsSafetyPhoneCredentials() string {
+	return In(i18n.Locale()).SettingsSafetyPhoneCredentials()
+}
+
+// SettingsSafetyPhoneCredentials says "Allow passwords on phones"
+// in the language of msgs.
+//
+// Settings › Safety: the switch that lets agents type passwords and
+// one-time codes on real phones, asking the person in each app. Off by
+// default.
+func (msgs Messages) SettingsSafetyPhoneCredentials() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyPhoneCredentials", nil)
+}
+
+// SettingsSafetyPhoneCredentialsDesc says "Agents may type passwords and one-time codes their task gives them on your phones, to sign in with test accounts. Pin…"
+// in the language the app shows.
+//
+// Settings › Safety: the line under Allow passwords on phones. Phones
+// means real phones, as opposed to emulators and Simulators. Always allow
+// is the approval card's choice; the phone's own passcode is the one that
+// unlocks it.
+func SettingsSafetyPhoneCredentialsDesc() string {
+	return In(i18n.Locale()).SettingsSafetyPhoneCredentialsDesc()
+}
+
+// SettingsSafetyPhoneCredentialsDesc says "Agents may type passwords and one-time codes their task gives them on your phones, to sign in with test accounts. Pin…"
+// in the language of msgs.
+//
+// Settings › Safety: the line under Allow passwords on phones. Phones
+// means real phones, as opposed to emulators and Simulators. Always allow
+// is the approval card's choice; the phone's own passcode is the one that
+// unlocks it.
+func (msgs Messages) SettingsSafetyPhoneCredentialsDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyPhoneCredentialsDesc", nil)
 }
 
 // SettingsSafetyIntro says "Pinky checks every action before it reaches the phone. Agents can't change these settings."
@@ -30873,6 +31985,416 @@ func (msgs Messages) UnlockTryAgainLabel(name string) string {
 	return Catalog.Format(msgs.locale, "unlockTryAgainLabel", map[string]any{"name": name})
 }
 
+// UnlockWindowBanner says "Unlock without asking · {left} left"
+// in the language the app shows.
+//
+// Under a phone's mirror while unlock without asking (unlockWindowTitle) is
+// on for it, beside End (unlockWindowEnd). left is how long it stays on,
+// such as unlockWindowHours.
+func UnlockWindowBanner(left string) string { return In(i18n.Locale()).UnlockWindowBanner(left) }
+
+// UnlockWindowBanner says "Unlock without asking · {left} left"
+// in the language of msgs.
+//
+// Under a phone's mirror while unlock without asking (unlockWindowTitle) is
+// on for it, beside End (unlockWindowEnd). left is how long it stays on,
+// such as unlockWindowHours.
+func (msgs Messages) UnlockWindowBanner(left string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowBanner", map[string]any{"left": left})
+}
+
+// UnlockWindowCancel says "Cancel"
+// in the language the app shows.
+//
+// Beside the lengths of unlock without asking (unlockWindowFor): leaves it
+// off, asking for nothing.
+func UnlockWindowCancel() string { return In(i18n.Locale()).UnlockWindowCancel() }
+
+// UnlockWindowCancel says "Cancel"
+// in the language of msgs.
+//
+// Beside the lengths of unlock without asking (unlockWindowFor): leaves it
+// off, asking for nothing.
+func (msgs Messages) UnlockWindowCancel() string {
+	return Catalog.Format(msgs.locale, "unlockWindowCancel", nil)
+}
+
+// UnlockWindowChanged says "Unlock without asking is still off for {name}: it was turned off, or something changed, while you confirmed."
+// in the language the app shows.
+//
+// A notice when unlock without asking did not turn on: while the person
+// confirmed with Touch ID, Windows Hello or the keyring's password, it was
+// ended, Unlock from this computer was turned off, or the phone was
+// removed. name is the phone's name.
+func UnlockWindowChanged(name string) string { return In(i18n.Locale()).UnlockWindowChanged(name) }
+
+// UnlockWindowChanged says "Unlock without asking is still off for {name}: it was turned off, or something changed, while you confirmed."
+// in the language of msgs.
+//
+// A notice when unlock without asking did not turn on: while the person
+// confirmed with Touch ID, Windows Hello or the keyring's password, it was
+// ended, Unlock from this computer was turned off, or the phone was
+// removed. name is the phone's name.
+func (msgs Messages) UnlockWindowChanged(name string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowChanged", map[string]any{"name": name})
+}
+
+// UnlockWindowConfirming says "Waiting for you to confirm…"
+// in the language the app shows.
+//
+// Under the switch Unlock without asking (unlockWindowTitle) while the
+// system asks the person to confirm with Touch ID, Windows Hello or the
+// keyring's password.
+func UnlockWindowConfirming() string { return In(i18n.Locale()).UnlockWindowConfirming() }
+
+// UnlockWindowConfirming says "Waiting for you to confirm…"
+// in the language of msgs.
+//
+// Under the switch Unlock without asking (unlockWindowTitle) while the
+// system asks the person to confirm with Touch ID, Windows Hello or the
+// keyring's password.
+func (msgs Messages) UnlockWindowConfirming() string {
+	return Catalog.Format(msgs.locale, "unlockWindowConfirming", nil)
+}
+
+// UnlockWindowDesc says "Confirm once, and Pinky unlocks the phone for agents' tasks for up to 24 hours. Agents never see the PIN."
+// in the language the app shows.
+//
+// Under the switch Unlock without asking (unlockWindowTitle), in Settings
+// › Phones and in the ⋯ menu under a phone's mirror, while it is off.
+func UnlockWindowDesc() string { return In(i18n.Locale()).UnlockWindowDesc() }
+
+// UnlockWindowDesc says "Confirm once, and Pinky unlocks the phone for agents' tasks for up to 24 hours. Agents never see the PIN."
+// in the language of msgs.
+//
+// Under the switch Unlock without asking (unlockWindowTitle), in Settings
+// › Phones and in the ⋯ menu under a phone's mirror, while it is off.
+func (msgs Messages) UnlockWindowDesc() string {
+	return Catalog.Format(msgs.locale, "unlockWindowDesc", nil)
+}
+
+// UnlockWindowEnd says "End"
+// in the language the app shows.
+//
+// A button beside unlockWindowBanner under a phone's mirror: it ends unlock
+// without asking for the phone at once.
+func UnlockWindowEnd() string { return In(i18n.Locale()).UnlockWindowEnd() }
+
+// UnlockWindowEnd says "End"
+// in the language of msgs.
+//
+// A button beside unlockWindowBanner under a phone's mirror: it ends unlock
+// without asking for the phone at once.
+func (msgs Messages) UnlockWindowEnd() string {
+	return Catalog.Format(msgs.locale, "unlockWindowEnd", nil)
+}
+
+// UnlockWindowEndLabel says "End unlock without asking for {name}"
+// in the language the app shows.
+//
+// The accessibility label of End (unlockWindowEnd). name is the phone's
+// name.
+func UnlockWindowEndLabel(name string) string { return In(i18n.Locale()).UnlockWindowEndLabel(name) }
+
+// UnlockWindowEndLabel says "End unlock without asking for {name}"
+// in the language of msgs.
+//
+// The accessibility label of End (unlockWindowEnd). name is the phone's
+// name.
+func (msgs Messages) UnlockWindowEndLabel(name string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowEndLabel", map[string]any{"name": name})
+}
+
+// UnlockWindowEndWhat says "end unlock without asking for {name}"
+// in the language the app shows.
+//
+// Fills "Couldn't …: <error>" (toastCouldNot), a notice when ending
+// unlock without asking (unlockWindowTitle) for a phone fails: a verb
+// phrase. name is the phone's name.
+func UnlockWindowEndWhat(name string) string { return In(i18n.Locale()).UnlockWindowEndWhat(name) }
+
+// UnlockWindowEndWhat says "end unlock without asking for {name}"
+// in the language of msgs.
+//
+// Fills "Couldn't …: <error>" (toastCouldNot), a notice when ending
+// unlock without asking (unlockWindowTitle) for a phone fails: a verb
+// phrase. name is the phone's name.
+func (msgs Messages) UnlockWindowEndWhat(name string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowEndWhat", map[string]any{"name": name})
+}
+
+// UnlockWindowEndedToast says "Unlock without asking has ended for {name}."
+// in the language the app shows.
+//
+// A notice once the person ended unlock without asking for a phone. name is
+// the phone's name.
+func UnlockWindowEndedToast(name string) string {
+	return In(i18n.Locale()).UnlockWindowEndedToast(name)
+}
+
+// UnlockWindowEndedToast says "Unlock without asking has ended for {name}."
+// in the language of msgs.
+//
+// A notice once the person ended unlock without asking for a phone. name is
+// the phone's name.
+func (msgs Messages) UnlockWindowEndedToast(name string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowEndedToast", map[string]any{"name": name})
+}
+
+// UnlockWindowFailed says "Couldn't turn on unlock without asking for {name}: {detail}"
+// in the language the app shows.
+//
+// A notice when unlock without asking could not be turned on for another
+// reason. name is the phone's name; detail is the error, in English.
+func UnlockWindowFailed(name string, detail string) string {
+	return In(i18n.Locale()).UnlockWindowFailed(name, detail)
+}
+
+// UnlockWindowFailed says "Couldn't turn on unlock without asking for {name}: {detail}"
+// in the language of msgs.
+//
+// A notice when unlock without asking could not be turned on for another
+// reason. name is the phone's name; detail is the error, in English.
+func (msgs Messages) UnlockWindowFailed(name string, detail string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowFailed", map[string]any{"name": name, "detail": detail})
+}
+
+// UnlockWindowFor says "{count, plural, one {# hour} other {# hours}}"
+// in the language the app shows.
+//
+// A button that turns unlock without asking on for this many hours, 1, 4,
+// 8, 12 or 24, once the person confirms.
+func UnlockWindowFor(count int) string { return In(i18n.Locale()).UnlockWindowFor(count) }
+
+// UnlockWindowFor says "{count, plural, one {# hour} other {# hours}}"
+// in the language of msgs.
+//
+// A button that turns unlock without asking on for this many hours, 1, 4,
+// 8, 12 or 24, once the person confirms.
+func (msgs Messages) UnlockWindowFor(count int) string {
+	return Catalog.Format(msgs.locale, "unlockWindowFor", map[string]any{"count": count})
+}
+
+// UnlockWindowHours says "{hours}\u00a0h\u00a0{minutes}\u00a0min"
+// in the language the app shows.
+//
+// How long unlock without asking stays on, an hour or more and not whole
+// hours. minutes has no leading zero. Joined with no-break spaces.
+func UnlockWindowHours(hours string, minutes string) string {
+	return In(i18n.Locale()).UnlockWindowHours(hours, minutes)
+}
+
+// UnlockWindowHours says "{hours}\u00a0h\u00a0{minutes}\u00a0min"
+// in the language of msgs.
+//
+// How long unlock without asking stays on, an hour or more and not whole
+// hours. minutes has no leading zero. Joined with no-break spaces.
+func (msgs Messages) UnlockWindowHours(hours string, minutes string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowHours", map[string]any{"hours": hours, "minutes": minutes})
+}
+
+// UnlockWindowHowLong says "For how long?"
+// in the language the app shows.
+//
+// Before the lengths of unlock without asking (unlockWindowFor), once the
+// person turned its switch on.
+func UnlockWindowHowLong() string { return In(i18n.Locale()).UnlockWindowHowLong() }
+
+// UnlockWindowHowLong says "For how long?"
+// in the language of msgs.
+//
+// Before the lengths of unlock without asking (unlockWindowFor), once the
+// person turned its switch on.
+func (msgs Messages) UnlockWindowHowLong() string {
+	return Catalog.Format(msgs.locale, "unlockWindowHowLong", nil)
+}
+
+// UnlockWindowMinutes says "{minutes}\u00a0min"
+// in the language the app shows.
+//
+// How long unlock without asking stays on, under an hour. Joined with a
+// no-break space.
+func UnlockWindowMinutes(minutes string) string {
+	return In(i18n.Locale()).UnlockWindowMinutes(minutes)
+}
+
+// UnlockWindowMinutes says "{minutes}\u00a0min"
+// in the language of msgs.
+//
+// How long unlock without asking stays on, under an hour. Joined with a
+// no-break space.
+func (msgs Messages) UnlockWindowMinutes(minutes string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowMinutes", map[string]any{"minutes": minutes})
+}
+
+// UnlockWindowNoPIN says "Save the phone's PIN first."
+// in the language the app shows.
+//
+// Why the switch Unlock without asking (unlockWindowTitle) cannot be turned
+// on: no PIN is saved for the phone.
+func UnlockWindowNoPIN() string { return In(i18n.Locale()).UnlockWindowNoPIN() }
+
+// UnlockWindowNoPIN says "Save the phone's PIN first."
+// in the language of msgs.
+//
+// Why the switch Unlock without asking (unlockWindowTitle) cannot be turned
+// on: no PIN is saved for the phone.
+func (msgs Messages) UnlockWindowNoPIN() string {
+	return Catalog.Format(msgs.locale, "unlockWindowNoPIN", nil)
+}
+
+// UnlockWindowNoUnlock says "This phone can't be unlocked from this computer."
+// in the language the app shows.
+//
+// Why the switch Unlock without asking (unlockWindowTitle) cannot be turned
+// on, in the ⋯ menu under a phone's mirror: Pinky cannot enter a PIN on
+// this phone.
+func UnlockWindowNoUnlock() string { return In(i18n.Locale()).UnlockWindowNoUnlock() }
+
+// UnlockWindowNoUnlock says "This phone can't be unlocked from this computer."
+// in the language of msgs.
+//
+// Why the switch Unlock without asking (unlockWindowTitle) cannot be turned
+// on, in the ⋯ menu under a phone's mirror: Pinky cannot enter a PIN on
+// this phone.
+func (msgs Messages) UnlockWindowNoUnlock() string {
+	return Catalog.Format(msgs.locale, "unlockWindowNoUnlock", nil)
+}
+
+// UnlockWindowOff says "Turn on Unlock from this computer in Settings › Safety first."
+// in the language the app shows.
+//
+// Why the switch Unlock without asking (unlockWindowTitle) cannot be turned
+// on: Settings › Safety › Unlock from this computer
+// (settingsUnlockFromComputer) is off.
+func UnlockWindowOff() string { return In(i18n.Locale()).UnlockWindowOff() }
+
+// UnlockWindowOff says "Turn on Unlock from this computer in Settings › Safety first."
+// in the language of msgs.
+//
+// Why the switch Unlock without asking (unlockWindowTitle) cannot be turned
+// on: Settings › Safety › Unlock from this computer
+// (settingsUnlockFromComputer) is off.
+func (msgs Messages) UnlockWindowOff() string {
+	return Catalog.Format(msgs.locale, "unlockWindowOff", nil)
+}
+
+// UnlockWindowOnToast says "Until {time}, Pinky unlocks {name} for agents' tasks without asking."
+// in the language the app shows.
+//
+// A notice once unlock without asking is on for a phone. time is when it
+// ends, as the computer's clock shows it, such as 18:30 or
+// unlockWindowTomorrow; name is the phone's name.
+func UnlockWindowOnToast(time_ string, name string) string {
+	return In(i18n.Locale()).UnlockWindowOnToast(time_, name)
+}
+
+// UnlockWindowOnToast says "Until {time}, Pinky unlocks {name} for agents' tasks without asking."
+// in the language of msgs.
+//
+// A notice once unlock without asking is on for a phone. time is when it
+// ends, as the computer's clock shows it, such as 18:30 or
+// unlockWindowTomorrow; name is the phone's name.
+func (msgs Messages) UnlockWindowOnToast(time_ string, name string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowOnToast", map[string]any{"time": time_, "name": name})
+}
+
+// UnlockWindowTitle says "Unlock without asking"
+// in the language the app shows.
+//
+// A switch per phone, in Settings › Phones and in the ⋯ menu under its
+// mirror: once the person confirms with Touch ID, Windows Hello or the
+// keyring's password, Pinky enters the phone's saved PIN for 1, 4, 8, 12 or
+// 24 hours whenever an agent's step finds the phone locked, without asking
+// each time.
+func UnlockWindowTitle() string { return In(i18n.Locale()).UnlockWindowTitle() }
+
+// UnlockWindowTitle says "Unlock without asking"
+// in the language of msgs.
+//
+// A switch per phone, in Settings › Phones and in the ⋯ menu under its
+// mirror: once the person confirms with Touch ID, Windows Hello or the
+// keyring's password, Pinky enters the phone's saved PIN for 1, 4, 8, 12 or
+// 24 hours whenever an agent's step finds the phone locked, without asking
+// each time.
+func (msgs Messages) UnlockWindowTitle() string {
+	return Catalog.Format(msgs.locale, "unlockWindowTitle", nil)
+}
+
+// UnlockWindowTomorrow says "{time} tomorrow"
+// in the language the app shows.
+//
+// When unlock without asking (unlockWindowTitle) ends, when that is
+// tomorrow, put in for time in unlockWindowUntil and unlockWindowOnToast:
+// Until 09:30 tomorrow. time is the time of day on the computer's clock.
+func UnlockWindowTomorrow(time_ string) string { return In(i18n.Locale()).UnlockWindowTomorrow(time_) }
+
+// UnlockWindowTomorrow says "{time} tomorrow"
+// in the language of msgs.
+//
+// When unlock without asking (unlockWindowTitle) ends, when that is
+// tomorrow, put in for time in unlockWindowUntil and unlockWindowOnToast:
+// Until 09:30 tomorrow. time is the time of day on the computer's clock.
+func (msgs Messages) UnlockWindowTomorrow(time_ string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowTomorrow", map[string]any{"time": time_})
+}
+
+// UnlockWindowUntil says "Until {time} · {left} left"
+// in the language the app shows.
+//
+// Under the switch Unlock without asking (unlockWindowTitle) while it is
+// on. time is when it ends, such as 18:30 or unlockWindowTomorrow; left is
+// how long that is from now, such as unlockWindowHours.
+func UnlockWindowUntil(time_ string, left string) string {
+	return In(i18n.Locale()).UnlockWindowUntil(time_, left)
+}
+
+// UnlockWindowUntil says "Until {time} · {left} left"
+// in the language of msgs.
+//
+// Under the switch Unlock without asking (unlockWindowTitle) while it is
+// on. time is when it ends, such as 18:30 or unlockWindowTomorrow; left is
+// how long that is from now, such as unlockWindowHours.
+func (msgs Messages) UnlockWindowUntil(time_ string, left string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowUntil", map[string]any{"time": time_, "left": left})
+}
+
+// UnlockWindowWholeHours says "{hours}\u00a0h"
+// in the language the app shows.
+//
+// How long unlock without asking stays on, in whole hours. Joined with a
+// no-break space.
+func UnlockWindowWholeHours(hours string) string {
+	return In(i18n.Locale()).UnlockWindowWholeHours(hours)
+}
+
+// UnlockWindowWholeHours says "{hours}\u00a0h"
+// in the language of msgs.
+//
+// How long unlock without asking stays on, in whole hours. Joined with a
+// no-break space.
+func (msgs Messages) UnlockWindowWholeHours(hours string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowWholeHours", map[string]any{"hours": hours})
+}
+
+// UnlockWindowWrongPIN says "The phone didn't accept the saved PIN. Unlock it on the phone, or update its PIN, first."
+// in the language the app shows.
+//
+// Why the switch Unlock without asking (unlockWindowTitle) cannot be turned
+// on again: the phone refused the saved PIN, and Pinky never tries it again
+// by itself until the phone was unlocked or its PIN changed.
+func UnlockWindowWrongPIN() string { return In(i18n.Locale()).UnlockWindowWrongPIN() }
+
+// UnlockWindowWrongPIN says "The phone didn't accept the saved PIN. Unlock it on the phone, or update its PIN, first."
+// in the language of msgs.
+//
+// Why the switch Unlock without asking (unlockWindowTitle) cannot be turned
+// on again: the phone refused the saved PIN, and Pinky never tries it again
+// by itself until the phone was unlocked or its PIN changed.
+func (msgs Messages) UnlockWindowWrongPIN() string {
+	return Catalog.Format(msgs.locale, "unlockWindowWrongPIN", nil)
+}
+
 // UpdateActionLabel says "{action} Pinky {version}"
 // in the language the app shows.
 //
@@ -31037,6 +32559,28 @@ func UpdateBusyRecording() string { return In(i18n.Locale()).UpdateBusyRecording
 // What a restart for an update would stop: a recording playing in Activity.
 func (msgs Messages) UpdateBusyRecording() string {
 	return Catalog.Format(msgs.locale, "updateBusyRecording", nil)
+}
+
+// UpdateBusyUnlockWindow says "unlock without asking for {phone}"
+// in the language the app shows.
+//
+// What a restart for an update would stop, in the list of
+// updateConfirmBusy: unlock without asking (unlockWindowTitle), on for the
+// phone, which ends when Pinky quits. An automatic update waits until it
+// ends.
+func UpdateBusyUnlockWindow(phone string) string {
+	return In(i18n.Locale()).UpdateBusyUnlockWindow(phone)
+}
+
+// UpdateBusyUnlockWindow says "unlock without asking for {phone}"
+// in the language of msgs.
+//
+// What a restart for an update would stop, in the list of
+// updateConfirmBusy: unlock without asking (unlockWindowTitle), on for the
+// phone, which ends when Pinky quits. An automatic update waits until it
+// ends.
+func (msgs Messages) UpdateBusyUnlockWindow(phone string) string {
+	return Catalog.Format(msgs.locale, "updateBusyUnlockWindow", map[string]any{"phone": phone})
 }
 
 // UpdateBusyUnlocking says "unlocking {phone}"
@@ -34403,6 +35947,24 @@ func PhoneOpenWindow() string { return In(i18n.Locale()).PhoneOpenWindow() }
 // to the front.
 func (msgs Messages) PhoneOpenWindow() string {
 	return Catalog.Format(msgs.locale, "phoneOpenWindow", nil)
+}
+
+// PhoneWindowClose says "Close"
+// in the language the app shows.
+//
+// Tooltip and label of the × button at the end of the bar under the screen
+// in a phone's own window, which has no title bar: closes the window, as
+// ⌘W (Ctrl+W) does.
+func PhoneWindowClose() string { return In(i18n.Locale()).PhoneWindowClose() }
+
+// PhoneWindowClose says "Close"
+// in the language of msgs.
+//
+// Tooltip and label of the × button at the end of the bar under the screen
+// in a phone's own window, which has no title bar: closes the window, as
+// ⌘W (Ctrl+W) does.
+func (msgs Messages) PhoneWindowClose() string {
+	return Catalog.Format(msgs.locale, "phoneWindowClose", nil)
 }
 
 // PhoneWindowOnTop says "Keep on top"

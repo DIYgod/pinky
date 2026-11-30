@@ -130,7 +130,14 @@ func (a *app) needCard(c *mg.Context, n gateway.NeedView, floating bool) {
 		case n.Kind == gateway.NeedHandoff:
 			a.handoffControls(c, n)
 		case n.Kind == gateway.NeedSetup:
-			// Done on the phone; the card goes once it is ready.
+			// Done on the phone, or for a phone the device service lost
+			// with the restart, unless the page beside shows that phone
+			// with its own; the card goes once the phone is ready.
+			if d := a.device(n.DeviceID); lostSetup(n) && d != nil && lostOnWiFi(*d) && a.sel != n.DeviceID {
+				mg.Box(c).Height(8)
+				a.restartButton(c, *d)
+				a.restartDialog(c, *d)
+			}
 		case newAgentNeed(n):
 			a.agentRequestControls(c, n)
 		case n.Unblock:
@@ -556,6 +563,11 @@ func (a *app) stepList(c *mg.Context, t gateway.TaskView, last int) {
 						}
 					})
 					mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+						// The passages of Pinky's reply the person's message
+						// quoted, above it.
+						for _, q := range s.Quotes {
+							quoteText(c, q, fsCaption, 3).Margin(0, 0, 2, 0)
+						}
 						tx := mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45)
 						switch kind {
 						case stepWait:

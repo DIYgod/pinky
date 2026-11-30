@@ -145,6 +145,8 @@ type API struct {
 	wifiOff    bool             // iPhones over Wi-Fi turned off (wifi.go)
 	restarts   []string         // RestartDeviceService reasons (wifi.go)
 	restartErr error
+	quiet      bool          // restarts of the device service without a password allowed (wifi.go)
+	quietWhy   []string      // SetQuietRestart reasons
 	trusted    []string      // TrustPhone's phones (wifi.go)
 	dlErr      error         // what DownloadDiskImage fails with (iphone.go)
 	dlHold     chan struct{} // closed when held downloads go on (HoldDownload)
@@ -153,6 +155,8 @@ type API struct {
 	virt       *virtualState // Simulators and emulators (virtual.go)
 
 	vit *vitalsState // phones' battery and storage (vitals.go)
+
+	uw unlockWindows // unlock without asking (unlockwindow.go)
 }
 
 type device struct {
@@ -181,6 +185,11 @@ type device struct {
 	streams    int    // its streams open now, for DeviceView.Streaming
 	rotation   string // the screen's rotation the person set; "" is portrait
 	screenOff  bool   // its screen is off without a lock screen (SetScreenOff)
+	// unlockUntil is when its unlock window ends, zero without one, and
+	// unlockRefused whether the phone refused the PIN one entered
+	// (unlockwindow.go).
+	unlockUntil   time.Time
+	unlockRefused bool
 }
 
 type task struct {
@@ -432,6 +441,10 @@ func (a *API) deviceView(d *device) gateway.DeviceView {
 	}
 	v.Paused = d.paused
 	v.Streaming = d.info.State == driver.StateOnline && !d.paused && d.streams > 0
+	if a.opt.Now().Before(d.unlockUntil) {
+		v.UnlockUntil = d.unlockUntil
+	}
+	v.UnlockRefused = d.unlockRefused
 	switch {
 	case d.paused:
 		v.Status, v.StatusLine = gateway.DeviceOffline, "Paused"
@@ -448,6 +461,8 @@ func (a *API) deviceView(d *device) gateway.DeviceView {
 		v.Status, v.StatusLine = gateway.DeviceNeedsSetup, "Found on Wi-Fi"
 	case d.info.Setup == driver.SetupDeviceService && d.info.State == driver.StateNeedsSetup:
 		v.Status, v.StatusLine = gateway.DeviceNeedsSetup, "Lost on Wi-Fi"
+	case d.info.Setup == driver.SetupOwnHotspot && d.info.State == driver.StateNeedsSetup:
+		v.Status, v.StatusLine = gateway.DeviceNeedsSetup, "Lost on its hotspot"
 	case d.info.Setup == driver.SetupPhoneChanged && d.info.State == driver.StateNeedsSetup:
 		v.Status, v.StatusLine = gateway.DeviceNeedsSetup, "Not the same phone"
 	case d.info.Setup == driver.SetupMediaInUse && d.info.State == driver.StateNeedsSetup:
@@ -624,7 +639,7 @@ func (a *API) Unlock(deviceID string) error {
 			break
 		}
 	}
-	d.locked = false
+	d.locked, d.unlockRefused = false, false
 	a.mu.Unlock()
 	if n != nil {
 		n.decision <- decision{d: gateway.AllowOnce}

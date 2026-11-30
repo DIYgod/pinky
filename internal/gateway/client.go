@@ -64,6 +64,10 @@ func (g *Gateway) Devices() []DeviceView {
 			v.TaskID = d.lease.task.id
 		}
 		v.LeaseGen, v.LeaseEnded = d.leaseGen, d.leaseEnded
+		if w := g.windows[d.id]; w != nil && time.Now().Before(w.until) {
+			v.UnlockUntil = w.until
+		}
+		v.UnlockRefused = g.pinRefused[d.id]
 		out = append(out, v)
 	}
 	return out
@@ -120,6 +124,12 @@ func (g *Gateway) statusLocked(d *device, open []approval.Info) (DeviceStatus, s
 		if d.info.State == driver.StateNeedsSetup && d.info.Setup == driver.SetupDeviceService {
 			// The computer's device service lost it on Wi-Fi (wifi.go).
 			return DeviceNeedsSetup, "Lost on Wi-Fi"
+		}
+		if d.info.State == driver.StateNeedsSetup && d.info.Setup == driver.SetupOwnHotspot {
+			// The computer is on the phone's own Personal Hotspot, where
+			// neither its device service nor Pinky reaches the phone
+			// (internal/driver/ios/lost.go).
+			return DeviceNeedsSetup, "Lost on its hotspot"
 		}
 		if d.info.State == driver.StateNeedsSetup && d.info.Setup == driver.SetupMediaInUse {
 			// An app on the iPhone uses the camera or microphone, and iOS
@@ -249,7 +259,8 @@ func (g *Gateway) Needs() []NeedView {
 		}
 	}
 	for _, d := range g.sortedDevicesLocked() {
-		if l := d.lease; l != nil && d.locked && d.online && l.bg == nil {
+		// None while an unlock window unlocks the phone at the next step.
+		if l := d.lease; l != nil && d.locked && d.online && l.bg == nil && g.windowForLocked(l, "") == nil {
 			out = append(out, NeedView{ID: unlockNeedPrefix + d.id, Kind: NeedUnlock, DeviceID: d.id, DeviceName: d.name(),
 				Agent: l.session.agent.Name, TaskID: l.task.id, Title: "Unlock " + d.name(),
 				Detail:  fmt.Sprintf("%s is waiting for the phone to unlock · %s", l.session.agent.Name, l.task.title),
@@ -263,13 +274,27 @@ func (g *Gateway) Needs() []NeedView {
 }
 
 // setupNeedLocked is the Needs you card of a task whose phone waits for
-// the person to do a step on the phone itself: for now the passcode iOS
-// asks before the WebDriverAgent helper may control the phone, a prompt
-// that goes away by itself unless someone sees it in time. The caller
-// holds g.mu.
+// a step only the person can do, which Pinky shows (and the app notifies)
+// whether or not the agent hands over: the passcode iOS asks on the phone
+// before the WebDriverAgent helper may control it, a prompt that goes away
+// by itself unless someone sees it in time; and a phone the computer's
+// device service lost on Wi-Fi, which comes back only when someone at the
+// computer restarts the service with an administrator's password. The
+// caller holds g.mu.
 func setupNeedLocked(d *device) (NeedView, bool) {
 	l := d.lease
-	if l == nil || l.ended || !waitingLocked(d) || d.info.Setup != driver.SetupPasscode {
+	if l == nil || l.ended || !waitingLocked(d) {
+		return NeedView{}, false
+	}
+	switch d.info.Setup {
+	case driver.SetupPasscode:
+	case driver.SetupDeviceService:
+		return NeedView{ID: setupNeedPrefix + d.id, Kind: NeedSetup, DeviceID: d.id, DeviceName: d.name(),
+			Agent: l.session.agent.Name, TaskID: l.task.id, Title: "Restart the device service for " + d.name(),
+			Detail: fmt.Sprintf("This computer's device service lost the phone on Wi-Fi, and only someone at the computer can restart it. %s is waiting · %s",
+				l.session.agent.Name, l.task.title),
+			Created: time.Now()}, true
+	default:
 		return NeedView{}, false
 	}
 	return NeedView{ID: setupNeedPrefix + d.id, Kind: NeedSetup, DeviceID: d.id, DeviceName: d.name(),
@@ -299,7 +324,8 @@ func (g *Gateway) History(ctx context.Context, q HistoryQuery) ([]TaskView, erro
 			State: TaskState(t.State), Started: t.Started, Ended: t.Ended}
 		for _, st := range steps {
 			v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
-				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point})
+				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
+				Quotes: quotesOf(st.Tool, st.Args)})
 		}
 		out = append(out, v)
 	}
@@ -524,6 +550,10 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	}
 	g.mu.Lock()
 	d.person, d.personInput = false, false
+	// The person may have used the phone itself, which an iPhone does not
+	// report: what they left in front is not an app that came by itself
+	// (appswitch.go).
+	g.inputLocked(d)
 	g.quietLocked(d, quietPerson|quietHandoff, false)
 	g.noteWorkLocked(d)
 	l := d.lease

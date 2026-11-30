@@ -13,6 +13,7 @@ import (
 
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/screen"
+	goios "github.com/danielpaulus/go-ios/ios"
 )
 
 // inputSettle is how long the device needs after a stream starts before it
@@ -79,13 +80,26 @@ type Device struct {
 	hidProbed   bool                  // the HID services were asked for once (probeHIDServices)
 
 	lastInput atomic.Int64 // unix nanos of the last input or launch Pinky sent
+	lastShot  atomic.Int64 // unix nanos of the last screenshot the phone gave
+
+	// stuck follows reads that find the accessibility daemon not answering
+	// (axstuck.go).
+	stuck axStuck
+
+	// Whether the last read remoteAXService answered showed web content
+	// (observe.go, noteReadWeb). Under svcMu.
+	readWeb bool
 
 	lastFront   screen.App // the home screen app the last read found in front (appid.go)
 	lastFrontAt time.Time
-	closed      bool
-	done        chan struct{} // closed by Close
-	watchers    int           // stream views open (see idle.go)
-	watchedAt   time.Time     // when one last opened or closed
+	// The app the last read that could tell named, and when that read
+	// began, for reads that cannot (knownfront.go).
+	knownApp  screen.App
+	knownAt   time.Time
+	closed    bool
+	done      chan struct{} // closed by Close
+	watchers  int           // stream views open (see idle.go)
+	watchedAt time.Time     // when one last opened or closed
 
 	inputMu   sync.Mutex // serializes gestures and raw touches
 	restartMu sync.Mutex // one stream restart at a time; guards the two below
@@ -95,8 +109,22 @@ type Device struct {
 
 	// startFn starts a stream of display id (tests); nil: startMedia.
 	startFn func(ctx context.Context, l *link, id int) (*media, error)
+	// hidFn opens the HID session on a stream (tests); nil: newHIDSession.
+	hidFn func(goios.DeviceEntry) (*hidSession, error)
+	// For tests: the inspector session (nil: axReady's), the lock state
+	// (nil: lockdown's), screenshots (nil: the phone's) and OCR (nil:
+	// recognizeText).
+	inspect   inspector
+	lockedFn  func(context.Context) (bool, error)
+	shotFn    func(context.Context) ([]byte, error)
+	recognize func([]byte) ([]ocrLine, error)
+	// probeStrikes counts the streams in a row that a probe found broken
+	// young (probeYoung): the next waits longer before a probe may fail
+	// it (probeHold). Guarded by mu.
+	probeStrikes int
 
 	raxDialMu   sync.Mutex // one remoteAXService dial at a time (raxReady)
+	padReadMu   sync.Mutex // one read of a screenshot for the passcode pad at a time (padshot.go)
 	svcMu       sync.Mutex
 	info2       *cdService // deviceinfo
 	shot        *cdService // screencapture
@@ -281,6 +309,15 @@ func (d *Device) startStream(ctx context.Context) error {
 	d.mu.Lock()
 	old, oldHID := d.m, d.hid
 	d.m, d.hid = nil, nil
+	if old != nil {
+		var pe *probeError
+		if errors.As(old.Err(), &pe) && pe.age < probeYoung {
+			d.probeStrikes++
+		} else {
+			d.probeStrikes = 0
+		}
+	}
+	hold := probeHold(d.probeStrikes)
 	d.mu.Unlock()
 	if oldHID != nil {
 		oldHID.Close()
@@ -290,10 +327,16 @@ func (d *Device) startStream(ctx context.Context) error {
 	}
 	sd := streamDisplay{
 		start: func(ctx context.Context, id int) (*media, error) {
+			start := startMedia
 			if d.startFn != nil {
-				return d.startFn(ctx, d.link(), id)
+				start = d.startFn
 			}
-			return startMedia(ctx, d.link(), id)
+			m, err := start(ctx, d.link(), id)
+			if m != nil {
+				m.setLog(d.log)
+				m.setProbe(&d.lastInput, hold, d.screenOffNow)
+			}
+			return m, err
 		},
 		stop:   stop,
 		gone:   d.linkGone,
@@ -305,7 +348,11 @@ func (d *Device) startStream(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	h, err := newHIDSession(d.link().entry)
+	newHID := newHIDSession
+	if d.hidFn != nil {
+		newHID = d.hidFn
+	}
+	h, err := newHID(d.link().entry)
 	if err != nil {
 		stop(m)
 		return err

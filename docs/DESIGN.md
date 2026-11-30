@@ -179,7 +179,7 @@ Agents see one MCP server, `pinky`, with 21 tools. Every action waits for the sc
 | `phone_key` | `key`: back, home, recents, enter, tab, delete, escape, dpad keys, page\_up, page\_down | Result and new screen |
 | `phone_launch` | `app`: name, bundle id or package; `language?`, `region?` | Result and new screen |
 | `phone_apps` | `query?` | Installed apps inside the agent's scope |
-| `phone_batch` | `steps[]` | One result per step; stops at the first step that is not `settled` |
+| `phone_batch` | `steps[]` | One result per step; stops at the first step that is not `settled`, or whose tap left a switch as it was |
 | `phone_read_list` | `ref?`, `scroll_area?`, `direction?`, `max_screens?` (up to 30), `max_ms?`, `ocr?`, `scroll_percent?`, `continuation?` | One compact, ordered transcript from a vertical list, with overlap removed; a partial result says why it stopped and carries a continuation |
 | `phone_wait_for` | `text` or `any[]` (up to 10 texts), `gone?`, `area?`, `timeout_ms?` (up to 45000) | The screen once one of the texts appears, or once all have disappeared; `area` counts only the text in one part of the screen |
 | `phone_files` | none | A local folder synced with the phone's `Pinky/` folder (Android only); agents elsewhere upload files into it |
@@ -231,7 +231,7 @@ ocr "Delivery in 25–35 min" @200,300
 | `user_took_over` | The person used the phone; returned at once with the current screen | Call `phone_handoff` to wait for control and the note |
 | `paused` | The person paused the agent | Wait with `phone_handoff` |
 | `stopped` | The person pressed Stop; the lease is gone | End the task |
-| `device_locked` | The screen is locked; the person can unlock from the computer or the phone | Call `phone_handoff` |
+| `device_locked` | The screen is locked; the person can unlock from the computer or the phone. While the person lets Pinky unlock the phone without asking, Pinky enters the PIN itself and the agent gets this only when that unlock failed | Call `phone_handoff` |
 | `device_needs_setup` | The phone is connected but waits for a step before Pinky can use it (trust this computer, allow USB debugging, Developer Mode, the passcode iOS asks for before automation); the result names the step | Call `phone_handoff`; it ends once the phone is ready |
 
 Errors: `device_offline`, `device_paused` (the person paused Pinky's connection to the phone in Pinky), `device_busy` (Pinky for Android runs a task of its own on the phone), `lease_held`, `scope_denied` (an app outside the agent's scope or the task's allow-list), `not_found` (the ref is gone), `unsupported` (the backend cannot do this, such as `recents` on iPhone).
@@ -280,7 +280,7 @@ Defaults; the person can change each one. Settings › Safety › "When should a
 | Allow | Observe, navigate, scroll, search, type into search fields; by default also what the second Ask row lists |
 | Ask | Pay: a commit on a screen that shows an amount (Pay, Place order · $12.80, a price in a store); write files to the phone |
 | Ask, with "Ask before payments, messages and deletions" | Send a message or post; order, book or transfer; delete; change account or security settings; place a call; install or uninstall an app; open a link that leaves the app; read the clipboard |
-| Deny | Anything in a blocked app (banking, wallets and password managers by default), where the agent does not even get the screen; typing into password and one-time-code fields |
+| Deny | Anything in a blocked app (banking, wallets and password managers by default), where the agent does not even get the screen; typing into password and one-time-code fields (unless the person allows it: then Allow on virtual phones and Ask on phones) |
 
 ### Detecting a commit
 
@@ -357,7 +357,7 @@ always_allow:
 - Read-only mode, per device or for everything.
 - A per-task app allow-list (M1), such as "this task may only use Dinely"; typing into any other app is Ask.
 - Emergency stop: a global shortcut (Option-Command-Period on macOS, Ctrl+Alt+Period elsewhere) and Stop all in the menu bar. It ends every lease and cancels every pending action.
-- Credentials never reach the model. The gateway refuses `phone_type` into password and one-time-code fields (`blocked_by_policy`, rule: credentials) and tells the agent to call `phone_handoff` (M1). The person may lift this for virtual phones only (Settings › Safety › Allow passwords on virtual phones, off by default), to test sign-ins with test accounts. From M2 the client can fill the value from the OS keychain, and the agent only learns that it was filled.
+- Credentials never reach the model unless the person gives them. The gateway refuses `phone_type` into password and one-time-code fields (`blocked_by_policy`, rule: credentials) and tells the agent to call `phone_handoff` (M1). For signing in with test accounts whose passwords and codes the person puts in the task, they may allow it: on virtual phones (Settings › Safety › Allow passwords on virtual phones) such typing goes through; on phones (Allow passwords on phones) each one asks under the credentials rule, and Always allow keeps it for one app. Both are off by default. On a phone, Pinky never types where the field may take the phone's own passcode (a locked phone, the lock screen and system apps, Settings, the system's passcode prompts, an app it cannot name, or a screen that names the phone's passcode), never taps an app's hidden passcode keypad, and never types without `ref` beside a password field. From M2 the client can fill the value from the OS keychain, and the agent only learns that it was filled.
 - Notifications from blocked apps are never listed, matched by the app's id or name. Where another screen shows a blocked app (its notification in the shade, on the lock screen or as a heads-up banner, its card in recent apps), the agent gets one hidden element in its place, covered in screenshots. One-time codes are masked by default, on the screen (elements and OCR lines) and in notifications, and covered in the screenshots agents get and history keeps; recordings are not covered, so an agent gets one only when the person allows it on a card each time it exports a task's report.
 - `phone_files` reaches only the phone's `Pinky/` folder. Writing to the phone is Ask, and read-only mode turns it off.
 - `phone_app` installs only from the phone's folder on the computer, and installing and uninstalling ask, whatever the preset; Allow for this task covers the same app from the same signer, and for installs Always allow does too, for one agent on one phone (above). Uninstalling has no Always allow. It never touches Pinky's own apps, system apps, finance apps, password managers or blocked apps ([notes/apps.md](notes/apps.md)).
@@ -461,11 +461,11 @@ A phone that locks mid-task stops the agent, so Pinky avoids the lock where it c
 | Work on a virtual display | Android 13+ | Yes | scrcpy creates its displays with the always-unlocked flag ([source](https://github.com/Genymobile/scrcpy/blob/master/server/src/main/java/com/genymobile/scrcpy/video/NewDisplayCapture.java)), so apps there should keep running while the phone itself stays locked. Step 0 verifies it; if it holds, background mode moves to M1 |
 | Stay awake while plugged in, screen off | Android | Yes | scrcpy's stay-awake and screen-off options ([docs](https://github.com/Genymobile/scrcpy/blob/master/doc/device.md)); the phone never reaches the lock screen while connected and charging |
 | iPhone Mirroring backend | iOS 18+ with macOS 15+ | Yes | Apple keeps the iPhone locked during mirroring, and the person authenticates on the Mac ([Apple](https://support.apple.com/120421)) |
-| Unlock from the computer | Android; iOS if step 0 shows touches reach the passcode screen | Yes | The PIN is saved in the OS keychain and entered by the gateway after Touch ID or Windows Hello. Agents never see it, only the client UI can trigger it, and every unlock is logged |
+| Unlock from the computer | Android; iOS if step 0 shows touches reach the passcode screen | Yes | The PIN is saved in the OS keychain and entered by the gateway after Touch ID or Windows Hello. Agents never see it, and only the person can allow an unlock: they confirm each unlock, or confirm once to open an unlock window for one phone of up to 24 hours (Unlock without asking), during which the gateway enters the PIN whenever an agent's step finds the phone locked. Every unlock is logged |
 | Extend Unlock with the computer as a trusted Bluetooth device | Android | After one unlock | Keeps the phone unlocked for up to 4 hours at a time ([Google](https://support.google.com/android/answer/9075927)) |
 | No lock screen | Any | Yes | Only for a spare phone used just for automation |
 
-When the phone is locked anyway, actions return `device_locked`; the agent calls `phone_handoff`, and the client shows the locked-phone screen.
+When the phone is locked anyway, actions return `device_locked`; the agent calls `phone_handoff`, and the client shows the locked-phone screen. During an unlock window the gateway unlocks the phone and goes on with the action instead, and answers a `phone_handoff` that asks only for the unlock at once; the agent gets `device_locked` only when that unlock failed, which ends the window, or where the window does not apply, such as while an approval waits on the phone, for a watch-only agent or for a scheduled run.
 
 ### Screen model and OCR
 
