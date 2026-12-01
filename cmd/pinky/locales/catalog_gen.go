@@ -29537,6 +29537,34 @@ func (msgs Messages) SettingsSectionsLabel() string {
 	return Catalog.Format(msgs.locale, "settingsSectionsLabel", nil)
 }
 
+// SettingsSessionKeyring says "Use the desktop’s default keyring"
+// in the language the app shows.
+//
+// Linux Settings › Safety switch for desktop-managed keyring locking.
+func SettingsSessionKeyring() string { return In(i18n.Locale()).SettingsSessionKeyring() }
+
+// SettingsSessionKeyring says "Use the desktop’s default keyring"
+// in the language of msgs.
+//
+// Linux Settings › Safety switch for desktop-managed keyring locking.
+func (msgs Messages) SettingsSessionKeyring() string {
+	return Catalog.Format(msgs.locale, "settingsSessionKeyring", nil)
+}
+
+// SettingsSessionKeyringDesc says "Pinky leaves the default keyring unlocked after use. While it is unlocked, PINs and API keys can be read without conf…"
+// in the language the app shows.
+//
+// Linux Settings › Safety switch for desktop-managed keyring locking.
+func SettingsSessionKeyringDesc() string { return In(i18n.Locale()).SettingsSessionKeyringDesc() }
+
+// SettingsSessionKeyringDesc says "Pinky leaves the default keyring unlocked after use. While it is unlocked, PINs and API keys can be read without conf…"
+// in the language of msgs.
+//
+// Linux Settings › Safety switch for desktop-managed keyring locking.
+func (msgs Messages) SettingsSessionKeyringDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSessionKeyringDesc", nil)
+}
+
 // SettingsUnlockFromComputer says "Unlock from this computer"
 // in the language the app shows.
 //

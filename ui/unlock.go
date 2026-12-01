@@ -75,6 +75,7 @@ func (a *app) loadPINs() {
 		return
 	}
 	st.probing = st.probing || probe
+	defaultKeyring := a.settings.SessionKeyring
 	store := a.secrets()
 	go func() {
 		supported := true
@@ -88,6 +89,9 @@ func (a *app) loadPINs() {
 		a.post(func() {
 			if probe {
 				st.ready, st.supported, st.probing = true, supported, false
+			}
+			if defaultKeyring != a.settings.SessionKeyring {
+				return
 			}
 			for id, ok := range has {
 				st.saved[id] = ok
@@ -324,6 +328,7 @@ func (a *app) savePIN(id, name string) {
 	}
 	st.value, st.err, st.busy = "", "", true
 	st.gen++
+	defaultKeyring := a.settings.SessionKeyring
 	store := a.secrets()
 	end, ended := a.windowEnder(id)
 	go func() {
@@ -333,6 +338,9 @@ func (a *app) savePIN(id, name string) {
 		err := store.Save(secret.PINAccount(id), pin)
 		a.post(func() {
 			st.busy = false
+			if defaultKeyring != a.settings.SessionKeyring {
+				return
+			}
 			switch {
 			case errors.Is(err, secret.ErrUnsupported):
 				st.supported, st.editing = false, ""
@@ -353,6 +361,7 @@ func (a *app) savePIN(id, name string) {
 // removePIN deletes the phone's PIN from the keychain, after ending its
 // unlock window, as savePIN does.
 func (a *app) removePIN(id, name string) {
+	defaultKeyring := a.settings.SessionKeyring
 	store := a.secrets()
 	end, ended := a.windowEnder(id)
 	go func() {
@@ -361,6 +370,9 @@ func (a *app) removePIN(id, name string) {
 		}
 		err := store.Delete(secret.PINAccount(id))
 		a.post(func() {
+			if defaultKeyring != a.settings.SessionKeyring {
+				return
+			}
 			if ended {
 				a.toasts = append(a.toasts, locales.UnlockWindowEndedToast(name))
 			}

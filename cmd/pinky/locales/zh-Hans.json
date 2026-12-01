@@ -1783,6 +1783,8 @@
   "settingsSectionPrivacy": "隐私",
   "settingsSectionSafety": "安全",
   "settingsSectionsLabel": "设置分区",
+  "settingsSessionKeyring": "使用桌面的默认密钥环",
+  "settingsSessionKeyringDesc": "Pinky 使用后不会回锁默认密钥环。密钥环已解锁时，读取 PIN 码和 API 密钥无需确认。切换密钥环后，需要重新保存要使用的凭据。",
   "settingsUnlockFromComputer": "从这台电脑解锁",
   "shotClose": "关闭",
   "shotEnlarge": "点击查看大图",

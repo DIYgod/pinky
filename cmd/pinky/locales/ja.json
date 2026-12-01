@@ -1783,6 +1783,8 @@
   "settingsSectionPrivacy": "プライバシー",
   "settingsSectionSafety": "安全",
   "settingsSectionsLabel": "設定のセクション",
+  "settingsSessionKeyring": "デスクトップの既定のキーリングを使う",
+  "settingsSessionKeyringDesc": "Pinky は使用後も既定のキーリングをロックしません。ロック解除中は、確認なしで PIN と API キーを読み取れます。切り替えたら、使用する認証情報をもう一度保存してください。",
   "settingsUnlockFromComputer": "このパソコンからロック解除",
   "shotClose": "閉じる",
   "shotEnlarge": "クリックして拡大",

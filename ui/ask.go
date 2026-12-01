@@ -140,10 +140,14 @@ func (a *app) askKey(name string) (has, known bool) {
 	}
 	if !st.checking[name] {
 		st.checking[name] = true
+		defaultKeyring := a.settings.SessionKeyring
 		store := a.secrets()
 		go func() {
 			has := store.Has(secret.ModelKeyAccount(name))
 			a.post(func() {
+				if defaultKeyring != a.settings.SessionKeyring {
+					return
+				}
 				st.checking[name] = false
 				st.keys[name] = has
 			})
@@ -868,11 +872,15 @@ func (a *app) saveKey(name, key string) {
 	key = strings.TrimSpace(key)
 	st.value, st.verr, st.busy = "", "", true
 	st.gen++
+	defaultKeyring := a.settings.SessionKeyring
 	store := a.secrets()
 	go func() {
 		err := store.Save(secret.ModelKeyAccount(name), key)
 		a.post(func() {
 			st.busy = false
+			if defaultKeyring != a.settings.SessionKeyring {
+				return
+			}
 			if err != nil {
 				st.verr = locales.SettingsAskKeyErrSave(err.Error())
 				return
@@ -886,10 +894,14 @@ func (a *app) saveKey(name, key string) {
 
 func (a *app) removeKey(name string) {
 	st := &a.ask
+	defaultKeyring := a.settings.SessionKeyring
 	store := a.secrets()
 	go func() {
 		err := store.Delete(secret.ModelKeyAccount(name))
 		a.post(func() {
+			if defaultKeyring != a.settings.SessionKeyring {
+				return
+			}
 			if err != nil && !errors.Is(err, secret.ErrNotFound) {
 				st.verr = locales.SettingsAskKeyErrRemove(err.Error())
 				return

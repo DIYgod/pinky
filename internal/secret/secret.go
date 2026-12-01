@@ -37,6 +37,12 @@ var (
 	ErrAccountRestricted = errors.New("secret: Windows won't check this account's password, most likely because it has no password: set a password or a Windows Hello PIN for it")
 )
 
+var sessionKeyring atomic.Bool
+
+// SetSessionKeyring selects the desktop session’s default, session-managed
+// Linux collection. Other platforms keep their native confirmation policy.
+func SetSessionKeyring(enabled bool) { sessionKeyring.Store(enabled) }
+
 var logger atomic.Pointer[slog.Logger]
 
 // SetLogger sends what the system's checks decide to l: which way the

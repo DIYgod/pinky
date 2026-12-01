@@ -15,7 +15,7 @@ import (
 
 // The Linux store keeps secrets in the Secret Service (GNOME Keyring,
 // KWallet, KeePassXC...) over D-Bus, in a collection (a keyring) of
-// Pinky's own, labelled "Pinky", which Pinky locks whenever it is not using
+// Pinky's own, labelled "Pinky", which Pinky normally locks whenever it is not using
 // it. The lock is what lets Reveal ask the person: the Secret Service hands
 // out the items of an unlocked collection to any program without asking,
 // and Pinky must not lock the person's login keyring, so Reveal locks
@@ -23,10 +23,8 @@ import (
 // keyring's own prompt. The first Save creates the keyring, and the
 // keyring asks the person to choose that password.
 //
-// The check is as strong as the person's keyring settings: a keyring
-// without a password, or one set to unlock automatically at login, opens
-// without asking. The system's prompt shows its own text, not Reveal's
-// reason.
+// In session-managed mode Pinky uses the default collection and leaves locking to the desktop.
+// Accessing a locked collection still uses the normal Secret Service prompt.
 
 const (
 	ssName       = "org.freedesktop.secrets"
@@ -39,17 +37,22 @@ const (
 	noPrompt     = dbus.ObjectPath("/")
 )
 
-func system() Store { return newSecretService(Service, "Pinky") }
+func system() Store {
+	s := newSecretService(Service, "Pinky")
+	s.sessionManaged = sessionKeyring.Load()
+	return s
+}
 
 // newSecretService returns the store for a service, whose items go in the
 // collection labelled label.
-func newSecretService(service, label string) Store {
+func newSecretService(service, label string) *secretService {
 	return &secretService{service: service, label: label}
 }
 
 type secretService struct {
-	service string
-	label   string
+	sessionManaged bool
+	service        string
+	label          string
 
 	mu   sync.Mutex
 	conn *dbus.Conn
@@ -118,6 +121,16 @@ func ssError(method string, err error) error {
 // collection returns Pinky's collection, or noPrompt ("/") when there is
 // none yet.
 func (s *secretService) collection(conn *dbus.Conn) (dbus.ObjectPath, error) {
+	if s.sessionManaged {
+		var path dbus.ObjectPath
+		if err := call(conn, ssPath, ssService+".ReadAlias", []any{&path}, "default"); err != nil {
+			return "", err
+		}
+		if path == noPrompt {
+			return "", errors.New("secret: no default keyring is configured in the desktop session")
+		}
+		return path, nil
+	}
 	v, err := conn.Object(ssName, ssPath).GetProperty(ssService + ".Collections")
 	if err != nil {
 		return "", ssError(ssService+".Collections", err)
@@ -291,7 +304,9 @@ func (s *secretService) Save(account, secret string) error {
 	if err := unlock(ctx, conn, coll); err != nil {
 		return err
 	}
-	defer lock(conn, coll)
+	if !s.sessionManaged {
+		defer lock(conn, coll)
+	}
 	session, err := openSession(conn)
 	if err != nil {
 		return err
@@ -354,7 +369,9 @@ func (s *secretService) Delete(account string) error {
 		if uerr := unlock(ctx, conn, coll); uerr != nil {
 			return uerr
 		}
-		defer lock(conn, coll)
+		if !s.sessionManaged {
+			defer lock(conn, coll)
+		}
 		err = call(conn, item, ssItem+".Delete", []any{&p})
 	}
 	if errors.Is(err, ErrNotFound) {
@@ -382,7 +399,9 @@ func (s *secretService) Get(ctx context.Context, account string) (string, error)
 	if err := unlock(ctx, conn, coll); err != nil {
 		return "", err
 	}
-	defer lock(conn, coll)
+	if !s.sessionManaged {
+		defer lock(conn, coll)
+	}
 	return s.secret(conn, item)
 }
 
@@ -403,6 +422,9 @@ func (s *secretService) secret(conn *dbus.Conn, item dbus.ObjectPath) (string, e
 }
 
 func (s *secretService) Reveal(ctx context.Context, account, reason string) (string, error) {
+	if s.sessionManaged {
+		return s.Get(ctx, account)
+	}
 	conn, err := s.bus()
 	if err != nil {
 		return "", err

@@ -311,6 +311,17 @@ func (a *app) settingsSafety(c *mg.Context) {
 		} else {
 			a.toggleRow(c, "unlock", locales.SettingsUnlockFromComputer(), desc, false, &st.UnlockFromComputer)
 		}
+		if runtime.GOOS == "linux" {
+			if a.toggleRow(c, "session-keyring", locales.SettingsSessionKeyring(), locales.SettingsSessionKeyringDesc(), false, &st.SessionKeyring) {
+				clear(a.pin.saved)
+				clear(a.pin.asked)
+				clear(a.pin.wrong)
+				clear(a.ask.keys)
+				clear(a.ask.checking)
+				a.pin.err = ""
+				a.loadPINs()
+			}
+		}
 		a.offWhile(c, rulesYAML).Children(func() {
 			a.toggleRow(c, "codes", locales.SettingsSafetyHideCodes(), locales.SettingsSafetyHideCodesDesc(), false, &st.HideCodes)
 			a.toggleRow(c, "virtual-credentials", locales.SettingsSafetyVirtualCredentials(), locales.SettingsSafetyVirtualCredentialsDesc(), false, &st.VirtualCredentials)

@@ -169,6 +169,16 @@ func (f *fakeService) complete(p dbus.ObjectPath, accept bool) {
 
 type fakeServiceAPI struct{ f *fakeService }
 
+func (a fakeServiceAPI) ReadAlias(alias string) (dbus.ObjectPath, *dbus.Error) {
+	a.f.mu.Lock()
+	defer a.f.mu.Unlock()
+	path := ssPath + "/collection/login"
+	if alias == "default" && a.f.collections[path] != nil {
+		return path, nil
+	}
+	return noPrompt, nil
+}
+
 func (a fakeServiceAPI) OpenSession(algorithm string, input dbus.Variant) (dbus.Variant, dbus.ObjectPath, *dbus.Error) {
 	if algorithm != "plain" {
 		return dbus.Variant{}, "", dbus.NewError("org.freedesktop.DBus.Error.NotSupported", nil)
@@ -456,6 +466,38 @@ func TestSecretServiceSaveRevealDelete(t *testing.T) {
 	}
 	if err := s.Delete("pin:a"); err != nil {
 		t.Fatalf("Delete of nothing: %v", err)
+	}
+}
+
+func TestSessionManagedKeyring(t *testing.T) {
+	f := startFakeService(t, startBus(t))
+	SetSessionKeyring(true)
+	t.Cleanup(func() { SetSessionKeyring(false) })
+	store := System()
+	ctx := t.Context()
+	if err := store.Save("pin:a", "1234"); err == nil {
+		t.Fatal("saved without a default keyring")
+	}
+	f.mu.Lock()
+	f.collections[ssPath+"/collection/login"] = &fakeCollection{label: "Login"}
+	f.mu.Unlock()
+	if err := store.Save("pin:a", "1234"); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Reveal(ctx, "pin:a", "unlock"); err != nil || got != "1234" {
+		t.Fatalf("Reveal = %q, %v", got, err)
+	}
+	if p, _ := f.counts(); p != 0 {
+		t.Fatalf("got %d prompts, want none for unlocked default collection", p)
+	}
+	f.mu.Lock()
+	for _, c := range f.collections {
+		c.locked = true
+	}
+	f.mu.Unlock()
+	f.set("dismiss")
+	if _, err := store.Reveal(ctx, "pin:a", "unlock"); !errors.Is(err, ErrCancelled) {
+		t.Fatalf("locked collection: got %v, want ErrCancelled", err)
 	}
 }
 

@@ -86,6 +86,7 @@ func runApp(args []string) error {
 	settingsPath := filepath.Join(dirs.Config, "settings.json")
 	settings := loadSettings(settingsPath, c.Log)
 	var unlock pinSource
+	secret.SetSessionKeyring(settings.SessionKeyring)
 	unlock.on.Store(settings.UnlockFromComputer)
 	c.PIN, c.UnlockWindowPIN = unlock.pin, unlock.windowPIN
 	// Set when `pinky daemon` takes this app's place (below); it starts
@@ -219,6 +220,7 @@ func runApp(args []string) error {
 			askCfg.Store(&s)
 			// Before applySettings ends the unlock windows: one the person
 			// confirms meanwhile must not open after (pinSource.windowPIN).
+			secret.SetSessionKeyring(s.SessionKeyring)
 			unlock.on.Store(s.UnlockFromComputer)
 			applySettings(rg, old, s, c.Log)
 			applyTelemetry(tel, s)
@@ -535,7 +537,7 @@ func applySettings(rg *runningGateway, old, s ui.Settings, log *slog.Logger) {
 	if s.IOSWiFi != old.IOSWiFi {
 		rg.G.SetWiFi(s.IOSWiFi)
 	}
-	if old.UnlockFromComputer && !s.UnlockFromComputer {
+	if old.UnlockFromComputer && !s.UnlockFromComputer || old.SessionKeyring != s.SessionKeyring {
 		// Unlock without asking ends with it, on every phone.
 		rg.G.EndUnlockWindows()
 	}

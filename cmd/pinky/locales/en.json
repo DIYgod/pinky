@@ -10778,6 +10778,14 @@
   "@settingsSectionsLabel": {
     "description": "Settings: the accessibility label of the list of sections on the left (Phones, Agents, Safety, Privacy, Advanced)."
   },
+  "settingsSessionKeyring": "Use the desktop’s default keyring",
+  "@settingsSessionKeyring": {
+    "description": "Linux Settings › Safety switch for desktop-managed keyring locking."
+  },
+  "settingsSessionKeyringDesc": "Pinky leaves the default keyring unlocked after use. While it is unlocked, PINs and API keys can be read without confirmation. Save them again when switching keyrings.",
+  "@settingsSessionKeyringDesc": {
+    "description": "Linux Settings › Safety switch for desktop-managed keyring locking."
+  },
   "settingsUnlockFromComputer": "Unlock from this computer",
   "@settingsUnlockFromComputer": {
     "description": "Settings › Safety: the switch that lets Pinky unlock a locked phone with its saved PIN. Also the heading of each phone's PIN form in Settings › Phones."
