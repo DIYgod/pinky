@@ -347,6 +347,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		}
 		a.phoneKeys(c, d, dockKey, off)
 		dockSeparator(c)
+		a.rulersButton(c, d, dockKey)
 		a.moreControls(c, d, m)
 	})
 	if strip {
@@ -477,6 +478,27 @@ const (
 	bannerPadX = sp4
 	bannerIcon = iconLarge
 )
+
+// rulersButton turns the screen rulers on and off: the person reads a
+// point off the mirror in the phone's pixels and tells an agent where to
+// tap (mirrorgrid.go). Lit while they show.
+func (a *app) rulersButton(c *mg.Context, d gateway.DeviceView, size float32) {
+	p := pal(c)
+	b := mg.ButtonBase(c.Key("rulers-"+d.Info.ID)).Size(size, size-4).Radius(rControl).Center().
+		Label(locales.PhoneRulers()).Tooltip(locales.PhoneRulers())
+	switch {
+	case a.rulers:
+		b.Background(p.accentTint).TextColor(p.accent)
+	case b.Hovered():
+		b.Background(p.bg3).TextColor(p.ink)
+	default:
+		b.TextColor(p.ink2)
+	}
+	if b.Clicked() {
+		a.rulers = !a.rulers
+	}
+	b.Children(func() { mg.Icon(c, icGrid).FontSize(iconLarge) })
+}
 
 // moreControls is the ⋯ button under the mirror and its popover.
 func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {

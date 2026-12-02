@@ -21779,6 +21779,24 @@ func (msgs Messages) PhonePhoneScreen() string {
 	return Catalog.Format(msgs.locale, "phonePhoneScreen", nil)
 }
 
+// PhoneRulers says "Screen rulers"
+// in the language the app shows.
+//
+// Phone: the switch under the mirror that turns on the rulers drawn over
+// the screen, three lines each way with their pixels beside the phone, for
+// telling an agent where to tap.
+func PhoneRulers() string { return In(i18n.Locale()).PhoneRulers() }
+
+// PhoneRulers says "Screen rulers"
+// in the language of msgs.
+//
+// Phone: the switch under the mirror that turns on the rulers drawn over
+// the screen, three lines each way with their pixels beside the phone, for
+// telling an agent where to tap.
+func (msgs Messages) PhoneRulers() string {
+	return Catalog.Format(msgs.locale, "phoneRulers", nil)
+}
+
 // PhonePressKey says "press {key}"
 // in the language the app shows.
 //

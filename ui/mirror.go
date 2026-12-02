@@ -701,7 +701,11 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 	if outline && kind == stepWait {
 		way = a.waitingWay(t, step)
 	}
-	scr := mg.Box(c).Fill().Radius(radius).Clip().Background(hex("#000000"))
+	// Not clipped: the person's rulers put their numbers in the space
+	// around the screen, outside this box. The picture and the agent's
+	// overlay are clipped to it piece by piece (below), and the children
+	// that fill it round their own corners.
+	scr := mg.Box(c).Fill().Radius(radius).Background(hex("#000000"))
 	if where == onPage && !m.agent {
 		// Keep a locked iPhone live while hovered and briefly after (pageStill).
 		// pageStill ran earlier in this build, so rebuild when hover changes.
@@ -787,6 +791,13 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			bm, src := m.halves.pictureFor(m.bitmap, m.turn, r, pt.Scale())
 			pt.Clip(r, radius, func() { drawTurned(pt, bm, src, r, m.turn) })
 		}
+		if a.rulers && !tile && m.picW > 0 {
+			// The person's rulers, under the agent's overlay: their lines
+			// on the picture and their numbers in the space around it,
+			// which is why the mirror is not clipped (the picture is,
+			// piece by piece).
+			drawRulers(pt, r, p, m)
+		}
 		if outline && !locked && m.picW > 0 {
 			// Clipped to the screen: targets are in screen pixels, which on
 			// an iPhone differ from the picture's by about 1%, so an
@@ -811,7 +822,7 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			if !tile {
 				shown = scr.Animate("lock", b2f(!scr.Hovered()), 150*time.Millisecond)
 			}
-			mg.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(mg.RGBA(10, 12, 18, 0.62)).Opacity(shown).PassThrough()
+			mg.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(radius).Background(mg.RGBA(10, 12, 18, 0.62)).Opacity(shown).PassThrough()
 			// The pill sits a little below the middle, as on the prototype's lock screen.
 			pill := mg.Row(c).Attach(mg.AnchorCenter, mg.AnchorCenter).Top(box[1]*0.04).Gap(8).AlignItems(mg.Center).
 				Padding(9, 14).Radius(999).Background(mg.RGBA(255, 255, 255, 0.14)).Border(1, mg.RGBA(255, 255, 255, 0.22)).
@@ -832,7 +843,7 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			// Android TV in standby): it sends no picture until it wakes,
 			// so the mirror says so instead of seeming to connect. A click
 			// or a key on the mirror wakes it (mirrorInput).
-			mg.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(mg.RGBA(10, 12, 18, 0.62)).PassThrough()
+			mg.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Radius(radius).Background(mg.RGBA(10, 12, 18, 0.62)).PassThrough()
 			mg.Column(c).Attach(mg.AnchorCenter, mg.AnchorCenter).Top(box[1] * 0.04).Gap(8).AlignItems(mg.Center).PassThrough().Children(func() {
 				pill := mg.Row(c).Gap(8).AlignItems(mg.Center).Padding(9, 14).Radius(999).
 					Background(mg.RGBA(255, 255, 255, 0.14)).Border(1, mg.RGBA(255, 255, 255, 0.22)).TextColor(hex("#ffffff")).PassThrough()

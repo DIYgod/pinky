@@ -416,6 +416,12 @@ type app struct {
 	sel       string // the selected phone, or allPhones
 	selShown  string // the selection the sidebar last scrolled into view
 
+	// rulers shows the screen rulers on every mirror: lines across the
+	// picture with their pixels beside it, for reading a point off and
+	// telling an agent where to tap (mirrorgrid.go). Off until asked for,
+	// and not kept across runs: it is for a look, then off again.
+	rulers bool
+
 	// unseen is true while the window being built isn't visible
 	// (hidden, minimized, or covered). Builds skip opening streams then,
 	// and the main window's sweep lets go of its mirrors so an unwatched
