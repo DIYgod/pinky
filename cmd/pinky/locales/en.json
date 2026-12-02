@@ -8298,6 +8298,10 @@
   "@phonePhoneScreen": {
     "description": "Choice of the switch under the mirror while an agent works on a hidden second screen: the mirror shows the phone's own screen."
   },
+  "phoneRulers": "Screen rulers",
+  "@phoneRulers": {
+    "description": "Phone: the switch under the mirror that turns on the rulers drawn over the screen, three lines each way with their pixels beside the phone, for telling an agent where to tap."
+  },
   "phonePressKey": "press {key}",
   "@phonePressKey": {
     "description": "What failed, inside the toast \"Couldn't press Back: <error>\". key is the key's name: phoneKeyBack, phoneKeyHome or phoneKeyRecents.",

@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- A new switch under the phone's picture, Screen rulers, draws a grid over the screen at round spacings — every 100 pixels across, every 200 down — with each line's pixels outside the black frame: read a point off them and tell an agent where to tap, when it can't find the thing by itself. It is for a look and goes on a second click; the phone's own screen and the pictures an agent reads are untouched.
+
 ## 2026.1202.2 (2026-12-02)
 
 - `pinky helper` now exits with status 2 instead of 1 when its command line is wrong, as Pinky's other commands do, so a script can tell a mistyped command from an install that failed. A flag it doesn't take is reported once instead of twice. Thanks @6moran.
