@@ -1060,7 +1060,7 @@ That alone would not give `not_found`: a tap whose ref the fresh read lacks find
 - iOS 17.4 to 26 is built but not tried on a phone (see "iPhones below iOS 27"); 17.3 and earlier are not supported. Windows and Linux cross-compile, untested.
 - Instruments (`com.apple.instruments.dtservicehub`) is not in Xcode 27.2's developer disk image, and iOS 27 lists it without one, so its presence does not show that an image is mounted. The check below iOS 27 (`probeLegacyServices`) therefore also wants one of the services the image itself publishes (display, HID, screen capture, pasteboard or device info). Not checked on a phone below iOS 27.
 - The image downloaded from the mirror, the Developer Mode switch and pairing on Windows are built but not yet tried on a phone (see "Preparing a phone without Xcode"). A computer without Xcode's image (a Mac that never had Xcode, Windows, Linux) needs a copy from a Mac with Xcode, or the mirror's beta image.
-- `WaitSettled` uses frame sizes (and accessibility notifications when they come); animated widgets keep it from ever settling on such home screens (it times out), and after motion the encoder's slowly falling bitrate can keep it waiting a little after the picture stopped.
+- Settling uses frame sizes (and accessibility notifications when they come), not pictures: after a page opens it waits 0.5–1.4 s more while the encoder refines the still picture, and animated widgets that do not come back to the same sizes keep it from settling on such home screens (it times out).
 
 ## What the owner should try
 
@@ -1093,7 +1093,7 @@ If the pad does not come up after the swipe (the phone may want Home instead wit
 - The device's video stream starts with the first `Stream` view or input, not at open, stops 30 s after the last view closed and the last input, and starts again for the next view or input (see Decisions); a view open all along (the mirror, a recording) keeps it running.
 - iPhone screens can now carry events (`dialog`, `notification`, `toast`, from SpringBoard; see Decisions) and two states of the driver's own: `adjustable` (a vertical swipe changes it: picker wheels, sliders) and `not_in_screenshot` (the screenshot, and so the mirror, does not show it). The provider caches its inspections (see Decisions).
 - `Type` takes any text and leaves the pasteboard as it was (see Decisions for the cases it cannot). `Waker`: `ScreenOn` is quick (one CoreDevice request); `Wake` presses Home only on a dark screen. `Unlocker` follows the contract: one attempt, `ErrLocked` when the phone stays locked (or the passcode pad never showed, with nothing typed), `ErrUnsupported` for a passcode the keyboard cannot type. `Open` honours `Info.Connection == "wifi"`.
-- `WaitSettled` returns no sooner than 500 ms after the call, once the last 250 ms brought frames of one size, or no frames while the stream is alive; a fling in a list takes 2–3 s to stop, and animated widgets never stop.
+- `WaitSettled` returns no sooner than 500 ms after the call, once the last 250 ms brought frames of one size or a cycle of a few sizes and dropped none, or no frames for 1 s with an RTCP report after the last; a fling in a list takes 2–3 s to stop, and animated widgets never stop.
 - During testing `iosctl devices` probed every phone usbmuxd listed, which included the owner's iPad (iPad13,4, over Wi-Fi): one tunnel and one RSD handshake, nothing else.
 - The phone was left on its home screen; Settings was only browsed (back navigation, scrolling, searches for "wallpaper" and "clock" that were cancelled, and closed again through the close button). Once a test's cleanup tap landed on a search result and opened Settings > Apps > Clock; nothing there was touched (its Mobile Data switch stayed on), and the test no longer taps after typing. Calculator was left cleared.
 - Round three: the phone's pasteboard held a Universal Clipboard item, which the phone does not let anyone read, so it could not be kept; the typing tests set their own pasteboard contents and leave it empty. The keyboard was switched to English (UK) and back to Pinyin by the keys test; it was left on Pinyin. The phone stayed unlocked and awake throughout; nothing was locked, no passcode typed, no setting changed.
@@ -1485,24 +1485,55 @@ Reported on an iPhone SE 3 with iOS 27.2.1 over USB, Pinky 2026.1203.5: a tap to
 
 `TestDeviceSettleTrace` (`settle_trace_device_test.go`, build tag `device`) performs a series of actions and records what settling can watch: every frame of the display stream as it arrives (its size, whether it is a key frame, the phone's own time for it), RTCP reports, lost packets and the frames dropped for them, the audit daemon's notifications, and remoteAXService's notifications and pushed trees (counts and hashes, no text); and after each action how long `WaitSettled` took and whether it settled. The driver hands it these through `settleTrace` (`settle_trace.go`), which costs one atomic load per event when no test sets it. The test writes the stream itself to `/tmp/pinky-settle`. A scratch tool decoded it with FFmpeg (142x308, grey) and graded each frame against the one before, by the share of pixels that changed and the most a 16x16 block changed: 2 when the picture moved, 1 when it changed a little (a scroll bar fading out), 0 when it showed no change. Its output, one file per action from 4 s before the input until the next action, is `testdata/settle/wifi1`: the times and sizes of frames, key frames, the grades and the dropped frames, as milliseconds after the input went out. It holds no pictures and no text.
 
-Run 1, on 2026-12-04: the iPhone 13 mini on iOS 27.0.1 over Wi-Fi (its only connection here), Pinky.app quit. Launch Settings; tap General and its Back button twice, General a third time, then the back key; swipe up and down (300 ms each); drag 80 px over 800 ms and 200 px over 1 s, the finger resting 300 ms before it lifts, as `phone_drag` does; swipe down again; Home; launch Clock; Home again. 3764 frames in 74 s.
+Run 1, on 2026-12-04: the iPhone 13 mini on iOS 27.0.1 over Wi-Fi (its only connection here), Pinky.app quit. Launch Settings; tap General and its Back button twice, General a third time, then the back key; swipe up and down (300 ms each); drag 80 px over 800 ms and 200 px over 1 s, the finger resting 300 ms before it lifts, as `phone_drag` does; swipe down again; Home; launch Clock; Home again. 3764 frames in 74 s. The run's own waits, by the rule before, came within one 30 ms poll of the replays below.
 
 ### What the traces show
 
-**Why a new page takes 2 s.** After a tap on General or on Back, the decoded picture moved from 7–432 ms until 690–861 ms after the input went out, and the wait ended at 1.40–2.27 s. In between, the picture showed no change while the frames kept changing size: the encoder refines the still picture. Motion raised the slices' QP to 45; as the motion ends, the encoder lowers it by about one a frame down to 16, each frame larger as it falls (up to 16–33 KB), and at 16 the frames shrink to one size, sometimes after one more large frame of the same picture (44 KB, 1.3 s after the first Back). The QP got back to 16 0.94–1.55 s after the input, and each picture stopped during that descent. By size the descent looks like slow motion, and the last moving frames of every page came during it, so settling waits it out.
+**Why a new page takes 2 s.** After a tap on General or on Back, the decoded picture moved from 7–432 ms until 690–861 ms after the input went out, and the wait ended at 1.40–2.27 s. In between, the picture showed no change while the frames kept changing size: the encoder refines the still picture. Motion raised the slices' QP to 45; as the motion ends, the encoder lowers it by about one a frame down to 16, each frame larger as it falls (up to 16–33 KB), and at 16 the frames shrink to one size, sometimes after one more large frame of the same picture (44 KB, 1.3 s after the first Back). The QP got back to 16 0.94–1.55 s after the input, and each picture stopped during that descent. By size the descent looks like slow motion, and the last moving frames of every page came during it, so settling still waits it out, and pages settle as before.
 
 **What the tree did.** Not measured: run 1 read no tree while a page moved. The audit daemon sent no notification in the whole run; remoteAXService pushed two trees, both while Settings came up, and sent two notifications, 1.5 s after the first Home and 1.2 s after the second. Nothing came after a tap, Back, a swipe or a drag, so neither marks the end of a transition here. The trace test now reads the tree all along the second tap on General; that run did not happen (see "Not checked").
 
-**Wi-Fi.** Frames came in bunches: right after an input, while the picture moved, none came for up to 276 ms (after Home; 241 and 227 ms elsewhere). The first moving frame came 7–432 ms after a tap went out, 57 ms after the back key, 436 and 466 ms after Home, and 525 ms after the launch of Clock, when no frame had come for 774 ms. The stream lost packets five times (30 to 154 packets, during the swipe up and around the launch of Clock) and dropped 101 frames for them, 96 of them while it waited for a key frame. Settling saw neither the pause nor the dropped frames: it called the launch of Clock settled at 500 ms, before its picture moved (525–1804 ms).
+**Wi-Fi.** Frames came in bunches: right after an input, while the picture moved, none came for up to 276 ms (after Home; 241 and 227 ms elsewhere). The first moving frame came 7–432 ms after a tap went out, 57 ms after the back key, 436 and 466 ms after Home, and 525 ms after the launch of Clock, when no frame had come for 774 ms. The stream lost packets five times (30 to 154 packets, during the swipe up and around the launch of Clock) and dropped 101 frames for them, 96 of them while it waited for a key frame. The rule before saw neither the pause nor the dropped frames: it called the launch of Clock settled at 500 ms, before its picture moved (525–1804 ms).
 
 **Still pictures that cycle.** Some still pictures came as a cycle of frame sizes, which "all frames of one size" never accepts: after the swipe down 1831–1839 three times, then 1956–1964; on the home screen 2657–2690 three times, then 2940–2995; after the 200 px drag about 16155 seven times, then 1076, 1681, 3104 and 6396, eleven frames in five sizes. Those waits ran to the limit.
 
 **Scrolls.** After the swipe up the list coasted until 3484 ms: `timeout` was right. Neither drag moved the picture after its input went out (the finger had rested before it lifted); the scroll bar faded out 1.1–1.4 s after (grade 1). No fling after a slow drag happened in run 1.
 
+### Settling
+
+`settleView.still` (`settle.go`), which `WaitSettled` uses: the wait ends no sooner than `settleMin` (500 ms) after the call, once in the last `settleQuiet` (250 ms) no accessibility change came, the stream dropped no frame and waits for no key frame, no frame is on its way (a video packet came after the last whole frame, within those 250 ms), and
+
+- at least three frames came, all within max(64 bytes, 2 %) of one size, as before;
+- or at least `settleRepeatMin` (six) came, in a few sizes that came in the 250 ms before as well, with at least six frames there and none dropped (`repeats`: each window's sizes, sorted, fall into groups of sizes each within max(16 bytes, 1 %) of the next, no group wider than max(64 bytes, 2 %), at most half as many groups as frames, and every group of either window lies within max(16 bytes, 1 %) of a group of the other);
+- or no frame came for `settleIdle` (1 s), and an RTCP report came after the last one. Before, any 250 ms without a frame counted while the stream lived.
+
+The frame log keeps the dropped frames (`frameMark.lost`) and now holds 600 to 1200 frames, at least 10 s. `TestSettleReplay` replays every trace of `testdata/settle` through `WaitSettled`'s 30 ms polls from 500 ms to 3 s, by the rule before and the rule now, and fails when the rule now ends a wait before a frame graded 2. Run 1, in milliseconds after the input went out:
+
+| Action | Picture moved | Before | Now |
+| --- | --- | --- | --- |
+| launch Settings | – | 500 | 500 |
+| tap General #1 | 369–861 | 1910 | 1910 |
+| tap Back #1 | 28–690 | 1730 | 1730 |
+| tap General #2 | 173–720 | 2270 | 2270 |
+| tap Back #2 | 7–727 | 1400 | 1400 |
+| tap General #3 | 432–777 | 1550 | 1550 |
+| back key | 57–1448 | 1700 | 1700 |
+| swipe up | 164–3484 | timeout | timeout |
+| swipe down | 140–279 | timeout | 1820 |
+| drag 80 px, 800 ms | – | 590 | 590 |
+| drag 200 px, 1 s | – | timeout | 980 |
+| swipe down again | – | 1640 | 1640 |
+| Home | 436–1328 | timeout | timeout |
+| launch Clock | 525–1804 | 500, before it moved | 2600 |
+| Home again | 466–1142 | 2990 | 2720 |
+
+What changed are the cycles (the swipe down, the 200 px drag, the home screen) and the launch of Clock, which no longer settles before it starts. Run 1 recorded no RTCP reports, so the idle rule never applies in these replays.
+
 ### Not checked
 
-- The second run: the phone stayed locked from 17:08 on, and it did not happen. As the trace test is now, it reads the tree all along a tap (whether the tree settles before the picture); taps in the margin and on General after 8 s without frames (how soon an idle phone answers: one whose first moving frame comes later than 500 ms after the call passes for settled before it, as any 250 ms without a frame does); and a drag that lifts the finger while it moves (the other session's fling).
+- The second run: the phone stayed locked from 17:08 on, and it did not happen. As the trace test is now, it reads the tree all along a tap (whether the tree settles before the picture); taps in the margin and on General after 8 s without frames (how soon an idle phone answers: one whose first moving frame comes later than 500 ms after the call could pass the idle rule before it, as with any 250 ms of silence before); a drag that lifts the finger while it moves (the other session's fling); and the rule now on the phone.
 - USB: the reporter's phone was on USB, and this iPhone is on Wi-Fi only here.
+- iPhones below iOS 27 (`WDADevice`, `AXDevice`) settle as before (`settle_frames.go`), and so does Android.
 
 ### What could settle pages sooner
 

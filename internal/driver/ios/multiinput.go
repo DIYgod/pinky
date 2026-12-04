@@ -55,7 +55,7 @@ type echoCount struct {
 
 // movedAfter reports whether the picture changed after an input: the
 // accessibility daemon reported a change, the frames after it vary in size
-// (a still screen encodes to frames of one size, see quietSince), or
+// (a still screen encodes to frames of one size, see settleView.still), or
 // frames came after it while none came for echoBefore before it (the
 // phone stops sending frames a few seconds after the screen stops moving).
 func movedAfter(before, after []frameMark, axChanged bool) bool {

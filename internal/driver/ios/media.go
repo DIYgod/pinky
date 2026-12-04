@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -134,10 +135,14 @@ type frameCounts struct {
 	units   int // access units
 }
 
+// frameMark is a frame as settling sees it: when it came and how big it
+// was. A lost one is a frame the stream dropped, because it lost packets or
+// came while the stream waited for a key frame: what it showed is unknown.
 type frameMark struct {
 	at   time.Time
 	size int
 	key  bool
+	lost bool
 }
 
 // mediaStats are counters since the stream started.
@@ -523,6 +528,7 @@ func (m *media) finishAU() {
 		now := time.Now()
 		m.mu.Lock()
 		m.stats.Dropped++
+		m.markLocked(frameMark{at: now, size: auSize(frame), lost: true})
 		m.mu.Unlock()
 		traceSettle("drop", now, func() string { return fmt.Sprintf("lost %d", auSize(frame)) })
 		m.setNeedKey(true)
@@ -536,6 +542,7 @@ func (m *media) finishAU() {
 		now := time.Now()
 		m.mu.Lock()
 		m.wire.WaitedKey++
+		m.markLocked(frameMark{at: now, size: auSize(frame), lost: true})
 		m.mu.Unlock()
 		traceSettle("drop", now, func() string { return fmt.Sprintf("nokey %d", auSize(frame)) })
 		m.requestKeyFrame()
@@ -564,10 +571,7 @@ func (m *media) finishAU() {
 	now := time.Now()
 	m.lastFrame.Store(now.UnixNano())
 	m.atFrame = frameCounts{packets: m.stats.Packets, units: m.wire.Units}
-	m.frameLog = append(m.frameLog, frameMark{at: now, size: len(data), key: key})
-	if len(m.frameLog) > 600 {
-		m.frameLog = append(m.frameLog[:0], m.frameLog[len(m.frameLog)-300:]...)
-	}
+	m.markLocked(frameMark{at: now, size: len(data), key: key})
 	if key && !m.isReady && m.config == nil {
 		m.wire.KeyNoConfig++
 	}
@@ -596,6 +600,15 @@ func (m *media) finishAU() {
 		}
 	}
 	m.mu.Unlock()
+}
+
+// markLocked notes a frame in frameLog, which keeps the last 600 to 1200,
+// at 60 frames a second at least 10 s (m.mu held).
+func (m *media) markLocked(f frameMark) {
+	m.frameLog = append(m.frameLog, f)
+	if len(m.frameLog) > 1200 {
+		m.frameLog = append(m.frameLog[:0], m.frameLog[len(m.frameLog)-600:]...)
+	}
 }
 
 func (m *media) setNeedKey(v bool) {
@@ -911,18 +924,44 @@ func (m *media) snapshot() mediaStats {
 	return m.stats
 }
 
-// frames returns the frames that arrived since t.
+// framesSince returns the frames that arrived since t and were passed on,
+// oldest first; not those the stream dropped.
 func (m *media) framesSince(t time.Time) []frameMark {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []frameMark
 	for i := len(m.frameLog) - 1; i >= 0 && m.frameLog[i].at.After(t); i-- {
-		out = append(out, m.frameLog[i])
+		if !m.frameLog[i].lost {
+			out = append(out, m.frameLog[i])
+		}
 	}
-	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
-		out[i], out[j] = out[j], out[i]
-	}
+	slices.Reverse(out)
 	return out
+}
+
+// settleView reads what settling looks at (see settleView.still), at now:
+// the frames that came since from, those the stream dropped too.
+func (m *media) settleView(now, from time.Time) settleView {
+	v := settleView{
+		now:      now,
+		lastRTP:  unixTime(m.lastRTP.Load()),
+		lastRTCP: unixTime(m.lastRTCP.Load()),
+		alive:    m.alive(),
+	}
+	m.rxMu.Lock()
+	v.needKey = m.rxNeedKey
+	m.rxMu.Unlock()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	i := len(m.frameLog)
+	if i > 0 {
+		v.lastMark = m.frameLog[i-1].at
+	}
+	for i > 0 && m.frameLog[i-1].at.After(from) {
+		i--
+	}
+	v.marks = slices.Clone(m.frameLog[i:])
+	return v
 }
 
 // mediaStream is the driver.Stream a subscriber sees.
