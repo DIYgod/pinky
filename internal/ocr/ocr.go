@@ -32,8 +32,37 @@ type Options struct {
 	AutoLanguage bool
 }
 
-// Languages are the languages Pinky reads, in priority order.
-var Languages = []string{"zh-Hans", "zh-Hant", "en-US"}
+// Languages are the languages Pinky reads, in priority order: Korean or
+// Japanese first when the computer's preferred languages start with one,
+// then Chinese and English. Vision reads Hangul and kana as Chinese
+// characters when they are not first (seen on an iPad's Korean screen:
+// "12월 4일 금요일" read as "12型42号品g").
+var Languages = languagesFor(preferredLanguages())
+
+// baseLanguages are the languages Pinky always reads.
+var baseLanguages = []string{"zh-Hans", "zh-Hant", "en-US"}
+
+// extraLanguages maps a preferred language's primary subtag to the
+// recognizer language Pinky adds for it: scripts the base languages
+// misread.
+var extraLanguages = map[string]string{"ko": "ko-KR", "ja": "ja-JP"}
+
+// languagesFor puts the recognizer languages of the preferred languages
+// (BCP 47 tags such as "ko-KR" or "ja"), in their order, before
+// baseLanguages.
+func languagesFor(preferred []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, tag := range preferred {
+		primary, _, _ := strings.Cut(strings.ReplaceAll(tag, "_", "-"), "-")
+		primary = strings.ToLower(primary)
+		if l, ok := extraLanguages[primary]; ok && !seen[l] {
+			seen[l] = true
+			out = append(out, l)
+		}
+	}
+	return append(out, baseLanguages...)
+}
 
 // MinConfidence is the confidence below which a line is left out of the
 // screen.

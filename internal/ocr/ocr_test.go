@@ -194,7 +194,7 @@ func TestRecognizeChinese(t *testing.T) {
 		d.Dot = fixed.P(40, 120*(i+1))
 		d.DrawString(s)
 	}
-	lines, err := RecognizeImage(img, Options{Languages: Languages})
+	lines, err := RecognizeImage(img, Options{Languages: baseLanguages})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +218,7 @@ func TestWarmPicture(t *testing.T) {
 	if Supported() != nil {
 		t.Skip("no OCR here")
 	}
-	lines, err := Recognize(warmPicture, Options{Languages: Languages})
+	lines, err := Recognize(warmPicture, Options{Languages: baseLanguages})
 	if err != nil || len(lines) == 0 {
 		t.Fatalf("Recognize(warm.png) = %v, %v", lines, err)
 	}
@@ -256,5 +256,23 @@ func TestBGRA(t *testing.T) {
 	pix, w, h = bgra(img, 3)
 	if w != 2 || h != 1 || pix[0] != 50 || pix[1] != 50 || pix[2] != 75 {
 		t.Fatalf("scaled = %v, %dx%d", pix, w, h)
+	}
+}
+
+func TestLanguagesFor(t *testing.T) {
+	for _, c := range []struct {
+		preferred []string
+		want      string
+	}{
+		{nil, "zh-Hans zh-Hant en-US"},
+		{[]string{"en-US", "zh-Hans-CN"}, "zh-Hans zh-Hant en-US"},
+		{[]string{"ko-KR", "en-US"}, "ko-KR zh-Hans zh-Hant en-US"},
+		{[]string{"en-US", "ja"}, "ja-JP zh-Hans zh-Hant en-US"},
+		{[]string{"ko_KR", "ja-JP", "ko"}, "ko-KR ja-JP zh-Hans zh-Hant en-US"},
+		{[]string{""}, "zh-Hans zh-Hant en-US"},
+	} {
+		if got := strings.Join(languagesFor(c.preferred), " "); got != c.want {
+			t.Errorf("languagesFor(%q) = %q, want %q", c.preferred, got, c.want)
+		}
 	}
 }
