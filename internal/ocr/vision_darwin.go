@@ -192,3 +192,27 @@ func recognize(img []byte, opt Options) ([]Line, error) {
 	}
 	return out, nil
 }
+
+// preferredLanguages are the person's preferred languages in macOS
+// (NSLocale.preferredLanguages, such as "ko-KR" or "en-US"), or none when
+// Foundation is missing.
+func preferredLanguages() []string {
+	if _, err := purego.Dlopen("/System/Library/Frameworks/Foundation.framework/Foundation", purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
+		return nil
+	}
+	locale := objc.ID(objc.GetClass("NSLocale"))
+	if locale == 0 {
+		return nil
+	}
+	arr := locale.Send(objc.RegisterName("preferredLanguages"))
+	if arr == 0 {
+		return nil
+	}
+	n := objc.Send[uint](arr, objc.RegisterName("count"))
+	var out []string
+	for i := uint(0); i < n; i++ {
+		s := arr.Send(objc.RegisterName("objectAtIndex:"), i)
+		out = append(out, goString(objc.Send[uintptr](s, objc.RegisterName("UTF8String"))))
+	}
+	return out
+}
