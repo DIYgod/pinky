@@ -292,6 +292,7 @@ func (s *raxSession) Dispatch(msg dtx.Message) {
 		if els := treeFromDump(list); len(els) > 0 {
 			kind, _ := d["treeDumpType"].(string)
 			now := time.Now()
+			traceSettle("rax-tree", now, func() string { return kind + " " + treeDigest(els) })
 			t := &raxTree{els: els, at: now, start: now, first: kind == "AXPTreeDumpTypeInitialDump", appPID: els[0].Object.PID}
 			if !t.first {
 				s.learn(els)
@@ -308,6 +309,9 @@ func (s *raxSession) Dispatch(msg dtx.Message) {
 		return
 	}
 	if resp.Notification != 0 || resp.RequestType == axpReqTreeDump {
+		traceSettle("rax-note", time.Now(), func() string {
+			return fmt.Sprintf("notification %d request %d", resp.Notification, resp.RequestType)
+		})
 		return // a notification; the tree that follows a change is what counts
 	}
 	s.mu.Lock()

@@ -213,7 +213,9 @@ func (a *axSession) pump() {
 				case selAppState:
 					a.onAppState(msg)
 				case selNotification:
-					a.changed.Store(time.Now().UnixNano())
+					now := time.Now()
+					a.changed.Store(now.UnixNano())
+					traceSettle("ax", now, func() string { return fmt.Sprint(unarchiveArg(msg)) })
 				}
 			}
 		}(sel)
