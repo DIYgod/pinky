@@ -603,7 +603,8 @@ func (m *media) finishAU() {
 }
 
 // markLocked notes a frame in frameLog, which keeps the last 600 to 1200,
-// at 60 frames a second at least 10 s (m.mu held).
+// at 60 frames a second at least 10 s: settling looks back from the end of
+// an action's wait to liveBefore before its input (m.mu held).
 func (m *media) markLocked(f frameMark) {
 	m.frameLog = append(m.frameLog, f)
 	if len(m.frameLog) > 1200 {

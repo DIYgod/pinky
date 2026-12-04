@@ -118,7 +118,7 @@ type Result struct {
 	// Full is set, send Screen whole instead.
 	Diff       []string
 	Full       bool
-	Settle     string // "timeout" when settling hit its limit
+	Settle     string // "" when the screen settled; "timeout" when settling hit its limit; "live" when it ended because the screen changes all the time (driver.SettleLive)
 	Early      bool   // settle_ms ended the wait while the screen changed: it may not show the action's effect yet
 	ApprovalID string
 	Rule       string

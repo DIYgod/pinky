@@ -547,6 +547,30 @@ type Settler interface {
 	WaitSettled(ctx context.Context, max time.Duration) (settled bool, err error)
 }
 
+// Settle says how a wait for the screen to settle ended (LiveSettler).
+type Settle int
+
+const (
+	// SettleTimeout: max passed while the screen still changed.
+	SettleTimeout Settle = iota
+	// Settled: the screen stopped changing.
+	Settled
+	// SettleLive: the screen changes all the time, as a video or a live
+	// page does: it kept changing after the action as it did before.
+	SettleLive
+)
+
+// LiveSettler is a Settler that tells a screen that changes all the time,
+// as a video or a live page does, from one an action still changes.
+// WaitSettle waits as WaitSettled does, but may end the wait before max
+// with SettleLive: when the screen changed all through the moments before
+// since, when the action's input began, and has lately changed as it did
+// then. A zero since waits as WaitSettled does.
+type LiveSettler interface {
+	Settler
+	WaitSettle(ctx context.Context, max time.Duration, since time.Time) (Settle, error)
+}
+
 // Waker turns the screen on. Pinky never keeps a phone awake: the gateway
 // wakes it before an agent's step, and the phone's own screen timeout and
 // lock apply between steps and tasks. Wake must not unlock, press the

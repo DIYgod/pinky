@@ -342,7 +342,7 @@ loop:
 				retry = ocrAuto
 			}
 		}
-		settled := r.Settle != "timeout"
+		settled := r.Settle == ""
 		raw := collectListViewport(next, nextList)
 		outOfTime := false
 		for try := 0; !settled && try < 2; try++ {

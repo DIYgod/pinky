@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DIYgod/pinky/internal/driver"
 )
 
 // TestSettleStill checks the rules of settleView.still on frames made up
@@ -159,7 +161,7 @@ func readSettleTrace(t *testing.T, path string) recordedTrace {
 	return tr
 }
 
-// view is what WaitSettled would have read ms after the input went out, with
+// view is what WaitSettle would have read ms after the input went out, with
 // the frames that came after from. The trace has no RTP packets, so no frame
 // is ever on its way.
 func (tr recordedTrace) view(base time.Time, ms int, from time.Time) settleView {
@@ -193,19 +195,24 @@ func (tr recordedTrace) view(base time.Time, ms int, from time.Time) settleView 
 	return v
 }
 
-// replay replays WaitSettled from the moment the input went out, deciding
-// at each poll by rule (stillRule, or oldRule): when, in milliseconds after
-// the input went out, the wait would have ended, and whether the picture
-// held still then (the limit when it did not).
-func (tr recordedTrace) replay(limit int, rule func(settleView) bool) (int, bool) {
+// replay replays WaitSettle from the moment the input went out, deciding at
+// each poll by rule (settleView.decide, or oldRule), with since the moment
+// the action began when live is set: how the wait would have ended, and
+// when in milliseconds after the input went out (the limit when it timed
+// out).
+func (tr recordedTrace) replay(limit int, live bool, rule func(settleView, time.Duration, time.Time) (driver.Settle, bool)) (int, driver.Settle) {
 	base := time.Unix(1e9, 0)
+	var since time.Time
+	if live {
+		since = base.Add(time.Duration(tr.start) * time.Millisecond)
+	}
 	for ms := int(settleMin / time.Millisecond); ms <= limit; ms += 30 {
 		now := base.Add(time.Duration(ms) * time.Millisecond)
-		if rule(tr.view(base, ms, now.Add(-2*settleQuiet))) {
-			return ms, true
+		if st, ok := rule(tr.view(base, ms, viewFrom(now, since)), time.Duration(ms)*time.Millisecond, since); ok {
+			return ms, st
 		}
 	}
-	return limit, false
+	return limit, driver.SettleTimeout
 }
 
 // lastMove is when the decoded picture last moved after the input went
@@ -223,32 +230,33 @@ func (tr recordedTrace) lastMove() int {
 // oldRule is the rule before GitHub issue #266, for comparison: the frames
 // of the last settleQuiet kept one size, or none came while the stream
 // lived; it never saw the frames the stream dropped.
-func oldRule(v settleView) bool {
+func oldRule(v settleView, _ time.Duration, _ time.Time) (driver.Settle, bool) {
 	from := v.now.Add(-settleQuiet)
 	if v.axAt.After(from) {
-		return false
+		return driver.SettleTimeout, false
 	}
 	fs, _ := framesIn(v.marks, from, v.now)
-	return len(fs) == 0 && v.alive || len(fs) >= 3 && oneSize(fs)
-}
-
-// stillRule is the rule now, settleView.still.
-func stillRule(v settleView) bool {
-	still, _ := v.still()
-	return still
+	if len(fs) == 0 && v.alive || len(fs) >= 3 && oneSize(fs) {
+		return driver.Settled, true
+	}
+	return driver.SettleTimeout, false
 }
 
 // outcome shows how a replayed wait ended.
-func outcome(ms int, settled bool) string {
-	if settled {
+func outcome(ms int, st driver.Settle) string {
+	switch st {
+	case driver.Settled:
 		return fmt.Sprintf("%7d", ms)
+	case driver.SettleLive:
+		return fmt.Sprintf("live %d", ms)
 	}
 	return "timeout"
 }
 
 // TestSettleReplay replays the traces of testdata/settle, recorded on real
-// phones, through WaitSettled's polling, up to the gateway's 3 s: the rule
-// must never call the picture still while it moves.
+// phones, through WaitSettle's polling, up to the gateway's 3 s: the rule
+// must never call the picture still while it moves, and none of those
+// screens changes all the time.
 func TestSettleReplay(t *testing.T) {
 	paths, err := filepath.Glob("testdata/settle/*/*.txt")
 	if err != nil || len(paths) == 0 {
@@ -257,18 +265,89 @@ func TestSettleReplay(t *testing.T) {
 	var b strings.Builder
 	for _, p := range paths {
 		tr := readSettleTrace(t, p)
-		old, oldSettled := tr.replay(3000, oldRule)
-		got, settled := tr.replay(3000, stillRule)
-		fmt.Fprintf(&b, "%-32s moved until %5d  old %7s  new %7s\n", tr.name, tr.lastMove(), outcome(old, oldSettled), outcome(got, settled))
-		if !settled {
-			continue
-		}
-		for _, e := range tr.events {
-			if e.kind == "f" && e.change == 2 && e.ms > got {
-				t.Errorf("%s: still at %d ms, but the picture moved at %d ms", tr.name, got, e.ms)
-				break
+		old, ost := tr.replay(3000, false, oldRule)
+		got, st := tr.replay(3000, true, settleView.decide)
+		fmt.Fprintf(&b, "%-32s moved until %5d  old %7s  new %7s\n", tr.name, tr.lastMove(), outcome(old, ost), outcome(got, st))
+		switch st {
+		case driver.SettleLive:
+			t.Errorf("%s: live at %d ms", tr.name, got)
+		case driver.Settled:
+			for _, e := range tr.events {
+				if e.kind == "f" && e.change == 2 && e.ms > got {
+					t.Errorf("%s: still at %d ms, but the picture moved at %d ms", tr.name, got, e.ms)
+					break
+				}
 			}
 		}
 	}
 	t.Log("\n" + b.String())
+}
+
+// TestSettleLive replays made-up traces of a screen that changes all the
+// time, as a video does, around a tap: none of the apps the device tests
+// may open shows one. Its frames come each 16 ms, of the sizes a list
+// scrolling over Wi-Fi made, in turn (testdata/settle/wifi1/07-swipe-up),
+// and the tap's input began 120 ms before it went out.
+func TestSettleLive(t *testing.T) {
+	sizes := []int{10587, 10980, 9245, 9597, 9902, 9994, 10159, 5833, 9625, 6338, 5276, 4597, 4417, 3967, 10122, 5611,
+		9489, 8818, 9425, 9880, 10269, 10305, 10096, 10393, 10201, 10241, 10553, 9258, 9896, 9998, 9697, 9436}
+	// video makes the trace; edit, when set, gives the events in place of
+	// each frame's.
+	video := func(edit func(e traceEvent) []traceEvent) recordedTrace {
+		tr := recordedTrace{name: "video", start: -120}
+		for i, ms := 0, -4000; ms <= 3000; i, ms = i+1, ms+16 {
+			e := traceEvent{ms: ms, kind: "f", size: sizes[i%len(sizes)]}
+			if edit == nil {
+				tr.events = append(tr.events, e)
+				continue
+			}
+			tr.events = append(tr.events, edit(e)...)
+		}
+		return tr
+	}
+	// within changes the frames that came after from until to.
+	within := func(from, to int, f func(e traceEvent) []traceEvent) func(traceEvent) []traceEvent {
+		return func(e traceEvent) []traceEvent {
+			if e.ms > from && e.ms <= to {
+				return f(e)
+			}
+			return []traceEvent{e}
+		}
+	}
+	sized := func(size func(int) int) func(traceEvent) []traceEvent {
+		return func(e traceEvent) []traceEvent { e.size = size(e.size); return []traceEvent{e} }
+	}
+	cases := []struct {
+		name     string
+		tr       recordedTrace
+		live     bool
+		want     driver.Settle
+		from, to int // when the wait ends, in ms after the input went out
+	}{
+		{"a video", video(nil), true, driver.SettleLive, 1500, 1530},
+		{"no action to compare with", video(nil), false, driver.SettleTimeout, 3000, 3000},
+		// The tap's effect delays the call until it has left the last
+		// liveQuiet (at 1700 ms), or nearly: the mean size of a liveRun
+		// that holds only a few of its frames stays in bounds.
+		{"a sheet that slides over the video", video(within(300, 700, sized(func(n int) int { return 3 * n }))), true, driver.SettleLive, 1550, 1700},
+		{"a sheet that covers most of the video", video(within(300, 3000, sized(func(n int) int { return n / 4 }))), true, driver.SettleTimeout, 3000, 3000},
+		{"a tap that pauses the video", video(within(300, 3000, sized(func(int) int { return 1372 }))), true, driver.Settled, 560, 560},
+		{"a moment it held still before the tap", video(within(-1300, -900, sized(func(int) int { return 1372 }))), true, driver.SettleTimeout, 3000, 3000},
+		{"a key frame after the tap", video(within(200, 216, func(e traceEvent) []traceEvent { e.key = true; return []traceEvent{e} })), true, driver.SettleTimeout, 3000, 3000},
+		{"frames dropped before the tap", video(within(-1510, -1490, func(e traceEvent) []traceEvent {
+			return []traceEvent{{ms: e.ms, kind: "d", size: e.size}, {ms: e.ms + 1, kind: "f", size: 90000, key: true}}
+		})), true, driver.SettleTimeout, 3000, 3000},
+		{"an accessibility change after the tap", video(within(1190, 1206, func(e traceEvent) []traceEvent {
+			return []traceEvent{e, {ms: e.ms, kind: "ax"}}
+		})), true, driver.SettleLive, 2200, 2230},
+		// Over Wi-Fi frames come in bunches after a pause.
+		{"frames held back for 280 ms", video(within(900, 1180, func(e traceEvent) []traceEvent { e.ms = 1180; return []traceEvent{e} })), true, driver.SettleLive, 1500, 1530},
+	}
+	for _, c := range cases {
+		ms, st := c.tr.replay(3000, c.live, settleView.decide)
+		t.Logf("%-40s %s", c.name, outcome(ms, st))
+		if st != c.want || ms < c.from || ms > c.to {
+			t.Errorf("%s: %s, want %s between %d and %d ms", c.name, outcome(ms, st), outcome(c.from, c.want), c.from, c.to)
+		}
+	}
 }

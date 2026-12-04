@@ -1983,6 +1983,7 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 		// not this key's; a Type replaces the note itself.
 		n.TakeInputNote()
 	}
+	began := time.Now()
 	err := g.perform(actx, dev, a, p)
 	if err != nil && onBG && a.Tool == "launch" && errors.Is(err, driver.ErrUnsupported) {
 		// The app will not run on a background display: the task moves
@@ -2043,7 +2044,7 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	if !p.settleFull {
 		limit = a.settleLimit(limit)
 	}
-	settled := g.settleAction(ctx, d, limit)
+	st := g.settleAction(ctx, d, limit, liveFrom(a, p, began))
 	next, err := g.observe(ctx, d, true)
 	if err != nil {
 		res := statusResult(StatusUncertain, "The action was sent, but the screen could not be read afterwards (%v). Observe before anything else; do not repeat it blindly.", err)
@@ -2054,19 +2055,22 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 		return res
 	}
 	if g.leaves(a, p, from) && stillIn(next, from.App) {
-		next, settled = g.awaitLeave(ctx, d, from.App, next, settled, limit)
+		next, st = g.awaitLeave(ctx, d, from.App, next, st, limit)
 	}
 	unread := false
 	if a.Tool == "launch" && onBG && noApp(next) {
-		next, settled = g.awaitApp(ctx, d, next, settled, limit)
+		next, st = g.awaitApp(ctx, d, next, st, limit)
 		unread = noApp(next)
 	}
 	if !unread && g.awaitsTree(d, next) {
 		next = g.awaitTree(ctx, d, next)
 	}
+	settled := st == driver.Settled
 	// early: settle_ms ended the wait while the screen was still changing,
-	// so the read may come before the action's effect shows.
-	early := !settled && limit < g.opt.SettleMax
+	// so the read may come before the action's effect shows. Not on a
+	// screen the driver found to change all the time: it ended the wait
+	// itself, once the screen had long changed as it did before.
+	early := st == driver.SettleTimeout && limit < g.opt.SettleMax
 	g.mu.Lock()
 	// An app the action opens late still counts as its doing for a while
 	// from this read (appswitch.go).
@@ -2089,8 +2093,11 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 		l.after, l.afterAt = next, time.Now()
 	}
 	g.mu.Unlock()
-	if !settled {
+	switch st {
+	case driver.SettleTimeout:
 		res.Settle = "timeout"
+	case driver.SettleLive:
+		res.Settle = "live"
 	}
 	if early {
 		res.Early = true
@@ -2163,7 +2170,7 @@ func (g *Gateway) leaves(a Action, p *prep, cur *screen.Screen) bool {
 // its next action. It keeps next when the app does not change. The wait
 // for the app is never cut short by settle_ms: the app in front decides
 // what the agent may see and do next.
-func (g *Gateway) awaitLeave(ctx context.Context, d *device, from screen.App, next *screen.Screen, settled bool, limit time.Duration) (*screen.Screen, bool) {
+func (g *Gateway) awaitLeave(ctx context.Context, d *device, from screen.App, next *screen.Screen, st driver.Settle, limit time.Duration) (*screen.Screen, driver.Settle) {
 	deadline := budgetBefore(ctx, time.Now().Add(g.opt.SettleMax), 0)
 	for time.Now().Before(deadline) {
 		if !sleepCtx(ctx, g.opt.PollInterval, nil) {
@@ -2176,13 +2183,13 @@ func (g *Gateway) awaitLeave(ctx context.Context, d *device, from screen.App, ne
 		if stillIn(s, from) {
 			continue
 		}
-		settled = g.settleAction(ctx, d, limit)
+		st = g.settleAction(ctx, d, limit, time.Time{})
 		if o, err := g.observe(ctx, d, true); err == nil {
-			return o, settled
+			return o, st
 		}
-		return s, settled
+		return s, st
 	}
-	return next, settled
+	return next, st
 }
 
 // noApp reports whether a read shows no app at all: no app in front and
@@ -2200,7 +2207,7 @@ var launchReadWait = 6 * time.Second
 // awaitApp reads the screen again, for up to launchReadWait, until it
 // shows an app, then settles as the action does (limit) and reads once
 // more. It keeps next when no app comes.
-func (g *Gateway) awaitApp(ctx context.Context, d *device, next *screen.Screen, settled bool, limit time.Duration) (*screen.Screen, bool) {
+func (g *Gateway) awaitApp(ctx context.Context, d *device, next *screen.Screen, st driver.Settle, limit time.Duration) (*screen.Screen, driver.Settle) {
 	deadline := budgetBefore(ctx, time.Now().Add(launchReadWait), 0)
 	for time.Now().Before(deadline) {
 		if !sleepCtx(ctx, max(g.opt.PollInterval, 300*time.Millisecond), nil) {
@@ -2213,13 +2220,13 @@ func (g *Gateway) awaitApp(ctx context.Context, d *device, next *screen.Screen, 
 		if noApp(s) {
 			continue
 		}
-		settled = g.settleAction(ctx, d, limit)
+		st = g.settleAction(ctx, d, limit, time.Time{})
 		if o, err := g.observe(ctx, d, true); err == nil {
-			return o, settled
+			return o, st
 		}
-		return s, settled
+		return s, st
 	}
-	return next, settled
+	return next, st
 }
 
 // launchUnreadMessage tells the agent that the app it launched on the
@@ -2762,57 +2769,94 @@ const unsettledMessage = "The screen kept changing (an animation or a live page)
 // or under a millisecond, does not wait, and reports the screen as not
 // settled.
 func (g *Gateway) settle(ctx context.Context, d *device, limit time.Duration) bool {
+	return g.settleSince(ctx, d, limit, time.Time{}) == driver.Settled
+}
+
+// settleSince is settle for an action whose input began at since. A driver
+// that tells a screen that changes all the time, as a video or a live page
+// does, from one the action still changes (driver.LiveSettler) may end the
+// wait before limit with driver.SettleLive; a zero since never does.
+func (g *Gateway) settleSince(ctx context.Context, d *device, limit time.Duration, since time.Time) driver.Settle {
 	if limit < time.Millisecond {
 		// Drivers count in milliseconds, and some read 0 as their default.
-		return false
+		return driver.SettleTimeout
 	}
 	dev, _ := g.screenOf(d)
 	if dev == nil {
-		return false
+		return driver.SettleTimeout
+	}
+	if s, ok := dev.(driver.LiveSettler); ok && !since.IsZero() {
+		st, err := s.WaitSettle(ctx, limit, since)
+		if err != nil {
+			return driver.SettleTimeout
+		}
+		return st
 	}
 	if s, ok := dev.(driver.Settler); ok {
-		settled, err := s.WaitSettled(ctx, limit)
-		return err == nil && settled
+		if settled, err := s.WaitSettled(ctx, limit); err == nil && settled {
+			return driver.Settled
+		}
+		return driver.SettleTimeout
 	}
 	deadline := time.Now().Add(limit)
 	if !sleepCtx(ctx, g.opt.PollInterval, nil) {
-		return false
+		return driver.SettleTimeout
 	}
 	prev, err := g.observe(ctx, d, false)
 	if err != nil {
-		return false
+		return driver.SettleTimeout
 	}
 	for time.Now().Before(deadline) {
 		if !sleepCtx(ctx, g.opt.PollInterval, nil) {
-			return false
+			return driver.SettleTimeout
 		}
 		cur, err := g.observe(ctx, d, false)
 		if err != nil {
-			return false
+			return driver.SettleTimeout
 		}
 		if body(cur) == body(prev) {
-			return true
+			return driver.Settled
 		}
 		prev = cur
 	}
-	return false
+	return driver.SettleTimeout
 }
 
-// settleAction is settle after an action, up to the action's limit. When
-// the screen was still changing at the end, because settle_ms set a lower
-// limit or the call was cancelled, the rest of SettleMax is owed: the next
-// action waits it out before it reads the screen (settleOwed).
-func (g *Gateway) settleAction(ctx context.Context, d *device, limit time.Duration) bool {
+// settleAction is settle after an action whose input began at since (see
+// liveFrom), up to the action's limit. Unless the screen settled, because
+// settle_ms set a lower limit, the call was cancelled or the screen changes
+// all the time, the rest of SettleMax is owed: the next action waits it out
+// before it reads the screen (settleOwed). On a screen that changes all the
+// time that is the whole rest, so a phone_batch step that taps right after
+// another still reads the screen the rules judge it against no sooner than
+// before.
+func (g *Gateway) settleAction(ctx context.Context, d *device, limit time.Duration, since time.Time) driver.Settle {
 	from := time.Now()
-	settled := g.settle(ctx, d, limit)
+	st := g.settleSince(ctx, d, limit, since)
 	g.mu.Lock()
-	if settled {
+	if st == driver.Settled {
 		d.settleDue = time.Time{}
 	} else {
 		g.oweSettleLocked(d, from)
 	}
 	g.mu.Unlock()
-	return settled
+	return st
+}
+
+// liveFrom is when the input of the action began (began), for settleAction
+// to tell a screen that changes all the time from one the action still
+// changes; or zero where the wait must not end that way. Only a tap or
+// typing may end it so, and not when the rules asked about it or the person
+// always allows it (prep.settleFull): such an action waits the whole limit.
+// A swipe, a drag or a pinch sets things moving that change the screen much
+// as a video does (a list coasting, a map gliding), and a key or a launch
+// can take the screen through a transition of nearly two seconds
+// (docs/notes/ios.md, "Live screens").
+func liveFrom(a Action, p *prep, began time.Time) time.Time {
+	if p.settleFull || a.Tool != "tap" && a.Tool != "type" {
+		return time.Time{}
+	}
+	return began
 }
 
 // oweSettleLocked makes the next action wait for the screen to settle until

@@ -34,30 +34,83 @@ const (
 	settleRepeatMin = 6
 )
 
+// A screen that changes all the time, as a video or a live page does, never
+// holds still, and every action on it would wait the whole limit. WaitSettle
+// tells it from a screen that an action still changes by the frames before
+// and after the action (docs/notes/ios.md, "Live screens").
+const (
+	// liveBefore is how long before the action's input the screen must
+	// have changed all along.
+	liveBefore = 2 * time.Second
+	// liveMin is the least WaitSettle waits before it calls a screen live:
+	// a tap's own change starts within about half a second, and its motion
+	// ended within 0.9 s of the input in the traces of testdata/settle
+	// (docs/notes/ios.md, "Live screens").
+	liveMin = 1500 * time.Millisecond
+	// liveQuiet is how long the screen must have changed as it did before
+	// the action.
+	liveQuiet = time.Second
+)
+
 // WaitSettled implements driver.Settler: it returns true once settleMin
 // passed since the call and the picture held still for settleQuiet (see
 // settleView.still).
 func (d *Device) WaitSettled(ctx context.Context, limit time.Duration) (bool, error) {
+	st, err := d.WaitSettle(ctx, limit, time.Time{})
+	return st == driver.Settled, err
+}
+
+// WaitSettle implements driver.LiveSettler: it waits as WaitSettled does,
+// and with since set also returns SettleLive once liveMin passed since the
+// call and the screen changes all the time (settleView.live).
+func (d *Device) WaitSettle(ctx context.Context, limit time.Duration, since time.Time) (driver.Settle, error) {
 	start := time.Now()
 	deadline := start.Add(limit)
 	for {
 		m, _, err := d.live(ctx)
 		if err != nil {
-			return false, err
+			return driver.SettleTimeout, err
 		}
 		now := time.Now()
-		if now.Sub(start) >= settleMin {
-			if still, _ := d.settleView(m, now, now.Add(-2*settleQuiet)).still(); still {
-				return true, nil
+		if waited := now.Sub(start); waited >= settleMin {
+			if st, ok := d.settleView(m, now, viewFrom(now, since)).decide(waited, since); ok {
+				return st, nil
 			}
 		}
 		if now.After(deadline) {
-			return false, nil
+			return driver.SettleTimeout, nil
 		}
 		if err := sleepCtx(ctx, 30*time.Millisecond); err != nil {
-			return false, err
+			return driver.SettleTimeout, err
 		}
 	}
+}
+
+// viewFrom is since when WaitSettle needs the frames at now: those of the
+// last two settleQuiets for still, and with since set those from a
+// settleQuiet before liveBefore before it for live.
+func viewFrom(now, since time.Time) time.Time {
+	if since.IsZero() {
+		return now.Add(-2 * settleQuiet)
+	}
+	return since.Add(-liveBefore - settleQuiet)
+}
+
+// decide is WaitSettle's decision at v.now, waited after the call began:
+// how the wait ends, or false to wait on.
+func (v settleView) decide(waited time.Duration, since time.Time) (driver.Settle, bool) {
+	if waited < settleMin {
+		return driver.SettleTimeout, false
+	}
+	if still, _ := v.still(); still {
+		return driver.Settled, true
+	}
+	if !since.IsZero() && waited >= liveMin {
+		if live, _ := v.live(since); live {
+			return driver.SettleLive, true
+		}
+	}
+	return driver.SettleTimeout, false
 }
 
 // settleView reads what settling looks at on m, at now, with the frames
@@ -136,6 +189,91 @@ func stillFrames(cur, prev []frameMark, prevLost bool) (bool, string) {
 		return true, "repeating sizes"
 	}
 	return false, "sizes change"
+}
+
+// liveRun is how many frames in a row live looks at for a still picture: a
+// settleQuiet's worth at 60 frames a second. It counts frames, not time,
+// because over Wi-Fi frames come in bunches.
+const liveRun = 15
+
+// live reports whether the screen changes all the time, as a video or a
+// live page does, and why not. It does when it changed all along in the
+// liveBefore before since, and changed alike in the last liveQuiet: in each,
+// at least four and two liveRuns of frames came, no liveRun of them in a
+// row made a still picture (stillFrames), and the mean size of a frame in
+// every liveRun in a row of the last liveQuiet lies between half the least
+// and half again the most it had before since. And no accessibility change
+// came in the last liveQuiet, and from liveBefore before since on the
+// stream dropped no frame and sent no key frame.
+//
+// A tap that opens a page, a sheet or a menu over a video makes frames of
+// other sizes, or stops the change, until it is done. What changes the
+// screen as it changed before, such as a list coasting over a video after
+// a swipe, live cannot tell from the screen's own change, nor a long
+// transition from one: the gateway asks it only after a tap or typing.
+func (v settleView) live(since time.Time) (bool, string) {
+	from, before := v.now.Add(-liveQuiet), since.Add(-liveBefore)
+	switch {
+	case v.axAt.After(from):
+		return false, "accessibility change"
+	case v.needKey:
+		return false, "waiting for a key frame"
+	}
+	for _, f := range v.marks {
+		switch {
+		case !f.at.After(before):
+		case f.lost:
+			return false, "frames dropped"
+		case f.key:
+			return false, "key frame"
+		}
+	}
+	fs, _ := framesIn(v.marks, time.Time{}, v.now)
+	// after is the index of the first frame after t, or len(fs).
+	after := func(t time.Time) int {
+		if i := slices.IndexFunc(fs, func(f frameMark) bool { return f.at.After(t) }); i >= 0 {
+			return i
+		}
+		return len(fs)
+	}
+	lo, hi, ok := changing(fs[:after(since)], after(before), 4)
+	if !ok {
+		return false, "not changing before the action"
+	}
+	nlo, nhi, ok := changing(fs, after(from), 2)
+	switch {
+	case !ok:
+		return false, "not changing lately"
+	case nlo < lo/2 || nhi > hi+hi/2:
+		return false, "changing unlike before"
+	}
+	return true, "live"
+}
+
+// changing reports whether the frames fs[i:] changed the picture all along:
+// at least runs liveRuns of them came, and no liveRun of them in a row made
+// a still picture, with the liveRun before it (which may come from fs[:i]).
+// It returns the least and most mean size of a frame in those liveRuns.
+func changing(fs []frameMark, i, runs int) (lo, hi int, ok bool) {
+	if len(fs)-i < runs*liveRun {
+		return 0, 0, false
+	}
+	for j := i; j+liveRun <= len(fs); j++ {
+		run := fs[j : j+liveRun]
+		if still, _ := stillFrames(run, fs[max(0, j-liveRun):j], false); still {
+			return 0, 0, false
+		}
+		sum := 0
+		for _, f := range run {
+			sum += f.size
+		}
+		mean := sum / liveRun
+		if !ok || mean < lo {
+			lo = mean
+		}
+		hi, ok = max(hi, mean), true
+	}
+	return lo, hi, ok
 }
 
 // idle reports whether a stream that sent no frame in the last
@@ -241,4 +379,4 @@ func covers(a, b []sizeRange) bool {
 	return true
 }
 
-var _ driver.Settler = (*Device)(nil)
+var _ driver.LiveSettler = (*Device)(nil)

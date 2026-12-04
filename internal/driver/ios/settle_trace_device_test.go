@@ -24,8 +24,8 @@ import (
 // arrives (its size, whether it is a key frame, the phone's own time for
 // it), the audit daemon's notifications, and remoteAXService's
 // notifications and pushed trees; and after each action how long
-// WaitSettled took and whether it settled. It writes them to
-// /tmp/pinky-settle/<time>/ with the stream itself (stream.hevc), which a
+// WaitSettle took and how it ended, asked as the gateway asks. It writes them
+// to /tmp/pinky-settle/<time>/ with the stream itself (stream.hevc), which a
 // decoder turns into pictures to tell when the screen really stopped
 // moving. The files hold the screen's content: delete them when done.
 //
@@ -117,6 +117,7 @@ func TestDeviceSettleTrace(t *testing.T) {
 		name          string
 		start, sent   time.Time
 		settled       bool
+		settle        driver.Settle
 		waited        time.Duration
 		err           error
 		window        time.Duration
@@ -168,7 +169,14 @@ func TestDeviceSettleTrace(t *testing.T) {
 		}
 		if s.err == nil {
 			s.settleStarted = time.Now()
-			s.settled, s.settleErr = d.WaitSettled(ctx, 3*time.Second)
+			// As the gateway waits (liveFrom): with the moment the action
+			// began after a tap only.
+			var since time.Time
+			if strings.HasPrefix(name, "tap") {
+				since = s.start
+			}
+			s.settle, s.settleErr = d.WaitSettle(ctx, 3*time.Second, since)
+			s.settled = s.settle == driver.Settled
 			s.waited = time.Since(s.settleStarted)
 			add("settled", time.Now(), fmt.Sprintf("%s %v %v", name, s.settled, s.waited.Round(time.Millisecond)))
 		}
@@ -384,10 +392,11 @@ func TestDeviceSettleTrace(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sf.Close()
-	fmt.Fprintln(sf, "start_ms\tsent_ms\tname\tsettled\twaited_ms\terr")
+	fmt.Fprintln(sf, "start_ms\tsent_ms\tname\tsettled\twaited_ms\terr\tsettle")
+	ends := map[driver.Settle]string{driver.Settled: "settled", driver.SettleLive: "live", driver.SettleTimeout: "timeout"}
 	for _, s := range steps {
-		fmt.Fprintf(sf, "%d\t%d\t%s\t%v\t%d\t%v\n", s.start.Sub(t0).Milliseconds(), s.sent.Sub(t0).Milliseconds(), s.name, s.settled, s.waited.Milliseconds(), s.err)
-		t.Logf("%-18s sent in %4dms, settled %-5v after %4dms", s.name, s.sent.Sub(s.start).Milliseconds(), s.settled, s.waited.Milliseconds())
+		fmt.Fprintf(sf, "%d\t%d\t%s\t%v\t%d\t%v\t%s\n", s.start.Sub(t0).Milliseconds(), s.sent.Sub(t0).Milliseconds(), s.name, s.settled, s.waited.Milliseconds(), s.err, ends[s.settle])
+		t.Logf("%-18s sent in %4dms, %-7s after %4dms", s.name, s.sent.Sub(s.start).Milliseconds(), ends[s.settle], s.waited.Milliseconds())
 	}
 	t.Logf("%d frames", frames)
 	if runErr != nil {
