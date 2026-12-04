@@ -143,7 +143,7 @@ note: "<the person's note>"
 
 | Status | Meaning |
 | --- | --- |
-| `settled` | The call ran and the screen stopped changing, or settling hit its limit, 3 s or the action's `settle_ms` (`settle: timeout`) |
+| `settled` | The call ran and the screen stopped changing; or settling hit its limit, 3 s or the action's `settle_ms` (`settle: timeout`); or, after a tap or typing on an iPhone over CoreDevice, the screen changes all the time, as a video does (`settle: live`, see [`settle_ms`](#common-arguments)) |
 | `uncertain` | The action may have happened (the driver failed mid-action, the phone dropped, or the phone answered too slowly to read the screen after it within the call's 45 s). Observe before anything else |
 | `blocked_by_policy` | A rule denied the action; `rule` names it (`credentials` for password and code fields, `Read-only`, `Finance apps`, …) |
 | `approval_denied` | The person said no, or nobody answered in time; `note` may say why |
@@ -180,14 +180,16 @@ Every action tool (`phone_tap`, `phone_type`, `phone_swipe`, `phone_pinch`, `pho
 | `approval_id` | string | From `approval_pending`: repeat the same call with it to keep waiting |
 | `settle_ms` | 0–3000 | The most to wait for the screen to stop changing before it is read; default 3000. See below |
 
-`settle_ms` is for screens that never stop moving (games, video, live maps), where every action otherwise waits the whole 3 s and returns `settle: timeout`. A lower limit returns sooner, and 0 reads the screen right after the action.
+`settle_ms` is for screens that never stop moving (games, video, live maps), where every action otherwise waits the whole 3 s and returns `settle: timeout`. A lower limit returns sooner, and 0 reads the screen right after the action. About 1000 suits most such screens: most taps show what they did within a second.
 
 - Below about 500 ms the result always says `settle: timeout`: an iPhone waits at least 500 ms before it calls the screen settled, and an Android phone needs 400 ms without a change.
 - A read it cuts short may come before the action's effect shows (an iPhone starts to change about a third of a second after a tap). The result says so in its message and never says `no change`; observe before repeating the action. History keeps no picture after such a step when the read matched the one before it.
-- The next action on the phone waits out the rest of the 3 s, or until the screen settles, before it reads the screen it is judged by, so the rules never judge it against a screen from before this one took effect. `settle_ms` therefore saves time between calls made seconds apart; in `phone_batch` and in calls made in parallel, only the last action gains.
+- The next action on the phone waits out the rest of the 3 s, or until the screen settles, before it reads the screen it is judged by, so the rules never judge it against a screen from before this one took effect. `settle_ms` (and `settle: live`, below) therefore saves time between calls made seconds apart; in `phone_batch` and in calls made in parallel, only the last action gains.
 - `phone_launch` and `home` still wait up to 3 s for the app in front to change; `settle_ms` limits only the wait after that.
 - It is ignored when the person approves the action, allowed its rule for the task, or always allows it in the app: such an action waits the whole 3 s.
 - It is not part of what an approval binds: an `approval_id` may be repeated with another `settle_ms`.
+
+An iPhone over CoreDevice (iOS 27) tells a screen that changes all the time, such as a video or a live page, from one the action still changes: after a tap or typing it ends the wait by itself, no sooner than 1.5 s after the call, once the screen has changed for a second as it did in the 2 s before the action, and the result says `settle: live`. There `settle_ms` gains little. It never ends a wait this way after a swipe, a drag, a pinch, a key or a launch, which set the screen moving in ways it cannot tell from a video (a list coasting, a page sliding in), nor for an action the person approves or allows (above); and the next action still waits out the rest of the 3 s, as after `settle_ms`. Other phones return `settle: timeout` there.
 
 `phone_observe`, `phone_apps`, `phone_read_list`, `phone_wait_for` and `phone_release` take `device`; `phone_read_list` also takes `intent`. `phone_files`, `phone_app`, `phone_request_approval` and `phone_handoff` take `device` and `approval_id` (and `phone_files` and `phone_app` take `intent`). Unknown arguments are rejected.
 
@@ -392,7 +394,7 @@ Lists installed apps inside the agent's scope, user apps first, one per line: `N
 | `steps` | array, ≤ 50 | Each step has `tool` (`tap`, `type`, `swipe`, `pinch`, `drag`, `key`, `launch`, with or without the `phone_` prefix) and that tool's arguments, plus its own `intent`, `approval_id` and `settle_ms` |
 | `intent` | string | For steps without their own |
 
-Steps run in order, each settling first, and the batch stops at the first step that is not `settled` (`approval_pending`, `uncertain`, an error); a step whose screen kept moving (`settle: timeout`) does not stop it. It also stops at a `settled` step whose tap left a switch or checkbox as it was ("[97] is still on after the tap"), as the steps after it may count on the change: "Stopped at step 2 of 4: the switch it tapped is as it was. Not done: steps 3-4." A batch also stops before a step when the call's 45 s may not be enough for it (as long as its slowest step so far, at least 5 s): the result is the last step's, and its message says how many steps ran and which did not ("Ran steps 1-3 of 6, then stopped: … Not done: steps 4-6; continue with it in a new call."). The result's first line is the last step's status; then `step N:` blocks follow with each step's status and changes. To finish a batch that stopped at `approval_pending`, repeat that step alone as its own tool call with the `approval_id`.
+Steps run in order, each settling first, and the batch stops at the first step that is not `settled` (`approval_pending`, `uncertain`, an error); a step whose screen kept moving (`settle: timeout` or `settle: live`) does not stop it. It also stops at a `settled` step whose tap left a switch or checkbox as it was ("[97] is still on after the tap"), as the steps after it may count on the change: "Stopped at step 2 of 4: the switch it tapped is as it was. Not done: steps 3-4." A batch also stops before a step when the call's 45 s may not be enough for it (as long as its slowest step so far, at least 5 s): the result is the last step's, and its message says how many steps ran and which did not ("Ran steps 1-3 of 6, then stopped: … Not done: steps 4-6; continue with it in a new call."). The result's first line is the last step's status; then `step N:` blocks follow with each step's status and changes. To finish a batch that stopped at `approval_pending`, repeat that step alone as its own tool call with the `approval_id`.
 
 ### phone_read_list
 

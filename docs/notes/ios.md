@@ -48,7 +48,8 @@ What these mean for the design:
 | `ax.go`, `caption.go`, `observe.go` | The fallback: the inspector walk, caption parsing into label, role and states, OCR placement, keyboard detection, the foreground app |
 | `capturegate.go` | When a read may take its picture for OCR (`MayCapture`): as soon as the app in front and the lock state are known, or after the whole read |
 | `ocr.go` | Names for the shared OCR engine in `internal/ocr` (since 2026-11-08, shared with the Android driver): Vision through purego on macOS, Windows.Media.Ocr through WinRT on Windows, `unsupported` elsewhere; `ocrExtras` and `keyboardFromOCR` are `ocr.Extras` and `ocr.KeyboardTop` |
-| `screenshot.go`, `apps.go`, `lock.go`, `settle.go`, `provider.go`, `display_info.go` | The rest of the interface |
+| `settle.go`, `settle_trace.go` | Settling by the display stream's frames, and screens that change all the time (see "Settling sooner, and screens that never settle"); the hook `TestDeviceSettleTrace` records what settling sees through |
+| `screenshot.go`, `apps.go`, `lock.go`, `provider.go`, `display_info.go` | The rest of the interface |
 | `diag.go`, `cmd/iosctl` | Diagnostics and the debugging command |
 | `version.go` | Which way to drive a phone, by its iOS version |
 | `wda.go`, `wda_observe.go`, `wda_device.go`, `wda_run.go`, `replaytouch.go` | The WebDriverAgent path (iOS 17.4 to 26): the HTTP client over usbmuxd, its tree as elements, the device, starting the runner's test, the mirror's touches played back as gestures |
@@ -1556,3 +1557,6 @@ It counts frames, not time, as over Wi-Fi they come in bunches. A tap that opens
 
 The encoder's refinement looks like motion by size, so a new page waits 0.5–1.4 s after its picture stopped. Decoding the frames in the driver and comparing pictures, as the scratch tool did, would end that wait about 0.25 s after the picture stopped. The slices' QP is cheap to read and shows the descent, but motion ended during it, and the coasting list moved at QP 16, so it cannot end the wait on its own.
 
+### What `settle_ms` gains
+
+A read 1000 ms after a tap came after its motion in every trace of run 1, so about 1000 is the lowest limit worth recommending: below it a read can come in the middle of what the tap did (one tap's picture started to move only 432 ms after it went out and moved until 777 ms). The next action still waits out the rest of the 3 s, or until the screen settles, before it reads the screen, so a lower `settle_ms` saves time only between calls made seconds apart. That probably explains much of the report's 2.0–2.4 s at 500: a call that comes soon after the one before waits for it first. After a tap or typing on a screen that changes all the time, `settle: live` now ends the wait from 1.5 s without lowering it.

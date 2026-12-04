@@ -222,7 +222,7 @@ ocr "Delivery in 25–35 min" @200,300
 
 | Status | Meaning | What the agent should do |
 | --- | --- | --- |
-| `settled` | The action ran and the screen stopped changing, or settling hit its limit, 3 s or the action's `settle_ms` (`settle: timeout`) | Continue |
+| `settled` | The action ran and the screen stopped changing; or settling hit its limit, 3 s or the action's `settle_ms` (`settle: timeout`); or, after a tap or typing on an iPhone over CoreDevice, the screen changes all the time, as a video does (`settle: live`) | Continue |
 | `uncertain` | The action may have happened, for example a timeout after Send | Observe before anything else; never repeat it blindly |
 | `blocked_by_policy` | A rule denied the action; the result names the rule | Choose another way or ask the person |
 | `approval_denied` | The person said no; `note` may say why | Follow the note |
@@ -400,7 +400,7 @@ A lock in the data folder keeps a second gateway from starting. Nothing under `i
 2. **Policy.** Rules and the commit detector decide Allow, Ask or Deny.
 3. **Approval.** For Ask, the approval center holds the call until the person decides or the timeout denies.
 4. **Execute.** The driver performs the action on the long-lived device session.
-5. **Settle.** The gateway waits up to 3 s for the screen to stop changing: encoded frames shrink to idle size and accessibility events go quiet. An action's `settle_ms` lowers the limit, for screens that never stop moving (not for an action the person approved, allowed for the task or always allows). The rest of a wait that ended early (`settle_ms`, a cancelled call, an input that failed after it went out) is owed: the next action waits it out, or until the screen settles, before it reads the screen for step 2, so the policy never judges an action against a screen from before the previous one took effect.
+5. **Settle.** The gateway waits up to 3 s for the screen to stop changing: encoded frames keep one size, or a few sizes that come back in turn, or stop coming, and accessibility events go quiet. An action's `settle_ms` lowers the limit, for screens that never stop moving (not for an action the person approved, allowed for the task or always allows). After a tap or typing other than such an action, an iPhone over CoreDevice also ends the wait from 1.5 s on when the screen changes all the time, as a video does, and did so before the action (`settle: live`). The rest of a wait that ended early (`settle_ms`, `settle: live`, a cancelled call, an input that failed after it went out) is owed: the next action waits it out, or until the screen settles, before it reads the screen for step 2, so the policy never judges an action against a screen from before the previous one took effect.
 6. **Verify and observe.** A fresh screen is read and diffed against the last one.
 7. **Record.** The step, its before and after screenshots and any approval go to the history store.
 
