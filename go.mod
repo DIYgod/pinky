@@ -3,9 +3,11 @@ module github.com/DIYgod/pinky
 go 1.27.3
 
 require (
+	filippo.io/edwards25519 v1.1.0
 	github.com/Eyevinn/mp4ff v0.62.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/danielpaulus/go-ios v1.3.3-0.20261103131045-6910f3b585ad
+	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/ebitengine/purego v0.11.3
 	github.com/egoist/mygo v0.9.1
 	github.com/godbus/dbus/v5 v5.2.4
@@ -27,14 +29,16 @@ require (
 )
 
 require (
-	filippo.io/edwards25519 v1.1.0 // indirect
 	github.com/Masterminds/semver v1.5.0 // indirect
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/cenkalti/backoff v2.2.1+incompatible // indirect
 	github.com/cloudflare/circl v1.6.2 // indirect
+	github.com/dlclark/regexp2/v2 v2.11.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/go-sourcemap/sourcemap v2.1.3+incompatible // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
 	github.com/google/btree v1.1.2 // indirect
+	github.com/google/pprof v0.0.0-20261016150608-1facf8f91b50 // indirect
 	github.com/grandcat/zeroconf v1.0.0 // indirect
 	github.com/klauspost/compress v1.18.6 // indirect
 	github.com/kr/pretty v0.3.1 // indirect

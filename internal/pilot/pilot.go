@@ -1335,7 +1335,7 @@ func (ru *run) call(ctx context.Context, cs *sdk.ClientSession, name string, arg
 			ru.waiting(WaitApproval)
 		}
 		waited = true
-		if p.approvalID == "" || name == "phone_batch" {
+		if p.approvalID == "" || name == "phone_batch" || name == "phone_run_script" {
 			return p
 		}
 		a := make(map[string]any, len(args)+1)

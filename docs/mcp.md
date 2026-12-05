@@ -191,7 +191,7 @@ Every action tool (`phone_tap`, `phone_type`, `phone_swipe`, `phone_pinch`, `pho
 
 An iPhone over CoreDevice (iOS 27) tells a screen that changes all the time, such as a video or a live page, from one the action still changes: after a tap or typing it ends the wait by itself, no sooner than 1.5 s after the call, once the screen has changed for a second as it did in the 2 s before the action, and the result says `settle: live`. There `settle_ms` gains little. It never ends a wait this way after a swipe, a drag, a pinch, a key or a launch, which set the screen moving in ways it cannot tell from a video (a list coasting, a page sliding in), nor for an action the person approves or allows (above); and the next action still waits out the rest of the 3 s, as after `settle_ms`. Other phones return `settle: timeout` there.
 
-`phone_observe`, `phone_apps`, `phone_read_list`, `phone_wait_for` and `phone_release` take `device`; `phone_read_list` also takes `intent`. `phone_files`, `phone_app`, `phone_request_approval` and `phone_handoff` take `device` and `approval_id` (and `phone_files` and `phone_app` take `intent`). Unknown arguments are rejected.
+`phone_observe`, `phone_apps`, `phone_read_list`, `phone_wait_for` and `phone_release` take `device`; `phone_read_list` and `phone_run_script` also take `intent`. `phone_files`, `phone_app`, `phone_request_approval` and `phone_handoff` take `device` and `approval_id` (and `phone_files` and `phone_app` take `intent`). Unknown arguments are rejected.
 
 ## Tools
 
@@ -395,6 +395,30 @@ Lists installed apps inside the agent's scope, user apps first, one per line: `N
 | `intent` | string | For steps without their own |
 
 Steps run in order, each settling first, and the batch stops at the first step that is not `settled` (`approval_pending`, `uncertain`, an error); a step whose screen kept moving (`settle: timeout` or `settle: live`) does not stop it. It also stops at a `settled` step whose tap left a switch or checkbox as it was ("[97] is still on after the tap"), as the steps after it may count on the change: "Stopped at step 2 of 4: the switch it tapped is as it was. Not done: steps 3-4." A batch also stops before a step when the call's 45 s may not be enough for it (as long as its slowest step so far, at least 5 s): the result is the last step's, and its message says how many steps ran and which did not ("Ran steps 1-3 of 6, then stopped: … Not done: steps 4-6; continue with it in a new call."). The result's first line is the last step's status; then `step N:` blocks follow with each step's status and changes. To finish a batch that stopped at `approval_pending`, repeat that step alone as its own tool call with the `approval_id`.
+
+### phone_run_script
+
+Runs a short, bounded JavaScript (ES6+) program against the active phone session in one call, for workflows where the next step depends on what is on screen (such as opening Settings, scrolling until a switch appears, tapping it only if it is off, waiting until it reads on, and returning a structured result).
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `script` | string, required, ≤ 32768 bytes | JavaScript program; may return a JSON-serializable value (≤ 16 KB) via `return` or a final expression |
+| `device` | string | The phone, by id, name or a unique id prefix |
+| `intent` | string | One sentence on why, used for actions without their own `intent` |
+| `timeout_ms` | 100–45000 | Time limit for the whole script; default 30000 |
+| `max_actions` | 1–50 | Maximum mutating actions (`tap`, `swipe`, `type`, `key`, `launch`) the script may run; default 20 |
+
+The runtime is sandboxed in pure Go with standard ECMAScript built-ins only (no filesystem, network, process or OS access) and exposes a synchronous host API:
+
+- `observe(opts?)` — reads a fresh screen (`{ wait_ms?, ocr? }`) and returns `{ width, height, app, orientation, keyboard, locked, partial, elements, events }`.
+- `screen()` — returns the latest screen cached from the previous read or action (calls `observe()` if none yet).
+- `find(query)` / `findAll(query)` — looks up elements on the current screen by substring string or query object `{ text?, label?, exact?, role?, state?, checked?, selected?, focused?, disabled?, scrollable?, editable?, source?, ref? }`. Each element has `{ ref, role, label, text, x, y, bounds, states, source, checked, selected, focused, disabled, scrollable, editable }`.
+- `tap(target, opts?)`, `swipe(dirOrOpts, opts?)`, `type(textOrOpts, opts?)`, `key(keyOrOpts, opts?)`, `launch(appOrOpts, opts?)` — run through Pinky's action pipeline and return `{ status, settle, changed, unchanged, message, screen }`. `tap` accepts a `ref`, an element object from `find()`, `(x, y)`, or an options object `{ ref?, x?, y?, long_press?, intent?, settle_ms?, approval_id? }`.
+- `waitFor(target, opts?)` — waits for text (`"Order placed"` or `{ text?, any?, gone?, area?, timeout_ms? }`), an element condition (`{ text: "Wi-Fi", role: "switch", checked: true, timeout_ms: 5000 }`), or a predicate function `(screen) => truthy`.
+- `sleep(ms)` — waits up to 10000 ms, waking at once on timeout, Stop or human takeover.
+- `log(...args)` / `console.log(...args)` — records up to 50 log lines included in the result.
+
+Every observation and action runs under the caller's session, lease, rules, read-only mode, task `apps` allow-list, approvals and activity history. Any non-settled status (`approval_pending`, `approval_denied`, `blocked_by_policy`, `stale`, `uncertain`, `user_took_over`, `paused`, `stopped`, `device_locked`, `device_needs_setup`) or error aborts the script at once and cannot be caught with `try`/`catch`. Timeout, Stop and human takeover interrupt running JS immediately (including infinite loops). The first line reports `actions: used/max`, `observe_ms`, `action_ms` and `total_ms`, followed by `result:` (JSON), `logs:` and the latest screen. To finish a script that stopped at `approval_pending`, repeat the pending action with its `approval_id`.
 
 ### phone_read_list
 

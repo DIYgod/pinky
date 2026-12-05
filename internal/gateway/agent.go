@@ -129,9 +129,10 @@ type Result struct {
 	Matched    *bool  // phone_wait_for
 	Apps       []driver.App
 	Screenshot image.Image
-	Steps      []*Result // phone_batch, one per step that ran
-	Scan       *ScanView // phone_read_list
-	Task       string    // phone_connect: the task id
+	Steps      []*Result   // phone_batch, one per step that ran
+	Scan       *ScanView   // phone_read_list
+	Script     *ScriptView // phone_run_script
+	Task       string      // phone_connect: the task id
 	Folder     string    // phone_files: the folder on the computer
 	Files      []FileView
 	Saved      []SavedFile  // files written for the agent on Pinky's computer (save.go)
@@ -274,6 +275,34 @@ type BatchRequest struct {
 	Steps []Action
 }
 
+// RunScriptRequest is phone_run_script.
+type RunScriptRequest struct {
+	Call
+	Script     string
+	TimeoutMS  int
+	MaxActions int
+}
+
+// ScriptTimings splits a phone_run_script call's wall time into screen reads
+// (observe and waitFor), mutating actions, and total elapsed time.
+type ScriptTimings struct {
+	ObserveMS int64 `json:"observe_ms"`
+	ActionMS  int64 `json:"action_ms"`
+	TotalMS   int64 `json:"total_ms"`
+}
+
+// ScriptView summarizes one phone_run_script run.
+type ScriptView struct {
+	Status      string
+	ActionsUsed int
+	MaxActions  int
+	Observes    int
+	Timings     ScriptTimings
+	ResultJSON  string
+	Logs        []string
+	Error       string
+}
+
 // ReadListRequest is phone_read_list.
 type ReadListRequest struct {
 	Call
@@ -324,6 +353,13 @@ const (
 	MaxBatchSteps  = 50
 	MaxReadScreens = 30
 	MaxReadTime    = 45 * time.Second
+	// Script limits for phone_run_script.
+	MaxScriptLen         = 32768
+	MinScriptTimeout     = 100 * time.Millisecond
+	DefaultScriptTimeout = 30 * time.Second
+	MaxScriptTimeout     = 45 * time.Second
+	DefaultScriptActions = 20
+	MaxScriptActions     = 50
 	// MaxSettle is the most an action's settle_ms may ask for: the
 	// default limit, SettleMax, is never raised.
 	MaxSettle = 3 * time.Second
@@ -1510,6 +1546,11 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 	g := s.g
 	ctx, cancel := g.callCtx(ctx, l)
 	defer cancel()
+	return g.observeLease(ctx, l, req, save)
+}
+
+func (g *Gateway) observeLease(ctx context.Context, l *lease, req ObserveRequest, save string) *Result {
+	var res *Result
 	if res := g.gate(l, req.ApprovalID, false); res != nil {
 		return g.finish(l, res)
 	}
@@ -1669,6 +1710,12 @@ func (s *Session) WaitFor(ctx context.Context, req WaitForRequest) *Result {
 	g := s.g
 	ctx, cancel := g.callCtx(ctx, l)
 	defer cancel()
+	return g.waitForLease(ctx, l, req, texts, timeout)
+}
+
+func (g *Gateway) waitForLease(ctx context.Context, l *lease, req WaitForRequest, texts []string, timeout time.Duration) *Result {
+	var res *Result
+	area := req.Area
 	if res := g.gate(l, req.ApprovalID, false); res != nil {
 		return g.finish(l, res)
 	}

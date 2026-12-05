@@ -69,6 +69,12 @@ func StatusLine(res *gateway.Result) string {
 			parts = append(parts, "partial: true")
 		}
 	}
+	if res.Script != nil {
+		parts = append(parts, fmt.Sprintf("actions: %d/%d", res.Script.ActionsUsed, res.Script.MaxActions))
+		parts = append(parts, fmt.Sprintf("observe_ms: %d", res.Script.Timings.ObserveMS))
+		parts = append(parts, fmt.Sprintf("action_ms: %d", res.Script.Timings.ActionMS))
+		parts = append(parts, fmt.Sprintf("total_ms: %d", res.Script.Timings.TotalMS))
+	}
 	if !res.Full && res.Screen != nil && len(res.Diff) == 0 && len(res.Steps) == 0 && !res.Early {
 		// After a read that settle_ms made early, the action may not have
 		// shown yet: "no change" could make the agent repeat it.
@@ -161,6 +167,17 @@ func writeResult(b *strings.Builder, res *gateway.Result, indent string) {
 		}
 		if res.Scan.Continuation != "" {
 			line("continuation: " + res.Scan.Continuation)
+		}
+	}
+	if res.Script != nil {
+		if res.Script.ResultJSON != "" {
+			line("result: " + res.Script.ResultJSON)
+		}
+		if len(res.Script.Logs) > 0 {
+			line("logs:")
+			for _, entry := range res.Script.Logs {
+				line("- " + entry)
+			}
 		}
 	}
 	switch {
