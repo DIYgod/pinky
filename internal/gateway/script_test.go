@@ -515,11 +515,14 @@ func TestRunScriptStopAndTakeOver(t *testing.T) {
 			t.Fatalf("unexpected script view: %+v", res.Script)
 		}
 
-		// Calling again while person is in control returns paused immediately without running.
+		// Calling again while person is in control returns paused immediately without starting the VM.
 		res2 := s.RunScript(context.Background(), RunScriptRequest{
-			Script: `launch("Settings"); return "ran";`,
+			Script: `return "ran";`,
 		})
 		mustStatus(t, res2, StatusPaused)
+		if res2.Script != nil {
+			t.Fatalf("paused script should not start VM, got %+v", res2.Script)
+		}
 
 		if err := g.HandBack("pixel", "back to you"); err != nil {
 			t.Fatal(err)
