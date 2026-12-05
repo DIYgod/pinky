@@ -77,6 +77,8 @@ func (s *Session) RunScript(ctx context.Context, req RunScriptRequest) *Result {
 	runCtx, runCancel := context.WithDeadline(baseCtx, deadline)
 	defer runCancel()
 	runCtx = context.WithValue(runCtx, budgetKey{}, deadline)
+	readCtx, readCancel := context.WithCancel(runCtx)
+	defer readCancel()
 
 	g.mu.Lock()
 	initialScreen := l.baseline
@@ -97,6 +99,8 @@ func (s *Session) RunScript(ctx context.Context, req RunScriptRequest) *Result {
 		l:             l,
 		req:           req,
 		ctx:           runCtx,
+		readCtx:       readCtx,
+		readCancel:    readCancel,
 		deadline:      deadline,
 		vm:            vm,
 		jsonStringify: jsonStringify,
@@ -210,10 +214,12 @@ func compileScript(src string) (*goja.Program, error) {
 }
 
 type scriptRunner struct {
-	g        *Gateway
-	l        *lease
-	req      RunScriptRequest
+	g             *Gateway
+	l             *lease
+	req           RunScriptRequest
 	ctx           context.Context
+	readCtx       context.Context
+	readCancel    context.CancelFunc
 	deadline      time.Time
 	vm            *goja.Runtime
 	jsonStringify goja.Callable
@@ -237,6 +243,9 @@ type scriptRunner struct {
 func (r *scriptRunner) signalTakeOver() {
 	r.takeOverOnce.Do(func() {
 		close(r.takeOverCh)
+		if r.readCancel != nil {
+			r.readCancel()
+		}
 	})
 }
 
@@ -290,6 +299,10 @@ func (r *scriptRunner) checkInterrupted() bool {
 		}
 		return true
 	}
+	if budgetSpent(r.ctx) {
+		r.interrupt(abortTimeout)
+		return true
+	}
 	return false
 }
 
@@ -316,8 +329,8 @@ func (r *scriptRunner) jsObserve(call goja.FunctionCall) goja.Value {
 	req := ObserveRequest{Call: Call{Device: r.l.dev.id, Progress: r.req.Progress}}
 	if opts := optMap(r.vm, call.Argument(0), "observe"); opts != nil {
 		if v, ok := optInt(r.vm, opts, "wait_ms"); ok {
-			if v < 0 || time.Duration(v)*time.Millisecond > MaxObserveWait {
-				r.throwType("observe: wait_ms must be between 0 and 30000")
+			if _, ok := boundedMillis(v, MaxObserveWait); !ok {
+				r.throwType("observe: wait_ms must be between 0 and %d", MaxObserveWait.Milliseconds())
 			}
 			req.WaitMS = v
 		}
@@ -336,12 +349,18 @@ func (r *scriptRunner) observe(req ObserveRequest) *screen.Screen {
 	if r.checkInterrupted() {
 		return nil
 	}
+	// A fresh screen read invalidates l.after from an earlier action so the next
+	// action will re-read and check policy against the live screen.
+	r.canReuse = false
 	t0 := time.Now()
-	res := r.g.observeLease(r.ctx, r.l, req, "")
+	res := r.g.observeLease(r.readCtx, r.l, req, "")
 	r.observeDur += time.Since(t0)
 	r.observes++
 	if res.Screen != nil {
 		r.lastScreen = res.Screen
+	}
+	if r.checkInterrupted() {
+		return nil
 	}
 	if res.IsError() || res.Status != StatusSettled {
 		r.abortGateway(res)
@@ -701,11 +720,12 @@ func (r *scriptRunner) parseWaitTimeout(opts map[string]any) time.Duration {
 	timeout := 10 * time.Second
 	if opts != nil {
 		if v, ok := optInt(r.vm, opts, "timeout_ms"); ok {
-			if v < 0 || time.Duration(v)*time.Millisecond > MaxWaitFor {
-				r.throwType("waitFor: timeout_ms must be between 0 and 45000")
+			d, ok := boundedMillis(v, MaxWaitFor)
+			if !ok {
+				r.throwType("waitFor: timeout_ms must be between 0 and %d", MaxWaitFor.Milliseconds())
 			}
 			if v > 0 {
-				timeout = time.Duration(v) * time.Millisecond
+				timeout = d
 			}
 		}
 	}
@@ -713,6 +733,45 @@ func (r *scriptRunner) parseWaitTimeout(opts map[string]any) time.Duration {
 		timeout = max(left, 0)
 	}
 	return timeout
+}
+
+func (r *scriptRunner) parseAny(opts map[string]any, fn string) ([]string, bool) {
+	rawAny, ok := opts["any"]
+	if !ok || rawAny == nil {
+		return nil, false
+	}
+	slice, ok := rawAny.([]any)
+	if !ok {
+		r.throwType("%s: any must be an array of strings", fn)
+	}
+	out := make([]string, 0, len(slice))
+	for _, item := range slice {
+		s, ok := item.(string)
+		if !ok {
+			r.throwType("%s: any entries must be strings", fn)
+		}
+		out = append(out, s)
+	}
+	return out, true
+}
+
+func (r *scriptRunner) parseArea(opts map[string]any, fn string) *screen.Rect {
+	rawArea, ok := opts["area"]
+	if !ok || rawArea == nil {
+		return nil
+	}
+	am, ok := rawArea.(map[string]any)
+	if !ok {
+		r.throwType("%s: area must be an object with x, y, width, height", fn)
+	}
+	x, okX := optInt(r.vm, am, "x")
+	y, okY := optInt(r.vm, am, "y")
+	w, okW := optInt(r.vm, am, "width")
+	h, okH := optInt(r.vm, am, "height")
+	if !okX || !okY || !okW || !okH || x < 0 || y < 0 || w <= 0 || h <= 0 {
+		r.throwType("%s: area needs x and y of 0 or more, and width and height above 0", fn)
+	}
+	return &screen.Rect{X: x, Y: y, W: w, H: h}
 }
 
 func (r *scriptRunner) waitText(opts map[string]any, timeout time.Duration) goja.Value {
@@ -723,36 +782,13 @@ func (r *scriptRunner) waitText(opts map[string]any, timeout time.Duration) goja
 	if v, ok := optString(r.vm, opts, "text"); ok {
 		wreq.Text = v
 	}
-	if rawAny, ok := opts["any"]; ok && rawAny != nil {
-		slice, ok := rawAny.([]any)
-		if !ok {
-			r.throwType("waitFor: any must be an array of strings")
-		}
-		for _, item := range slice {
-			s, ok := item.(string)
-			if !ok {
-				r.throwType("waitFor: any entries must be strings")
-			}
-			wreq.Any = append(wreq.Any, s)
-		}
+	if anyList, ok := r.parseAny(opts, "waitFor"); ok {
+		wreq.Any = anyList
 	}
 	if v, ok := optBool(r.vm, opts, "gone"); ok {
 		wreq.Gone = v
 	}
-	if rawArea, ok := opts["area"]; ok && rawArea != nil {
-		am, ok := rawArea.(map[string]any)
-		if !ok {
-			r.throwType("waitFor: area must be an object with x, y, width, height")
-		}
-		x, okX := optInt(r.vm, am, "x")
-		y, okY := optInt(r.vm, am, "y")
-		w, okW := optInt(r.vm, am, "width")
-		h, okH := optInt(r.vm, am, "height")
-		if !okX || !okY || !okW || !okH || x < 0 || y < 0 || w <= 0 || h <= 0 {
-			r.throwType("waitFor: area needs x and y of 0 or more, and width and height above 0")
-		}
-		wreq.Area = &screen.Rect{X: x, Y: y, W: w, H: h}
-	}
+	wreq.Area = r.parseArea(opts, "waitFor")
 	texts := waitTexts(wreq)
 	if len(texts) == 0 {
 		r.throwType("waitFor: text or any is required")
@@ -761,12 +797,18 @@ func (r *scriptRunner) waitText(opts map[string]any, timeout time.Duration) goja
 		r.throwType("waitFor takes at most %d texts", MaxWaitTexts)
 	}
 
+	// Waiting observes newer screens, so the next action must not reuse an
+	// earlier action's l.after snapshot.
+	r.canReuse = false
 	t0 := time.Now()
-	res := r.g.waitForLease(r.ctx, r.l, wreq, texts, timeout)
+	res := r.g.waitForLease(r.readCtx, r.l, wreq, texts, timeout)
 	r.observeDur += time.Since(t0)
 	r.observes++
 	if res.Screen != nil {
 		r.lastScreen = res.Screen
+	}
+	if r.checkInterrupted() {
+		return goja.Undefined()
 	}
 	if res.IsError() || res.Status != StatusSettled {
 		r.abortGateway(res)
@@ -819,6 +861,9 @@ func (r *scriptRunner) waitElement(opts map[string]any, timeout time.Duration) g
 			return r.vm.ToValue(out)
 		}
 		if !time.Now().Before(deadline) {
+			if r.checkInterrupted() {
+				return goja.Undefined()
+			}
 			out := map[string]any{
 				"matched": false,
 				"screen":  toJSScreen(last),
@@ -854,14 +899,23 @@ func (r *scriptRunner) waitPredicate(fn goja.Callable, timeout time.Duration) go
 			panic(err)
 		}
 		if val != nil && val.ToBoolean() {
-			return r.vm.ToValue(map[string]any{
-				"matched": true,
-				"value":   val.Export(),
-				"screen":  toJSScreen(cur),
-				"message": "Predicate matched.",
-			})
+			if r.checkInterrupted() {
+				return goja.Undefined()
+			}
+			// Keep val as a native JS value instead of val.Export(): exporting
+			// a cyclic JS object produces a cyclic Go map whose repeated
+			// property lookups bypass goja's JSON.stringify cycle detection.
+			obj := r.vm.NewObject()
+			_ = obj.Set("matched", true)
+			_ = obj.Set("value", val)
+			_ = obj.Set("screen", toJSScreen(cur))
+			_ = obj.Set("message", "Predicate matched.")
+			return obj
 		}
 		if !time.Now().Before(deadline) {
+			if r.checkInterrupted() {
+				return goja.Undefined()
+			}
 			return r.vm.ToValue(map[string]any{
 				"matched": false,
 				"screen":  toJSScreen(last),
@@ -882,11 +936,12 @@ func (r *scriptRunner) jsSleep(call goja.FunctionCall) goja.Value {
 		r.throwType("sleep requires milliseconds (0 to %d)", maxScriptSleep.Milliseconds())
 	}
 	ms := mustInt(r.vm, call.Argument(0), "sleep: ms")
-	if ms < 0 || time.Duration(ms)*time.Millisecond > maxScriptSleep {
+	d, ok := boundedMillis(ms, maxScriptSleep)
+	if !ok {
 		r.throwType("sleep must be between 0 and %d ms", maxScriptSleep.Milliseconds())
 	}
 	r.canReuse = false
-	r.sleepDuration(time.Duration(ms) * time.Millisecond)
+	r.sleepDuration(d)
 	return goja.Undefined()
 }
 
@@ -919,12 +974,30 @@ func (r *scriptRunner) jsLog(call goja.FunctionCall) goja.Value {
 	for _, arg := range call.Arguments {
 		parts = append(parts, r.formatLogArg(arg))
 	}
-	line := strings.Join(parts, " ")
-	if len(line) > maxScriptLogLineLen {
-		line = line[:maxScriptLogLineLen] + "…"
-	}
+	line := truncateUTF8(strings.Join(parts, " "), maxScriptLogLineLen)
 	r.logs = append(r.logs, line)
 	return goja.Undefined()
+}
+
+func truncateUTF8(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	n := 0
+	for i := range s {
+		if i > maxBytes {
+			break
+		}
+		n = i
+	}
+	return s[:n] + "…"
+}
+
+func boundedMillis(ms int, limit time.Duration) (time.Duration, bool) {
+	if ms < 0 || int64(ms) > limit.Milliseconds() {
+		return 0, false
+	}
+	return time.Duration(ms) * time.Millisecond, true
 }
 
 func (r *scriptRunner) stringifyValue(v goja.Value) (string, bool, error) {
@@ -982,8 +1055,8 @@ func (r *scriptRunner) parseSettle(opts map[string]any, fn string) *time.Duratio
 	if !ok {
 		return nil
 	}
-	d := time.Duration(v) * time.Millisecond
-	if d < 0 || d > MaxSettle {
+	d, ok := boundedMillis(v, MaxSettle)
+	if !ok {
 		r.throwType("%s: settle_ms must be between 0 and %d", fn, MaxSettle.Milliseconds())
 	}
 	return &d
@@ -1011,8 +1084,9 @@ func (r *scriptRunner) throwType(format string, args ...any) {
 }
 
 type elemQuery struct {
-	text       string
+	texts      []string
 	exact      bool
+	area       *screen.Rect
 	role       string
 	state      string
 	source     string
@@ -1030,7 +1104,10 @@ func (r *scriptRunner) parseQuery(v goja.Value, fn string) elemQuery {
 		return elemQuery{}
 	}
 	if isString(v) {
-		return elemQuery{text: v.String()}
+		if s := v.String(); s != "" {
+			return elemQuery{texts: []string{s}}
+		}
+		return elemQuery{}
 	}
 	m := optMap(r.vm, v, fn)
 	return r.parseQueryMap(m, fn)
@@ -1041,12 +1118,26 @@ func (r *scriptRunner) parseQueryMap(m map[string]any, fn string) elemQuery {
 	if m == nil {
 		return q
 	}
-	if v, ok := optString(r.vm, m, "text"); ok {
-		q.text = v
+	if v, ok := optString(r.vm, m, "text"); ok && v != "" {
+		q.texts = append(q.texts, v)
 	}
-	if v, ok := optString(r.vm, m, "label"); ok && q.text == "" {
-		q.text = v
+	if v, ok := optString(r.vm, m, "label"); ok && v != "" && len(q.texts) == 0 {
+		q.texts = append(q.texts, v)
 	}
+	if anyList, hasAny := r.parseAny(m, fn); hasAny {
+		for _, s := range anyList {
+			if strings.TrimSpace(s) != "" {
+				q.texts = append(q.texts, s)
+			}
+		}
+		if len(q.texts) == 0 {
+			r.throwType("%s: any must contain at least one non-empty string", fn)
+		}
+	}
+	if fn == "waitFor" && len(q.texts) > MaxWaitTexts {
+		r.throwType("waitFor takes at most %d texts", MaxWaitTexts)
+	}
+	q.area = r.parseArea(m, fn)
 	if v, ok := optBool(r.vm, m, "exact"); ok {
 		q.exact = v
 	}
@@ -1084,6 +1175,9 @@ func (r *scriptRunner) parseQueryMap(m map[string]any, fn string) elemQuery {
 }
 
 func (q elemQuery) matches(e screen.Element) bool {
+	if q.area != nil && (e.Bounds.Empty() || !q.area.Contains(e.Bounds.Center())) {
+		return false
+	}
 	if q.ref != nil && e.Ref != *q.ref {
 		return false
 	}
@@ -1093,12 +1187,20 @@ func (q elemQuery) matches(e screen.Element) bool {
 	if q.source != "" && !strings.EqualFold(string(e.Source), q.source) {
 		return false
 	}
-	if q.text != "" {
-		if q.exact {
-			if !strings.EqualFold(e.Label, q.text) {
-				return false
+	if len(q.texts) > 0 {
+		hit := false
+		for _, t := range q.texts {
+			if q.exact {
+				if strings.EqualFold(e.Label, t) {
+					hit = true
+					break
+				}
+			} else if strings.Contains(strings.ToLower(e.Label), strings.ToLower(t)) {
+				hit = true
+				break
 			}
-		} else if !strings.Contains(strings.ToLower(e.Label), strings.ToLower(q.text)) {
+		}
+		if !hit {
 			return false
 		}
 	}
@@ -1148,7 +1250,11 @@ func (r *scriptRunner) buildResult(start time.Time, resultJSON string, resultOK 
 	switch {
 	case r.l.ctx.Err() != nil:
 		out = r.g.finish(r.l, statusResult(StatusStopped, "The person pressed Stop; the lease is gone. End the task."))
-		view.Status = string(out.Status)
+		if out.IsError() {
+			view.Status = string(out.Error)
+		} else {
+			view.Status = string(out.Status)
+		}
 		out.Screen = nil
 		out.Script = view
 		return out
@@ -1335,14 +1441,21 @@ func mustInt(vm *goja.Runtime, v goja.Value, label string) int {
 	return n
 }
 
+const maxSafeJSInt = 1<<53 - 1
+
 func asInt(v any) (int, bool) {
 	switch x := v.(type) {
 	case int64:
+		if x < int64(math.MinInt) || x > int64(math.MaxInt) {
+			return 0, false
+		}
 		return int(x), true
 	case int:
 		return x, true
 	case float64:
-		if math.IsNaN(x) || math.IsInf(x, 0) || math.Trunc(x) != x {
+		if math.IsNaN(x) || math.IsInf(x, 0) || math.Trunc(x) != x ||
+			x < -maxSafeJSInt || x > maxSafeJSInt ||
+			x < float64(math.MinInt) || x >= float64(math.MaxInt) {
 			return 0, false
 		}
 		return int(x), true

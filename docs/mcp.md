@@ -412,9 +412,9 @@ The runtime is sandboxed in pure Go with standard ECMAScript built-ins only (no 
 
 - `observe(opts?)` — reads a fresh screen (`{ wait_ms?, ocr? }`) and returns `{ width, height, app, orientation, keyboard, locked, partial, elements, events }`.
 - `screen()` — returns the latest screen cached from the previous read or action (calls `observe()` if none yet).
-- `find(query)` / `findAll(query)` — looks up elements on the current screen by substring string or query object `{ text?, label?, exact?, role?, state?, checked?, selected?, focused?, disabled?, scrollable?, editable?, source?, ref? }`. Each element has `{ ref, role, label, text, x, y, bounds, states, source, checked, selected, focused, disabled, scrollable, editable }`.
+- `find(query)` / `findAll(query)` — looks up elements on the current screen by substring string or query object `{ text?, label?, any?, exact?, area?, role?, state?, checked?, selected?, focused?, disabled?, scrollable?, editable?, source?, ref? }`. Each element has `{ ref, role, label, text, x, y, bounds, states, source, checked, selected, focused, disabled, scrollable, editable }`.
 - `tap(target, opts?)`, `swipe(dirOrOpts, opts?)`, `type(textOrOpts, opts?)`, `key(keyOrOpts, opts?)`, `launch(appOrOpts, opts?)` — run through Pinky's action pipeline and return `{ status, settle, changed, unchanged, message, screen }`. `tap` accepts a `ref`, an element object from `find()`, `(x, y)`, or an options object `{ ref?, x?, y?, long_press?, intent?, settle_ms?, approval_id? }`.
-- `waitFor(target, opts?)` — waits for text (`"Order placed"` or `{ text?, any?, gone?, area?, timeout_ms? }`), an element condition (`{ text: "Wi-Fi", role: "switch", checked: true, timeout_ms: 5000 }`), or a predicate function `(screen) => truthy`.
+- `waitFor(target, opts?)` — waits for text (`"Order placed"` or `{ text?, any?, gone?, area?, timeout_ms? }`), an element condition (any `find()` filter including `any` and `area`, plus `gone?` and `timeout_ms?`, e.g. `{ text: "Wi-Fi", role: "switch", checked: true, timeout_ms: 5000 }`), or a predicate function `(screen) => truthy`.
 - `sleep(ms)` — waits up to 10000 ms, waking at once on timeout, Stop or human takeover.
 - `log(...args)` / `console.log(...args)` — records up to 50 log lines included in the result.
 
