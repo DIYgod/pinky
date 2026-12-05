@@ -622,19 +622,24 @@ console.log("done", allBtns.length);
 		cases := []struct {
 			name string
 			req  RunScriptRequest
+			want string
 		}{
-			{"empty", RunScriptRequest{Script: "   "}},
-			{"too long", RunScriptRequest{Script: strings.Repeat("a", MaxScriptLen+1)}},
-			{"timeout too small", RunScriptRequest{Script: "1", TimeoutMS: 50}},
-			{"timeout too large", RunScriptRequest{Script: "1", TimeoutMS: 45001}},
-			{"max actions negative", RunScriptRequest{Script: "1", MaxActions: -1}},
-			{"max actions too large", RunScriptRequest{Script: "1", MaxActions: MaxScriptActions + 1}},
-			{"syntax error", RunScriptRequest{Script: "const = ;"}},
+			{"empty", RunScriptRequest{Script: "   "}, "required"},
+			{"too long", RunScriptRequest{Script: "return 1; //" + strings.Repeat("a", MaxScriptLen)}, "limit"},
+			{"timeout too small", RunScriptRequest{Script: "1", TimeoutMS: 50}, "timeout_ms"},
+			{"timeout too large", RunScriptRequest{Script: "1", TimeoutMS: 45001}, "timeout_ms"},
+			{"max actions negative", RunScriptRequest{Script: "1", MaxActions: -1}, "max_actions"},
+			{"max actions too large", RunScriptRequest{Script: "1", MaxActions: MaxScriptActions + 1}, "max_actions"},
+			{"syntax error", RunScriptRequest{Script: "const = ;"}, "syntax"},
 		}
 		for _, tc := range cases {
 			res := s.RunScript(context.Background(), tc.req)
 			if res.Error != ErrInvalidArgument {
 				t.Errorf("%s: want ErrInvalidArgument, got status=%q err=%q", tc.name, res.Status, res.Error)
+				continue
+			}
+			if !strings.Contains(res.Message, tc.want) {
+				t.Errorf("%s: msg %q missing %q", tc.name, res.Message, tc.want)
 			}
 		}
 	})
