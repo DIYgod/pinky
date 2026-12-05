@@ -90,7 +90,7 @@ type customProvider struct {
 	dev  driver.Device
 }
 
-func (p *customProvider) Name() string             { return "fake" }
+func (p *customProvider) Name() string              { return "fake" }
 func (p *customProvider) Platform() driver.Platform { return driver.Android }
 func (p *customProvider) List(context.Context) ([]driver.Info, error) {
 	return []driver.Info{p.base.Info()}, nil
@@ -249,6 +249,69 @@ return { ok: true };
 		header := firstLine(text)
 		if !strings.Contains(header, "blocked_by_policy") || !strings.Contains(header, "rule: Read-only") {
 			t.Fatalf("unexpected header: %s\n%s", header, text)
+		}
+	})
+}
+
+func TestPhoneRunScriptMCPDevicePassthrough(t *testing.T) {
+	t.Run("explicit unknown device is rejected", func(t *testing.T) {
+		h := newHarness(t)
+		c := h.connect(t, "codex")
+		text, isErr := c.call(t, "phone_connect", map[string]any{"task": "Check device routing"})
+		if isErr || !strings.HasPrefix(text, "settled") {
+			t.Fatalf("connect: %s", text)
+		}
+
+		text, isErr = c.call(t, "phone_run_script", map[string]any{
+			"device": "unknown-phone",
+			"script": `return "should-not-run";`,
+		})
+		if !isErr || !strings.Contains(text, "No phone matches") {
+			t.Fatalf("want error for unknown device, got isErr=%v:\n%s", isErr, text)
+		}
+	})
+
+	t.Run("targets explicit device when two phones are connected", func(t *testing.T) {
+		pixel := demo.NewDevice("pixel", "Pixel 9", driver.Android)
+		iphone := demo.NewDevice("iphone", "iPhone 16", driver.IOS)
+		iphone.Show("cart")
+		pol := policy.Default()
+		for cat, e := range demo.PolicyApps() {
+			pol.AddApps(cat, e)
+		}
+		g, err := gateway.New(gateway.Options{
+			Providers:      []driver.Provider{demo.NewProvider(driver.Android, pixel), demo.NewProvider(driver.IOS, iphone)},
+			Policy:         pol,
+			TrustNewAgents: true,
+			NoScreenshots:  true,
+			SettleMax:      200 * time.Millisecond,
+			PollInterval:   5 * time.Millisecond,
+			MaxBlock:       60 * time.Millisecond,
+			DiscoverEvery:  20 * time.Millisecond,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { g.Close() })
+		h := &harness{g: g, dev: pixel, srv: New(g, "test")}
+		c := h.connect(t, "codex")
+
+		if text, isErr := c.call(t, "phone_connect", map[string]any{"device": "pixel", "task": "Check pixel"}); isErr {
+			t.Fatalf("connect pixel: %s", text)
+		}
+		if text, isErr := c.call(t, "phone_connect", map[string]any{"device": "iphone", "task": "Check iphone"}); isErr {
+			t.Fatalf("connect iphone: %s", text)
+		}
+
+		text, isErr := c.call(t, "phone_run_script", map[string]any{
+			"device": "  iphone  ",
+			"script": `return screen().app.name;`,
+		})
+		if isErr {
+			t.Fatalf("phone_run_script on iphone failed:\n%s", text)
+		}
+		if !strings.Contains(firstLine(text), "iPhone 16") || !strings.Contains(text, `result: "Dinely"`) {
+			t.Fatalf("want iPhone 16 Dinely result, got:\n%s", text)
 		}
 	})
 }

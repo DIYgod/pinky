@@ -802,6 +802,29 @@ return "bypassed";
 		mustStatus(t, res, StatusBlocked)
 	})
 
+	t.Run("blocked app after sleep is enforced", func(t *testing.T) {
+		g, dev := newTestGateway(t)
+		s, _ := connect(t, g, "Blocked app after sleep")
+
+		go func() {
+			time.Sleep(30 * time.Millisecond)
+			dev.Show("wallet")
+		}()
+
+		res := s.RunScript(context.Background(), RunScriptRequest{
+			Script: `
+launch("Dinely");
+sleep(120);
+tap(540, 600);
+return "bypassed";
+`,
+		})
+		mustStatus(t, res, StatusBlocked)
+		if res.Script == nil || res.Script.ResultJSON != "" {
+			t.Fatalf("want aborted script with empty ResultJSON, got %+v", res.Script)
+		}
+	})
+
 	t.Run("payment and read_only policy enforced after observe", func(t *testing.T) {
 		base := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 		dev := &scriptTransitionDevice{Device: base, stage: 1}
@@ -1198,4 +1221,65 @@ func TestRunScriptPauseDeviceStatus(t *testing.T) {
 		t.Fatalf("want error=device_paused, Script.Status=%q and nil screen, got status=%q err=%q screen=%v script=%+v",
 			ErrDevicePaused, res.Status, res.Error, res.Screen != nil, res.Script)
 	}
+}
+
+func TestRunScriptObserveAndWaitTextAbort(t *testing.T) {
+	t.Run("observe aborts on locked device", func(t *testing.T) {
+		g, dev := newTestGateway(t)
+		s, _ := connect(t, g, "Observe locked device")
+		dev.SetLocked(true)
+
+		res := s.RunScript(context.Background(), RunScriptRequest{
+			Script: `observe(); return "kept-going";`,
+		})
+		mustStatus(t, res, StatusLocked)
+		if res.Script == nil || res.Script.Status != string(StatusLocked) || res.Script.ResultJSON != "" {
+			t.Fatalf("want StatusLocked with empty ResultJSON, got status=%q script=%+v", res.Status, res.Script)
+		}
+	})
+
+	t.Run("waitFor text aborts on out-of-bounds area", func(t *testing.T) {
+		g, _ := newTestGateway(t)
+		s, _ := connect(t, g, "waitFor out-of-bounds area")
+
+		res := s.RunScript(context.Background(), RunScriptRequest{
+			Script: `const w = waitFor("Settings", { area: { x: 5000, y: 5000, width: 100, height: 100 }, timeout_ms: 500 }); return { kept: true, matched: Boolean(w && w.matched) };`,
+		})
+		if res.Error != ErrInvalidArgument {
+			t.Fatalf("want ErrInvalidArgument for out-of-bounds area, got status=%q err=%q msg=%q", res.Status, res.Error, res.Message)
+		}
+		if !strings.Contains(res.Message, "outside the screen") {
+			t.Fatalf("want outside-the-screen message, got %q", res.Message)
+		}
+		if res.Script == nil || res.Script.ResultJSON != "" {
+			t.Fatalf("want aborted script with empty ResultJSON, got %+v", res.Script)
+		}
+	})
+}
+
+func TestRunScriptCallStackLimit(t *testing.T) {
+	g, _ := newTestGateway(t)
+	s, _ := connect(t, g, "Call stack limit")
+
+	t.Run("infinite recursion fails cleanly with script_error", func(t *testing.T) {
+		res := s.RunScript(context.Background(), RunScriptRequest{
+			Script:    `function f(){ return f(); } f();`,
+			TimeoutMS: 1000,
+		})
+		if res.Error != ErrInvalidArgument || res.Script == nil || res.Script.Status != "script_error" {
+			t.Fatalf("want ErrInvalidArgument/script_error for infinite recursion, got status=%q err=%q msg=%q script=%+v",
+				res.Status, res.Error, res.Message, res.Script)
+		}
+	})
+
+	t.Run("recursion beyond scriptCallStackLimit is rejected", func(t *testing.T) {
+		res := s.RunScript(context.Background(), RunScriptRequest{
+			Script:    `function f(n){ return n <= 0 ? "ok" : f(n - 1); } return f(300);`,
+			TimeoutMS: 1000,
+		})
+		if res.Error != ErrInvalidArgument || res.Script == nil || res.Script.Status != "script_error" {
+			t.Fatalf("want ErrInvalidArgument/script_error for depth > %d, got status=%q err=%q msg=%q script=%+v",
+				scriptCallStackLimit, res.Status, res.Error, res.Message, res.Script)
+		}
+	})
 }
