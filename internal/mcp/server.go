@@ -25,6 +25,7 @@ the phone, unless the person asked for that step on the phone.
 Start a task with phone_connect (a one-line task name the person sees). Each action waits for the screen to settle and returns
 the new screen, or only what changed (+ added, - removed, ~ changed), so you rarely need phone_observe.
 When you need to read several screens of one vertical list, use phone_read_list instead of a swipe/observe loop.
+When a short workflow needs to branch or loop on screen state (scroll until a switch appears, tap only if off, wait for state), you can use phone_run_script instead of multiple round trips.
 It returns compact page-labelled text with overlap removed. If it says partial, pass its continuation only when you need more.
 It never asks the person: when it stops at blocked_by_policy, swipe there with phone_swipe instead.
 Act on refs ([12]) from the latest screen; use x,y only for things without a ref.

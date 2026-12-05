@@ -123,7 +123,7 @@ func TestToolList(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"phone_connect", "phone_release", "phone_observe", "phone_tap", "phone_type", "phone_swipe", "phone_pinch", "phone_drag", "phone_key",
-		"phone_launch", "phone_apps", "phone_batch", "phone_read_list", "phone_wait_for", "phone_files", "phone_app",
+		"phone_launch", "phone_apps", "phone_batch", "phone_run_script", "phone_read_list", "phone_wait_for", "phone_files", "phone_app",
 		"phone_logs", "phone_traffic", "phone_device", "phone_request_approval", "phone_handoff",
 		"phone_task_run", "phone_task_status", "phone_task_wait", "phone_task_steer", "phone_task_cancel", "phone_task_list"}
 	got := map[string]*sdk.Tool{}
@@ -163,6 +163,12 @@ func TestToolList(t *testing.T) {
 	schema, _ = json.Marshal(got["phone_batch"].InputSchema)
 	if !strings.Contains(string(schema), `"maxItems":50`) || !strings.Contains(string(schema), `"launch"`) {
 		t.Fatalf("phone_batch schema: %s", schema)
+	}
+	schema, _ = json.Marshal(got["phone_run_script"].InputSchema)
+	for _, want := range []string{`"script"`, `"timeout_ms"`, `"max_actions"`, `45000`, `"maximum":50`, `"maxLength":32768`} {
+		if !strings.Contains(string(schema), want) {
+			t.Fatalf("phone_run_script schema misses %s: %s", want, schema)
+		}
 	}
 	schema, _ = json.Marshal(got["phone_read_list"].InputSchema)
 	for _, want := range []string{`"max_screens"`, `"scroll_area"`, `"continuation"`, `"auto"`, `"all"`, `45000`} {

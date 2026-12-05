@@ -447,6 +447,40 @@ func TestApprovalWaits(t *testing.T) {
 	}
 }
 
+func TestRunScriptApprovalReturnsDirectly(t *testing.T) {
+	h := newHarness(t, func(o *gateway.Options) { o.MaxBlock = 30 * time.Millisecond })
+	h.dev.Show("cart")
+
+	var gotApprovalResult string
+	var pendingNeeds int
+	h.api.turns = []func(string, *http.Request) any{
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t1", "phone_run_script", map[string]any{
+				"script": `tap(find("Place order")); return "done";`,
+			}))
+		},
+		func(last string, _ *http.Request) any {
+			gotApprovalResult = last
+			pendingNeeds = len(h.g.Needs())
+			return message("tool_use", 100, use("t2", finishName, map[string]any{
+				"outcome": "done",
+				"summary": "Returned approval to model.",
+			}))
+		},
+	}
+
+	st := h.run(t, Config{MaxTime: 2 * time.Second}, "Order lunch via script")
+	if st.End != Done || st.Steps != 1 {
+		t.Fatalf("status: %+v", st)
+	}
+	if !strings.HasPrefix(gotApprovalResult, "approval_pending") || !strings.Contains(gotApprovalResult, "approval_id:") {
+		t.Fatalf("want approval_pending with approval_id returned directly to model, got:\n%s", gotApprovalResult)
+	}
+	if pendingNeeds != 1 {
+		t.Fatalf("want 1 pending approval (no retry), got %d", pendingNeeds)
+	}
+}
+
 func TestHandoffWaits(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) { o.MaxBlock = 30 * time.Millisecond })
 	go func() {
