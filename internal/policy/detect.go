@@ -622,10 +622,12 @@ var searchHeadings = []string{
 }
 
 // isSearchButton reports whether e, on a text field's row, searches: its
-// label says only "search" ("搜索", "Search"), or it is a button or image
-// without text of its own whose resource id names search (a magnifier).
+// label says only "search" ("搜索", "Search"), it closes a search screen
+// ("Close search", GitHub issue #281: Proton Mail's unlabeled box is named
+// by the button that dismisses the screen it sits on), or it is a button or
+// image without text of its own whose resource id names search (a magnifier).
 func isSearchButton(e *screen.Element) bool {
-	if isSearchLabel(e.Label) {
+	if isSearchLabel(e.Label) || isCloseSearchLabel(e.Label) {
 		return true
 	}
 	if e.Role != screen.RoleButton && e.Role != screen.RoleImage {
@@ -662,7 +664,44 @@ func isSearchLabel(label string) bool {
 	return len(ws) == 1 && searchLabelWords[ws[0]]
 }
 
+// isCloseSearchLabel reports whether a button's label says it closes a
+// search screen ("Close search", "关闭搜索", "Fermer la recherche"): close
+// word + search word. A "Close" alone closes anything; only the pair names
+// a search screen.
+var closeWords = words("close", "关闭", "關閉", "閉じる", "닫기", "fermer", "schließen", "закрыть")
+
+func isCloseSearchLabel(label string) bool {
+	l := strings.ToLower(strings.TrimSpace(label))
+	if l == "" {
+		return false
+	}
+	ws := tokenize(l)
+	hasClose, hasSearch := false, false
+	for _, w := range ws {
+		if closeWords[strings.ToLower(w)] {
+			hasClose = true
+		}
+		if searchLabelWords[strings.ToLower(w)] {
+			hasSearch = true
+		}
+	}
+	if hasClose && hasSearch {
+		return true
+	}
+	if hasCJK(l) {
+		core := cjkCore(l)
+		return (hasSuffixAny(core, cjkSearchLabels) && strings.HasPrefix(core, "关闭")) ||
+			(strings.HasPrefix(core, "关闭") && hasSuffixAny(core, cjkSearchLabels)) ||
+			(hasSuffixAny(core, []string{"搜索"}) && strings.Contains(core, "关闭"))
+	}
+	return false
+}
+
 // isSearchHeading reports whether a label is a search page's heading.
+// Apps interpolate a product word into the heading ("Recent mail searches"
+// for mail's history, GitHub issue #281), so a Latin heading also matches
+// when its first and last words are the heading's and nothing new is added
+// beyond words in between.
 func isSearchHeading(label string) bool {
 	l := strings.ToLower(strings.TrimSpace(label))
 	if hasCJK(l) {
@@ -672,11 +711,39 @@ func isSearchHeading(label string) bool {
 		if hasCJK(h) {
 			h = cjkCore(h)
 		}
-		if l == h {
+		if l == h || headingVariant(l, h) {
 			return true
 		}
 	}
 	return false
+}
+
+// headingVariant reports whether label reads as heading with words inserted
+// ("recent mail searches" vs "recent searches"): same first and last words,
+// every other heading word present in order, and no word that takes the
+// phrase somewhere else ("sent", "drafts").
+var headingForeign = words("sent", "drafts", "draft", "spam", "trash", "archive")
+
+func headingVariant(label, heading string) bool {
+	lw := tokenize(label)
+	hw := tokenize(heading)
+	if len(lw) <= len(hw) || len(lw) > len(hw)+2 || len(hw) < 2 {
+		return false
+	}
+	if lw[0] != hw[0] || lw[len(lw)-1] != hw[len(hw)-1] {
+		return false
+	}
+	rest := lw[1 : len(lw)-1]
+	hi := 1
+	for _, w := range rest {
+		if headingForeign[w] {
+			return false
+		}
+		if hi < len(hw)-1 && w == hw[hi] {
+			hi++
+		}
+	}
+	return true
 }
 
 // impliedSearchBox reports whether the field that has focus, which s does

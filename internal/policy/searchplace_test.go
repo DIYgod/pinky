@@ -321,3 +321,26 @@ func TestReadOnlyReason(t *testing.T) {
 		t.Errorf("both: %+v", v)
 	}
 }
+
+// A search screen whose input has no label or id of its own: Proton Mail's
+// search box (GitHub issue #281). "Close search" sits beside it on the top
+// row; "Recent mail searches" heads the history below.
+func TestReadOnlyUnlabeledSearchWithCloseAndHistory(t *testing.T) {
+	e := Default()
+	focused := []string{screen.StateFocused, screen.StateEditable}
+	app := screen.App{Name: "Proton Mail", ID: "ch.protonmail.android"}
+	s := &screen.Screen{
+		App:   app,
+		Width: issueW, Height: issueH, Keyboard: true,
+		Elements: []screen.Element{
+			screen.Element{Ref: 258, Role: screen.RoleButton, Label: "Close search", Bounds: rect(30, 60, 200, 96)},
+			screen.Element{Ref: 259, Role: screen.RoleInput, Bounds: rect(200, 60, 700, 96), States: focused},
+			screen.Element{Ref: 813, Role: screen.RoleText, Label: "Recent mail searches", Bounds: rect(30, 420, 480, 60)},
+		},
+	}
+	in := Input{Op: OpType, App: app, Text: "invoice", Target: &s.Elements[1], Screen: s, ReadOnly: true, ReadOnlyAccess: true}
+	v := e.Evaluate(in)
+	if v.Decision != Allow {
+		t.Fatalf("read-only type into an unlabeled search box beside \"Close search\" and \"Recent mail searches\": got %s (%s), want allow", v.Decision, v.Reason)
+	}
+}
