@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1208.1 (2026-12-08)
 
 - On an iPhone, agents no longer see some notifications and app switcher cards of blocked apps for up to two minutes when the phone is slow to send its list of apps again.
 - On an iPhone, agents starting a task that lists the apps it needs, or reading an app's logs, no longer wait for the phone to send its list of apps again when Pinky already has one, and starting such a task now answers in time when the phone is slow to send that list. Thanks again @SamuelZ12 and @fyihang for the reports.
