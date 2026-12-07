@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"path"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -36,8 +37,8 @@ type HTTP struct {
 	s       *Server
 	srv     *sdk.Server
 	handler http.Handler
-	token   string
-	sl      *sessionless // clients that send no session id (sessionless.go)
+	token   atomic.Pointer[string] // the agent token requests present
+	sl      *sessionless           // clients that send no session id (sessionless.go)
 
 	// OwnNames, when set, returns this computer's own DNS names that a
 	// tunnel on this computer may forward requests under: its tailnet
@@ -58,7 +59,17 @@ func (s *Server) HTTP(token string) *HTTP {
 	mux.Handle(HTTPPath, http.NewCrossOriginProtection().Handler(h))
 	mux.Handle(UploadPath, http.NewCrossOriginProtection().Handler(http.HandlerFunc(s.serveUpload)))
 	mux.Handle(DownloadPath, http.HandlerFunc(s.serveDownload))
-	return &HTTP{s: s, srv: srv, handler: mux, token: token, sl: newSessionless()}
+	web := &HTTP{s: s, srv: srv, handler: mux, sl: newSessionless()}
+	web.token.Store(&token)
+	return web
+}
+
+// SetToken makes every request present tok from now on, as after the
+// person made a new agent token, and ends the sessions agents started with
+// the old one (CloseSessions): an agent needs the new token to go on.
+func (h *HTTP) SetToken(tok string) {
+	h.token.Store(&tok)
+	h.CloseSessions()
 }
 
 // ServeHTTP checks the bearer token, then serves MCP. Upload and download
@@ -155,10 +166,11 @@ func loopbackHost(hostport string) bool {
 func (h *HTTP) authorized(r *http.Request) bool {
 	auth := r.Header.Get("Authorization")
 	scheme, tok, ok := strings.Cut(auth, " ")
-	if !ok || !strings.EqualFold(scheme, "Bearer") || h.token == "" {
+	want := *h.token.Load()
+	if !ok || !strings.EqualFold(scheme, "Bearer") || want == "" {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(tok)), []byte(h.token)) == 1
+	return subtle.ConstantTimeCompare([]byte(strings.TrimSpace(tok)), []byte(want)) == 1
 }
 
 // CloseSessions ends every HTTP session, with their leases and approvals,

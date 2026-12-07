@@ -19,6 +19,7 @@ func remoteTailnetApp(t *testing.T) (*testApp, *mg.Tester, func(RemoteTailnet)) 
 	t.Helper()
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.opt.AgentToken = "tok-5ecret"
+	ta.opt.NewAgentToken = func() (string, error) { return "new-agent-token", nil }
 	var mu sync.Mutex
 	var tn RemoteTailnet
 	var addrs []string
@@ -98,8 +99,8 @@ func TestServeCommand(t *testing.T) {
 }
 
 // TestRemoteAgentsTailnetScreenshots draws Remote agents with the serve
-// command and with the tailnet URL, in light and dark, in English and
-// Chinese, into $PINKY_SCREENSHOTS, for the notes.
+// command and with the tailnet URL, in light and dark, in each of the
+// app's languages, into $PINKY_SCREENSHOTS, for the notes.
 func TestRemoteAgentsTailnetScreenshots(t *testing.T) {
 	dir := os.Getenv("PINKY_SCREENSHOTS")
 	if dir == "" {
@@ -128,7 +129,7 @@ func TestRemoteAgentsTailnetScreenshots(t *testing.T) {
 			f.Close()
 		}
 	}
-	for _, lang := range []string{"en", "zh-Hans"} {
+	for _, lang := range testLanguages() {
 		inLanguage(t, lang, tt)
 		set(RemoteTailnet{Name: "macbook.tail1234.ts.net"})
 		ta.waitFor(t, "the serve command", func() bool { tt.Frame(); return ta.remote.tn.Name != "" && ta.remote.tn.URL == "" })

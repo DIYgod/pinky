@@ -8962,6 +8962,40 @@
   "@remoteIntro": {
     "description": "Settings › Agents › Remote agents: the line under the heading. Agents on this computer start Pinky with a command (Add an agent, above it); the agent token is the secret agents present; as above refers to the connection requests above."
   },
+  "remoteNewToken": "New token",
+  "@remoteNewToken": {
+    "description": "Settings › Agents › Remote agents: the small button on the Agent token row that makes a new agent token in place of the current one, after asking (remoteNewTokenTitle)."
+  },
+  "remoteNewTokenConfirm": "Make new token",
+  "@remoteNewTokenConfirm": {
+    "description": "The button of the dialog that asks before making a new agent token (remoteNewTokenTitle)."
+  },
+  "remoteNewTokenFailed": "Couldn't make a new agent token: {error}",
+  "@remoteNewTokenFailed": {
+    "description": "A notice when making a new agent token failed; the current token still works. error is what went wrong, in English.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "rename agent-token: permission denied"
+      }
+    }
+  },
+  "remoteNewTokenLabel": "Make a new agent token",
+  "@remoteNewTokenLabel": {
+    "description": "Settings › Agents › Remote agents: the accessibility label of the New token button (remoteNewToken)."
+  },
+  "remoteNewTokenMade": "New token made. Copy it again for agents that connect over HTTP.",
+  "@remoteNewTokenMade": {
+    "description": "Settings › Agents › Remote agents: the toast after a new agent token was made."
+  },
+  "remoteNewTokenMessage": "Agents that connect over HTTP with the current token are disconnected, and can't connect again until you give them the new one. Agents that start Pinky on this computer read the new token by themselves.",
+  "@remoteNewTokenMessage": {
+    "description": "The message of the dialog that asks before making a new agent token. Agents that start Pinky on this computer are those added with a command under Add an agent; they read the token from a file."
+  },
+  "remoteNewTokenTitle": "Make a new agent token?",
+  "@remoteNewTokenTitle": {
+    "description": "Settings › Agents › Remote agents: the title of the dialog that asks before making a new agent token (remoteNewToken)."
+  },
   "remoteOthersWarning": "Other computers on your network can reach Pinky at this address. Anyone with the agent token can ask to use your phones.",
   "@remoteOthersWarning": {
     "description": "Settings › Agents › Remote agents: a warning under the address when other computers can reach it (0.0.0.0, a LAN address)."

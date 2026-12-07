@@ -234,6 +234,7 @@ func runApp(args []string) error {
 		GatewaySettings: func(since int) (ui.Settings, int, bool) { return policySettings(rg, since) },
 		RulesFile:       dirs.Rules(),
 		AgentToken:      rg.srv.Token,
+		NewAgentToken:   rg.NewToken,
 		Telemetry:       tel,
 		Updates:         upd,
 		Changelog:       pinky.Changelog,

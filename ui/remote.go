@@ -46,6 +46,12 @@ type remoteState struct {
 	showToken bool
 	err       string
 
+	// token is the agent token the person made here last; "" while it is
+	// still Options.AgentToken.
+	token    string
+	asking   bool // the dialog that asks before a new token shows
+	renewing bool // a new token is being made
+
 	// Tailscale on this computer, read off the main thread.
 	tn     RemoteTailnet
 	tnAddr string // the address tn is for
@@ -180,7 +186,7 @@ func (a *app) remoteAgents(c *mg.Context) {
 			a.copyRow(c, locales.RemoteURLTitle(), url, url, locales.RemoteCopyURL(), locales.RemoteCopiedURL(), false)
 			tn := a.remoteTailnet(c, st.RemoteAddr)
 			a.remoteTailnetURL(c, tn)
-			tok := a.opt.AgentToken
+			tok := a.agentToken()
 			if tok == "" {
 				settingRow(c, locales.RemoteToken(), locales.RemoteTokenMissing(), false, nil)
 			} else {
@@ -188,7 +194,10 @@ func (a *app) remoteAgents(c *mg.Context) {
 				if r.showToken {
 					shown = tok
 				}
-				settingRow(c, locales.RemoteToken(), locales.RemoteTokenDesc(), false, func() {
+				// The token and its buttons go under the words where the
+				// window is too narrow for both on one line.
+				groupRow(c, mg.Row(c).GapX(sp4).GapY(sp2).AlignItems(mg.Center).Wrap(), false).Children(func() {
+					rowWords(c, mg.Column(c).Basis(180), locales.RemoteToken(), locales.RemoteTokenDesc())
 					mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
 						mg.Text(c, shown).Font("monospace").FontSize(12.5).MaxWidth(180).SingleLine()
 						word, label := locales.RemoteShow(), locales.RemoteShowToken()
@@ -200,6 +209,12 @@ func (a *app) remoteAgents(c *mg.Context) {
 						}
 						if button(c, "", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyToken()}).Clicked() {
 							a.copy(c, tok, locales.RemoteCopiedToken())
+						}
+						if a.opt.NewAgentToken != nil {
+							b := button(c, locales.RemoteNewToken(), btnOpt{small: true}).Label(locales.RemoteNewTokenLabel()).Disabled(r.renewing)
+							if b.Clicked() {
+								r.asking = true
+							}
 						}
 					})
 				})
@@ -221,7 +236,44 @@ func (a *app) remoteAgents(c *mg.Context) {
 			})
 			a.remoteTailnetServe(c, tn, st.RemoteAddr)
 		})
+		if r.asking && mg.AlertDialog(c.Key("remote-new-token"), &r.asking, locales.RemoteNewTokenTitle(), locales.RemoteNewTokenMessage(),
+			locales.SettingsCancel(), locales.RemoteNewTokenConfirm()) == 1 {
+			a.newAgentToken()
+		}
 	})
+}
+
+// agentToken is the agent token Settings shows: the one the person made
+// here last, or the one Pinky started with.
+func (a *app) agentToken() string {
+	if a.remote.token != "" {
+		return a.remote.token
+	}
+	return a.opt.AgentToken
+}
+
+// newAgentToken makes a new agent token in place of the current one, off
+// the main thread, and says how it went in a notice. Pinky takes only the
+// new one from then on and ends remote agents' sessions.
+func (a *app) newAgentToken() {
+	r := &a.remote
+	renew := a.opt.NewAgentToken
+	if renew == nil || r.renewing {
+		return
+	}
+	r.renewing = true
+	go func() {
+		tok, err := renew()
+		a.post(func() {
+			r.renewing = false
+			if err != nil {
+				a.toasts = append(a.toasts, locales.RemoteNewTokenFailed(errText(err)))
+				return
+			}
+			r.token = tok
+			a.toasts = append(a.toasts, locales.RemoteNewTokenMade())
+		})
+	}()
 }
 
 // Agents on the person's tailnet, such as Grok Bot, reach Pinky through

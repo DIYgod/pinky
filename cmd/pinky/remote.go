@@ -71,6 +71,17 @@ func (r *remoteAgents) Set(on bool, addr string) error {
 	return nil
 }
 
+// SetToken makes the endpoint take tok as the agent token, now and when it
+// starts again, and ends the sessions agents started with the old one.
+func (r *remoteAgents) SetToken(tok string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.token = tok
+	if r.h != nil {
+		r.h.SetToken(tok)
+	}
+}
+
 // URL is where agents connect, or "" while off.
 func (r *remoteAgents) URL() string {
 	r.mu.Lock()

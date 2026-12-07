@@ -23845,6 +23845,122 @@ func (msgs Messages) RemoteIntro() string {
 	return Catalog.Format(msgs.locale, "remoteIntro", nil)
 }
 
+// RemoteNewToken says "New token"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the small button on the Agent
+// token row that makes a new agent token in place of the current one, after
+// asking (remoteNewTokenTitle).
+func RemoteNewToken() string { return In(i18n.Locale()).RemoteNewToken() }
+
+// RemoteNewToken says "New token"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the small button on the Agent
+// token row that makes a new agent token in place of the current one, after
+// asking (remoteNewTokenTitle).
+func (msgs Messages) RemoteNewToken() string {
+	return Catalog.Format(msgs.locale, "remoteNewToken", nil)
+}
+
+// RemoteNewTokenConfirm says "Make new token"
+// in the language the app shows.
+//
+// The button of the dialog that asks before making a new agent token
+// (remoteNewTokenTitle).
+func RemoteNewTokenConfirm() string { return In(i18n.Locale()).RemoteNewTokenConfirm() }
+
+// RemoteNewTokenConfirm says "Make new token"
+// in the language of msgs.
+//
+// The button of the dialog that asks before making a new agent token
+// (remoteNewTokenTitle).
+func (msgs Messages) RemoteNewTokenConfirm() string {
+	return Catalog.Format(msgs.locale, "remoteNewTokenConfirm", nil)
+}
+
+// RemoteNewTokenFailed says "Couldn't make a new agent token: {error}"
+// in the language the app shows.
+//
+// A notice when making a new agent token failed; the current token still
+// works. error is what went wrong, in English.
+func RemoteNewTokenFailed(error string) string { return In(i18n.Locale()).RemoteNewTokenFailed(error) }
+
+// RemoteNewTokenFailed says "Couldn't make a new agent token: {error}"
+// in the language of msgs.
+//
+// A notice when making a new agent token failed; the current token still
+// works. error is what went wrong, in English.
+func (msgs Messages) RemoteNewTokenFailed(error string) string {
+	return Catalog.Format(msgs.locale, "remoteNewTokenFailed", map[string]any{"error": error})
+}
+
+// RemoteNewTokenLabel says "Make a new agent token"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the accessibility label of the New
+// token button (remoteNewToken).
+func RemoteNewTokenLabel() string { return In(i18n.Locale()).RemoteNewTokenLabel() }
+
+// RemoteNewTokenLabel says "Make a new agent token"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the accessibility label of the New
+// token button (remoteNewToken).
+func (msgs Messages) RemoteNewTokenLabel() string {
+	return Catalog.Format(msgs.locale, "remoteNewTokenLabel", nil)
+}
+
+// RemoteNewTokenMade says "New token made. Copy it again for agents that connect over HTTP."
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the toast after a new agent token
+// was made.
+func RemoteNewTokenMade() string { return In(i18n.Locale()).RemoteNewTokenMade() }
+
+// RemoteNewTokenMade says "New token made. Copy it again for agents that connect over HTTP."
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the toast after a new agent token
+// was made.
+func (msgs Messages) RemoteNewTokenMade() string {
+	return Catalog.Format(msgs.locale, "remoteNewTokenMade", nil)
+}
+
+// RemoteNewTokenMessage says "Agents that connect over HTTP with the current token are disconnected, and can't connect again until you give them th…"
+// in the language the app shows.
+//
+// The message of the dialog that asks before making a new agent token.
+// Agents that start Pinky on this computer are those added with a command
+// under Add an agent; they read the token from a file.
+func RemoteNewTokenMessage() string { return In(i18n.Locale()).RemoteNewTokenMessage() }
+
+// RemoteNewTokenMessage says "Agents that connect over HTTP with the current token are disconnected, and can't connect again until you give them th…"
+// in the language of msgs.
+//
+// The message of the dialog that asks before making a new agent token.
+// Agents that start Pinky on this computer are those added with a command
+// under Add an agent; they read the token from a file.
+func (msgs Messages) RemoteNewTokenMessage() string {
+	return Catalog.Format(msgs.locale, "remoteNewTokenMessage", nil)
+}
+
+// RemoteNewTokenTitle says "Make a new agent token?"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the title of the dialog that asks
+// before making a new agent token (remoteNewToken).
+func RemoteNewTokenTitle() string { return In(i18n.Locale()).RemoteNewTokenTitle() }
+
+// RemoteNewTokenTitle says "Make a new agent token?"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the title of the dialog that asks
+// before making a new agent token (remoteNewToken).
+func (msgs Messages) RemoteNewTokenTitle() string {
+	return Catalog.Format(msgs.locale, "remoteNewTokenTitle", nil)
+}
+
 // RemoteOthersWarning says "Other computers on your network can reach Pinky at this address. Anyone with the agent token can ask to use your phones."
 // in the language the app shows.
 //
