@@ -132,7 +132,8 @@ func tailnetNames(ctx context.Context) []string {
 // remoteTailnet is what Settings › Remote agents shows about reaching
 // Pinky through the tailnet: this computer's tailnet name while Tailscale
 // is connected, and the URL at which `tailscale serve` forwards to the
-// endpoint at addr. It only reads Tailscale's state.
+// endpoint at addr, a public one first when Tailscale Funnel gives one to
+// the internet. It only reads Tailscale's state.
 func remoteTailnet(ctx context.Context, addr string) ui.RemoteTailnet {
 	st, _ := tailnet.Read(ctx)
 	if !st.Running() || st.Self.DNSName == "" {
@@ -140,8 +141,9 @@ func remoteTailnet(ctx context.Context, addr string) ui.RemoteTailnet {
 	}
 	out := ui.RemoteTailnet{Name: st.Self.DNSName}
 	if s, err := tailnet.ReadServe(ctx); err == nil {
-		if u := s.Forwarding(addr); u != "" {
-			out.URL = u + mcp.HTTPPath
+		if w, ok := s.ForwardingWeb(addr); ok {
+			out.URL = w.URL + mcp.HTTPPath
+			out.Funnel, out.FunnelOff = w.Funnel, w.FunnelOff()
 		}
 	}
 	return out

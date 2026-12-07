@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -141,16 +142,23 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 	}
 }
 
-// The Agent token row keeps its words readable in each language, from the
-// smallest window up, with the token shown or hidden: the token and its
-// buttons go under the words where both do not fit on one line.
-func TestRemoteAgentsTokenRowFits(t *testing.T) {
+// The Agent token row and the row of a long public URL keep their words
+// readable in each language, from the smallest window up, with the token
+// shown or hidden: the token or URL and their buttons go under the words
+// where both do not fit on one line.
+func TestRemoteAgentsRowsFit(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.opt.AgentToken = strings.Repeat("0123456789abcdef", 4)
 	ta.opt.NewAgentToken = func() (string, error) { return "", errors.New("not in this test") }
+	ta.opt.RemoteTailnet = func(context.Context, string) RemoteTailnet {
+		return RemoteTailnet{Name: "someones-macbook-pro.tail1234.ts.net", URL: "https://someones-macbook-pro.tail1234.ts.net/mcp",
+			Funnel: true, FunnelOff: "tailscale funnel --https=443 off"}
+	}
 	ta.settings.RemoteAgents = true
 	ta.sync()
 	ta.page, ta.set.sec = pageSettings, secAgents
+	read := mg.NewTester(ta.view, 1280, 1000)
+	ta.waitFor(t, "Tailscale read", func() bool { read.Frame(); return ta.remote.tn.URL != "" })
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang)
 		// The smallest window and the one Pinky opens with, as wide and
@@ -174,6 +182,17 @@ func TestRemoteAgentsTokenRowFits(t *testing.T) {
 				}
 				if b.X+b.W > float32(width) {
 					t.Errorf("%s: New token ends at %v, past the window", what, b.X+b.W)
+				}
+				public, ok := tt.Find(locales.RemoteFunnelURL())
+				cp, ok2 := tt.Find(locales.RemoteCopyPublicURL())
+				if !ok || !ok2 || public.H == 0 || cp.W == 0 {
+					t.Fatalf("%s: no public URL row: %q", what, tt.Texts())
+				}
+				if public.H > line.H+1 {
+					t.Errorf("%s: the title %q wraps (%v high, one line is %v)", what, locales.RemoteFunnelURL(), public.H, line.H)
+				}
+				if cp.X+cp.W > float32(width) {
+					t.Errorf("%s: Copy the public url ends at %v, past the window", what, cp.X+cp.W)
 				}
 			}
 		}

@@ -33,6 +33,13 @@ type RemoteTailnet struct {
 	// URL is where `tailscale serve` gives the tailnet Pinky's endpoint,
 	// such as "https://macbook.tail1234.ts.net/mcp"; "" when it does not.
 	URL string
+	// Funnel is set when Tailscale Funnel gives URL to the whole internet:
+	// anyone can reach Pinky there, and only the agent token keeps them out.
+	Funnel bool
+	// FunnelOff is the command that turns Funnel off for URL; "" when a
+	// `tailscale funnel` command running in a terminal turns it on, which
+	// only stopping that command turns off.
+	FunnelOff string
 	// ServePort is the HTTPS port for the web mirror's `tailscale serve`
 	// command, one Tailscale does not serve on yet, while URL is ""; ""
 	// when it is not known or none is free.
@@ -175,12 +182,7 @@ func (a *app) remoteAgents(c *mg.Context) {
 				mg.Text(c, r.err).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus).Margin(0, sp4, sp2, sp4)
 			}
 			if others {
-				mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(10, sp3).Radius(rControl).Background(p.amberTint).Border(1, p.amberLine).Margin(0, sp4, sp2, sp4).
-					Children(func() {
-						mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amber)
-						mg.Text(c, locales.RemoteOthersWarning()).
-							FontSize(fsSmall).LineHeight(1.4).Grow(1).MinWidth(0)
-					})
+				remoteWarning(c, locales.RemoteOthersWarning())
 			}
 			url := RemoteURL(st.RemoteAddr)
 			a.copyRow(c, locales.RemoteURLTitle(), url, url, locales.RemoteCopyURL(), locales.RemoteCopiedURL(), false)
@@ -194,10 +196,7 @@ func (a *app) remoteAgents(c *mg.Context) {
 				if r.showToken {
 					shown = tok
 				}
-				// The token and its buttons go under the words where the
-				// window is too narrow for both on one line.
-				groupRow(c, mg.Row(c).GapX(sp4).GapY(sp2).AlignItems(mg.Center).Wrap(), false).Children(func() {
-					rowWords(c, mg.Column(c).Basis(180), locales.RemoteToken(), locales.RemoteTokenDesc())
+				wideRow(c, locales.RemoteToken(), locales.RemoteTokenDesc(), func() {
 					mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
 						mg.Text(c, shown).Font("monospace").FontSize(12.5).MaxWidth(180).SingleLine()
 						word, label := locales.RemoteShow(), locales.RemoteShowToken()
@@ -229,12 +228,13 @@ func (a *app) remoteAgents(c *mg.Context) {
 				shownCmd = strings.Replace(cmd, tok, "…", 1)
 			}
 			serve := tn.Name != "" && tn.URL == "" && serveCommand(st.RemoteAddr) != ""
-			commandRow(c, "Claude Code", locales.RemoteRunHint(), shownCmd, locales.RemoteCommandLabel(), !serve, func() {
+			commandRow(c, "Claude Code", locales.RemoteRunHint(), shownCmd, locales.RemoteCommandLabel(), !serve && !tn.Funnel, func() {
 				if button(c, "", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyCommand()}).Clicked() {
 					a.copy(c, cmd, locales.RemoteCopiedCommand())
 				}
 			})
 			a.remoteTailnetServe(c, tn, st.RemoteAddr)
+			a.remoteFunnelOff(c, tn)
 		})
 		if r.asking && mg.AlertDialog(c.Key("remote-new-token"), &r.asking, locales.RemoteNewTokenTitle(), locales.RemoteNewTokenMessage(),
 			locales.SettingsCancel(), locales.RemoteNewTokenConfirm()) == 1 {
@@ -276,25 +276,72 @@ func (a *app) newAgentToken() {
 	}()
 }
 
+// remoteWarning is a warning in Remote agents, under the row it is about.
+func remoteWarning(c *mg.Context, text string) {
+	p := pal(c)
+	mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(10, sp3).Radius(rControl).Background(p.amberTint).Border(1, p.amberLine).Margin(0, sp4, sp2, sp4).
+		Children(func() {
+			mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amber)
+			mg.Text(c, text).
+				FontSize(fsSmall).LineHeight(1.4).Grow(1).MinWidth(0)
+		})
+}
+
 // Agents on the person's tailnet, such as Grok Bot, reach Pinky through
 // Tailscale while it is connected here: at the URL where `tailscale serve`
 // gives Pinky to the tailnet (remoteTailnetURL), or once the person runs
-// the command that has it do so (remoteTailnetServe). Pinky only reads
-// Tailscale's state.
+// the command that has it do so (remoteTailnetServe). Agents elsewhere,
+// such as in the cloud, reach it where Tailscale Funnel gives it to the
+// whole internet, which Settings marks as public with a warning and the
+// command that turns Funnel off (remoteFunnelOff), never one that turns it
+// on. Pinky only reads Tailscale's state.
 
-// remoteTailnetURL is the row of the URL `tailscale serve` gives Pinky at.
+// remoteTailnetURL is the row of the URL `tailscale serve` gives Pinky at,
+// the public URL with a warning while Tailscale Funnel gives it to the
+// internet.
 func (a *app) remoteTailnetURL(c *mg.Context, tn RemoteTailnet) {
 	if tn.URL == "" {
 		return
 	}
-	settingRow(c, locales.RemoteTailnetURL(), locales.RemoteTailnetURLDesc(), false, func() {
+	title, desc, copyLabel := locales.RemoteTailnetURL(), locales.RemoteTailnetURLDesc(), locales.RemoteCopyTailnetURL()
+	if tn.Funnel {
+		title, desc, copyLabel = locales.RemoteFunnelURL(), locales.RemoteFunnelURLDesc(), locales.RemoteCopyPublicURL()
+	}
+	wideRow(c, title, desc, func() {
 		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
 			mg.Text(c, tn.URL).Font("monospace").FontSize(12.5).Selectable()
-			if button(c, "", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyTailnetURL()}).Clicked() {
+			if button(c, "", btnOpt{small: true, icon: icCopy, label: copyLabel}).Clicked() {
 				a.copy(c, tn.URL, locales.RemoteCopiedURL())
 			}
 		})
 	})
+	if tn.Funnel {
+		remoteWarning(c, locales.RemoteFunnelWarning())
+	}
+}
+
+// wideRow is a row of Remote agents with a wide control, such as a tailnet
+// URL or the agent token with its buttons, which goes under the words
+// where the window is too narrow for both on one line.
+func wideRow(c *mg.Context, title, desc string, control func()) {
+	groupRow(c, mg.Row(c).GapX(sp4).GapY(sp2).AlignItems(mg.Center).Wrap(), false).Children(func() {
+		rowWords(c, mg.Column(c).Basis(180), title, desc)
+		control()
+	})
+}
+
+// remoteFunnelOff says how to turn Tailscale Funnel off for Pinky, while it
+// gives Pinky to the internet: the command, or where a command running in
+// a terminal turns it on.
+func (a *app) remoteFunnelOff(c *mg.Context, tn RemoteTailnet) {
+	switch {
+	case tn.URL == "" || !tn.Funnel:
+	case tn.FunnelOff != "":
+		a.commandBlock(c, locales.RemoteFunnelOff(), locales.RemoteFunnelOffHint(), tn.FunnelOff,
+			locales.RemoteFunnelOffLabel(), locales.RemoteCopyCommand(), true)
+	default:
+		settingRow(c, locales.RemoteFunnelOff(), locales.RemoteFunnelOffForeground(), true, nil)
+	}
 }
 
 // remoteTailnetServe is the command that has `tailscale serve` give Pinky

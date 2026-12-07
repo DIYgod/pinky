@@ -8934,6 +8934,10 @@
   "@remoteCopyCommand": {
     "description": "Settings › Agents (Add an agent and Remote agents): the accessibility label of the copy button next to a command."
   },
+  "remoteCopyPublicURL": "Copy the public url",
+  "@remoteCopyPublicURL": {
+    "description": "Settings › Agents › Remote agents: the accessibility label of the copy button next to the public URL Tailscale Funnel gives Pinky at (remoteFunnelURL). The English has url in lower case."
+  },
   "remoteCopyTailnetURL": "Copy the tailnet url",
   "@remoteCopyTailnetURL": {
     "description": "Settings › Agents › Remote agents: the accessibility label of the copy button next to the tailnet URL (remoteTailnetURL). The English has url in lower case; tailnet is Tailscale's word for the person's private network: keep it."
@@ -8945,6 +8949,34 @@
   "remoteCopyURL": "Copy the url",
   "@remoteCopyURL": {
     "description": "Settings › Agents › Remote agents: the accessibility label of the copy button next to the URL. The English has url in lower case."
+  },
+  "remoteFunnelOff": "Turn off Tailscale Funnel",
+  "@remoteFunnelOff": {
+    "description": "Settings › Agents › Remote agents: the heading of how to turn Tailscale Funnel off for Pinky, at the end of Remote agents while Funnel gives Pinky to the whole internet (remoteFunnelURL). Tailscale Funnel is a product name: keep it."
+  },
+  "remoteFunnelOffForeground": "A tailscale funnel command running in Terminal on this computer gives Pinky to the internet. Stop that command there when your agent is done.",
+  "@remoteFunnelOffForeground": {
+    "description": "Settings › Agents › Remote agents: under remoteFunnelOff instead of a command, when Funnel is on through a tailscale funnel command that runs in a terminal window (started without --bg), which only stopping that command turns off. tailscale funnel is a command: keep it as it is. Terminal is the app the person types commands in, as in checkHostADBNoNetwork."
+  },
+  "remoteFunnelOffHint": "Run this on this computer. It stops Tailscale serving Pinky to your tailnet too; tailscale funnel status then shows what is still served.",
+  "@remoteFunnelOffHint": {
+    "description": "Settings › Agents › Remote agents: under remoteFunnelOff, above the command that turns Tailscale Funnel off for Pinky. tailscale funnel status is a command: keep it as it is. tailnet is Tailscale's word for the person's private network: keep it."
+  },
+  "remoteFunnelOffLabel": "Command to turn off Tailscale Funnel for Pinky",
+  "@remoteFunnelOffLabel": {
+    "description": "Settings › Agents › Remote agents: the accessibility label of the command under remoteFunnelOff. Tailscale Funnel is a product name: keep it."
+  },
+  "remoteFunnelURL": "Public URL (Tailscale Funnel)",
+  "@remoteFunnelURL": {
+    "description": "Settings › Agents › Remote agents: the row of the URL at which Tailscale Funnel gives Pinky to the whole internet, as https://macbook.tail1234.ts.net/mcp, shown instead of remoteTailnetURL while Funnel is on. Tailscale Funnel is a product name: keep it."
+  },
+  "remoteFunnelURLDesc": "Tailscale Funnel serves Pinky here to the whole internet, for agents that aren't on your tailnet. They need the agent token.",
+  "@remoteFunnelURLDesc": {
+    "description": "Settings › Agents › Remote agents: the line under remoteFunnelURL. Tailscale Funnel is a product name, tailnet is Tailscale's word for the person's private network: keep them. The agent token is the secret agents send (remoteToken)."
+  },
+  "remoteFunnelWarning": "Anyone on the internet can reach Pinky at this address, and only the agent token keeps them out. Turn Funnel off when your agent is done, and click New token if the token may have leaked.",
+  "@remoteFunnelWarning": {
+    "description": "Settings › Agents › Remote agents: a warning under the public URL (remoteFunnelURL) while Tailscale Funnel gives Pinky to the whole internet. Funnel is Tailscale Funnel, a product name: keep it. New token is the button next to the agent token (remoteNewToken): use its words."
   },
   "remoteHide": "Hide",
   "@remoteHide": {

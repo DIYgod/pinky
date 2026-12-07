@@ -42,8 +42,8 @@ type HTTP struct {
 
 	// OwnNames, when set, returns this computer's own DNS names that a
 	// tunnel on this computer may forward requests under: its tailnet
-	// name, such as "mac.tail1234.ts.net", for `tailscale serve` in front
-	// of Pinky. Set it before serving.
+	// name, such as "mac.tail1234.ts.net", for `tailscale serve` or
+	// `tailscale funnel` in front of Pinky. Set it before serving.
 	OwnNames func(ctx context.Context) []string
 }
 
@@ -119,7 +119,10 @@ func (h *HTTP) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // Taking that one name keeps the protection: a page can make a browser
 // send a Host only for a name whose DNS its author controls, and this
 // computer's tailnet name is Tailscale's (ts.net), which resolves to this
-// computer's own Tailscale address only, on the tailnet only. Every other
+// computer's own Tailscale address only, on the tailnet only. Tailscale
+// Funnel is the exception the person makes: the name then resolves on the
+// internet too, to Tailscale's relays, and anyone there can send requests
+// under it, which Settings shows by marking the URL as public. Every other
 // name is still refused, and the request still needs the agent token.
 // Links in answers use the name, from linkBase, worked out before.
 func (h *HTTP) ownHost(r *http.Request) {

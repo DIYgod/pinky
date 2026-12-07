@@ -83,7 +83,7 @@ A JSON config:
 { "mcpServers": { "pinky": { "type": "http", "url": "http://127.0.0.1:7465/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
-- Without the token, or with another one, requests get `401`; only upload and download links (below) need none. Browser pages from other origins get `403`, and so do requests to `127.0.0.1` that name another host (DNS rebinding), but for this computer's own tailnet name, which `tailscale serve` sends ([below](#grok-bot-over-tailscale)).
+- Without the token, or with another one, requests get `401`; only upload and download links (below) need none. Browser pages from other origins get `403`, and so do requests to `127.0.0.1` that name another host (DNS rebinding), but for this computer's own tailnet name, which `tailscale serve` and `tailscale funnel` send ([below](#grok-bot-over-tailscale)).
 - A remote agent's files are on its own machine, out of reach of the folder `phone_files` copies to the phone from and `phone_app` installs from. It uploads them into that folder instead (`phone_files { action: "upload" }`, [below](#uploading-a-file)): in the call, or to a one-time link at `http://<address>/upload/<token>`, which takes the file without the agent token.
 - Screenshots, task reports and the recordings the person allows that Pinky saves for a remote agent (`phone_observe { save }`, `phone_release { export }`) stay on this computer too: the agent gets a one-time link for each, `http://<address>/download/<token>`, which it fetches without the agent token ([below](#saving-screenshots-and-reports)).
 - Each MCP session over HTTP is one Pinky session, with the same first-connection approval and scopes as over stdio. The agent's name gets " (remote)" after it ("Claude Code (remote)"), so a remote agent is asked about on its own first connection and never gets the scope the person gave the agent of that name on this computer. A newer session of the same remote agent continues the phone its older sessions left ([below](#what-http-clients-may-do)). Turning Remote agents off ends every session at once, with its leases and open approvals.
@@ -102,6 +102,23 @@ Agents on your tailnet reach Pinky through Tailscale on this computer, while Pin
 - Your tailnet's access rules decide who reaches port 443 of this computer: Grok Bot's device must, and every other device that does reaches the endpoint too, with the same need for the agent token. A personal tailnet's default rules let all your devices in, Grok Bot's among them, as it joins untagged with your own access; don't tag it.
 - Without `tailscale serve`, Pinky can listen on this computer's Tailscale address (Remote agents › Address, `100.x.y.z:7465`), and Grok Bot connects to `http://<computer>.<tailnet>.ts.net:7465/mcp`. Pinky can't listen there while Tailscale is off, so after a restart Remote agents stays off until you save the address again.
 
+#### Cloud agents over Tailscale Funnel
+
+An agent that can't join your tailnet, such as one hosted in the cloud, can reach Pinky through Tailscale Funnel, which gives the tailnet URL to the whole internet: Tailscale's relays take requests for `https://<computer>.<tailnet>.ts.net` from anyone and pass them through Tailscale on this computer to Pinky, under this computer's tailnet name as `tailscale serve` does. Where the agent's machine can run Tailscale, joining it to your tailnet keeps Pinky off the internet.
+
+1. Turn on **Settings › Agents › Remote agents**, with Tailscale connected on this computer.
+2. Run this on this computer: `tailscale funnel --bg 7465`. The first time, it asks you to allow Funnel on your tailnet. Funnel takes port 443, or 8443 or 10000 with `--https=`.
+3. Give the agent the URL, `https://<computer>.<tailnet>.ts.net/mcp`, and the header `Authorization: Bearer <agent token>`. Its first connection waits for you in Pinky, as "<agent> (remote)".
+
+Remote agents then shows the address as **Public URL (Tailscale Funnel)**, with a warning and the command that turns Funnel off. It never offers a command that turns Funnel on, and Pinky never runs `tailscale funnel`.
+
+- **Anyone on the internet** reaches the endpoint, and only the agent token keeps them out. The name an agent has in Pinky is what its client says it is, so approve a first connection only when you expect it.
+- **The name is public.** Serving over HTTPS gets this computer a certificate, and every certificate is published in the Certificate Transparency logs with its name: this computer's name and your tailnet's name are there for anyone to find. Give the computer another name in Tailscale before its first certificate if its name says more than you want.
+- **Access rules.** Your tailnet's access rules don't apply to requests through Funnel. And on the tailnet, a new tailnet's default rules let every device on it reach every port of this computer.
+- **Turn Funnel off** when your agent is done, with the command Remote agents shows: `tailscale funnel --https=443 off`, with the port you used (and `--set-path=/pinky` for Pinky served under a path). Then check with `tailscale funnel status`. The command stops Tailscale serving Pinky to your tailnet too; `tailscale serve --bg 7465` serves it there again. A `tailscale funnel 7465` without `--bg` runs until you stop it in its terminal.
+- **A token that may have leaked:** click **New token** ([above](#over-http)) and give the new one to your agents.
+- The web mirror, with its page for approvals, refuses requests that come through Funnel.
+
 #### What HTTP clients may do
 
 Pinky is a stateful Streamable HTTP server: `initialize` returns an `Mcp-Session-Id`, and the requests after it carry that id. Clients that handle sessions loosely work too:
@@ -114,7 +131,7 @@ Pinky is a stateful Streamable HTTP server: `initialize` returns an `Mcp-Session
 - **A `GET` without a session id** gets `405`: Pinky offers no stream outside a session, so carry on with `POST`.
 - **A `GET` stream.** A client may keep its session's `GET` stream open as long as it likes; calls (`POST`) are served alongside it. Pinky sends little on it, and a proxy that cuts idle streams only makes the client open it again.
 - **Protocol versions** 2024-11-05 to 2025-11-25. The sessionless 2026-07-28 protocol (per-request `_meta`) is not served yet.
-- **Tunnels and reverse proxies** on this computer (Cloudflare Tunnel, nginx) must send a `Host` of `127.0.0.1:<port>` or `localhost:<port>` (cloudflared: `originRequest.httpHostHeader`), as requests to `127.0.0.1` that name another host get `403`. `tailscale serve` needs nothing: it sends this computer's tailnet name, which Pinky takes ([above](#grok-bot-over-tailscale)). Upload and download links use the `Host` the request had, or the proxy's `X-Forwarded-Host` and `X-Forwarded-Proto`; the tool's answer says to swap in the public address if the link shows Pinky's own.
+- **Tunnels and reverse proxies** on this computer (Cloudflare Tunnel, nginx) must send a `Host` of `127.0.0.1:<port>` or `localhost:<port>` (cloudflared: `originRequest.httpHostHeader`), as requests to `127.0.0.1` that name another host get `403`. `tailscale serve` and `tailscale funnel` need nothing: they send this computer's tailnet name, which Pinky takes ([above](#grok-bot-over-tailscale)). Upload and download links use the `Host` the request had, or the proxy's `X-Forwarded-Host` and `X-Forwarded-Proto`; the tool's answer says to swap in the public address if the link shows Pinky's own.
 
 - Protocol: the official Go SDK (`github.com/modelcontextprotocol/go-sdk` v1.8.0), newline-delimited JSON-RPC over stdio; the SDK negotiates the protocol version.
 - Server info: name `pinky`, title `Pinky`; the server sends short usage instructions at initialization.

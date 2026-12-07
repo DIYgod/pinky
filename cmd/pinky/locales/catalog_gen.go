@@ -23725,6 +23725,24 @@ func (msgs Messages) RemoteCopyCommand() string {
 	return Catalog.Format(msgs.locale, "remoteCopyCommand", nil)
 }
 
+// RemoteCopyPublicURL says "Copy the public url"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the accessibility label of the
+// copy button next to the public URL Tailscale Funnel gives Pinky at
+// (remoteFunnelURL). The English has url in lower case.
+func RemoteCopyPublicURL() string { return In(i18n.Locale()).RemoteCopyPublicURL() }
+
+// RemoteCopyPublicURL says "Copy the public url"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the accessibility label of the
+// copy button next to the public URL Tailscale Funnel gives Pinky at
+// (remoteFunnelURL). The English has url in lower case.
+func (msgs Messages) RemoteCopyPublicURL() string {
+	return Catalog.Format(msgs.locale, "remoteCopyPublicURL", nil)
+}
+
 // RemoteCopyTailnetURL says "Copy the tailnet url"
 // in the language the app shows.
 //
@@ -23775,6 +23793,148 @@ func RemoteCopyURL() string { return In(i18n.Locale()).RemoteCopyURL() }
 // copy button next to the URL. The English has url in lower case.
 func (msgs Messages) RemoteCopyURL() string {
 	return Catalog.Format(msgs.locale, "remoteCopyURL", nil)
+}
+
+// RemoteFunnelOff says "Turn off Tailscale Funnel"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the heading of how to turn
+// Tailscale Funnel off for Pinky, at the end of Remote agents while Funnel
+// gives Pinky to the whole internet (remoteFunnelURL). Tailscale Funnel is
+// a product name: keep it.
+func RemoteFunnelOff() string { return In(i18n.Locale()).RemoteFunnelOff() }
+
+// RemoteFunnelOff says "Turn off Tailscale Funnel"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the heading of how to turn
+// Tailscale Funnel off for Pinky, at the end of Remote agents while Funnel
+// gives Pinky to the whole internet (remoteFunnelURL). Tailscale Funnel is
+// a product name: keep it.
+func (msgs Messages) RemoteFunnelOff() string {
+	return Catalog.Format(msgs.locale, "remoteFunnelOff", nil)
+}
+
+// RemoteFunnelOffForeground says "A tailscale funnel command running in Terminal on this computer gives Pinky to the internet. Stop that command there …"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: under remoteFunnelOff instead of a
+// command, when Funnel is on through a tailscale funnel command that runs
+// in a terminal window (started without --bg), which only stopping that
+// command turns off. tailscale funnel is a command: keep it as it is.
+// Terminal is the app the person types commands in, as in
+// checkHostADBNoNetwork.
+func RemoteFunnelOffForeground() string { return In(i18n.Locale()).RemoteFunnelOffForeground() }
+
+// RemoteFunnelOffForeground says "A tailscale funnel command running in Terminal on this computer gives Pinky to the internet. Stop that command there …"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: under remoteFunnelOff instead of a
+// command, when Funnel is on through a tailscale funnel command that runs
+// in a terminal window (started without --bg), which only stopping that
+// command turns off. tailscale funnel is a command: keep it as it is.
+// Terminal is the app the person types commands in, as in
+// checkHostADBNoNetwork.
+func (msgs Messages) RemoteFunnelOffForeground() string {
+	return Catalog.Format(msgs.locale, "remoteFunnelOffForeground", nil)
+}
+
+// RemoteFunnelOffHint says "Run this on this computer. It stops Tailscale serving Pinky to your tailnet too; tailscale funnel status then shows w…"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: under remoteFunnelOff, above the
+// command that turns Tailscale Funnel off for Pinky. tailscale funnel
+// status is a command: keep it as it is. tailnet is Tailscale's word for
+// the person's private network: keep it.
+func RemoteFunnelOffHint() string { return In(i18n.Locale()).RemoteFunnelOffHint() }
+
+// RemoteFunnelOffHint says "Run this on this computer. It stops Tailscale serving Pinky to your tailnet too; tailscale funnel status then shows w…"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: under remoteFunnelOff, above the
+// command that turns Tailscale Funnel off for Pinky. tailscale funnel
+// status is a command: keep it as it is. tailnet is Tailscale's word for
+// the person's private network: keep it.
+func (msgs Messages) RemoteFunnelOffHint() string {
+	return Catalog.Format(msgs.locale, "remoteFunnelOffHint", nil)
+}
+
+// RemoteFunnelOffLabel says "Command to turn off Tailscale Funnel for Pinky"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the accessibility label of the
+// command under remoteFunnelOff. Tailscale Funnel is a product name: keep
+// it.
+func RemoteFunnelOffLabel() string { return In(i18n.Locale()).RemoteFunnelOffLabel() }
+
+// RemoteFunnelOffLabel says "Command to turn off Tailscale Funnel for Pinky"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the accessibility label of the
+// command under remoteFunnelOff. Tailscale Funnel is a product name: keep
+// it.
+func (msgs Messages) RemoteFunnelOffLabel() string {
+	return Catalog.Format(msgs.locale, "remoteFunnelOffLabel", nil)
+}
+
+// RemoteFunnelURL says "Public URL (Tailscale Funnel)"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the row of the URL at which
+// Tailscale Funnel gives Pinky to the whole internet, as
+// https://macbook.tail1234.ts.net/mcp, shown instead of remoteTailnetURL
+// while Funnel is on. Tailscale Funnel is a product name: keep it.
+func RemoteFunnelURL() string { return In(i18n.Locale()).RemoteFunnelURL() }
+
+// RemoteFunnelURL says "Public URL (Tailscale Funnel)"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the row of the URL at which
+// Tailscale Funnel gives Pinky to the whole internet, as
+// https://macbook.tail1234.ts.net/mcp, shown instead of remoteTailnetURL
+// while Funnel is on. Tailscale Funnel is a product name: keep it.
+func (msgs Messages) RemoteFunnelURL() string {
+	return Catalog.Format(msgs.locale, "remoteFunnelURL", nil)
+}
+
+// RemoteFunnelURLDesc says "Tailscale Funnel serves Pinky here to the whole internet, for agents that aren't on your tailnet. They need the agent…"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: the line under remoteFunnelURL.
+// Tailscale Funnel is a product name, tailnet is Tailscale's word for the
+// person's private network: keep them. The agent token is the secret agents
+// send (remoteToken).
+func RemoteFunnelURLDesc() string { return In(i18n.Locale()).RemoteFunnelURLDesc() }
+
+// RemoteFunnelURLDesc says "Tailscale Funnel serves Pinky here to the whole internet, for agents that aren't on your tailnet. They need the agent…"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: the line under remoteFunnelURL.
+// Tailscale Funnel is a product name, tailnet is Tailscale's word for the
+// person's private network: keep them. The agent token is the secret agents
+// send (remoteToken).
+func (msgs Messages) RemoteFunnelURLDesc() string {
+	return Catalog.Format(msgs.locale, "remoteFunnelURLDesc", nil)
+}
+
+// RemoteFunnelWarning says "Anyone on the internet can reach Pinky at this address, and only the agent token keeps them out. Turn Funnel off when…"
+// in the language the app shows.
+//
+// Settings › Agents › Remote agents: a warning under the public URL
+// (remoteFunnelURL) while Tailscale Funnel gives Pinky to the whole
+// internet. Funnel is Tailscale Funnel, a product name: keep it. New token
+// is the button next to the agent token (remoteNewToken): use its words.
+func RemoteFunnelWarning() string { return In(i18n.Locale()).RemoteFunnelWarning() }
+
+// RemoteFunnelWarning says "Anyone on the internet can reach Pinky at this address, and only the agent token keeps them out. Turn Funnel off when…"
+// in the language of msgs.
+//
+// Settings › Agents › Remote agents: a warning under the public URL
+// (remoteFunnelURL) while Tailscale Funnel gives Pinky to the whole
+// internet. Funnel is Tailscale Funnel, a product name: keep it. New token
+// is the button next to the agent token (remoteNewToken): use its words.
+func (msgs Messages) RemoteFunnelWarning() string {
+	return Catalog.Format(msgs.locale, "remoteFunnelWarning", nil)
 }
 
 // RemoteHide says "Hide"
