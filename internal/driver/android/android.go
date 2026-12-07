@@ -194,6 +194,9 @@ type Provider struct {
 	// ids checks the phones reached over the network (identity.go); nil
 	// without Config.VerifyWiFi.
 	ids *identity
+	// unreadSaid is the connections over the network whose phone did not
+	// say which it is that List logged at Info (unreadlog.go).
+	unreadSaid unreadLog
 
 	server serverWatch
 	// others keeps the phones other adb servers hold (otherserver.go).
@@ -285,6 +288,7 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 	p.link.kick(entries)
 	infos := make([]driver.Info, len(entries))
 	props := make([]*deviceProps, len(entries))
+	errs := make([]error, len(entries)) // why a phone did not answer
 	var wg sync.WaitGroup
 	for i, e := range entries {
 		infos[i] = infoFromEntry(e)
@@ -307,6 +311,7 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 				infos[i].State = driver.StateOffline
 				infos[i].Detail = "The phone is still starting."
 			} else {
+				errs[i] = err
 				p.cfg.logf("android: read properties of %s: %v", e.Serial, err)
 			}
 		}()
@@ -326,6 +331,7 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 		p.ids.apply(ctx, entries, infos, props)
 	}
 	infos = p.offNetInfos(mergeTransports(p.unread(entries, p.netInfos(infos), props)))
+	p.sayUnread(entries, errs)
 	p.kickOthers(entries, infos)
 	return append(infos, p.driverlessPhones(infos)...), nil
 }

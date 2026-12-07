@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- You can now remove an agent in Settings › Agents. Pinky forgets that you allowed it, what it may do and the actions you chose Always allow for it, stops its task if it is using a phone, and asks you again the next time it connects. Its tasks stay in Activity.
+- When a phone connected over the network doesn't show up in Pinky, the diagnostics in Send Feedback… now say why: it was removed from Pinky on this computer (or ignored when Pinky found it), or it didn't answer when Pinky asked which phone it is.
+
 ## 2026.1207.6 (2026-12-07)
 
 - Checking a model no longer blames the API key when the service refuses the request with HTTP 403, as some services do for countries they don't serve. Pinky now asks you to check that the key may use that model, and that the service takes requests from your region and network.

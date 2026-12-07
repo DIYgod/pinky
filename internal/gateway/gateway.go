@@ -168,6 +168,7 @@ type Gateway struct {
 	background       map[string]bool           // the person's choice per phone: agents on a background display, or not
 	removed          map[string]bool           // phones the person removed, kept off the list while listed over the network (remove.go)
 	removedUnplugged map[string]bool           // of those, the ones seen away from their cable since the removal: unlisted, or listed over Wi-Fi; in memory only, false after a restart (remove.go)
+	removedSaid      map[string]string         // of those, why updateDevice last logged that it hid each (sayRemovedLocked, remove.go)
 	paused           map[string]bool           // phones the person paused: listed, but not opened (pause.go)
 	known            map[string]bool           // phones that are the person's, which providers may open over Wi-Fi (wifi.go)
 	names            map[string]history.Device // what the history store calls the phones Pinky has seen (wifi.go)
@@ -228,6 +229,7 @@ func New(o Options) (*Gateway, error) {
 		background:       map[string]bool{},
 		removed:          map[string]bool{},
 		removedUnplugged: map[string]bool{},
+		removedSaid:      map[string]string{},
 		paused:           map[string]bool{},
 		known:            map[string]bool{},
 		names:            map[string]history.Device{},
@@ -612,6 +614,7 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 			// it from Add phone (StartVirtual). Listed over Wi-Fi, it
 			// has left its cable: a later plug-in adds it back.
 			g.removedUnplugged[info.ID] = true
+			g.sayRemovedLocked(info)
 			g.mu.Unlock()
 			return nil
 		}
@@ -619,6 +622,7 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 			// Still on the cable it was removed from: a phone kept
 			// plugged in, such as an iPhone charging from the computer,
 			// is not the person adding it back (pausedListedLocked).
+			g.sayRemovedLocked(info)
 			g.mu.Unlock()
 			return nil
 		}
