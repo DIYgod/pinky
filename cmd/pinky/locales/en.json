@@ -8954,9 +8954,9 @@
   "@remoteFunnelOff": {
     "description": "Settings › Agents › Remote agents: the heading of how to turn Tailscale Funnel off for Pinky, at the end of Remote agents while Funnel gives Pinky to the whole internet (remoteFunnelURL). Tailscale Funnel is a product name: keep it."
   },
-  "remoteFunnelOffForeground": "A tailscale funnel command running in Terminal on this computer gives Pinky to the internet. Stop that command there when your agent is done.",
+  "remoteFunnelOffForeground": "A tailscale funnel command running in a terminal on this computer puts Pinky on the internet. Stop that command there when your agent is done.",
   "@remoteFunnelOffForeground": {
-    "description": "Settings › Agents › Remote agents: under remoteFunnelOff instead of a command, when Funnel is on through a tailscale funnel command that runs in a terminal window (started without --bg), which only stopping that command turns off. tailscale funnel is a command: keep it as it is. Terminal is the app the person types commands in, as in checkHostADBNoNetwork."
+    "description": "Settings › Agents › Remote agents: under remoteFunnelOff instead of a command, when Funnel is on through a tailscale funnel command that runs in a terminal window (started without --bg), which only stopping that command turns off. tailscale funnel is a command: keep it as it is. The person may run the command in any terminal app, so terminal is the common word for one here, not an app's name: don't put it in the brackets (「」) an app's name gets."
   },
   "remoteFunnelOffHint": "Run this on this computer. It stops Tailscale serving Pinky to your tailnet too; tailscale funnel status then shows what is still served.",
   "@remoteFunnelOffHint": {

@@ -16,11 +16,11 @@ import (
 )
 
 // TestRemoteAgentsNewToken makes a new agent token in Settings › Agents ›
-// Remote agents: the button asks first, and Cancel makes none; once the
-// person confirms, the button waits until Pinky has made one, and then the
-// token row and the Claude Code command show and copy the new token. A
-// failure says so and keeps the token. Without NewAgentToken there is no
-// button.
+// Remote agents: the button asks first, and Cancel, Escape and Enter make
+// none, as Cancel is the default; once the person clicks Make new token,
+// the button waits until Pinky has made one, and then the token row and
+// the Claude Code command show and copy the new token. A failure says so
+// and keeps the token. Without NewAgentToken there is no button.
 func TestRemoteAgentsNewToken(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.opt.AgentToken = "old-agent-token"
@@ -38,15 +38,17 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 	var fail error
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
+	// Counted as it is called, before it waits for release.
 	ta.opt.NewAgentToken = func() (string, error) {
-		<-release
 		mu.Lock()
-		defer mu.Unlock()
 		calls++
-		if fail != nil {
-			return "", fail
+		n, err := calls, fail
+		mu.Unlock()
+		<-release
+		if err != nil {
+			return "", err
 		}
-		return fmt.Sprintf("new-agent-token-%d", calls), nil
+		return fmt.Sprintf("new-agent-token-%d", n), nil
 	}
 	called := func() int {
 		mu.Lock()
@@ -58,6 +60,13 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 		tt.Frame()
 		if err := clickInView(tt, "Make a new agent token"); err != nil {
 			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	confirm := func() { // the alert's Make new token, which Enter is not
+		t.Helper()
+		if err := tt.Click("Make new token"); err != nil {
+			t.Fatalf("%v: %q", err, tt.Texts())
 		}
 		tt.Frame()
 	}
@@ -80,9 +89,25 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 		t.Fatalf("Cancel: asking %v, renewing %v", ta.remote.asking, ta.remote.renewing)
 	}
 
+	// Escape closes the alert, and so does Enter, which clicks Cancel: the
+	// old token would stop working at once.
+	for _, k := range []struct {
+		name string
+		key  mg.Key
+	}{{"Escape", mg.KeyEscape}, {"Enter", mg.KeyEnter}} {
+		ask()
+		if !ta.remote.asking {
+			t.Fatalf("New token did not ask: %q", tt.Texts())
+		}
+		tt.Key(0, k.key)
+		tt.Frame()
+		if ta.remote.asking || ta.remote.renewing || called() != 0 || hasText(tt, "Make a new agent token?") {
+			t.Fatalf("%s: asking %v, renewing %v, NewAgentToken called %d times", k.name, ta.remote.asking, ta.remote.renewing, called())
+		}
+	}
+
 	ask()
-	tt.Key(0, mg.KeyEnter) // the alert's Make new token
-	tt.Frame()
+	confirm()
 	if !ta.remote.renewing {
 		t.Fatal("confirming made no new token")
 	}
@@ -124,8 +149,7 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 	mu.Unlock()
 	ta.toasts = nil
 	ask()
-	tt.Key(0, mg.KeyEnter)
-	tt.Frame()
+	confirm()
 	if !ta.remote.renewing {
 		t.Fatal("confirming again made no new token")
 	}

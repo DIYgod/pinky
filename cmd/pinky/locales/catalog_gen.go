@@ -23815,26 +23815,28 @@ func (msgs Messages) RemoteFunnelOff() string {
 	return Catalog.Format(msgs.locale, "remoteFunnelOff", nil)
 }
 
-// RemoteFunnelOffForeground says "A tailscale funnel command running in Terminal on this computer gives Pinky to the internet. Stop that command there …"
+// RemoteFunnelOffForeground says "A tailscale funnel command running in a terminal on this computer puts Pinky on the internet. Stop that command there…"
 // in the language the app shows.
 //
 // Settings › Agents › Remote agents: under remoteFunnelOff instead of a
 // command, when Funnel is on through a tailscale funnel command that runs
 // in a terminal window (started without --bg), which only stopping that
-// command turns off. tailscale funnel is a command: keep it as it is.
-// Terminal is the app the person types commands in, as in
-// checkHostADBNoNetwork.
+// command turns off. tailscale funnel is a command: keep it as it is. The
+// person may run the command in any terminal app, so terminal is the common
+// word for one here, not an app's name: don't put it in the brackets
+// (「」) an app's name gets.
 func RemoteFunnelOffForeground() string { return In(i18n.Locale()).RemoteFunnelOffForeground() }
 
-// RemoteFunnelOffForeground says "A tailscale funnel command running in Terminal on this computer gives Pinky to the internet. Stop that command there …"
+// RemoteFunnelOffForeground says "A tailscale funnel command running in a terminal on this computer puts Pinky on the internet. Stop that command there…"
 // in the language of msgs.
 //
 // Settings › Agents › Remote agents: under remoteFunnelOff instead of a
 // command, when Funnel is on through a tailscale funnel command that runs
 // in a terminal window (started without --bg), which only stopping that
-// command turns off. tailscale funnel is a command: keep it as it is.
-// Terminal is the app the person types commands in, as in
-// checkHostADBNoNetwork.
+// command turns off. tailscale funnel is a command: keep it as it is. The
+// person may run the command in any terminal app, so terminal is the common
+// word for one here, not an app's name: don't put it in the brackets
+// (「」) an app's name gets.
 func (msgs Messages) RemoteFunnelOffForeground() string {
 	return Catalog.Format(msgs.locale, "remoteFunnelOffForeground", nil)
 }

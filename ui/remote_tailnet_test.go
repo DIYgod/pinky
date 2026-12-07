@@ -127,7 +127,7 @@ func TestRemoteAgentsFunnel(t *testing.T) {
 
 	// Funnel from `tailscale funnel 7465` running in a terminal.
 	set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: url, Funnel: true})
-	ta.waitFor(t, "where Funnel runs", func() bool { tt.Frame(); return hasText(tt, "A tailscale funnel command running in Terminal") })
+	ta.waitFor(t, "where Funnel runs", func() bool { tt.Frame(); return hasText(tt, "A tailscale funnel command running in a terminal") })
 	mustHave(t, tt, "Public URL (Tailscale Funnel)", "Anyone on the internet can reach Pinky", "Turn off Tailscale Funnel")
 	notShown("Funnel in a terminal", "Command to turn off Tailscale Funnel for Pinky", "Tailnet URL", "Command to serve Pinky on your tailnet")
 

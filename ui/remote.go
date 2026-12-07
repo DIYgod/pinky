@@ -236,8 +236,11 @@ func (a *app) remoteAgents(c *mg.Context) {
 			a.remoteTailnetServe(c, tn, st.RemoteAddr)
 			a.remoteFunnelOff(c, tn)
 		})
-		if r.asking && mg.AlertDialog(c.Key("remote-new-token"), &r.asking, locales.RemoteNewTokenTitle(), locales.RemoteNewTokenMessage(),
-			locales.SettingsCancel(), locales.RemoteNewTokenConfirm()) == 1 {
+		// Make new token can't be undone, as the old token stops working at
+		// once and cuts off agents over HTTP, so Enter clicks Cancel.
+		if r.asking && mg.AlertDialogWith(c.Key("remote-new-token"), &r.asking, locales.RemoteNewTokenTitle(), locales.RemoteNewTokenMessage(),
+			mg.AlertButton{Label: locales.SettingsCancel()},
+			mg.AlertButton{Label: locales.RemoteNewTokenConfirm(), Destructive: true}) == 1 {
 			a.newAgentToken()
 		}
 	})
