@@ -121,6 +121,8 @@ type Device struct {
 	startFn func(ctx context.Context, l *link, id int) (*media, error)
 	// hidFn opens the HID session on a stream (tests); nil: newHIDSession.
 	hidFn func(goios.DeviceEntry) (*hidSession, error)
+	// axDial dials the inspector's session (tests); nil: dialAX.
+	axDial func(context.Context, goios.DeviceEntry) (*axSession, error)
 	// lang keeps the languages OCR reads the screen in (ocr.go); nil reads
 	// in ocr.Languages.
 	lang *ocr.Phone
@@ -151,9 +153,10 @@ type Device struct {
 	// 30 s a service over Wi-Fi (shotTimeouts), so nothing else takes it:
 	// the steps that need none of these services go on meanwhile.
 	//
-	// shotMu and svcMu are never held at once, except by restIfIdle, which
-	// takes svcMu and then shotMu with TryLock and so waits for neither.
-	// Under either one, link may wake the phone: wakeUp takes neither.
+	// shotMu is never held with svcMu or axMu, except by restIfIdle, which
+	// takes svcMu, shotMu and axMu in turn with TryLock and so waits for
+	// none of them. Under shotMu or svcMu, link may wake the phone: wakeUp
+	// takes none of these locks.
 	shotMu sync.Mutex
 	shot   *cdService // screencapture
 	inst   *instShot
@@ -164,25 +167,36 @@ type Device struct {
 	// one display by its uniqueId: later ones take the main display.
 	shotUIDOff bool
 
+	// axMu guards the accessibility sessions, the inspector's and
+	// remoteAXService's, and what raxReady keeps of a failed dial. Settling
+	// after each action and typing look at them (settleView, pictureMoved,
+	// raxNow), so they are not under svcMu, which the inspector's dial holds
+	// for seconds. Nothing waits for the phone under axMu: a dial publishes
+	// its session under it once it ends (axReady's under svcMu, raxReady's
+	// under raxDialMu), and a session is closed after it.
+	//
+	// Lock order: svcMu or raxDialMu, then axMu, then mu.
+	axMu        sync.Mutex
+	ax          *axSession
+	rax         *raxSession
+	raxErr      error // why rax could not connect, until raxFailedAt+raxRecheckFailures
+	raxFailedAt time.Time
+
 	raxDialMu sync.Mutex // one remoteAXService dial at a time (raxReady)
 	padReadMu sync.Mutex // one read of a screenshot for the passcode pad at a time (padshot.go)
 	// svcMu guards the services below and what reads keep between them.
 	// Its long holders are the dials made under it: the inspector's
 	// (axReady) and the display info service's (infoService).
-	svcMu       sync.Mutex
-	info2       *cdService // deviceinfo
-	ax          *axSession
-	rax         *raxSession
-	raxErr      error // why rax could not connect, until raxFailedAt+raxRecheckFailures
-	raxFailedAt time.Time
-	pidApps     map[uint64]driver.App
-	pidMiss     map[uint64]time.Time          // processes that are no app, and when that was found
-	web         webCache                      // which processes of a walk are WebKit's web content
-	foreground  func(context.Context) []axApp // for tests: the app states the inspector reported
-	sb          springBoardWatch
-	at          assistiveTouchWatch // AssistiveTouch's button and menu (assistivetouch.go)
-	capture     captureMarks        // what screenshots did not show (capture.go)
-	pb          *pbConn
+	svcMu      sync.Mutex
+	info2      *cdService // deviceinfo
+	pidApps    map[uint64]driver.App
+	pidMiss    map[uint64]time.Time          // processes that are no app, and when that was found
+	web        webCache                      // which processes of a walk are WebKit's web content
+	foreground func(context.Context) []axApp // for tests: the app states the inspector reported
+	sb         springBoardWatch
+	at         assistiveTouchWatch // AssistiveTouch's button and menu (assistivetouch.go)
+	capture    captureMarks        // what screenshots did not show (capture.go)
+	pb         *pbConn
 
 	procs procConn // the connection the process list is read on (apps.go)
 	// For tests: the app list (nil: the phone's) and the process list (nil:
@@ -1302,17 +1316,21 @@ func (d *Device) Close() error {
 	if d.info2 != nil {
 		d.info2.Close()
 	}
-	if d.ax != nil {
-		d.ax.Close()
-	}
-	rax := d.rax
-	d.rax = nil
 	if d.pb != nil {
 		d.pb.Close()
 	}
 	d.svcMu.Unlock()
+	// After svcMu, so an inspector's dial under way has published its
+	// session; a remoteAXService dial that ends later finds closed set.
+	d.axMu.Lock()
+	ax, rax := d.ax, d.rax
+	d.ax, d.rax = nil, nil
+	d.axMu.Unlock()
+	if ax != nil {
+		ax.Close()
+	}
 	if rax != nil {
-		rax.Close() // waits for the phone's goodbye, so not under svcMu
+		rax.Close() // waits for the phone's goodbye, so not under axMu
 	}
 	if s := d.procs.take(true); s != nil {
 		s.Close()

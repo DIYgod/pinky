@@ -106,8 +106,8 @@ func (p *fallbackPhone) fakeHID() *atomic.Int32 {
 // raxFailure is the failure of remoteAXService the phone repeats without
 // dialing.
 func (p *fallbackPhone) raxFailure() error {
-	p.d.svcMu.Lock()
-	defer p.d.svcMu.Unlock()
+	p.d.axMu.Lock()
+	defer p.d.axMu.Unlock()
 	return p.d.raxErr
 }
 
@@ -203,9 +203,9 @@ func TestStopEndsTheWebPage(t *testing.T) {
 		t.Error("a read after another app was stopped walked")
 	}
 
-	p.d.svcMu.Lock()
+	p.d.axMu.Lock()
 	p.d.raxErr, p.d.raxFailedAt = errRAXTimeout, time.Now()
-	p.d.svcMu.Unlock()
+	p.d.axMu.Unlock()
 	if err := p.d.StopApp(t.Context(), notesApp.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -356,9 +356,9 @@ func TestUnnamedWebPageHolds(t *testing.T) {
 			t.Fatalf("a read after %s, on a page of an app not named, walked", c.name)
 		}
 	}
-	p.d.svcMu.Lock()
+	p.d.axMu.Lock()
 	p.d.raxErr, p.d.raxFailedAt = errRAXTimeout, time.Now()
-	p.d.svcMu.Unlock()
+	p.d.axMu.Unlock()
 	if err := p.d.StopApp(t.Context(), notesApp.ID); err != nil {
 		t.Fatal(err)
 	}

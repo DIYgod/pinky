@@ -5,6 +5,7 @@ import (
 	"errors"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,10 +15,11 @@ import (
 	"github.com/danielpaulus/go-ios/ios/xpc"
 )
 
-// What waits behind which of the device's locks (device.go, at shotMu): a
-// screenshot holds shotMu for as long as the phone takes to send it, and
-// the steps that need none of its services go on meanwhile (GitHub issue
-// #291; docs/notes/ios.md, "What still waits behind svcMu").
+// What waits behind which of the device's locks (device.go, at shotMu and
+// axMu): a screenshot holds shotMu for as long as the phone takes to send
+// it, and a dial holds svcMu for seconds; the steps that need neither go on
+// meanwhile (GitHub issue #291; docs/notes/ios.md, "What still waits behind
+// svcMu").
 
 // stuckShot has a screenshot on d hold shotMu until the returned func lets
 // it go: the capture service it asks dials through a fake that waits. The
@@ -86,17 +88,28 @@ func quickDevice() *Device {
 	return d
 }
 
-// shortSteps runs, one by one, the steps of reads, launches, settling and
-// typing that need none of the screenshot services and do not wait for the
-// phone, and fails when one of them does not answer at once. They run in
-// an order that leaves each one something to look at.
-func shortSteps(t *testing.T, d *Device) {
+// step is one short step of a call, named for the test's failures.
+type step struct {
+	name string
+	run  func()
+}
+
+// runSoon runs steps one by one and fails when one of them does not
+// answer at once.
+func runSoon(t *testing.T, steps []step) {
 	t.Helper()
+	for _, s := range steps {
+		soon(t, s.name, func() bool { s.run(); return true })
+	}
+}
+
+// serviceSteps are the steps of reads, launches and typing that look at
+// what svcMu guards without dialing: a read's bookkeeping, the display info
+// service and the pasteboard. They run in an order that leaves each one
+// something to look at.
+func serviceSteps(t *testing.T, d *Device) []step {
 	ctx := context.Background()
-	steps := []struct {
-		name string
-		run  func()
-	}{
+	return []step{
 		{"noteReadWeb", func() { d.noteReadWeb(true, oldApp.ID, time.Now()) }},
 		{"launchedApp", func() { d.launchedApp(newApp.ID) }},
 		{"walkNamed", func() { d.walkNamed(oldApp.ID, time.Now()) }},
@@ -137,6 +150,15 @@ func shortSteps(t *testing.T, d *Device) {
 				t.Error("pasteboard: none")
 			}
 		}},
+	}
+}
+
+// sessionSteps are the steps that look at the accessibility sessions
+// (axMu): settling's checks after an action, typing's session, a read's
+// sessions, and freshAX, which drops remoteAXService's and so comes last.
+func sessionSteps(t *testing.T, d *Device) []step {
+	ctx := context.Background()
+	return []step{
 		{"settleView", func() { d.settleView(&media{}, time.Now(), time.Now()) }},
 		{"pictureMoved", func() { d.pictureMoved(&media{}, time.Now()) }},
 		{"raxNow", func() {
@@ -155,14 +177,6 @@ func shortSteps(t *testing.T, d *Device) {
 			}
 		}},
 		{"freshAX", devicePower{d}.freshAX},
-		{"catalogNow", func() {
-			if _, err := d.catalogNow(ctx); err != nil {
-				t.Errorf("catalogNow: %v", err)
-			}
-		}},
-	}
-	for _, s := range steps {
-		soon(t, s.name, func() bool { s.run(); return true })
 	}
 }
 
@@ -170,11 +184,143 @@ func shortSteps(t *testing.T, d *Device) {
 // phone, which over Wi-Fi takes up to 30 s a service, the steps that need
 // none of its services answer at once: a read's bookkeeping and session
 // checks, a launch's and Home's notes, the checks of settling after an
-// action, and typing's pasteboard and remoteAXService session.
+// action, typing's pasteboard and remoteAXService session, and the app
+// catalog.
 func TestShortStepsNotBehindScreenshot(t *testing.T) {
 	d := quickDevice()
 	stuckShot(t, d)
-	shortSteps(t, d)
+	runSoon(t, serviceSteps(t, d))
+	runSoon(t, sessionSteps(t, d))
+	runSoon(t, []step{{"catalogNow", func() {
+		if _, err := d.catalogNow(context.Background()); err != nil {
+			t.Errorf("catalogNow: %v", err)
+		}
+	}}})
+}
+
+// TestSessionsNotBehindDial: while a dial holds svcMu (the inspector's or
+// the display info service's, which take seconds over Wi-Fi and watch no
+// context of the steps that wait), the steps that look at the
+// accessibility sessions answer at once: settling's checks, typing's
+// session, a read's sessions that are already open, and freshAX.
+func TestSessionsNotBehindDial(t *testing.T) {
+	d := quickDevice()
+	d.svcMu.Lock() // a dial that takes its time
+	defer d.svcMu.Unlock()
+	runSoon(t, sessionSteps(t, d))
+}
+
+// TestAXReadyDialsOnce: a call that finds no inspector session waits for
+// the dial under way, under svcMu, and takes the session that one
+// published instead of dialing again.
+func TestAXReadyDialsOnce(t *testing.T) {
+	d := quickDevice()
+	d.ax = nil
+	var dials atomic.Int32
+	d.axDial = func(context.Context, goios.DeviceEntry) (*axSession, error) {
+		dials.Add(1)
+		return idleAX(), nil
+	}
+	d.svcMu.Lock() // the other call's dial
+	got := make(chan *axSession, 1)
+	go func() {
+		a, _ := d.axReady(context.Background())
+		got <- a
+	}()
+	waits(t, got, "axReady during another dial")
+	published := idleAX()
+	d.axMu.Lock()
+	d.ax = published
+	d.axMu.Unlock()
+	d.svcMu.Unlock()
+	if a := receive(t, got, "axReady"); a != published || dials.Load() != 0 {
+		t.Fatalf("axReady gave %p after %d dials; want the published session %p and no dial", a, dials.Load(), published)
+	}
+}
+
+// TestCloseTakesDialedSession: Close waits for an inspector's dial under
+// way and closes the session it published, so that none stays open.
+func TestCloseTakesDialedSession(t *testing.T) {
+	dialing, answer := make(chan struct{}), make(chan struct{})
+	d := &Device{info: driver.Info{ID: "phone"}, l: restLink(), openedAt: time.Now()}
+	d.axDial = func(context.Context, goios.DeviceEntry) (*axSession, error) {
+		close(dialing)
+		<-answer
+		return idleAX(), nil
+	}
+	dialed := make(chan *axSession, 1)
+	go func() {
+		a, _ := d.axReady(context.Background())
+		dialed <- a
+	}()
+	receive(t, dialing, "the inspector's dial")
+	closed := make(chan error, 1)
+	go func() { closed <- d.Close() }()
+	waits(t, closed, "Close")
+	close(answer)
+	if receive(t, dialed, "the dial") == nil {
+		t.Fatal("the dial published no session")
+	}
+	receive(t, closed, "Close")
+	d.axMu.Lock()
+	left := d.ax
+	d.axMu.Unlock()
+	if left != nil {
+		t.Error("Close kept the session the dial published")
+	}
+}
+
+// TestSessionsUnderAxMu: the steps that look at the sessions, those that
+// drop them, the dials that publish a session or a failure, and Close run
+// side by side. With -race it reports any of them that leaves axMu out;
+// without, it checks that none of them blocks the others for good.
+func TestSessionsUnderAxMu(t *testing.T) {
+	d := quickDevice()
+	d.l = restLink() // remoteAXService's dial fails at once: no tunnel to the phone
+	d.axDial = func(context.Context, goios.DeviceEntry) (*axSession, error) { return idleAX(), nil }
+	ctx := context.Background()
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	var rounds atomic.Int64
+	loop := func(f func()) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				f()
+				rounds.Add(1)
+			}
+		}()
+	}
+	now := time.Now()
+	loop(func() { d.settleView(&media{}, now, now) })
+	loop(func() { d.pictureMoved(&media{}, now) })
+	loop(func() { d.raxNow() })
+	loop(func() { d.raxReady(ctx) })
+	loop(func() { d.axReady(ctx) })
+	loop(devicePower{d}.freshAX)
+	loop(func() { d.stoppedApp(oldApp.ID) })
+	loop(func() { // a session the inspector's lost, and one raxReady dialed
+		d.axMu.Lock()
+		d.ax, d.rax = nil, idleRAX()
+		d.axMu.Unlock()
+	})
+	more := func(n int64) {
+		for end := rounds.Load() + n; rounds.Load() < end; runtime.Gosched() {
+		}
+	}
+	more(2000)
+	if err := soon(t, "Close", d.Close); err != nil {
+		t.Errorf("Close: %v", err)
+	}
+	more(2000)
+	close(stop)
+	wg.Wait()
 }
 
 // TestScreenshotKeepsPhoneAwake: a phone does not rest while a screenshot
@@ -190,6 +336,23 @@ func TestScreenshotKeepsPhoneAwake(t *testing.T) {
 	release()
 	if !d.restIfIdle(later) || !d.Resting() {
 		t.Fatal("did not rest after the screenshot")
+	}
+}
+
+// TestRestLeavesSessionsInUse: a phone does not rest while a call looks at
+// its accessibility sessions, and the rest does not wait for the call
+// either: it rests at a later check.
+func TestRestLeavesSessionsInUse(t *testing.T) {
+	d := restDevice(t, func(context.Context) (*link, error) { return restLink(), nil })
+	later := time.Now().Add(2 * restIdle)
+	d.axMu.Lock() // a call that looks at the sessions
+	rested := soon(t, "restIfIdle", func() bool { return d.restIfIdle(later) })
+	d.axMu.Unlock()
+	if rested || d.Resting() {
+		t.Fatal("rested while a call looked at the sessions")
+	}
+	if !d.restIfIdle(later) || !d.Resting() {
+		t.Fatal("did not rest after the call")
 	}
 }
 
@@ -243,23 +406,23 @@ func restHolding(t *testing.T, d *Device, now time.Time) <-chan bool {
 			return nil
 		default:
 		}
-		// shotMu is the last lock the rest takes before procs.take.
-		if !d.shotMu.TryLock() {
+		// axMu is the last lock the rest takes before procs.take.
+		if !d.axMu.TryLock() {
 			return rested
 		}
-		d.shotMu.Unlock()
+		d.axMu.Unlock()
 		if time.Now().After(deadline) {
 			d.procs.mu.Unlock()
-			t.Fatal("the rest never took shotMu")
+			t.Fatal("the rest never took axMu")
 		}
 	}
 }
 
 // TestRestHoldsLocksUntilResting: restIfIdle lets go of the service locks
 // only once the device is marked resting, so that a call that takes one
-// next and needs a service wakes the phone instead of dialing through the
-// tunnel the rest is about to close. The rest is held up with the locks,
-// then at lmu, where it marks the device resting.
+// next and needs a service or a session wakes the phone instead of dialing
+// through the tunnel the rest is about to close. The rest is held up with
+// the locks, then at lmu, where it marks the device resting.
 func TestRestHoldsLocksUntilResting(t *testing.T) {
 	later := time.Now().Add(2 * restIdle)
 	var d *Device
@@ -273,7 +436,7 @@ func TestRestHoldsLocksUntilResting(t *testing.T) {
 	locks := []struct {
 		name string
 		mu   *sync.Mutex
-	}{{"svcMu", &d.svcMu}, {"shotMu", &d.shotMu}}
+	}{{"svcMu", &d.svcMu}, {"shotMu", &d.shotMu}, {"axMu", &d.axMu}}
 	for end := time.Now().Add(50 * time.Millisecond); time.Now().Before(end); runtime.Gosched() {
 		for _, l := range locks {
 			if l.mu.TryLock() {

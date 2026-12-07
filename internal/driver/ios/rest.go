@@ -213,6 +213,11 @@ func (d *Device) restIfIdle(now time.Time) bool {
 		d.svcMu.Unlock()
 		return false
 	}
+	if !d.axMu.TryLock() { // a look at the sessions
+		d.shotMu.Unlock()
+		d.svcMu.Unlock()
+		return false
+	}
 	var closers []func()
 	for _, s := range []*cdService{d.info2, d.shot} {
 		if s != nil {
@@ -243,6 +248,7 @@ func (d *Device) restIfIdle(now time.Time) bool {
 	d.lmu.Lock()
 	d.resting, d.wakeLost = true, nil
 	d.lmu.Unlock()
+	d.axMu.Unlock()
 	d.shotMu.Unlock()
 	d.svcMu.Unlock()
 	d.logs.stopAll()

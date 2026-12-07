@@ -72,24 +72,45 @@ func axRole(bits uint64, names []string, value string) (role string, states []st
 // observeLimits bound the accessibility walk of one Observe.
 var observeLimits = walkLimits{MaxElements: 150, Budget: 5 * time.Second, Batch: 8}
 
-// axReady returns the accessibility session, connecting on first use.
+// axReady returns the accessibility session, connecting on first use. A
+// session it has comes under axMu alone; a dial holds svcMu, one at a time
+// with the other dials under it, and publishes its session under axMu.
 func (d *Device) axReady(ctx context.Context) (*axSession, error) {
+	if a := d.axLive(); a != nil {
+		return a, nil
+	}
 	d.svcMu.Lock()
 	defer d.svcMu.Unlock()
+	if a := d.axLive(); a != nil { // another call dialed meanwhile
+		return a, nil
+	}
+	dial := dialAX
+	if d.axDial != nil {
+		dial = d.axDial
+	}
+	a, err := dial(ctx, d.link().base)
+	if err != nil {
+		return nil, err
+	}
+	d.axMu.Lock()
+	d.ax = a
+	d.axMu.Unlock()
+	return a, nil
+}
+
+// axLive returns the inspector's session while its connection is open, and
+// drops one whose connection closed; nil without one.
+func (d *Device) axLive() *axSession {
+	d.axMu.Lock()
+	defer d.axMu.Unlock()
 	if d.ax != nil {
 		select {
 		case <-d.ax.conn.Closed():
 			d.ax = nil
 		default:
-			return d.ax, nil
 		}
 	}
-	a, err := dialAX(ctx, d.link().base)
-	if err != nil {
-		return nil, err
-	}
-	d.ax = a
-	return a, nil
+	return d.ax
 }
 
 // ObserveStats describe the last Observe, for diagnostics.
@@ -349,11 +370,13 @@ func (d *Device) pressedHome() {
 // agent's phone_app stops apps.
 func (d *Device) stoppedApp(id string) {
 	d.svcMu.Lock()
-	defer d.svcMu.Unlock()
 	if w := &d.readWeb; w.shown && w.app != "" && w.app == id {
 		*w = webRead{at: time.Now()}
 	}
+	d.svcMu.Unlock()
+	d.axMu.Lock()
 	d.raxErr, d.raxFailedAt = nil, time.Time{}
+	d.axMu.Unlock()
 }
 
 // walkNamed records that a walk which began at at found the elements of
