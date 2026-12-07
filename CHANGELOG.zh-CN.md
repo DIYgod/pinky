@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 Mac 上，通过 Wi-Fi 配对 Android 手机，或者按 IP 地址、通过 Tailscale 连接它时，如果因为这台电脑上的 adb 服务连不上你的网络而失败，「添加手机」现在会在报错下方显示「重启 adb 服务…」：点它，然后再试一次。
+
 ## 2026.1207.10 (2026-12-07)
 
 - adb 已经在网络上监听的 Android 手机，现在可以直接按地址连接：在「添加手机」里选 Android，再点「按 IP 地址连接」。在另一台电脑上换成 Wi-Fi 的 Android 10 手机（比如从插不了 USB 的虚拟机里）可以这样连上，移除过的手机也能这样加回来，不用插线，也不用配对。还没在真机上试过。感谢 @pigracing 反馈。
