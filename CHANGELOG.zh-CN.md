@@ -2,6 +2,11 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 iPhone 上，手机重新发来 App 列表较慢时，智能体不会再在长达两分钟的时间里看到一些被屏蔽 App 的通知和 App 切换器卡片。
+- 在 iPhone 上，Pinky 手头已有 App 列表时，智能体开始列出所需 App 的任务、读取 App 日志，都不再先等手机重新发来列表；手机发列表慢时，开始这类任务也能按时返回。再次感谢 @SamuelZ12 和 @fyihang 反馈。
+
 ## 2026.1207.11 (2026-12-07)
 
 - 在 Mac 上，通过 Wi-Fi 配对 Android 手机，或者按 IP 地址、通过 Tailscale 连接它时，如果因为这台电脑上的 adb 服务连不上你的网络而失败，「添加手机」现在会在报错下方显示「重启 adb 服务…」：点它，然后再试一次。
