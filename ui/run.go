@@ -83,6 +83,10 @@ type Options struct {
 	// AgentToken is the token agents present, which Settings › Agents shows
 	// for remote agents as their bearer token; empty leaves it out.
 	AgentToken string
+	// NewAgentToken makes a new agent token in place of AgentToken and
+	// returns it, when the person asks for one in Settings › Agents ›
+	// Remote agents; nil leaves the New token button out.
+	NewAgentToken func() (string, error)
 	// Telemetry counts usage and gathers feedback's diagnostics
 	// (docs/TELEMETRY.md); nil leaves out Send Feedback and the Privacy
 	// switch for usage statistics and crash reports.
