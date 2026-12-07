@@ -19,9 +19,12 @@ import (
 // it is offline and offers Restart adb server… instead of Reconnect, and so
 // does the checkup's item for the computer; the restart asks first, since
 // every phone on the server and every other program that uses it
-// disconnects. Add phone › Android offers the same under the error of a
-// pairing or a connection through Tailscale that failed for that reason
-// (driver.ErrPairNoNetwork), where there is no phone yet (serverRestartAt).
+// disconnects. Add phone › Android, where there is no phone yet, offers the
+// same (serverRestartAt) under the error of a pairing, or of a connection
+// at an address or through Tailscale, that failed for that reason
+// (driver.ErrPairNoNetwork), and under its main step's problem with the
+// computer when the driver's host check finds the server cut off
+// (adb_no_network).
 
 // serverRestarter restarts the server on the computer that a phone's
 // provider goes through (gateway.RestartServer).
@@ -118,15 +121,17 @@ func (a *app) restartServer(d gateway.DeviceView) {
 	}()
 }
 
-// serverRestartAt is Restart adb server… on Add phone › Android, under the
-// error of a pairing, a connection at an address (the connect step,
-// Connect by IP address) or one through Tailscale that failed because the
-// adb server cannot reach the network (pairingErrNoNetwork), where
-// there is no phone yet. It asks first, as on a phone's page; once the
-// server restarted, a notice says to try again (afterServerRestart). at
-// names the place, so that only the one that asked shows the question. It
-// shows nothing where the gateway cannot restart the server without a
-// phone (gateway.RestartServerFor is not in gateway.API).
+// serverRestartAt is Restart adb server… on Add phone › Android, where
+// there is no phone yet: under the error of a pairing, a connection at an
+// address (the connect step, Connect by IP address) or one through
+// Tailscale that failed because the adb server cannot reach the network
+// (pairingErrNoNetwork), and under the main step's problem with the
+// computer when the gateway's host check says so (adb_no_network,
+// addAndroid). It asks first, as on a phone's page; once the server
+// restarted, a notice says to try again (afterServerRestart). at names the
+// place, so that only the one that asked shows the question. It shows
+// nothing where the gateway cannot restart the server without a phone
+// (gateway.RestartServerFor is not in gateway.API).
 func (a *app) serverRestartAt(c *mg.Context, at string) {
 	if _, ok := a.api.(platformServerRestarter); !ok {
 		return
@@ -184,7 +189,10 @@ func (a *app) restartServerAt() {
 // person to try again: a QR pairing that failed so stops, and its step
 // starts a new one with a new code when it shows (addQR); the code form,
 // the connect step, Connect by IP address and the phones on the tailnet
-// drop that error, keeping what was typed.
+// drop that error, keeping what was typed. The main step drops the
+// computer's problem at once, and its next frame asks the gateway's host
+// check again, dropping an answer asked for before (androidHost): a server
+// that still cannot reach the network shows the problem again.
 func (a *app) afterServerRestart() {
 	st := &a.add.pair
 	if st.state == "failed" && st.noNet {
@@ -199,4 +207,10 @@ func (a *app) afterServerRestart() {
 			tn.connErr[addr], tn.noNet[addr] = "", false
 		}
 	}
+	d := &a.droid
+	if d.host.Missing == "adb_no_network" {
+		d.host = driver.HostCheck{}
+	}
+	d.hostAt = time.Time{}
+	d.hostSeq++
 }

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -233,10 +234,10 @@ func hasRestartButton(tt *mg.Tester) bool {
 	return ok
 }
 
-// restartAtFails restarts the adb server from under the error, with a
-// restart that fails (the first): a notice says why, and the error and the
-// button stay for another try.
-func restartAtFails(t *testing.T, ta *testApp, tt *mg.Tester) {
+// restartAtFails restarts the adb server from under the error, whose words
+// are words, with a restart that fails (the first): a notice says why, and
+// the error and the button stay for another try.
+func restartAtFails(t *testing.T, ta *testApp, tt *mg.Tester, words string) {
 	t.Helper()
 	err := errors.New("adb kill-server: exit status 1")
 	ta.api.SetServerRestartError(err)
@@ -246,15 +247,16 @@ func restartAtFails(t *testing.T, ta *testApp, tt *mg.Tester) {
 		t.Errorf("toasts %q, want %q", ta.toasts, want)
 	}
 	tt.Frame()
-	if !hasText(tt, locales.PairingErrNoNetwork()) || !hasRestartButton(tt) {
+	if !hasText(tt, words) || !hasRestartButton(tt) {
 		t.Errorf("after a failed restart: %q", tt.Texts())
 	}
 	ta.api.SetServerRestartError(nil)
 }
 
-// restartAtWorks restarts the adb server from under the error (the second
-// restart): a notice says to try again, and the error and the button go.
-func restartAtWorks(t *testing.T, ta *testApp, tt *mg.Tester) {
+// restartAtWorks restarts the adb server from under the error, whose words
+// are words (the second restart): a notice says to try again, and the
+// error and the button go at the next frame.
+func restartAtWorks(t *testing.T, ta *testApp, tt *mg.Tester, words string) {
 	t.Helper()
 	ta.toasts = nil
 	restartAt(t, ta, tt, 2)
@@ -262,7 +264,7 @@ func restartAtWorks(t *testing.T, ta *testApp, tt *mg.Tester) {
 		t.Errorf("toasts %q, want %q", ta.toasts, want)
 	}
 	tt.Frame()
-	if hasText(tt, locales.PairingErrNoNetwork()) || hasRestartButton(tt) {
+	if hasText(tt, words) || hasRestartButton(tt) {
 		t.Errorf("the error stays after the restart: %q", tt.Texts())
 	}
 }
@@ -298,12 +300,12 @@ func TestPairQRServerNoNetwork(t *testing.T) {
 				t.Fatalf("no Restart adb server…: %q", tt.Texts())
 			}
 
-			restartAtFails(t, ta, tt)
+			restartAtFails(t, ta, tt, locales.PairingErrNoNetwork())
 			if st.state != "failed" {
 				t.Errorf("after a failed restart: %q", st.state)
 			}
 			old := st.text
-			restartAtWorks(t, ta, tt)
+			restartAtWorks(t, ta, tt, locales.PairingErrNoNetwork())
 			ta.frameUntil(t, tt, "a new QR code", func() bool { return st.code != nil && st.state == "waiting" })
 			if st.text == old {
 				t.Errorf("the same QR code %q", st.text)
@@ -340,8 +342,8 @@ func TestPairCodeServerNoNetwork(t *testing.T) {
 		t.Fatalf("no error with Restart adb server…: %q", tt.Texts())
 	}
 
-	restartAtFails(t, ta, tt)
-	restartAtWorks(t, ta, tt)
+	restartAtFails(t, ta, tt, locales.PairingErrNoNetwork())
+	restartAtWorks(t, ta, tt, locales.PairingErrNoNetwork())
 	if st.formErr != "" || !st.form || st.addr != "192.168.1.20:37123" || st.pin != "123456" {
 		t.Errorf("after the restart: error %q, form %v, address %q, code %q", st.formErr, st.form, st.addr, st.pin)
 	}
@@ -387,8 +389,8 @@ func TestPairConnectServerNoNetwork(t *testing.T) {
 		t.Fatalf("no error with Restart adb server…: %q", tt.Texts())
 	}
 
-	restartAtFails(t, ta, tt)
-	restartAtWorks(t, ta, tt)
+	restartAtFails(t, ta, tt, locales.PairingErrNoNetwork())
+	restartAtWorks(t, ta, tt, locales.PairingErrNoNetwork())
 	if st.formErr != "" || !st.connect || st.connAddr != "192.168.1.20:41234" {
 		t.Errorf("after the restart: error %q, connect step %v, address %q", st.formErr, st.connect, st.connAddr)
 	}
@@ -432,8 +434,8 @@ func TestAddressServerNoNetwork(t *testing.T) {
 		t.Fatalf("no error with Restart adb server…: %q", tt.Texts())
 	}
 
-	restartAtFails(t, ta, tt)
-	restartAtWorks(t, ta, tt)
+	restartAtFails(t, ta, tt, locales.PairingErrNoNetwork())
+	restartAtWorks(t, ta, tt, locales.PairingErrNoNetwork())
 	if st.formErr != "" || ta.add.step != "address" || st.connAddr != "192.168.1.20" {
 		t.Errorf("after the restart: error %q, step %q, address %q", st.formErr, ta.add.step, st.connAddr)
 	}
@@ -470,8 +472,8 @@ func TestTailnetServerNoNetwork(t *testing.T) {
 				t.Fatalf("no error with Restart adb server…: %q", tt.Texts())
 			}
 
-			restartAtFails(t, ta, tt)
-			restartAtWorks(t, ta, tt)
+			restartAtFails(t, ta, tt, locales.PairingErrNoNetwork())
+			restartAtWorks(t, ta, tt, locales.PairingErrNoNetwork())
 			if s.connErr[addr] != "" || s.noNet[addr] {
 				t.Errorf("after the restart: error %q, no network %v", s.connErr[addr], s.noNet[addr])
 			}
@@ -492,10 +494,121 @@ func TestTailnetServerNoNetwork(t *testing.T) {
 	}
 }
 
+// addAndroidCutOff is Add phone › Android's main step while the computer's
+// adb server cannot reach the Galaxy on the network, though Pinky can: the
+// gateway's host check says so (adb_no_network), as the Android driver's
+// does once it met such a phone.
+func addAndroidCutOff(t *testing.T) *testApp {
+	t.Helper()
+	ta, _ := cutOffApp(t)
+	ta.page = pageAddPhone
+	ta.add.reset(ta.app)
+	ta.add.step = "android"
+	return ta
+}
+
+// TestAddAndroidServerNoNetwork: while the computer's adb server cannot
+// reach phones on the network, though Pinky can, Add phone › Android's
+// main step says so in the person's language, with Restart adb server…
+// under it. It asks first, and Cancel restarts nothing; a restart that
+// fails says why and keeps the problem and the button; one that works
+// says to try again, and the problem goes at once, without waiting for
+// the step's next look at the computer, which it takes at once too.
+func TestAddAndroidServerNoNetwork(t *testing.T) {
+	for _, lang := range testLanguages() {
+		t.Run(lang, func(t *testing.T) {
+			ta := addAndroidCutOff(t)
+			tt := mg.NewTester(ta.view, 1280, 1000)
+			inLanguage(t, lang, tt)
+			ta.frameUntil(t, tt, "the problem", func() bool { return ta.droid.host.Missing == "adb_no_network" })
+			words := locales.CheckHostADBNoNetwork()
+			if !hasText(tt, words) || !hasRestartButton(tt) {
+				t.Fatalf("no problem with Restart adb server…: %q", tt.Texts())
+			}
+
+			restartAtFails(t, ta, tt, words)
+			// As if the step had just looked at the computer: only the
+			// restart has it look again within 2 s.
+			ta.waitFor(t, "the step's look at the computer", func() bool { return !ta.droid.hostBusy })
+			ta.droid.hostAt = time.Now().Add(time.Hour)
+			restartAtWorks(t, ta, tt, words)
+			if !ta.droid.hostBusy {
+				t.Error("the step did not look at the computer again after the restart")
+			}
+			ta.frameUntil(t, tt, "the step's next look", func() bool { return !ta.droid.hostBusy })
+			if hasText(tt, words) || hasRestartButton(tt) {
+				t.Errorf("the problem came back after the restart: %q", tt.Texts())
+			}
+		})
+	}
+}
+
+// lateHost is the fake with a host check that answers what the test sends,
+// when it sends it, as a gateway slow to answer.
+type lateHost struct {
+	*fakeapi.API
+	answers chan map[driver.Platform]driver.HostCheck
+}
+
+func (h lateHost) HostChecks() map[driver.Platform]driver.HostCheck { return <-h.answers }
+
+// answer answers the host check that Add phone › Android asked for.
+func (h lateHost) answer(t *testing.T, m map[driver.Platform]driver.HostCheck) {
+	t.Helper()
+	select {
+	case h.answers <- m:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Add phone › Android did not ask the host check")
+	}
+}
+
+// TestAddAndroidLateHostAnswer: an answer of the host check that Add phone
+// › Android's main step asked for before the adb server restarted, and
+// that comes after the restart, does not bring the problem back: the step
+// asks again.
+func TestAddAndroidLateHostAnswer(t *testing.T) {
+	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
+	h := lateHost{ta.api, make(chan map[driver.Platform]driver.HostCheck)}
+	t.Cleanup(func() { close(h.answers) }) // a look still under way ends
+	ta.app.api = h
+	ta.sync()
+	ta.page = pageAddPhone
+	ta.add.reset(ta.app)
+	ta.add.step = "android"
+	tt := mg.NewTester(ta.view, 1280, 1000)
+	cutOff := map[driver.Platform]driver.HostCheck{driver.Android: {Missing: "adb_no_network", Detail: "no route to 192.168.1.42:41000"}}
+	tt.Frame()
+	h.answer(t, cutOff)
+	ta.frameUntil(t, tt, "the problem", func() bool { return hasRestartButton(tt) })
+
+	// The step asks again, and the server restarts before the answer comes.
+	ta.droid.hostAt = time.Time{}
+	tt.Frame()
+	restartAt(t, ta, tt, 1)
+	tt.Frame()
+	words := locales.CheckHostADBNoNetwork()
+	if hasText(tt, words) {
+		t.Fatalf("the problem stays after the restart: %q", tt.Texts())
+	}
+	h.answer(t, cutOff) // asked for before the restart
+	ta.waitFor(t, "the late answer", func() bool { return !ta.droid.hostBusy })
+	tt.Frame()
+	if hasText(tt, words) || hasRestartButton(tt) {
+		t.Fatalf("the late answer brought the problem back: %q", tt.Texts())
+	}
+
+	// That frame asked again: the server reaches the network now.
+	h.answer(t, map[driver.Platform]driver.HostCheck{})
+	ta.frameUntil(t, tt, "the next answer", func() bool { return !ta.droid.hostBusy && !ta.droid.hostAt.IsZero() })
+	if hasText(tt, words) || hasRestartButton(tt) {
+		t.Errorf("after the next answer: %q", tt.Texts())
+	}
+}
+
 // TestNoRestartAtWithoutGateway: without the gateway's restart where there
 // is no phone yet (a client of a gateway that has none), a QR pairing and a
-// connection through Tailscale that failed so still say why, without
-// Restart adb server….
+// connection through Tailscale that failed so still say why, and so does
+// the main step's problem with the computer, without Restart adb server….
 func TestNoRestartAtWithoutGateway(t *testing.T) {
 	ta := pairCutOff(t)
 	ta.app.api = noPlatformRestart{ta.api}
@@ -519,6 +632,15 @@ func TestNoRestartAtWithoutGateway(t *testing.T) {
 	mustHave(t, tt, locales.PairingErrNoNetwork())
 	if hasRestartButton(tt) {
 		t.Errorf("Restart adb server… under Tailscale's error: %q", tt.Texts())
+	}
+
+	// The main step, while the server cannot reach the Pixel on the network.
+	ta.api.CutOffServer("pixel-9")
+	ta.add.step = "android"
+	ta.frameUntil(t, tt, "the main step's problem", func() bool { return ta.droid.host.Missing == "adb_no_network" })
+	mustHave(t, tt, locales.CheckHostADBNoNetwork())
+	if hasRestartButton(tt) {
+		t.Errorf("Restart adb server… under the main step's problem: %q", tt.Texts())
 	}
 }
 
