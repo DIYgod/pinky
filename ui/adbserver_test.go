@@ -398,6 +398,51 @@ func TestPairConnectServerNoNetwork(t *testing.T) {
 	ta.waitFor(t, "the connected phone", func() bool { return pairedOverWiFi(ta) })
 }
 
+// TestAddressServerNoNetwork: so does Connect by IP address, where nothing
+// pairs (GitHub DIYgod/pinky#296); once the adb server restarted, the error
+// goes, the address stays, and Connect connects the phone.
+func TestAddressServerNoNetwork(t *testing.T) {
+	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, PairDelay: -1})
+	ta.sync()
+	ta.page = pageAddPhone
+	ta.add.reset(ta.app)
+	ta.add.step = "android"
+	// Tall enough for the steps of every system, so the link is in view.
+	tt := mg.NewTester(ta.view, 1280, 1700)
+	tt.Frame()
+	if err := tt.Click(locales.AddAndroidAddress()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if ta.add.step != "address" {
+		t.Fatalf("step %q: %q", ta.add.step, tt.Texts())
+	}
+	ta.api.CutOffServerNetwork()
+	st := &ta.add.pair
+	st.connAddr = "192.168.1.20"
+	tt.Frame()
+	if err := tt.Click(locales.PairingConnect()); err != nil {
+		t.Fatal(err)
+	}
+	ta.frameUntil(t, tt, "the error", func() bool { return !st.formBusy && st.formErr != "" })
+	if st.formErr != locales.PairingErrNoNetwork() {
+		t.Fatalf("error %q", st.formErr)
+	}
+	if !hasText(tt, locales.PairingErrNoNetwork()) || !hasRestartButton(tt) {
+		t.Fatalf("no error with Restart adb server…: %q", tt.Texts())
+	}
+
+	restartAtFails(t, ta, tt)
+	restartAtWorks(t, ta, tt)
+	if st.formErr != "" || ta.add.step != "address" || st.connAddr != "192.168.1.20" {
+		t.Errorf("after the restart: error %q, step %q, address %q", st.formErr, ta.add.step, st.connAddr)
+	}
+	if err := tt.Click(locales.PairingConnect()); err != nil {
+		t.Fatal(err)
+	}
+	ta.waitFor(t, "the connected phone", func() bool { return pairedOverWiFi(ta) })
+}
+
 // TestTailnetServerNoNetwork: connecting to a phone through Tailscale says
 // so too when the adb server cannot reach the network, in the person's
 // language, with Restart adb server… under the error; once the server

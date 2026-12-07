@@ -119,8 +119,9 @@ func (a *app) restartServer(d gateway.DeviceView) {
 }
 
 // serverRestartAt is Restart adb server… on Add phone › Android, under the
-// error of a pairing or a connection through Tailscale that failed because
-// the adb server cannot reach the network (pairingErrNoNetwork), where
+// error of a pairing, a connection at an address (the connect step,
+// Connect by IP address) or one through Tailscale that failed because the
+// adb server cannot reach the network (pairingErrNoNetwork), where
 // there is no phone yet. It asks first, as on a phone's page; once the
 // server restarted, a notice says to try again (afterServerRestart). at
 // names the place, so that only the one that asked shows the question. It
@@ -182,8 +183,8 @@ func (a *app) restartServerAt() {
 // server that could not reach the network, now that it restarted, for the
 // person to try again: a QR pairing that failed so stops, and its step
 // starts a new one with a new code when it shows (addQR); the code form,
-// the connect step and the phones on the tailnet drop that error, keeping
-// what was typed.
+// the connect step, Connect by IP address and the phones on the tailnet
+// drop that error, keeping what was typed.
 func (a *app) afterServerRestart() {
 	st := &a.add.pair
 	if st.state == "failed" && st.noNet {
