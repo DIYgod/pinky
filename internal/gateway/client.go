@@ -403,7 +403,18 @@ func (g *Gateway) Decide(needID string, d Decision, note string) error {
 		if d == TakeOver {
 			dec = approval.Deny
 		}
-		return g.decide(needID, dec, note)
+		if err := g.decide(needID, dec, note); err != nil {
+			return err
+		}
+		// Allowed from now on, not only once a call picks up the answer:
+		// an agent that ended its turn, as one in a chat does, may come
+		// back after the answer was kept for it (approval.Options.Keep),
+		// and is then let in without asking again. A scope the client set
+		// right before (SetAgentScope) stays.
+		if dec.Allows() {
+			g.allowAgent(AgentInfo{Name: info.Agent})
+		}
+		return nil
 	}
 	if d == TakeOver {
 		if info.Rule == recordingsRule {

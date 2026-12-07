@@ -37,6 +37,10 @@ type Options struct {
 	Policy *policy.Engine
 
 	ApprovalTimeout time.Duration // default 60 s, from when the panel opens
+	// NewAgentTimeout is how long the person has to allow an agent's first
+	// connection, or ApprovalTimeout when that is longer; default 5 min.
+	// The card holds no phone, and the person may first have to find it.
+	NewAgentTimeout time.Duration
 	MaxBlock        time.Duration // default 45 s, longest a tool call blocks
 	CallBudget      time.Duration // default 45 s, the time one tool call may take in all (budget.go)
 	HandoffTimeout  time.Duration // default 15 min
@@ -108,6 +112,7 @@ func (o *Options) defaults() {
 		}
 	}
 	set(&o.ApprovalTimeout, 60*time.Second)
+	set(&o.NewAgentTimeout, 5*time.Minute)
 	set(&o.MaxBlock, 45*time.Second)
 	set(&o.CallBudget, 45*time.Second)
 	set(&o.HandoffTimeout, 15*time.Minute)

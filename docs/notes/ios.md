@@ -953,7 +953,7 @@ On this Mac the iOS 27.0 runtime (24A434) is listed by `simctl list runtimes`, b
 
 ### Virtual phones end to end
 
-`cmd/pinky/virtual_e2e_test.go` (`-tags e2e`) drives the e2e build of the app as the person would: Add phone › Virtual phone lists the Simulator or AVD, **Start** starts it, it turns up online in the phone list with its kind ("Simulator", "Emulator") on its page and its live picture, an agent's first `phone_connect` waits for the person (rule "New agent", pressed **Approve**, the same as for a phone), the agent opens Settings in a task and releases it, the task is in history with its recording, **Shut down** in Add phone takes it offline, and **Start** on its page ("It isn't running.") brings it back under the same id. The app runs with `PINKY_DEVICES=none` and usbmuxd out of reach, so only the virtual phone the test started joins it.
+`cmd/pinky/virtual_e2e_test.go` (`-tags e2e`) drives the e2e build of the app as the person would: Add phone › Virtual phone lists the Simulator or AVD, **Start** starts it, it turns up online in the phone list with its kind ("Simulator", "Emulator") on its page and its live picture, an agent's first `phone_connect` waits for the person (rule "New agent", pressed **Allow**, the same as for a phone), the agent opens Settings in a task and releases it, the task is in history with its recording, **Shut down** in Add phone takes it offline, and **Start** on its page ("It isn't running.") brings it back under the same id. The app runs with `PINKY_DEVICES=none` and usbmuxd out of reach, so only the virtual phone the test started joins it.
 
 ```sh
 # A Simulator that exists and is shut down; the test shuts it down again:

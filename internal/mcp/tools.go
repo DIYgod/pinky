@@ -434,7 +434,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_connect", Title: "Connect to a phone",
 		Description: "Start a task on a phone: leases the phone to this session and returns its first screen. " +
 			"When another of your tools does a step directly (the app's own MCP server, an API, a command line tool), use it instead of the phone, unless the person asked for that step on the phone. " +
-			"The task name shows in Pinky, so the person knows what you are doing. The first connection of a new agent waits for the person's approval (approval_pending; repeat with approval_id). " +
+			"The task name shows in Pinky, so the person knows what you are doing. The first connection of a new agent waits for the person to allow it (approval_pending; repeat with approval_id); once allowed, any later phone_connect connects without asking. " +
 			"Another session's phone returns lease_held, and so does a phone that runs another task of yours: end that task with phone_release first. A phone that waits for the person to do a step before Pinky can use it (trust this computer, allow USB debugging, Developer Mode) " +
 			"returns device_needs_setup with the step: ask the person with phone_handoff. A phone the person paused in Pinky returns device_paused: " +
 			"ask them to resume it, or use another phone. Call phone_release when done.",

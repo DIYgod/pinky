@@ -19435,14 +19435,20 @@ func (msgs Messages) NeedsAgentAskedReadOnly(agent string) string {
 // in the language the app shows.
 //
 // Primary button that allows the step once: on approval cards and in the
-// floating approval panel.
+// floating approval panel. Also the primary button on an agent's
+// first-connection card, where it lets the agent use the phones as chosen
+// above it: the agent and the remote agents' setup (remoteIntro) say
+// "allow" too, so keep the same word.
 func NeedsAllow() string { return In(i18n.Locale()).NeedsAllow() }
 
 // NeedsAllow says "Allow"
 // in the language of msgs.
 //
 // Primary button that allows the step once: on approval cards and in the
-// floating approval panel.
+// floating approval panel. Also the primary button on an agent's
+// first-connection card, where it lets the agent use the phones as chosen
+// above it: the agent and the remote agents' setup (remoteIntro) say
+// "allow" too, so keep the same word.
 func (msgs Messages) NeedsAllow() string {
 	return Catalog.Format(msgs.locale, "needsAllow", nil)
 }
@@ -19581,36 +19587,22 @@ func (msgs Messages) NeedsAndTasksLabel() string {
 	return Catalog.Format(msgs.locale, "needsAndTasksLabel", nil)
 }
 
-// NeedsApprove says "Approve"
-// in the language the app shows.
-//
-// Primary button on an agent's first-connection card: lets the agent use
-// the phones as chosen above it.
-func NeedsApprove() string { return In(i18n.Locale()).NeedsApprove() }
-
-// NeedsApprove says "Approve"
-// in the language of msgs.
-//
-// Primary button on an agent's first-connection card: lets the agent use
-// the phones as chosen above it.
-func (msgs Messages) NeedsApprove() string {
-	return Catalog.Format(msgs.locale, "needsApprove", nil)
-}
-
 // NeedsApproveNoApps says "Name at least one app"
 // in the language the app shows.
 //
-// The tooltip of the disabled Approve button on a first-connection card,
-// and of the disabled Save button under an agent in Settings › Agents,
-// when "Only the apps I choose" is chosen and no app is named yet.
+// The tooltip of the disabled Allow button (needsAllow) on a
+// first-connection card, and of the disabled Save button under an agent in
+// Settings › Agents, when "Only the apps I choose" is chosen and no app
+// is named yet.
 func NeedsApproveNoApps() string { return In(i18n.Locale()).NeedsApproveNoApps() }
 
 // NeedsApproveNoApps says "Name at least one app"
 // in the language of msgs.
 //
-// The tooltip of the disabled Approve button on a first-connection card,
-// and of the disabled Save button under an agent in Settings › Agents,
-// when "Only the apps I choose" is chosen and no app is named yet.
+// The tooltip of the disabled Allow button (needsAllow) on a
+// first-connection card, and of the disabled Save button under an agent in
+// Settings › Agents, when "Only the apps I choose" is chosen and no app
+// is named yet.
 func (msgs Messages) NeedsApproveNoApps() string {
 	return Catalog.Format(msgs.locale, "needsApproveNoApps", nil)
 }
@@ -20904,14 +20896,14 @@ func (msgs Messages) PanelAgentDenied(agent string) string {
 // PanelAllowed says "Allowed"
 // in the language the app shows.
 //
-// The floating approval panel's confirmation title after Approve on an
+// The floating approval panel's confirmation title after Allow on an
 // agent's first connection.
 func PanelAllowed() string { return In(i18n.Locale()).PanelAllowed() }
 
 // PanelAllowed says "Allowed"
 // in the language of msgs.
 //
-// The floating approval panel's confirmation title after Approve on an
+// The floating approval panel's confirmation title after Allow on an
 // agent's first connection.
 func (msgs Messages) PanelAllowed() string {
 	return Catalog.Format(msgs.locale, "panelAllowed", nil)
@@ -25813,18 +25805,20 @@ func (msgs Messages) SettingsAgentsAllowed() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsAllowed", nil)
 }
 
-// SettingsAgentsApprove says "approve the agent"
+// SettingsAgentsApprove says "allow the agent"
 // in the language the app shows.
 //
 // Completes "Couldn't …: <error>" in a toast when allowing an agent's
-// first connection fails: a verb phrase.
+// first connection fails: a verb phrase, with the word of the card's Allow
+// button (needsAllow).
 func SettingsAgentsApprove() string { return In(i18n.Locale()).SettingsAgentsApprove() }
 
-// SettingsAgentsApprove says "approve the agent"
+// SettingsAgentsApprove says "allow the agent"
 // in the language of msgs.
 //
 // Completes "Couldn't …: <error>" in a toast when allowing an agent's
-// first connection fails: a verb phrase.
+// first connection fails: a verb phrase, with the word of the card's Allow
+// button (needsAllow).
 func (msgs Messages) SettingsAgentsApprove() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsApprove", nil)
 }

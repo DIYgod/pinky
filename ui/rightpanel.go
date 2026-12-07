@@ -267,8 +267,8 @@ func (a *app) handoffControls(c *mg.Context, n gateway.NeedView) {
 }
 
 // agentRequestControls answer an agent's first connection: what it may do,
-// then Deny or Approve. An agent that asked to only browse and read is
-// offered that first.
+// then Deny or Allow, the word the agent and the remote agents' setup use
+// too. An agent that asked to only browse and read is offered that first.
 func (a *app) agentRequestControls(c *mg.Context, n gateway.NeedView) {
 	p := pal(c)
 	scope := gateway.Scope{Mode: gateway.ScopeEverything}
@@ -292,7 +292,7 @@ func (a *app) agentRequestControls(c *mg.Context, n gateway.NeedView) {
 		if button(c, locales.NeedsDeny(), btnOpt{}).Clicked() {
 			a.decide(n, gateway.Deny, "")
 		}
-		ok := button(c, locales.NeedsApprove(), btnOpt{kind: btnPrimary}).Disabled(noApps)
+		ok := button(c, locales.NeedsAllow(), btnOpt{kind: btnPrimary}).Disabled(noApps)
 		if noApps {
 			ok.Tooltip(locales.NeedsApproveNoApps())
 		}

@@ -36,7 +36,7 @@ mkdir -p ~/.claude/skills/pinky && cp docs/SKILL.md ~/.claude/skills/pinky/SKILL
 
 Ask a new Claude Code session: *"Use my Mi 10 Pro: open the Calculator and work out 6 × 7."*
 
-- [ ] Pinky shows a **New agent** card with a choice of what Claude Code may do; **Approve** lets it connect. *(checked with the screen on, on an emulator; with no phone added it now shows in the floating panel instead of nowhere)*
+- [ ] Pinky shows a **New agent** card with a choice of what Claude Code may do; **Allow** lets it connect. *(checked with the screen on, on an emulator; with no phone added it now shows in the floating panel instead of nowhere)*
 - [ ] The Tasks panel shows each step in plain words; the mirror outlines what the agent taps.
 - [ ] Claude reports 42 and the task ends as **Done** (37 s in round two).
 

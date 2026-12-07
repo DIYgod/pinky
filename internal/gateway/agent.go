@@ -1256,7 +1256,10 @@ func (g *Gateway) firstScreen(ctx context.Context, l *lease) *Result {
 }
 
 // approveAgent holds an agent's first connection until the person allows
-// it. It returns nil once the agent may connect.
+// it. It returns nil once the agent may connect. The person's Allow counts
+// from when they give it (Gateway.Decide), so an agent that ended its turn
+// meanwhile, as one in a chat does, connects whenever it comes back, with
+// its approval_id or without, expired or not.
 func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOnly bool, apps []string) *Result {
 	g := s.g
 	if g.agentApproved(ctx, s.agent) {
@@ -1297,6 +1300,9 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 			Title:  fmt.Sprintf("Let %s use your phones?", s.agent.Name),
 			Detail: fmt.Sprintf("%s wants to connect for “%s”. Allowing gives it %s access.", s.agent.Name, title, mode),
 			Data:   agentRequest{readOnly: readOnly, apps: cleanApps(apps)},
+			// The card holds no phone, and the person may first have to
+			// find it: it waits longer than an action's approval.
+			Timeout: g.newAgentTimeout(),
 		})
 		id = info.ID
 	}
@@ -1308,14 +1314,25 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 	}
 	switch {
 	case out.State == approval.Open:
+		left := max(time.Until(info.Deadline), 0)
 		return &Result{Status: StatusPending, ApprovalID: id, Rule: "New agent",
-			Message: fmt.Sprintf("This is %s's first connection, and the person must allow it in Pinky. Repeat phone_connect with approval_id %q.", s.agent.Name, id)}
+			Message: fmt.Sprintf("This is %s's first connection, and the person must allow it in Pinky; they have %s left. "+
+				"Repeat phone_connect with approval_id %q: it returns as soon as they answer. "+
+				"If you must end your turn instead, ask them to tell you once they have allowed it, then call phone_connect again; once allowed, it connects without asking.",
+				s.agent.Name, approval.Human(left), id)}
 	case out.State == approval.Used && out.Decision.Allows():
 		g.allowAgent(s.agent)
 		return nil
 	}
 	return &Result{Status: StatusDenied, Rule: "New agent", Note: denyNote(out),
 		Message: "The person did not allow this agent to use Pinky."}
+}
+
+// newAgentTimeout is how long the person has to answer an agent's first
+// connection: Options.NewAgentTimeout, or ApprovalTimeout (pinky daemon
+// --approval-timeout) when that is longer.
+func (g *Gateway) newAgentTimeout() time.Duration {
+	return max(g.opt.NewAgentTimeout, g.opt.ApprovalTimeout)
 }
 
 func denyNote(out approval.Outcome) string {
@@ -1372,8 +1389,9 @@ func (g *Gateway) setAgentApproved(a AgentInfo, scope Scope) {
 	g.approveAgentWith(a, func(*agentState) Scope { return scope })
 }
 
-// allowAgent approves an agent whose first connection the person allowed.
-// A scope the person chose meanwhile is kept: the client calls
+// allowAgent approves an agent whose first connection the person allowed:
+// when they answer (Gateway.Decide), and again when its call picks up the
+// answer. A scope the person chose meanwhile is kept: the client calls
 // SetAgentScope, which also approves, right before Decide. Otherwise the
 // agent gets DefaultScope.
 func (g *Gateway) allowAgent(a AgentInfo) {
