@@ -196,12 +196,16 @@ func TestRemoteAgentsRowsFit(t *testing.T) {
 				tt.Frame()
 				what := fmt.Sprintf("%s, %d wide, token shown %v", lang, width, shown)
 				title, ok := tt.Find(locales.RemoteToken())
-				line, ok2 := tt.Find(locales.RemoteURLTitle()) // a title on one line
+				// "URL" in every language: a title on one line. A line of
+				// Chinese or Japanese is taller than one of Latin letters
+				// (22 against 17 with Noto Sans CJK on Linux), so a title
+				// wraps only when it is more than a line and a half high.
+				line, ok2 := tt.Find(locales.RemoteURLTitle())
 				b, ok3 := tt.Find(locales.RemoteNewTokenLabel())
 				if !ok || !ok2 || !ok3 || title.H == 0 || line.H == 0 || b.W == 0 {
 					t.Fatalf("%s: no token row: %q", what, tt.Texts())
 				}
-				if title.H > line.H+1 {
+				if title.H > line.H*1.5 {
 					t.Errorf("%s: the title %q wraps (%v high, one line is %v)", what, locales.RemoteToken(), title.H, line.H)
 				}
 				if b.X+b.W > float32(width) {
@@ -212,7 +216,7 @@ func TestRemoteAgentsRowsFit(t *testing.T) {
 				if !ok || !ok2 || public.H == 0 || cp.W == 0 {
 					t.Fatalf("%s: no public URL row: %q", what, tt.Texts())
 				}
-				if public.H > line.H+1 {
+				if public.H > line.H*1.5 {
 					t.Errorf("%s: the title %q wraps (%v high, one line is %v)", what, locales.RemoteFunnelURL(), public.H, line.H)
 				}
 				if cp.X+cp.W > float32(width) {
