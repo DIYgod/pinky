@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Android phones whose adb already listens on the network can now be connected by their address: in Add phone, choose Android, then click Connect by IP address. An Android 10 phone switched to Wi-Fi on another computer can be reached this way, for example from a virtual machine without USB, and a phone you removed comes back this way too, without a cable or pairing. Not yet tried on a real phone. Thanks @pigracing for reporting it.
+
 ## 2026.1207.9 (2026-12-07)
 
 - You can now make a new agent token: click New token in Settings › Agents › Remote agents. Agents connected over HTTP with the old token are cut off until you give them the new one, and agents that start Pinky on this computer pick it up by themselves.

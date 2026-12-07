@@ -502,6 +502,40 @@
   "@activityTitle": {
     "description": "The title in the Activity page's header. Activity lists the finished tasks by day."
   },
+  "addAndroidAddress": "Connect by IP address",
+  "@addAndroidAddress": {
+    "description": "Add phone › Android: a link under the steps, next to addPhoneOrWiFi, that opens Connect by IP address, for a phone whose adb already listens on the network, such as an Android 10 phone switched to Wi-Fi on another computer."
+  },
+  "addAndroidAddressDetail": "For a phone whose adb already listens on the network, such as one switched to Wi-Fi with adb tcpip or Use Wi-Fi instead… on another computer: enter its IP address and port 5555. For a phone paired with this computer, use the address at the top of Wireless debugging. A phone you removed comes back this way too. If the phone asks whether to allow debugging, tap Allow.",
+  "@addAndroidAddressDetail": {
+    "description": "Add phone › Connect by IP address: the line under the heading. Use Wi-Fi instead… is wiFiUse; Wireless debugging and Allow are Android's own names."
+  },
+  "addAndroidAddressDone": "Connected to {name} over Wi-Fi",
+  "@addAndroidAddressDone": {
+    "description": "A notice once Connect by IP address connected a phone; its page opens. name is the phone's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "addAndroidAddressDonePhone": "Connected to the phone over Wi-Fi",
+  "@addAndroidAddressDonePhone": {
+    "description": "A notice once Connect by IP address connected a phone, when its name is unknown."
+  },
+  "addAndroidAddressErrUnreachable": "Couldn't connect at that address. Check the IP address and port, and that the phone is on the same network as this computer. After a restart, the phone stops listening until it's switched to Wi-Fi again over USB.",
+  "@addAndroidAddressErrUnreachable": {
+    "description": "Add phone › Connect by IP address: the error when nothing answered at the address typed."
+  },
+  "addAndroidAddressInvalid": "Enter the phone's IP address and port, like 192.168.1.20:5555.",
+  "@addAndroidAddressInvalid": {
+    "description": "Add phone › Connect by IP address: the error when what was typed is not an IP address and port."
+  },
+  "addAndroidAddressTitle": "Connect by IP address",
+  "@addAndroidAddressTitle": {
+    "description": "Add phone › Connect by IP address: the heading of the step that addAndroidAddress opens."
+  },
   "addAndroidBrandQuestion": "Which phone is it?",
   "@addAndroidBrandQuestion": {
     "description": "Add phone › Android: the label above the row of phone brands to pick from; the steps below follow the brand picked."
@@ -7572,6 +7606,10 @@
   "@pairingConnectDetail": {
     "description": "Pair with a code: the line under pairingConnectTitle. Wireless debugging is Android's own name."
   },
+  "pairingConnectErrOffline": "Pinky reached the phone, but it didn't come online. If the phone asks whether to allow debugging, tap Allow, then try again.",
+  "@pairingConnectErrOffline": {
+    "description": "Pair with a code's connect step and Add phone › Connect by IP address: the error when adb connected at the address but the phone did not come online, most often because it waits for the person to allow this computer. Allow is Android's own name."
+  },
   "pairingConnectErrOther": "Couldn't connect: {detail}",
   "@pairingConnectErrOther": {
     "description": "Pair with a code: the error when connecting in the connect step failed for another reason. detail is the error, in English.",
@@ -9088,7 +9126,7 @@
   "@remoteURLTitle": {
     "description": "Settings › Agents › Remote agents: the row of the URL agents connect to, as http://127.0.0.1:7465/mcp."
   },
-  "removePhoneAddBackAndroid": "To add it back later, plug it in, or pair it again over Wi-Fi in Add phone.",
+  "removePhoneAddBackAndroid": "To add it back later, plug it in, or pair it again over Wi-Fi or connect by IP address in Add phone.",
   "@removePhoneAddBackAndroid": {
     "description": "In the Remove phone dialog, for an Android phone that is offline now: how to add it back. Add phone is the sidebar's sidebarAddPhone."
   },
@@ -9244,7 +9282,7 @@
   "@removePhoneVirtual": {
     "description": "A note in the Remove phone dialog for an iOS Simulator or Android emulator."
   },
-  "removePhoneWiFi": "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again in Add phone, or plug it in.",
+  "removePhoneWiFi": "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again or connect by IP address in Add phone, or plug it in.",
   "@removePhoneWiFi": {
     "description": "In the Remove phone dialog, for an Android phone connected over Wi-Fi now. Add phone is the sidebar's sidebarAddPhone."
   },

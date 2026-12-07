@@ -1487,6 +1487,126 @@ func (msgs Messages) ActivityTitle() string {
 	return Catalog.Format(msgs.locale, "activityTitle", nil)
 }
 
+// AddAndroidAddress says "Connect by IP address"
+// in the language the app shows.
+//
+// Add phone › Android: a link under the steps, next to addPhoneOrWiFi,
+// that opens Connect by IP address, for a phone whose adb already listens
+// on the network, such as an Android 10 phone switched to Wi-Fi on another
+// computer.
+func AddAndroidAddress() string { return In(i18n.Locale()).AddAndroidAddress() }
+
+// AddAndroidAddress says "Connect by IP address"
+// in the language of msgs.
+//
+// Add phone › Android: a link under the steps, next to addPhoneOrWiFi,
+// that opens Connect by IP address, for a phone whose adb already listens
+// on the network, such as an Android 10 phone switched to Wi-Fi on another
+// computer.
+func (msgs Messages) AddAndroidAddress() string {
+	return Catalog.Format(msgs.locale, "addAndroidAddress", nil)
+}
+
+// AddAndroidAddressDetail says "For a phone whose adb already listens on the network, such as one switched to Wi-Fi with adb tcpip or Use Wi-Fi inste…"
+// in the language the app shows.
+//
+// Add phone › Connect by IP address: the line under the heading. Use
+// Wi-Fi instead… is wiFiUse; Wireless debugging and Allow are Android's
+// own names.
+func AddAndroidAddressDetail() string { return In(i18n.Locale()).AddAndroidAddressDetail() }
+
+// AddAndroidAddressDetail says "For a phone whose adb already listens on the network, such as one switched to Wi-Fi with adb tcpip or Use Wi-Fi inste…"
+// in the language of msgs.
+//
+// Add phone › Connect by IP address: the line under the heading. Use
+// Wi-Fi instead… is wiFiUse; Wireless debugging and Allow are Android's
+// own names.
+func (msgs Messages) AddAndroidAddressDetail() string {
+	return Catalog.Format(msgs.locale, "addAndroidAddressDetail", nil)
+}
+
+// AddAndroidAddressDone says "Connected to {name} over Wi-Fi"
+// in the language the app shows.
+//
+// A notice once Connect by IP address connected a phone; its page opens.
+// name is the phone's name.
+func AddAndroidAddressDone(name string) string { return In(i18n.Locale()).AddAndroidAddressDone(name) }
+
+// AddAndroidAddressDone says "Connected to {name} over Wi-Fi"
+// in the language of msgs.
+//
+// A notice once Connect by IP address connected a phone; its page opens.
+// name is the phone's name.
+func (msgs Messages) AddAndroidAddressDone(name string) string {
+	return Catalog.Format(msgs.locale, "addAndroidAddressDone", map[string]any{"name": name})
+}
+
+// AddAndroidAddressDonePhone says "Connected to the phone over Wi-Fi"
+// in the language the app shows.
+//
+// A notice once Connect by IP address connected a phone, when its name is
+// unknown.
+func AddAndroidAddressDonePhone() string { return In(i18n.Locale()).AddAndroidAddressDonePhone() }
+
+// AddAndroidAddressDonePhone says "Connected to the phone over Wi-Fi"
+// in the language of msgs.
+//
+// A notice once Connect by IP address connected a phone, when its name is
+// unknown.
+func (msgs Messages) AddAndroidAddressDonePhone() string {
+	return Catalog.Format(msgs.locale, "addAndroidAddressDonePhone", nil)
+}
+
+// AddAndroidAddressErrUnreachable says "Couldn't connect at that address. Check the IP address and port, and that the phone is on the same network as this co…"
+// in the language the app shows.
+//
+// Add phone › Connect by IP address: the error when nothing answered at
+// the address typed.
+func AddAndroidAddressErrUnreachable() string {
+	return In(i18n.Locale()).AddAndroidAddressErrUnreachable()
+}
+
+// AddAndroidAddressErrUnreachable says "Couldn't connect at that address. Check the IP address and port, and that the phone is on the same network as this co…"
+// in the language of msgs.
+//
+// Add phone › Connect by IP address: the error when nothing answered at
+// the address typed.
+func (msgs Messages) AddAndroidAddressErrUnreachable() string {
+	return Catalog.Format(msgs.locale, "addAndroidAddressErrUnreachable", nil)
+}
+
+// AddAndroidAddressInvalid says "Enter the phone's IP address and port, like 192.168.1.20:5555."
+// in the language the app shows.
+//
+// Add phone › Connect by IP address: the error when what was typed is not
+// an IP address and port.
+func AddAndroidAddressInvalid() string { return In(i18n.Locale()).AddAndroidAddressInvalid() }
+
+// AddAndroidAddressInvalid says "Enter the phone's IP address and port, like 192.168.1.20:5555."
+// in the language of msgs.
+//
+// Add phone › Connect by IP address: the error when what was typed is not
+// an IP address and port.
+func (msgs Messages) AddAndroidAddressInvalid() string {
+	return Catalog.Format(msgs.locale, "addAndroidAddressInvalid", nil)
+}
+
+// AddAndroidAddressTitle says "Connect by IP address"
+// in the language the app shows.
+//
+// Add phone › Connect by IP address: the heading of the step that
+// addAndroidAddress opens.
+func AddAndroidAddressTitle() string { return In(i18n.Locale()).AddAndroidAddressTitle() }
+
+// AddAndroidAddressTitle says "Connect by IP address"
+// in the language of msgs.
+//
+// Add phone › Connect by IP address: the heading of the step that
+// addAndroidAddress opens.
+func (msgs Messages) AddAndroidAddressTitle() string {
+	return Catalog.Format(msgs.locale, "addAndroidAddressTitle", nil)
+}
+
 // AddAndroidBrandQuestion says "Which phone is it?"
 // in the language the app shows.
 //
@@ -20171,6 +20291,26 @@ func (msgs Messages) PairingConnectDetail() string {
 	return Catalog.Format(msgs.locale, "pairingConnectDetail", nil)
 }
 
+// PairingConnectErrOffline says "Pinky reached the phone, but it didn't come online. If the phone asks whether to allow debugging, tap Allow, then try…"
+// in the language the app shows.
+//
+// Pair with a code's connect step and Add phone › Connect by IP address:
+// the error when adb connected at the address but the phone did not come
+// online, most often because it waits for the person to allow this
+// computer. Allow is Android's own name.
+func PairingConnectErrOffline() string { return In(i18n.Locale()).PairingConnectErrOffline() }
+
+// PairingConnectErrOffline says "Pinky reached the phone, but it didn't come online. If the phone asks whether to allow debugging, tap Allow, then try…"
+// in the language of msgs.
+//
+// Pair with a code's connect step and Add phone › Connect by IP address:
+// the error when adb connected at the address but the phone did not come
+// online, most often because it waits for the person to allow this
+// computer. Allow is Android's own name.
+func (msgs Messages) PairingConnectErrOffline() string {
+	return Catalog.Format(msgs.locale, "pairingConnectErrOffline", nil)
+}
+
 // PairingConnectErrOther says "Couldn't connect: {detail}"
 // in the language the app shows.
 //
@@ -24393,14 +24533,14 @@ func (msgs Messages) RemoteURLTitle() string {
 	return Catalog.Format(msgs.locale, "remoteURLTitle", nil)
 }
 
-// RemovePhoneAddBackAndroid says "To add it back later, plug it in, or pair it again over Wi-Fi in Add phone."
+// RemovePhoneAddBackAndroid says "To add it back later, plug it in, or pair it again over Wi-Fi or connect by IP address in Add phone."
 // in the language the app shows.
 //
 // In the Remove phone dialog, for an Android phone that is offline now: how
 // to add it back. Add phone is the sidebar's sidebarAddPhone.
 func RemovePhoneAddBackAndroid() string { return In(i18n.Locale()).RemovePhoneAddBackAndroid() }
 
-// RemovePhoneAddBackAndroid says "To add it back later, plug it in, or pair it again over Wi-Fi in Add phone."
+// RemovePhoneAddBackAndroid says "To add it back later, plug it in, or pair it again over Wi-Fi or connect by IP address in Add phone."
 // in the language of msgs.
 //
 // In the Remove phone dialog, for an Android phone that is offline now: how
@@ -24765,14 +24905,14 @@ func (msgs Messages) RemovePhoneVirtual() string {
 	return Catalog.Format(msgs.locale, "removePhoneVirtual", nil)
 }
 
-// RemovePhoneWiFi says "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again in Add phone, or plu…"
+// RemovePhoneWiFi says "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again or connect by IP add…"
 // in the language the app shows.
 //
 // In the Remove phone dialog, for an Android phone connected over Wi-Fi
 // now. Add phone is the sidebar's sidebarAddPhone.
 func RemovePhoneWiFi() string { return In(i18n.Locale()).RemovePhoneWiFi() }
 
-// RemovePhoneWiFi says "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again in Add phone, or plu…"
+// RemovePhoneWiFi says "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again or connect by IP add…"
 // in the language of msgs.
 //
 // In the Remove phone dialog, for an Android phone connected over Wi-Fi

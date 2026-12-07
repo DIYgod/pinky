@@ -161,6 +161,13 @@ func (a *app) addAndroid(c *mg.Context) {
 			s.step = "qr"
 			s.snapshot(a)
 		}
+		// An Android 10 phone cannot pair over Wi-Fi: one switched to Wi-Fi
+		// elsewhere is reached by its address (addAddress).
+		if _, ok := a.api.(wifiConnector); ok && linkButton(c, locales.AddAndroidAddress()).Clicked() {
+			s.step = "address"
+			s.pair.formErr = ""
+			s.snapshot(a)
+		}
 		if _, ok := a.api.(tailnetter); ok && linkButton(c, locales.AddAndroidTailnet()).Clicked() {
 			s.step = "tailnet"
 			s.snapshot(a)

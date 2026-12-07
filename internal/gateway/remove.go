@@ -244,7 +244,7 @@ func (g *Gateway) addedBackLocked(id string) {
 // up, connected with adb connect, which does not add a removed phone back,
 // gave no reason (GitHub DIYgod/pinky#296). Under g.mu.
 func (g *Gateway) sayRemovedLocked(info driver.Info) {
-	why := "listed over the network: plugging it in, pairing it again or connecting to it in Pinky adds it back"
+	why := "listed over the network: plugging it in, pairing it again or Connect by IP address in Add phone adds it back"
 	switch {
 	case info.Virtual:
 		why = "a Simulator or emulator: starting or using it from Add phone adds it back"

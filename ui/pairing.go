@@ -22,7 +22,20 @@ import (
 // gives the text of the QR code and waits for the phone; PairWithCode
 // pairs with the address and code the phone shows. A phone that paired
 // but that Pinky cannot find on the network gets a connect step, which
-// takes the address Wireless debugging shows (ConnectWiFi).
+// takes the address Wireless debugging shows (ConnectWiFi). Connect by IP
+// address (addAddress) is that form without a pairing, for a phone whose
+// adb already listens on the network.
+
+// pairVia is how a phone was added on the Add phone page: what paired
+// says when it fails or succeeds depends on it.
+type pairVia int
+
+const (
+	viaQR      pairVia = iota // the QR code
+	viaCode                   // the pairing-code form
+	viaConnect                // the connect step of a phone that paired
+	viaAddress                // Connect by IP address, where nothing paired
+)
 
 // pairStuckAfter is how long a QR pairing waits for the phone before the
 // page says what may be wrong and offers the pairing code instead.
@@ -116,7 +129,7 @@ func (a *app) startPairing() {
 		if ctx.Err() != nil {
 			return // the person left
 		}
-		a.paired(seq, info, err, false)
+		a.paired(seq, info, err, viaQR)
 	}()
 }
 
@@ -156,20 +169,32 @@ func (a *app) pairWithCode() {
 		ctx, cancel := context.WithTimeout(a.ctx, 45*time.Second)
 		defer cancel()
 		info, err := pr.PairWithCode(ctx, addr, code)
-		a.paired(seq, info, err, true)
+		a.paired(seq, info, err, viaCode)
 	}()
 }
 
-// connectWiFi connects to a phone that paired but that Pinky could not
-// find on the network, at the address Wireless debugging shows.
+// connectWiFi connects at the address typed in the connect step, to a
+// phone that paired but that Pinky could not find on the network, or in
+// Connect by IP address, where an IP address without a port gets adb's
+// 5555, as adb connect gives it.
 func (a *app) connectWiFi() {
 	st := &a.add.pair
 	wc, ok := a.api.(wifiConnector)
 	if !ok || st.formBusy {
 		return
 	}
+	via := viaConnect
+	if a.add.step == "address" {
+		via = viaAddress
+	}
 	addr := strings.TrimSpace(st.connAddr)
+	if via == viaAddress {
+		addr = withADBPort(addr)
+	}
 	if msg := checkPairAddr(addr); msg != "" {
+		if via == viaAddress {
+			msg = locales.AddAndroidAddressInvalid()
+		}
 		st.formErr = msg
 		return
 	}
@@ -179,24 +204,33 @@ func (a *app) connectWiFi() {
 		ctx, cancel := context.WithTimeout(a.ctx, 45*time.Second)
 		defer cancel()
 		info, err := wc.ConnectWiFi(ctx, addr)
-		a.paired(seq, info, err, true)
+		a.paired(seq, info, err, via)
 	}()
 }
 
-// paired finishes a pairing: on success it reads the devices again and
-// shows the new phone. A phone that paired but did not show up on the
-// network gets the connect step.
-func (a *app) paired(seq int, info driver.Info, err error, form bool) {
+// withADBPort adds adb's port, 5555, to an IP address typed without one.
+func withADBPort(addr string) string {
+	if net.ParseIP(addr) == nil {
+		return addr
+	}
+	return net.JoinHostPort(addr, "5555")
+}
+
+// paired finishes a pairing, or a connection by address: on success it
+// reads the devices again and shows the new phone. A phone that paired but
+// did not show up on the network gets the connect step.
+func (a *app) paired(seq int, info driver.Info, err error, via pairVia) {
 	var devs []gateway.DeviceView
 	if err == nil {
 		devs = a.api.Devices()
 	}
+	form := via != viaQR
 	a.post(func() {
 		st := &a.add.pair
 		if form {
 			st.formBusy = false
 		}
-		if errors.Is(err, driver.ErrPairedNotFound) && (form || st.seq == seq) {
+		if errors.Is(err, driver.ErrPairedNotFound) && via != viaAddress && (form || st.seq == seq) {
 			if _, ok := a.api.(wifiConnector); ok {
 				if !form {
 					a.stopPairing()
@@ -207,8 +241,10 @@ func (a *app) paired(seq int, info driver.Info, err error, form bool) {
 		}
 		if err != nil {
 			switch {
-			case form && st.connect:
-				st.formErr = connectError(err)
+			case via == viaAddress:
+				st.formErr = connectError(err, true)
+			case via == viaConnect:
+				st.formErr = connectError(err, false)
 			case form:
 				st.formErr = pairError(err, false)
 			case st.seq == seq:
@@ -227,18 +263,29 @@ func (a *app) paired(seq int, info driver.Info, err error, form bool) {
 		st.form, st.addr, st.pin, st.connect, st.connAddr = false, "", "", false, ""
 		a.add.step = ""
 		a.selectPhone(id)
-		paired := locales.PairingPairedPhone()
-		if info.Name != "" {
-			paired = locales.PairingPaired(info.Name)
-		}
+		name := info.Name
 		if d := a.device(id); d != nil {
-			paired = locales.PairingPaired(d.Info.Name)
+			name = d.Info.Name
 			// The last step of adding a phone: its checkup.
 			a.openCheckup(*d)
 		}
-		a.toasts = append(a.toasts, paired)
+		a.toasts = append(a.toasts, pairedToast(via, name))
 		a.afterRefresh(false)
 	})
+}
+
+// pairedToast is the notice once a phone paired, or connected by its
+// address, where nothing paired. name is "" when it is unknown.
+func pairedToast(via pairVia, name string) string {
+	switch {
+	case via == viaAddress && name != "":
+		return locales.AddAndroidAddressDone(name)
+	case via == viaAddress:
+		return locales.AddAndroidAddressDonePhone()
+	case name != "":
+		return locales.PairingPaired(name)
+	}
+	return locales.PairingPairedPhone()
 }
 
 // checkPairAddr says what is wrong with an address typed for pairing, or
@@ -302,17 +349,34 @@ func pairCodeHelps(err error) bool {
 	return true
 }
 
-// connectError says in plain words why connecting at an address failed.
-func connectError(err error) string {
+// connectError says in plain words why connecting at an address failed:
+// in the connect step of a phone that paired, or, direct, in Connect by IP
+// address, where the address is not the one Wireless debugging shows and
+// a wait that runs out means nothing answered there.
+func connectError(err error, direct bool) string {
 	msg := strings.ToLower(err.Error())
+	unreachable := locales.PairingConnectErrUnreachable()
+	if direct {
+		unreachable = locales.AddAndroidAddressErrUnreachable()
+	}
 	switch {
+	case errors.Is(err, gateway.ErrNoPairing) || strings.Contains(msg, "adb server not running"):
+		return locales.PairingErrNoAdb()
 	case errors.Is(err, driver.ErrPairNoNetwork):
 		return locales.PairingErrNoNetwork()
+	case errors.Is(err, driver.ErrOffline):
+		// adb connected, but the phone did not come online: most often it
+		// waits for the person to allow this computer, whose adb key an
+		// Android 10 phone switched to Wi-Fi elsewhere does not know.
+		return locales.PairingConnectErrOffline()
 	case errors.Is(err, context.DeadlineExceeded) || strings.Contains(msg, "timeout") || strings.Contains(msg, "timed out"):
+		if direct {
+			return unreachable
+		}
 		return locales.PairingErrTimeout()
 	case strings.Contains(msg, "refused") || strings.Contains(msg, "unreachable") || strings.Contains(msg, "no route") ||
 		strings.Contains(msg, "failed to connect") || strings.Contains(msg, "reset"):
-		return locales.PairingConnectErrUnreachable()
+		return unreachable
 	}
 	return locales.PairingConnectErrOther(err.Error())
 }

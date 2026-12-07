@@ -167,16 +167,21 @@ func (a *API) PairWithCode(ctx context.Context, addr, code string) (driver.Info,
 	return a.addWiFiPhone(), nil
 }
 
-// ConnectWiFi connects a fake phone that paired at the address it shows.
-// Port 1 refuses.
+// ConnectWiFi connects a fake phone that paired at the address it shows,
+// or that listens at it after adb tcpip. Port 1 refuses; at port 3 the
+// phone connects but does not come online, as one that waits for the
+// person to allow this computer.
 func (a *API) ConnectWiFi(ctx context.Context, addr string) (driver.Info, error) {
 	select {
 	case <-ctx.Done():
 		return driver.Info{}, ctx.Err()
 	case <-time.After(time.Duration(float64(800*time.Millisecond) / a.opt.Speed)):
 	}
-	if strings.HasSuffix(addr, ":1") {
+	switch {
+	case strings.HasSuffix(addr, ":1"):
 		return driver.Info{}, fmt.Errorf("adb: connect %s: failed to connect to '%s': Connection refused", addr, addr)
+	case strings.HasSuffix(addr, ":3"):
+		return driver.Info{}, fmt.Errorf("android: adb connected to %s, but the phone did not come online: %w", addr, driver.ErrOffline)
 	}
 	return a.addWiFiPhone(), nil
 }
