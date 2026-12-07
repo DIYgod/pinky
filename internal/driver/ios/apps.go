@@ -247,10 +247,9 @@ func (d *Device) catalogNow(ctx context.Context) (*appCatalog, error) {
 }
 
 // appCache returns the device's app catalog, empty until read. It takes
-// appMu, not svcMu: a screenshot, or a dial of the inspector or a
-// CoreDevice service, holds svcMu for seconds without a context, and
-// finding the catalog behind one would have the list it serves at once
-// wait for it all the same.
+// appMu, not svcMu: a dial of the inspector or a CoreDevice service holds
+// svcMu for seconds without a context, and finding the catalog behind one
+// would have the list it serves at once wait for it all the same.
 func (d *Device) appCache() *appCatalog {
 	d.appMu.Lock()
 	defer d.appMu.Unlock()

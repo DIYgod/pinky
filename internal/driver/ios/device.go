@@ -141,17 +141,36 @@ type Device struct {
 	probeStrikes int
 
 	// appMu guards apps, the app catalog, which guards its own list: not
-	// svcMu, which a screenshot or a dial holds for seconds, since the
-	// catalog serves the list it has at once (catalogNow, AppsNow).
+	// svcMu, which a dial holds for seconds, since the catalog serves the
+	// list it has at once (catalogNow, AppsNow).
 	appMu sync.Mutex
 	apps  *appCatalog
 
-	raxDialMu   sync.Mutex // one remoteAXService dial at a time (raxReady)
-	padReadMu   sync.Mutex // one read of a screenshot for the passcode pad at a time (padshot.go)
+	// shotMu guards the screenshot services and what screenshotPNG learned
+	// about them. A screenshot holds it until the picture arrives, up to
+	// 30 s a service over Wi-Fi (shotTimeouts), so nothing else takes it:
+	// the steps that need none of these services go on meanwhile.
+	//
+	// shotMu and svcMu are never held at once, except by restIfIdle, which
+	// takes svcMu and then shotMu with TryLock and so waits for neither.
+	// Under either one, link may wake the phone: wakeUp takes neither.
+	shotMu sync.Mutex
+	shot   *cdService // screencapture
+	inst   *instShot
+	// preferCapture is set when the screen capture service answered and the
+	// instruments one did not.
+	preferCapture bool
+	// shotUIDOff is set when the capture service failed a screenshot of
+	// one display by its uniqueId: later ones take the main display.
+	shotUIDOff bool
+
+	raxDialMu sync.Mutex // one remoteAXService dial at a time (raxReady)
+	padReadMu sync.Mutex // one read of a screenshot for the passcode pad at a time (padshot.go)
+	// svcMu guards the services below and what reads keep between them.
+	// Its long holders are the dials made under it: the inspector's
+	// (axReady) and the display info service's (infoService).
 	svcMu       sync.Mutex
 	info2       *cdService // deviceinfo
-	shot        *cdService // screencapture
-	inst        *instShot
 	ax          *axSession
 	rax         *raxSession
 	raxErr      error // why rax could not connect, until raxFailedAt+raxRecheckFailures
@@ -181,13 +200,6 @@ type Device struct {
 	keysOnly    bool      // Type skips the pasteboard (TypeByKeys); guarded by mu
 	framesAfter time.Time // no frames of the video for pictures until then (capture.go); guarded by mu
 	sampledAt   time.Time // when noteRead last logged a quicker read (sampleNow); guarded by mu
-
-	// preferCapture is set when the screen capture service answered and the
-	// instruments one did not.
-	preferCapture bool
-	// shotUIDOff is set when the capture service failed a screenshot of
-	// one display by its uniqueId: later ones take the main display.
-	shotUIDOff bool
 
 	imageDir string // Pinky's folder for developer disk images (checkup.go)
 
@@ -1278,14 +1290,17 @@ func (d *Device) Close() error {
 		errs = append(errs, m.stop(c))
 		cancel()
 	}
-	d.svcMu.Lock()
-	for _, s := range []*cdService{d.info2, d.shot} {
-		if s != nil {
-			s.Close()
-		}
+	d.shotMu.Lock() // after a screenshot under way
+	if d.shot != nil {
+		d.shot.Close()
 	}
 	if d.inst != nil {
 		d.inst.Close()
+	}
+	d.shotMu.Unlock()
+	d.svcMu.Lock()
+	if d.info2 != nil {
+		d.info2.Close()
 	}
 	if d.ax != nil {
 		d.ax.Close()
