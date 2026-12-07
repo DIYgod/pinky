@@ -191,7 +191,10 @@ func (g *Gateway) noteStopLocked(s *Session, device string) {
 // a newer session to continue, and ends it after Options.ResumeGrace
 // (LocalResumeGrace for an agent on this computer) unless one did. A
 // session that continued it and closed in turn keeps it with a grace of
-// its own.
+// its own. A handoff keeps it longer, as it keeps an open session's lease
+// from idling out (expireIdle): an agent that ended its turn, closing its
+// session as some clients do, comes back for the person's answer only
+// when they tell it (handoffWaitLocked).
 func (g *Gateway) keepLocked(l *lease) {
 	s := l.session
 	grace := g.opt.ResumeGrace
@@ -199,13 +202,38 @@ func (g *Gateway) keepLocked(l *lease) {
 		grace = g.opt.LocalResumeGrace
 	}
 	g.log.Info("lease kept for the agent's next session", "device", l.dev.id, "agent", s.agent.Name, "grace", grace)
-	time.AfterFunc(grace, func() {
+	var end func()
+	end = func() {
 		g.mu.Lock()
 		defer g.mu.Unlock()
-		if !g.closed && !l.ended && l.session == s {
-			g.endLeaseLocked(l, OutcomeDisconnected, "")
+		if g.closed || l.ended || l.session != s {
+			return
 		}
-	})
+		if wait := g.handoffWaitLocked(l, grace); wait > 0 {
+			time.AfterFunc(wait, end)
+			return
+		}
+		g.endLeaseLocked(l, OutcomeDisconnected, "")
+	}
+	time.AfterFunc(grace, end)
+}
+
+// handoffWaitLocked returns how much longer the kept lease l waits for its
+// handoff (keepLocked): check, to look again, while a handoff of it is
+// open or the approval center keeps its answer; what is left of
+// Options.IdleTimeout from the person's answer while the lease keeps it
+// for the agent (lease.answer, answerHandoff); else 0. The caller holds
+// g.mu.
+func (g *Gateway) handoffWaitLocked(l *lease, check time.Duration) time.Duration {
+	for _, info := range g.approvals.List(true) {
+		if info.Kind == approval.KindHandoff && info.Binding.Lease == l.id {
+			return check
+		}
+	}
+	if l.answer != nil {
+		return g.opt.IdleTimeout - time.Since(l.lastUsed)
+	}
+	return 0
 }
 
 // EndKeptLeases ends the leases kept for remote agents' next sessions, as

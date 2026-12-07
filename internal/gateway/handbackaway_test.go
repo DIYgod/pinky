@@ -249,3 +249,62 @@ func TestHandoffKeepsTheLease(t *testing.T) {
 		t.Fatalf("handoff steps %+v", steps)
 	}
 }
+
+// The lease a closed session keeps for the agent's next one (resume.go)
+// waits for its handoff as an open session's lease does: while the person
+// has it, past the grace, and for the idle time from their answer, for a
+// client that closes its session when the agent ends its turn.
+func TestKeptLeaseWaitsForHandoff(t *testing.T) {
+	ctx := context.Background()
+	const grace = 100 * time.Millisecond
+	const idle = 2 * time.Second
+	g, _ := newTestGateway(t, func(o *Options) {
+		o.ResumeGrace = grace
+		o.IdleTimeout = idle
+		o.ApprovalTimeout = 50 * time.Millisecond // an answer is kept as long
+		o.MaxBlock = 50 * time.Millisecond
+	})
+	first := call(t, g, grok)
+	mustStatus(t, first.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+	const reason = "Please sign in to Dinely"
+	h := first.Handoff(ctx, HandoffRequest{Reason: reason})
+	mustStatus(t, h, StatusPending)
+	first.Close()
+	time.Sleep(5 * grace)
+	if n := g.Needs(); len(n) != 1 || n[0].ID != h.ApprovalID {
+		t.Fatalf("the handoff went with the closed session's grace: %+v", n)
+	}
+	if err := g.HandBack("pixel", "signed in"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * grace) // past the grace and the kept answer, within the idle time
+	second := call(t, g, grok)
+	res := second.Handoff(ctx, HandoffRequest{Call: Call{ApprovalID: h.ApprovalID}, Reason: reason})
+	mustStatus(t, res, StatusSettled)
+	if res.Note != "signed in" || res.Screen == nil {
+		t.Fatalf("late call from the next session: %+v", res)
+	}
+
+	// With no call after the answer, the kept lease ends once the idle
+	// time from the answer is over.
+	const again = "Please confirm the address"
+	h = second.Handoff(ctx, HandoffRequest{Reason: again})
+	mustStatus(t, h, StatusPending)
+	second.Close()
+	answered := time.Now()
+	if err := g.HandBack("pixel", "done"); err != nil {
+		t.Fatal(err)
+	}
+	waitUntil(t, "the kept lease to end", func() bool { return g.Devices()[0].TaskID == "" })
+	if waited := time.Since(answered); waited < idle {
+		t.Fatalf("the kept lease ended %s after the answer, within the idle time", waited)
+	}
+	res = call(t, g, grok).Handoff(ctx, HandoffRequest{Call: Call{ApprovalID: h.ApprovalID}, Reason: again})
+	if res.Error != ErrInvalidArgument || !strings.Contains(res.Message, "call phone_connect first") {
+		t.Fatalf("after the kept lease ended: %+v", res)
+	}
+	steps := handoffSteps(g)
+	if len(steps) != 2 || steps[0].Status != string(StatusSettled) || steps[1].Status != string(StatusSettled) {
+		t.Fatalf("handoff steps %+v", steps)
+	}
+}
