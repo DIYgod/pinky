@@ -2,6 +2,13 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When an agent connects for the first time, its card now waits 5 minutes for you instead of 60 seconds, and its button says Allow, the word the agent uses when it asks you.
+- Once you allow a new agent, it connects whenever it comes back, even if it ended its turn before you answered.
+- When you click Done to hand the phone back, the step now shows "You handed it back" right away instead of "Allowed, but the agent did not come back for it", and the agent still gets your note and the current screen if it comes back minutes later.
+- While an agent waits for you to hand the phone back, the phone stays with it as long as the card is open, even after 10 idle minutes or when the agent's app disconnects between turns. An agent that has to end its turn meanwhile is now told to ask you to tell it once you've handed the phone back.
+
 ## 2026.1207.7 (2026-12-07)
 
 - You can now remove an agent in Settings › Agents. Pinky forgets that you allowed it, what it may do and the actions you chose Always allow for it, stops its task if it is using a phone, and asks you again the next time it connects. Its tasks stay in Activity.
