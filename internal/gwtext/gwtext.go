@@ -594,6 +594,8 @@ func stepText(s string) string {
 		return locales.GwStepUnlockWindowWrongPIN()
 	case "Unlocking without asking failed: Pinky could not get to the passcode screen and entered nothing. Unlock without asking has ended":
 		return locales.GwStepUnlockWindowNoPad()
+	case "Did not unlock without asking: the phone has not been unlocked since it restarted, and that first unlock is yours":
+		return locales.GwStepUnlockWindowRestarted()
 	case "Unlocking without asking failed. Unlock without asking has ended":
 		return locales.GwStepUnlockWindowFailed()
 	case "You took over":
@@ -1073,6 +1075,8 @@ func statusLine(d gateway.DeviceView) string {
 		return locales.GwStatusLostOnHotspot()
 	case "Not seen on Wi-Fi":
 		return locales.GwStatusNotSeenOnWiFi()
+	case "adb server can't reach the network":
+		return locales.GwStatusServerNoNetwork()
 	case "Connecting":
 		return locales.GwStatusConnecting()
 	case "Moving to Wi-Fi":

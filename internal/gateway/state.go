@@ -80,6 +80,10 @@ type device struct {
 	// agent works on the phone. workSent: dev was told at all.
 	working, workSent bool
 	locked            bool
+	// firstUnlock is set while the phone, as an unlock window last found,
+	// has not been unlocked since it started: that unlock is the person's,
+	// so the unlock card shows although a window is open (unlockwindow.go).
+	firstUnlock bool
 	// screenOff is set while an idle phone that someone watches has its
 	// own screen off without a lock screen (wake.go).
 	screenOff bool
@@ -156,6 +160,10 @@ type device struct {
 	// unlistedAt is when its provider stopped listing the phone; zero
 	// while it is listed.
 	unlistedAt time.Time
+	// lastSeen is when Pinky last had the phone connected, once it is
+	// not: when it went offline, or its record's for a phone not back
+	// since Pinky started (seen.go).
+	lastSeen time.Time
 	// hide is what reads need to hide blocked apps' notifications and
 	// cards (hidden.go); nil until a read needs it.
 	hide *hideState
@@ -231,6 +239,10 @@ type agentState struct {
 	name     string
 	approved bool
 	scope    Scope
+	// removed is set when the person removed the agent (RemoveAgent).
+	// Until they allow it again, it is a new agent whose sessions are
+	// stopped (removeagent.go).
+	removed bool
 }
 
 // lease ties a device to a session for one task. Guarded by Gateway.mu,
@@ -247,6 +259,10 @@ type lease struct {
 	endedBy  string // an Outcome
 	// baseline is the last screen the agent received, for diffs.
 	baseline *screen.Screen
+	// unplaced is set when the last screen the agent received listed
+	// elements without a position, which it was told of
+	// (unplacedNoteLocked): it hears why again only after a screen without.
+	unplaced bool
 	// mark is what the gateway knew of input when baseline was set, and
 	// calls counts the agent's calls that may change the screen (all but
 	// reads) from their start: together they tell an app that came to the
@@ -295,6 +311,15 @@ type lease struct {
 	// bgWanted is whether the task uses a background display, decided when
 	// it starts: turning the setting on or off applies from the next task.
 	bgWanted bool
+	// bgLost counts the background displays that closed by themselves
+	// during the task (driver.Ender): the first is replaced, after another
+	// the task moves to the phone's own screen.
+	bgLost int
+	// movedFor is the handoff whose opening moved the apps on the
+	// background display to the phone's own screen, or tried to, and
+	// movedNote what the agent hears of it, again in the handoff's last
+	// result (moveForHandoff).
+	movedFor, movedNote string
 	// filesGranted is set when the person allowed copying files to the
 	// phone for the rest of the task.
 	filesGranted bool

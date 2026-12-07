@@ -117,9 +117,10 @@ type Options struct {
 	// through the web mirror (Settings › Phones › Web mirror); nil leaves
 	// it out.
 	WebApprovals WebApprovals
-	// Log writes what the client does to the app's log: the log the
-	// person's feedback carries, and the one whoever fixes a broken live
-	// picture goes on. nil writes nothing, as before.
+	// Log writes what the client does, and what failed for it (an update,
+	// a notification, the tray icon, the Stop all shortcut, FFmpeg), to
+	// the app's log: the log the person's feedback carries, and the one
+	// whoever fixes a broken live picture goes on. nil writes nothing.
 	Log *slog.Logger
 	// Pilot runs Ask Pinky, Pinky's own agent (a *pilot.Runner): the box
 	// at the top of Tasks and its part of Settings › Agents. nil leaves
@@ -456,6 +457,7 @@ type app struct {
 	more     map[string]bool // the More phone controls popover, per device
 	rm       removeState     // the Remove this phone dialog (removephone.go)
 	found    foundState      // phones found on Wi-Fi: Use and Ignore on their way (wifi.go)
+	srv      serverState     // the restart of the adb server (adbserver.go)
 	toasts   []string
 
 	// control is the banner above each phone's mirror as it shows, which
@@ -582,7 +584,8 @@ func newApp(api gateway.API, opt Options) *app {
 		wrong: map[string]bool{}}
 	a.uw = uwState{busy: map[string]bool{}, want: map[string]bool{}, refused: map[string]bool{}}
 	a.comp = companionState{state: map[string]driver.CompanionState{}, checked: map[string]time.Time{},
-		loading: map[string]bool{}, installing: map[string]time.Time{}, err: map[string]string{}, failure: map[string]string{}, later: map[string]bool{}}
+		loading: map[string]bool{}, installing: map[string]time.Time{}, err: map[string]string{}, failure: map[string]string{}, later: map[string]bool{},
+		reinstalled: map[string]bool{}, removed: map[string]bool{}}
 	a.bg = bgState{on: map[string]bool{}, busy: map[string]bool{}, phone: map[string]string{}}
 	a.rec = recState{views: map[string]*recEntry{}}
 	a.control = map[string]controlText{}
@@ -612,7 +615,7 @@ func (a *app) ready() {
 	// as the first mirror opens.
 	if err := video.Load(); err != nil {
 		a.videoErr = err
-		log.Printf("pinky: %v", err)
+		a.logWarn("pinky: could not load FFmpeg", "err", err)
 	}
 	// Read the views before the window shows, so its first frame has the
 	// phones rather than an empty sidebar; watch keeps them current.
@@ -1076,7 +1079,11 @@ func (a *app) needsOf(deviceID string) []gateway.NeedView {
 }
 
 // call runs a gateway call off the main thread, one at a time per
-// device so the person's input keeps its order, and shows its error.
+// device so the person's input keeps its order, and shows its error. The
+// toast is the report: the error goes to stderr only with PINKY_UI_DEBUG,
+// not to the app's log, since the action is named in the person's
+// language, a phone that drops fails every touch of a drag, and a
+// driver's error may quote what the person typed.
 func (a *app) call(deviceID, what string, fn func() error) {
 	a.callMu.Lock()
 	q, ok := a.callQueue[deviceID]
@@ -1092,7 +1099,7 @@ func (a *app) call(deviceID, what string, fn func() error) {
 	a.callMu.Unlock()
 	job := func() {
 		if err := fn(); err != nil && !errors.Is(err, context.Canceled) {
-			log.Printf("pinky: %s: %v", what, err)
+			logf("pinky: %s: %v", what, err)
 			a.post(func() { a.toasts = append(a.toasts, locales.ToastCouldNot(what, err.Error())) })
 		}
 	}
@@ -1241,7 +1248,7 @@ func (a *app) notify(n gateway.NeedView) {
 	})
 	go func() {
 		if err := nt.Show(); err != nil && !errors.Is(err, mygo.ErrNotificationsDenied) {
-			log.Printf("pinky: notification: %v", err)
+			a.logWarn("pinky: could not show a notification", "err", err)
 		}
 	}()
 }
@@ -1267,7 +1274,7 @@ func (a *app) registerShortcut() {
 		},
 	}
 	if err := mygo.GlobalShortcut.RegisterWith(acc, opts, a.stopAll); err != nil {
-		log.Printf("pinky: global shortcut %s: %v", acc, err)
+		a.logWarn("pinky: could not register the Stop all shortcut", "shortcut", acc, "err", err)
 		return
 	}
 	a.shortcut = acc
@@ -1335,9 +1342,24 @@ func logf(format string, args ...any) {
 // logInfo writes one line to the app's log, when it has one: the log the
 // person's feedback carries, and the one whoever fixes a broken live
 // picture goes on. The chatty traces stay in logf, behind PINKY_UI_DEBUG.
+// Feedback puts the log in public issues through telemetry.Redactor,
+// which takes out the home folder, phone ids in device= and the values of
+// fields such as app=, but not words it cannot recognize: so a line holds
+// no task's words nor what the person typed, and names an app only in
+// app=.
 func (a *app) logInfo(msg string, args ...any) {
 	if a.opt.Log == nil {
 		return
 	}
 	a.opt.Log.Info(msg, args...)
+}
+
+// logWarn is logInfo for what went wrong: an update, a notification, the
+// tray or the Stop all shortcut that failed. It may be called from any
+// goroutine.
+func (a *app) logWarn(msg string, args ...any) {
+	if a.opt.Log == nil {
+		return
+	}
+	a.opt.Log.Warn(msg, args...)
 }

@@ -161,12 +161,14 @@ type Gateway struct {
 	hubMu      sync.Mutex
 	hubs       map[string]*hub
 	hubsClosed bool
+	slowShots  map[string]time.Time // when frameShot last logged a slow picture of a stream (frameshot.go)
 
 	// Guarded by mu.
 	recordOn         bool                      // record the screen of new tasks
 	background       map[string]bool           // the person's choice per phone: agents on a background display, or not
 	removed          map[string]bool           // phones the person removed, kept off the list while listed over the network (remove.go)
 	removedUnplugged map[string]bool           // of those, the ones seen away from their cable since the removal: unlisted, or listed over Wi-Fi; in memory only, false after a restart (remove.go)
+	removedSaid      map[string]string         // of those, why updateDevice last logged that it hid each (sayRemovedLocked, remove.go)
 	paused           map[string]bool           // phones the person paused: listed, but not opened (pause.go)
 	known            map[string]bool           // phones that are the person's, which providers may open over Wi-Fi (wifi.go)
 	names            map[string]history.Device // what the history store calls the phones Pinky has seen (wifi.go)
@@ -182,8 +184,10 @@ type Gateway struct {
 	prune        chan struct{} // asks the retention loop to run now
 	// serviceRestarts is when the device service of each platform last
 	// restarted through Pinky, by the person's click or by itself
-	// (servicerestart.go).
+	// (servicerestart.go). restarting has a restart Pinky runs by itself
+	// while it runs, closed once it returned.
 	serviceRestarts map[driver.Platform]time.Time
+	restarting      map[driver.Platform]chan struct{}
 	// windows are the open unlock windows by phone (unlockwindow.go);
 	// pinRefused the phones that did not accept the PIN one entered, until
 	// the person unlocks them, saves the PIN again or opens a window.
@@ -225,6 +229,7 @@ func New(o Options) (*Gateway, error) {
 		background:       map[string]bool{},
 		removed:          map[string]bool{},
 		removedUnplugged: map[string]bool{},
+		removedSaid:      map[string]string{},
 		paused:           map[string]bool{},
 		known:            map[string]bool{},
 		names:            map[string]history.Device{},
@@ -280,6 +285,7 @@ func New(o Options) (*Gateway, error) {
 		g.loadRemoved()
 		g.loadKnown()
 		g.loadPaused()
+		g.loadSeen()
 	}
 	g.approvals = approval.New(approval.Options{
 		Timeout:  o.ApprovalTimeout,
@@ -336,15 +342,28 @@ func (g *Gateway) Close() error {
 	g.rec.close()
 	g.mu.Lock()
 	var devs []driver.Device
+	var connected []string
 	for _, d := range g.devices {
 		if d.dev != nil {
 			devs = append(devs, d.dev)
 			d.dev = nil
 		}
+		if d.online {
+			connected = append(connected, d.id)
+		}
 	}
 	g.mu.Unlock()
 	for _, dev := range devs {
 		dev.Close()
+	}
+	if g.store != nil && len(connected) > 0 {
+		// When Pinky last had them, for their cards at the next start
+		// (seen.go).
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if err := g.store.SeenDevicesAt(ctx, connected, time.Now()); err != nil {
+			g.log.Warn("history: when the phones were last seen", "err", err)
+		}
+		cancel()
 	}
 	// Providers may hold things of their own on the phones (an iPhone's
 	// helper waiting for its passcode).
@@ -595,6 +614,7 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 			// it from Add phone (StartVirtual). Listed over Wi-Fi, it
 			// has left its cable: a later plug-in adds it back.
 			g.removedUnplugged[info.ID] = true
+			g.sayRemovedLocked(info)
 			g.mu.Unlock()
 			return nil
 		}
@@ -602,6 +622,7 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 			// Still on the cable it was removed from: a phone kept
 			// plugged in, such as an iPhone charging from the computer,
 			// is not the person adding it back (pausedListedLocked).
+			g.sayRemovedLocked(info)
 			g.mu.Unlock()
 			return nil
 		}
@@ -760,10 +781,11 @@ func (g *Gateway) open(ctx context.Context, d *device, p driver.Provider) {
 	d.online = true
 	d.opened = true
 	d.offlineSince = time.Time{}
+	d.lastSeen = time.Time{}
 	d.moving = time.Time{}
 	d.workSent = false
 	g.noteWorkLocked(d)
-	info := d.info
+	info, over := d.info, d.over
 	leased := d.lease != nil
 	if d.lease != nil {
 		// A task that connected while the phone waited for a step has not
@@ -772,7 +794,7 @@ func (g *Gateway) open(ctx context.Context, d *device, p driver.Provider) {
 	}
 	g.wakeLocked(d)
 	g.mu.Unlock()
-	g.log.Info("device online", "device", d.id, "name", info.Name, "connection", d.over)
+	g.log.Info("device online", "device", d.id, "name", info.Name, "connection", over)
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	if leased {
 		g.emit(Event{Kind: EventNeeds, DeviceID: d.id}) // a step it waited for is done (setupNeedLocked)
@@ -785,7 +807,8 @@ func (g *Gateway) open(ctx context.Context, d *device, p driver.Provider) {
 	if g.store != nil {
 		g.rec.do(func(ctx context.Context) error {
 			return g.store.SaveDevice(ctx, history.Device{ID: info.ID, Platform: string(info.Platform), Name: info.Name,
-				Model: info.Model, OSVersion: info.OSVersion, Backend: info.Backend, LastSeen: time.Now()})
+				Model: info.Model, OSVersion: info.OSVersion, Backend: info.Backend, LastSeen: time.Now(),
+				Connection: over, Virtual: info.Virtual})
 		})
 	}
 }
@@ -817,6 +840,7 @@ func (g *Gateway) setOffline(d *device, why string) {
 	d.dev = nil
 	d.online = false
 	d.offlineSince = time.Now()
+	g.seenNowLocked(d, d.offlineSince)
 	if why != "" {
 		d.offlineWhy = why
 	} else if d.over == "usb" && g.wifiOn && g.known[d.id] && time.Now().After(d.moving) {
@@ -1009,8 +1033,10 @@ func (g *Gateway) setLockedLocked(d *device, locked bool) {
 	d.lockSeq++
 	if !locked {
 		// Whoever unlocked it, the unlock card no longer says the phone
-		// did not take the PIN (unlockwindow.go).
+		// did not take the PIN, and the phone has been unlocked since it
+		// started (unlockwindow.go).
 		delete(g.pinRefused, d.id)
+		d.firstUnlock = false
 	}
 	if d.locked == locked {
 		g.mu.Unlock()

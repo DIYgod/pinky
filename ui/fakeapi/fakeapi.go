@@ -128,6 +128,7 @@ type API struct {
 	pairProg    driver.PairingProgress // what the open QR pairings report
 	installs    []string
 	updates     []string // companion apps UpdateCompanion updated
+	replaces    []string // companion apps ReplaceCompanion removed
 	noRecording bool
 	keepDays    int
 	unrecorded  map[string]bool // finished while recording was off
@@ -140,6 +141,11 @@ type API struct {
 	// fileProblems are rules files edited by hand that cannot be used.
 	fileProblems []gateway.FileProblem
 	removals     []Removal // RemoveDevice calls (remove.go)
+
+	// srvRestarts are the phones RestartServer was called for, which
+	// fails with srvErr (adbserver.go).
+	srvRestarts []string
+	srvErr      error
 
 	iosHost    driver.HostCheck // what the computer lacks for iPhones (iphone.go)
 	wifiOff    bool             // iPhones over Wi-Fi turned off (wifi.go)
@@ -173,9 +179,14 @@ type device struct {
 	background bool                  // agents work on a background display
 	checkup    *driver.Checkup       // what its own checkup finds; nil for the default
 	installErr error                 // what installing the companion app fails with
-	// signedElsewhere: the installed companion is signed with the public
-	// key of builds until 2026-11-08, so updating replaces it.
-	signedElsewhere bool
+	// replace: the installed companion is signed with another key, so
+	// updates and installs leave it (driver.ErrNeedsReplace), and only
+	// ReplaceCompanion replaces it, unless it is newer than the bundled
+	// build (driver.CompanionNewerElsewhere). hiddenKey: its state says outdated
+	// until an install finds the key out, as where Android does not show
+	// it. replaceErr is what the install after the removal fails with.
+	replace, hiddenKey bool
+	replaceErr         error
 	// updateAsks: the phone asks before installs over USB, so automatic
 	// companion updates need the person.
 	updateAsks bool
@@ -455,6 +466,8 @@ func (a *API) deviceView(d *device) gateway.DeviceView {
 		v.Info.State = driver.StateOffline
 	case d.info.Setup == driver.SetupUnlock && d.info.State == driver.StateNeedsSetup && d.info.Connection == "wifi" && !running:
 		v.Status, v.StatusLine = gateway.DeviceOffline, "Locked on Wi-Fi"
+	case d.info.Setup == driver.SetupServerNoNetwork && d.info.State == driver.StateOffline && !running:
+		v.Status, v.StatusLine = gateway.DeviceOffline, "adb server can't reach the network"
 	case d.info.State == driver.StateOffline:
 		v.Status, v.StatusLine = gateway.DeviceOffline, "Offline"
 	case d.info.Setup == driver.SetupConfirmWiFi && d.info.State == driver.StateNeedsSetup:

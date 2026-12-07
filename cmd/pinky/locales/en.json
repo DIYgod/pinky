@@ -1844,9 +1844,9 @@
       }
     }
   },
-  "awayDialogUntil": "It lasts until the phone restarts. Turn it off here any time; once it's off, you can turn it on again only while the phone is near this computer.",
+  "awayDialogUntil": "It lasts until the phone restarts. Turn it off here any time; once it's off, you can turn it on again only while this computer reaches the phone another way, such as by cable or on the same Wi-Fi.",
   "@awayDialogUntil": {
-    "description": "The dialog: how long it lasts and how to turn it off."
+    "description": "The dialog: how long it lasts and how to turn it off. Another way means other than the connection through Tailscale at port 5555, which turning it off ends; besides a cable and the same Wi-Fi, a connection through Tailscale at the port Wireless debugging shows counts too."
   },
   "awayDialogWhat": "Pinky has the phone's adb listen on the network at port 5555, as adb tcpip does, and connects to it through Tailscale wherever the phone is.",
   "@awayDialogWhat": {
@@ -1892,9 +1892,9 @@
       }
     }
   },
-  "awayNotConnected": "Connect {name} by cable or on this computer's Wi-Fi to set it up.",
+  "awayNotConnected": "Connect {name} by cable or on this computer's Wi-Fi to set it up. While Tailscale runs on this computer, you can also connect it through Tailscale in Add phone › Android, at the port its Wireless debugging shows.",
   "@awayNotConnected": {
-    "description": "Under awayTitle when the phone is not connected.",
+    "description": "Under awayTitle when the phone is not connected; also when turning it on at an address entered by hand fails because the phone is not connected by cable or Wi-Fi, while Tailscale does not run on this computer. Add phone › Android is addPhoneLabel › Android, where addAndroidTailnet leads to the steps through Tailscale (tailnetTitle). Wireless debugging is Android's own name: use that of Android's settings.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -1940,9 +1940,9 @@
       }
     }
   },
-  "awayStoppedDesc": "{name}'s adb stopped listening on the network, as it does when the phone restarts. Turn it on again before you leave.",
+  "awayStoppedDesc": "{name}'s adb stopped listening on the network, as it does when the phone restarts. Turn it on again so Pinky can reach the phone through Tailscale wherever it is.",
   "@awayStoppedDesc": {
-    "description": "Under awayTitle while it is on but the phone's adb no longer listens.",
+    "description": "Under awayTitle while it is on but the phone's adb no longer listens, as after a restart. The phone is then connected by cable, on the same Wi-Fi, or through Tailscale at the port its Wireless debugging shows, maybe far from home: the text fits both at home and away.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -2490,7 +2490,7 @@
   },
   "checkBadKey": "The service didn't accept the API key. Check that it is a key of this service.",
   "@checkBadKey": {
-    "description": "A check of the model: the service refused the key (HTTP 401 or 403)."
+    "description": "A check of the model: the service refused the key (HTTP 401)."
   },
   "checkBusy": "The service is busy or limited the request. Try again in a moment.",
   "@checkBusy": {
@@ -2515,6 +2515,10 @@
   "checkCompanionMissing": "Not installed. With it, Pinky reads the screen in about 70 ms instead of 2 s, and types any language without the clipboard.",
   "@checkCompanionMissing": {
     "description": "The checkup, Pinky on the phone: not installed; an Install button follows."
+  },
+  "checkCompanionNewerElsewhere": "Installed, but it's a newer version signed with another key, which Pinky can't replace. To switch to Pinky's version, uninstall Pinky on the phone, which deletes its data, then install it here.",
+  "@checkCompanionNewerElsewhere": {
+    "description": "The checkup, Pinky on the phone: the installed app is signed with another key than the version this Pinky carries and has a higher version number, as a build from newer source has. Android refuses to replace an app with an older version before any other check, so Pinky can't tell whether its own version would install, and removes nothing: no button follows. Uninstalling the app on the phone deletes its data there; the item then offers Install."
   },
   "checkCompanionNone": "Pinky couldn't tell whether it is installed.",
   "@checkCompanionNone": {
@@ -2554,7 +2558,11 @@
   },
   "checkCompanionPublicKey": "Installed, but signed with an old key that is public; Pinky carries the version signed with its private key.",
   "@checkCompanionPublicKey": {
-    "description": "The checkup, Pinky on the phone: the installed app is signed with the key of the builds until 8 November 2026, which was public, so anyone could make a fake update of it; an Update button follows."
+    "description": "The checkup, Pinky on the phone: the installed app is signed with the key of the builds until 8 November 2026, which was public, so anyone could make a fake update of it. Only a reinstall replaces it, which deletes the app's data on the phone: a Reinstall button follows, which asks to confirm."
+  },
+  "checkCompanionSignedElsewhere": "Installed, but signed with another key, so only a reinstall, which deletes its data, can update it.",
+  "@checkCompanionSignedElsewhere": {
+    "description": "The checkup, Pinky on the phone: the installed app is signed with another key than the version this Pinky carries, as a build from the source is, and Android updates an app only with a version signed with the same key. Reinstalling it deletes the app's data on the phone; a Reinstall button follows, which asks to confirm."
   },
   "checkCompanionTitle": "Pinky on the phone",
   "@checkCompanionTitle": {
@@ -2654,7 +2662,11 @@
   "@checkDiskImageTitle": {
     "description": "Checkup, an iPhone's item: the title of the item about Apple's developer disk image, the add-on that gives the iPhone its developer services."
   },
-  "checkHelperExpired": "Pinky on {phone} stopped working on {when, date, ::MMMMEEEEdjmm}: its signature ran out. Install it again with pinkyctl helper install on a Mac with Xcode; signed with a free Apple ID, it lasts 7 days.",
+  "checkForbidden": "The service refused the request. Check that this key may use this model, and that the service takes requests from your region and network: some services don't serve every country.",
+  "@checkForbidden": {
+    "description": "A check of the model: the service answered HTTP 403, refusing the request: the key may not be allowed to use the model, or the service may not take requests from the person's country, region or network (some services don't serve every country, or refuse some networks' addresses); settingsAskCheckDetail follows with its words."
+  },
+  "checkHelperExpired":"Pinky on {phone} stopped working on {when, date, ::MMMMEEEEdjmm}: its signature ran out. Install it again with pinkyctl helper install on a Mac with Xcode; signed with a free Apple ID, it lasts 7 days.",
   "@checkHelperExpired": {
     "description": "Checkup and the Phone screen, Pinky on the iPhone (WebDriverAgent): the signature (provisioning profile) made with the person's Apple ID ran out, so the iPhone no longer starts Pinky on the iPhone; pinkyctl helper install is a command that stays as it is; the button below opens how to install it. phone is the iPhone's name; when is when it ran out, with the time.",
     "placeholders": {
@@ -2736,9 +2748,9 @@
       }
     }
   },
-  "checkHostADBNoNetwork": "The adb server on this computer can't reach phones on your network, though Pinky can, so phones on Wi-Fi can't connect. If another program started it, quit that program or run adb kill-server in Terminal: Pinky then starts its own. On a Mac, also check that Pinky is on under System Settings › Privacy & Security › Local Network.",
+  "checkHostADBNoNetwork": "The adb server on this computer can't reach phones on your network, though Pinky can, so phones on Wi-Fi can't connect. If another program started it, restart the adb server (Restart adb server… on an offline phone's page or in its checkup), quit that program, or run adb kill-server in Terminal: Pinky then starts its own. On a Mac, also check that Pinky is on under System Settings › Privacy & Security › Local Network.",
   "@checkHostADBNoNetwork": {
-    "description": "The checkup and Add phone › Android: the adb server that runs gets no route to phones on the network that Pinky itself reaches (on a Mac, it lost Local Network access), and Pinky could not restart it. adb kill-server is a command: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in Simplified Chinese."
+    "description": "The checkup and Add phone › Android: the adb server that runs gets no route to phones on the network that Pinky itself reaches (on a Mac, it lost Local Network access), and Pinky did not restart it: another program started it and phones or other programs use it (Pinky restarts an idle one by itself), or one Pinky started cannot either. Restart adb server… is the button's name (phoneServerRestart) and checkup the Checkup's (phoneCheckup): use the same words. adb kill-server is a command: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in Simplified Chinese."
   },
   "checkHostADBOld": "The adb server running on this computer is too old to pair phones over Wi-Fi. Quit the program that started it, such as an old Android SDK's tools, or update them: Pinky then starts its own.",
   "@checkHostADBOld": {
@@ -3232,6 +3244,10 @@
   "@companionLineMissing": {
     "description": "Settings › Phones: a phone's line about Pinky on the phone when the app is not on the phone."
   },
+  "companionLineNewerElsewhere": "Pinky on the phone is a newer version signed with another key",
+  "@companionLineNewerElsewhere": {
+    "description": "Settings › Phones: a phone's line about Pinky on the phone when the installed app is signed with another key and is newer than the version this Pinky comes with, which Pinky can't replace: to switch to Pinky's version, the person uninstalls it on the phone."
+  },
   "companionLineNoAPK": "This Pinky doesn't come with the phone app",
   "@companionLineNoAPK": {
     "description": "Settings › Phones: a phone's line about Pinky on the phone when this build of Pinky does not include the app."
@@ -3248,9 +3264,13 @@
   "@companionLineOutdated": {
     "description": "Settings › Phones: a phone's line about Pinky on the phone when this Pinky comes with a newer version."
   },
-  "companionLinePublicKey": "Pinky on the phone has a security update",
+  "companionLinePublicKey": "Pinky on the phone needs a reinstall for a security fix",
   "@companionLinePublicKey": {
-    "description": "Settings › Phones: a phone's line about Pinky on the phone when the installed app is signed with the old public key and this Pinky carries the version signed with its private key."
+    "description": "Settings › Phones: a phone's line about Pinky on the phone when the installed app is signed with the old public key, which anyone could sign a fake update with, and this Pinky carries the version signed with its private key; only a reinstall, which deletes the app's data on the phone, replaces it."
+  },
+  "companionLineSignedElsewhere": "Pinky on the phone needs a reinstall to update",
+  "@companionLineSignedElsewhere": {
+    "description": "Settings › Phones: a phone's line about Pinky on the phone when the installed app is signed with another key than the version this Pinky comes with, so only a reinstall, which deletes the app's data on the phone, updates it."
   },
   "companionLineReady": "Pinky on the phone turns on only while an agent works",
   "@companionLineReady": {
@@ -3263,6 +3283,14 @@
   "companionManualTitle": "Turn on Pinky on the phone",
   "@companionManualTitle": {
     "description": "The title of the Pinky on the phone card on a phone that does not let Pinky turn the app's service on: only the person can, in the phone's settings."
+  },
+  "companionNewerElsewhereBody": "Pinky on this phone is signed with another key and is newer than the version this Pinky comes with, as a build from newer source can be. Android won't replace it with an older version, so Pinky can't check that its own would install, and removes nothing. To switch to Pinky's version, uninstall Pinky on the phone, which deletes its data (saved API keys, scheduled tasks, Activity, Memory and settings), then click Install here.",
+  "@companionNewerElsewhereBody": {
+    "description": "The Pinky on the phone card, when the installed app is signed with another key and has a higher version number than the version this Pinky comes with (a build from newer source, say). Android refuses to replace an app with an older version before any other check, so Pinky can't check that its own version would install, and removes nothing: the card offers no Reinstall. Uninstalling the app on the phone deletes all of its data there; name the data as companionReinstallDeletes does. Once the app is gone, the card offers Install."
+  },
+  "companionNewerElsewhereTitle": "A newer Pinky is on the phone",
+  "@companionNewerElsewhereTitle": {
+    "description": "The title of the Pinky on the phone card when the installed app is signed with another key and is newer than the version this Pinky comes with, which Pinky leaves as it is."
   },
   "companionNotNow": "Not now",
   "@companionNotNow": {
@@ -3354,9 +3382,87 @@
       }
     }
   },
-  "companionPublicKeyBody": "Pinky on this phone is signed with an old key that is public, so anyone could make a fake update of it. The new version is signed with Pinky's private key: once you update, it is safe.",
+  "companionKeptToast": "No reinstall needed: Pinky on {name} is up to date, and its data is kept",
+  "@companionKeptToast": {
+    "description": "A notice after the person confirmed reinstalling Pinky on the phone, which would have deleted the app's data, when the app took the new version in place after all (it was signed with the same key) or had it already: Pinky removed nothing, and the app's data on the phone (saved API keys, scheduled tasks, Activity, Memory and settings) is all still there. Shown instead of companionOnToast. name is the phone's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "companionPublicKeyBody": "Pinky on this phone is signed with an old key that is public, so anyone could make a fake update of it. Reinstall it soon: the new version is signed with Pinky's private key, so it is safe.",
   "@companionPublicKeyBody": {
-    "description": "The Pinky on the phone card, when the installed app is signed with the key of the builds until 8 November 2026, which was public, and this Pinky carries the version signed with its private key: why to update soon. Shown in place of the usual update text, often on phones where the person has to click Update because the phone asks before installs over USB. Keep it plain, not alarming. The card is in a narrow side panel."
+    "description": "The Pinky on the phone card, when the installed app is signed with the key of the builds until 8 November 2026, which was public, and this Pinky carries the version signed with its private key: why to reinstall it soon. Android updates an app only with a version signed with the same key, so only a reinstall replaces it, which deletes the app's data on the phone: companionReinstallDeletes follows, and a Reinstall button, which asks to confirm. Keep it plain, not alarming. The card is in a narrow side panel."
+  },
+  "companionReinstall": "Reinstall",
+  "@companionReinstall": {
+    "description": "The Pinky on the phone card and the checkup, when the installed app is signed with another key: the button that asks to confirm reinstalling the app, and the button of that dialog (companionReinstallConfirmTitle) that reinstalls it, which deletes the app's data on the phone."
+  },
+  "companionReinstallCancel": "Cancel",
+  "@companionReinstallCancel": {
+    "description": "The dialog that confirms reinstalling Pinky on the phone: the button that closes it, changing nothing."
+  },
+  "companionReinstallConfirmMessage": "This deletes Pinky's data on the phone, which you can't undo: its saved API keys, scheduled tasks, Activity, Memory and settings. Keep the phone unlocked, and allow the install if it asks; it may ask twice.",
+  "@companionReinstallConfirmMessage": {
+    "description": "The message of the dialog that confirms reinstalling Pinky on the phone. The installed app is signed with another key, and Android updates an app only with a version signed with the same key, so Pinky removes it and installs its own. Removing it deletes all of the app's data on the phone, which nothing brings back: the API keys saved for its AI models, its scheduled tasks, its Activity (the tasks it ran), its Memory and its settings. Name these as the app on the phone does. The phone may ask the person to allow the install before and after the removal."
+  },
+  "companionReinstallConfirmTitle": "Reinstall Pinky on {phone}?",
+  "@companionReinstallConfirmTitle": {
+    "description": "The title of the dialog that confirms reinstalling Pinky on the phone, which deletes the app's data on the phone. phone is the phone's name.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "companionReinstallDeletes": "Reinstalling deletes Pinky's data on the phone: its saved API keys, scheduled tasks, Activity, Memory and settings.",
+  "@companionReinstallDeletes": {
+    "description": "The Pinky on the phone card and the checkup, when the installed app is signed with another key, which only a reinstall replaces: what the reinstall deletes. Name these as the app on the phone does."
+  },
+  "companionReinstallLabel": "Reinstall Pinky on {name}",
+  "@companionReinstallLabel": {
+    "description": "The accessibility label of the Reinstall button of the Pinky on the phone card. name is the phone's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "companionReinstallRefusedUSB": "This phone refused an install over USB, so Pinky leaves the reinstall to you: remove Pinky from the phone, then install the APK on it by hand.",
+  "@companionReinstallRefusedUSB": {
+    "description": "The Pinky on the phone card and the checkup, when the installed app is signed with another key and the phone refused to install the app over USB (Xiaomi's Install via USB, say): the new version might not install once the old one is gone, so Pinky does not reinstall it, and the person does it on the phone. Links to the APK and to the README's steps for installing it by hand follow."
+  },
+  "companionReinstallTitle": "Reinstall Pinky on the phone",
+  "@companionReinstallTitle": {
+    "description": "The title of the Pinky on the phone card when the installed app is signed with another key, which only a reinstall replaces."
+  },
+  "companionRemovedBody": "To reinstall it, Pinky removed the old version, which deleted its data (saved API keys, scheduled tasks, Activity, Memory and settings), and then the new version didn't install. Install it here, or by hand.",
+  "@companionRemovedBody": {
+    "description": "The Pinky on the phone card after Pinky removed the app to reinstall it, which deleted all of its data on the phone, and the new version then did not install. Name the data as the app on the phone does. Why the install failed follows, then the Install button and links to the APK and to the README's steps for installing it by hand."
+  },
+  "companionRemovedTitle": "Pinky was removed from the phone",
+  "@companionRemovedTitle": {
+    "description": "The title of the Pinky on the phone card after Pinky removed the app to reinstall it, and the new version then did not install: the phone has no Pinky now."
+  },
+  "companionReplacedBody": "This deleted its data on the phone: saved API keys, scheduled tasks, Activity, Memory and settings.",
+  "@companionReplacedBody": {
+    "description": "The card on a phone's page after Pinky reinstalled Pinky on the phone, as the person confirmed: removing the old version deleted all of the app's data on the phone, which nothing brings back. Name these as the app on the phone does."
+  },
+  "companionReplacedDismiss": "Got it",
+  "@companionReplacedDismiss": {
+    "description": "The button of the card that says Pinky on the phone was reinstalled: it closes the card."
+  },
+  "companionReplacedTitle": "Pinky on the phone was reinstalled",
+  "@companionReplacedTitle": {
+    "description": "The title of the card on a phone's page after Pinky reinstalled Pinky on the phone, as the person confirmed. It stays until the person closes it."
+  },
+  "companionSignedElsewhereBody": "Pinky on this phone is signed with another key, as builds from the source are, so Android can't update it to the version this Pinky comes with. Only a reinstall replaces it.",
+  "@companionSignedElsewhereBody": {
+    "description": "The Pinky on the phone card, when the installed app is signed with another key than the version this Pinky comes with, other than the old public one (companionPublicKeyBody): a build from elsewhere, such as one built from the source. Android updates an app only with a version signed with the same key. companionReinstallDeletes follows, and a Reinstall button, which asks to confirm."
   },
   "companionStillWaiting": "Still waiting for the phone. Look for a prompt on its screen.",
   "@companionStillWaiting": {
@@ -5902,6 +6008,10 @@
   "@gwStatusNotSeenOnWiFi": {
     "description": "A phone's status line: an iPhone or iPad unplugged a moment ago that this computer does not see on Wi-Fi."
   },
+  "gwStatusServerNoNetwork": "adb server can't reach the network",
+  "@gwStatusServerNoNetwork": {
+    "description": "A phone's status line: an Android phone on the network that Pinky reaches but this computer's adb server can't (on a Mac, the program that started the server may not use the local network); its page offers to restart the server. adb is Android's own tool name: keep it as it is. Shown only in other languages; in English the gateway's own words show."
+  },
   "gwStatusOffline": "Offline",
   "@gwStatusOffline": {
     "description": "A phone's status line in the sidebar and tiles: the phone is offline. Shown only in other languages; in English the gateway's own words show."
@@ -6359,6 +6469,10 @@
   "gwStepUnlockWindowNoPad": "Unlocking without asking failed: Pinky could not get to the passcode screen and entered nothing. Unlock without asking has ended",
   "@gwStepUnlockWindowNoPad": {
     "description": "A step: unlocking without asking (unlockWindowTitle) for an agent's step failed before Pinky entered anything, so it ended. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwStepUnlockWindowRestarted": "Did not unlock without asking: the phone has not been unlocked since it restarted, and that first unlock is yours",
+  "@gwStepUnlockWindowRestarted": {
+    "description": "A step: an agent's step found the phone locked while unlock without asking (unlockWindowTitle) is on, but the phone has not been unlocked since it restarted. Pinky leaves that first unlock to the person (on the phone, or from the computer with the unlock card) and entered nothing; unlock without asking stays on for later locks. Shown only in other languages; in English the gateway's own words show."
   },
   "gwStepUnlockWindowWrongPIN": "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended",
   "@gwStepUnlockWindowWrongPIN": {
@@ -8030,9 +8144,9 @@
   "@phoneAllPhones": {
     "description": "The Phones page's title when it shows every phone as live tiles."
   },
-  "phoneAwayOff": "{name} stopped taking connections from afar, as it does when the phone restarts. When it's near this computer again, turn Use away from home on again in Settings › Phones.",
+  "phoneAwayOff": "{name} stopped taking connections from afar, as it does when the phone restarts. Once this computer reaches it again another way, by cable, on the same Wi-Fi or through Tailscale at the port its Wireless debugging shows, turn Use away from home on again in Settings › Phones.",
   "@phoneAwayOff": {
-    "description": "An offline phone's page, for a phone used away from home whose adb stopped listening.",
+    "description": "An offline phone's page, for a phone used away from home whose adb stopped listening. Another way means other than the connection through Tailscale at port 5555 that stopped; a computer never on the phone's network (a server, a VM) connects it through Tailscale at the port Wireless debugging shows. Use away from home is awayTitle; Settings › Phones is settingsPageTitle › settingsSectionPhones. Wireless debugging is Android's own name: use that of Android's settings.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -8154,6 +8268,16 @@
   "@phoneKindSimulator": {
     "description": "After iPhone or the iOS version in a phone's header and Settings › Phones, for an iOS Simulator, as USB is for a phone on a cable."
   },
+  "phoneLastConnected": "Last connected {when, date, ::MMMdjmm}. Pinky connects again by itself once it's back.",
+  "@phoneLastConnected": {
+    "description": "Under phoneOffline for a phone that is not connected now, when the system says nothing more: when Pinky last had it connected, also before Pinky last started. Before the Reconnect button.",
+    "placeholders": {
+      "when": {
+        "type": "DateTime",
+        "example": "Dec 4, 4:54 PM"
+      }
+    }
+  },
   "phoneLockedWiFiDetail": "Unlock it to use it with Pinky. Over Wi-Fi, Pinky connects to an iPhone or iPad only once it's unlocked, so it doesn't wake its screen.",
   "@phoneLockedWiFiDetail": {
     "description": "Under phoneLockedWiFiTitle."
@@ -8237,6 +8361,46 @@
   "phoneNotSeenOnWiFi": "This computer doesn't see {name} on Wi-Fi. It may be asleep (unlock it), on another Wi-Fi network, or on one that keeps devices apart, as guest networks and some routers do. A VPN on the computer or the phone can hide it too, and so can Pinky not being allowed on the local network (System Settings › Privacy & Security › Local Network). Plug it in to keep using it.",
   "@phoneNotSeenOnWiFi": {
     "description": "The Phone screen of an iPhone or iPad unplugged a moment ago that this computer does not see on Wi-Fi: neither the device service lists it nor does the network show it. {name} is the phone's name."
+  },
+  "phoneServerNoNetwork": "{name} is on the network, where Pinky reaches it, but the adb server on this computer can't, usually because the program that started the server isn't allowed on the local network. Restart the adb server, and Pinky starts its own. If it still can't reach the phone, check that Pinky is on under System Settings › Privacy & Security › Local Network.",
+  "@phoneServerNoNetwork": {
+    "description": "An offline phone's page, for an Android phone on the network that Pinky reaches but this computer's adb server can't (on a Mac, the program that started the server lacks Local Network access); the Restart adb server… button follows (phoneServerRestart). {name} is the phone's name. adb is Android's own tool name: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in each language."
+  },
+  "phoneServerRestart": "Restart adb server…",
+  "@phoneServerRestart": {
+    "description": "The button on the page of an Android phone that this computer's adb server can't reach on the network, and in its checkup: restarts the adb server, after asking. adb is Android's own tool name: keep it as it is."
+  },
+  "phoneServerRestartTitle": "Restart the adb server?",
+  "@phoneServerRestartTitle": {
+    "description": "The dialog that asks before Pinky restarts the adb server (phoneServerRestart). adb is Android's own tool name: keep it as it is."
+  },
+  "phoneServerRestartMessage": "Pinky stops the adb server on this computer, whichever program started it, and starts its own. Every Android phone on it disconnects for a moment, also those on a USB cable, and tasks on them wait. Programs that use it, such as Android Studio or scrcpy, lose their connection.",
+  "@phoneServerRestartMessage": {
+    "description": "The message of the dialog that asks before Pinky restarts the adb server. Android Studio and scrcpy are names of programs: keep them as they are. adb is Android's own tool name: keep it as it is."
+  },
+  "phoneServerRestartConfirm": "Restart",
+  "@phoneServerRestartConfirm": {
+    "description": "The button of the dialog that restarts the adb server."
+  },
+  "phoneServerRestarted": "Restarted the adb server. Pinky is connecting {phone} again.",
+  "@phoneServerRestarted": {
+    "description": "A notice after Pinky restarted the adb server. phone is the name of the phone whose page asked for it. adb is Android's own tool name: keep it as it is.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "phoneServerRestartFailed": "Couldn't restart the adb server: {error}",
+  "@phoneServerRestartFailed": {
+    "description": "A notice when restarting the adb server failed. error is what went wrong, in English. adb is Android's own tool name: keep it as it is.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "adb kill-server: exit status 1"
+      }
+    }
   },
   "phoneOffline": "{phone} is offline",
   "@phoneOffline": {
@@ -9505,6 +9669,64 @@
   "settingsAgentsNotAllowed": "Not allowed yet",
   "@settingsAgentsNotAllowed": {
     "description": "Settings › Agents: an agent's second line while its first connection waits for the person."
+  },
+  "settingsAgentsRemove": "Remove",
+  "@settingsAgentsRemove": {
+    "description": "Settings › Agents: a small button on the row of an agent the person allowed, beside Change, which asks before removing the agent from Pinky; and the button of that alert that removes it."
+  },
+  "settingsAgentsRemoveDone": "Removed {agent}",
+  "@settingsAgentsRemoveDone": {
+    "description": "Settings › Agents: a notice after the person removed an agent.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "settingsAgentsRemoveFailed": "Couldn't remove {agent}: {reason}",
+  "@settingsAgentsRemoveFailed": {
+    "description": "Settings › Agents: a notice when removing an agent failed. reason is the error, in English.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      },
+      "reason": {
+        "type": "String",
+        "example": "context deadline exceeded"
+      }
+    }
+  },
+  "settingsAgentsRemoveLabel": "Remove {agent}",
+  "@settingsAgentsRemoveLabel": {
+    "description": "Settings › Agents: the accessibility label of the Remove button of an agent's row.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "settingsAgentsRemoveMessage": "Pinky forgets that you allowed {agent}, what it may do and the actions you chose Always allow for it. If it is using a phone, its task stops. The next time it connects, Pinky asks you again. Its tasks stay in Activity.",
+  "@settingsAgentsRemoveMessage": {
+    "description": "Settings › Agents: the message of the alert before an agent is removed. Always allow is the approval card's choice (Settings › Safety lists what the person chose it for); Activity is the page of past tasks.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "settingsAgentsRemoveTitle": "Remove {agent}?",
+  "@settingsAgentsRemoveTitle": {
+    "description": "Settings › Agents: the title of the alert before an agent is removed.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
   },
   "settingsAgentsRequest": "Connection request",
   "@settingsAgentsRequest": {
@@ -11026,9 +11248,9 @@
   "@tailnetConnect": {
     "description": "Button by a phone on the tailnet: connects to it."
   },
-  "tailnetConnectDetail": "Set each phone up once while it's near this computer, by cable or on the same Wi-Fi: turn on Use away from home for it in Settings › Phones. Pinky then reaches it through Tailscale wherever it is.",
+  "tailnetConnectDetail": "Set each phone up once while it's connected to this computer, by cable, on the same Wi-Fi or here at the port its Wireless debugging shows: turn on Use away from home for it in Settings › Phones. Pinky then reaches it through Tailscale wherever it is.",
   "@tailnetConnectDetail": {
-    "description": "Step 3: above the list of phones on the tailnet. Use away from home is awayTitle; Settings › Phones is settingsPageTitle › settingsSectionPhones."
+    "description": "Step 3: above the list of phones on the tailnet. Use away from home is awayTitle; Settings › Phones is settingsPageTitle › settingsSectionPhones. Here means this page: a phone that refuses Connect can be connected below at the port its Wireless debugging shows (tailnetPortField), which is how a server or a VM, never on the phone's network, sets it up. Wireless debugging is Android's own name; use that of Android's settings."
   },
   "tailnetConnectFailed": "Couldn't connect to {name}: {error}",
   "@tailnetConnectFailed": {
@@ -11120,9 +11342,9 @@
       }
     }
   },
-  "tailnetNotListeningDetail": "Set it up once while it's near this computer: connect it by cable or on the same Wi-Fi, then turn on Use away from home for it in Settings › Phones. If Wireless debugging is on on the phone, you can also enter the port it shows under IP address & Port.",
+  "tailnetNotListeningDetail": "Set it up once while it's near this computer: connect it by cable or on the same Wi-Fi, then turn on Use away from home for it in Settings › Phones. If Wireless debugging is on on the phone, you can instead enter the port it shows under IP address & Port, and turn on Use away from home once it's connected that way.",
   "@tailnetNotListeningDetail": {
-    "description": "Under tailnetNotListening. Wireless debugging and IP address & Port are Android's own names; use those of Android's Simplified Chinese settings."
+    "description": "Under tailnetNotListening, above the port field (tailnetPortField). Wireless debugging and IP address & Port are Android's own names; use those of Android's Simplified Chinese settings. Use away from home is awayTitle; Settings › Phones is settingsPageTitle › settingsSectionPhones."
   },
   "tailnetOpen": "Open Tailscale",
   "@tailnetOpen": {
@@ -12064,16 +12286,6 @@
   "@updateCompanionNeedsYou": {
     "description": "The Pinky on the phone card: the phone asks the person before installs, so Pinky cannot update it by itself."
   },
-  "updateCompanionReplacedToast": "Reinstalled Pinky on {phone} with Pinky's private signing key",
-  "@updateCompanionReplacedToast": {
-    "description": "A toast after Pinky replaced Pinky on the phone on a phone by itself: the installed one was signed with another key (the public one of builds until 2026-11-08), so Pinky removed it and installed its own, signed with Pinky's private key.",
-    "placeholders": {
-      "phone": {
-        "type": "String",
-        "example": "Pixel 9"
-      }
-    }
-  },
   "updateCompanionToast": "Updated Pinky on {phone}",
   "@updateCompanionToast": {
     "description": "A toast after Pinky updated Pinky on the phone on a phone by itself.",
@@ -12294,9 +12506,9 @@
       }
     }
   },
-  "updateNewsCompanionReplaced": "Reinstalled on {phone} as {version}, signed with Pinky's private key. The earlier build was signed with a public key, with which anyone could sign an update of it.",
+  "updateNewsCompanionReplaced": "The build on {phone} was signed with another key and could not be updated. Pinky deleted it and the app's data (saved API keys, scheduled tasks, Activity, Memory and settings), then installed {version}",
   "@updateNewsCompanionReplaced": {
-    "description": "What's new, under the Pinky on the phone heading: Pinky replaced Pinky on the phone on a phone with a build signed with its private key, because the installed one was signed with a public key.",
+    "description": "What's new, under the Pinky on the phone heading, for an update Pinky made by itself until December 2026 and still lists: Pinky replaced Pinky on the phone on a phone, because the installed build was signed with another key (such as the public one of builds until 2026-11-08) and Android cannot update it. Uninstalling it deleted all of the app's data on the phone, which nothing brings back: the API keys saved for its AI models, its scheduled tasks, its Activity (the tasks it ran), its Memory and its settings. Name these as the app on the phone does. updateNewsAt follows when the time is known, so end with installing version, without a period.",
     "placeholders": {
       "phone": {
         "type": "String",
