@@ -646,6 +646,133 @@ func TestResolveAppWaitsForFirstList(t *testing.T) {
 	}
 }
 
+// appIDs lists the apps' ids.
+func appIDs(apps []driver.App) []string {
+	var out []string
+	for _, a := range apps {
+		out = append(out, a.ID)
+	}
+	return out
+}
+
+// appsNowOf returns the ids of the apps d.AppsNow returns, failing when it
+// waits 5 s.
+func appsNowOf(t *testing.T, ctx context.Context, d driver.AppsNower) []string {
+	t.Helper()
+	return soon(t, "the app list as it is", func() []string {
+		apps, err := d.AppsNow(ctx)
+		if err != nil {
+			t.Error(err)
+		}
+		return appIDs(apps)
+	})
+}
+
+// TestAppsNowServesOldList: the gateway's list for finding the app an agent
+// names (AppsNow) is the one the phone gave, an old one too, at once; it is
+// read again in the background, once however many calls find it old, and
+// Apps joins that read (GitHub issue #276: phone_launch waited for the
+// phone's whole app list once it was 30 seconds old).
+func TestAppsNowServesOldList(t *testing.T) {
+	f := newFakeBrowse()
+	d := oldDevice(f, oldApp)
+	ctx, lookups := withLookups(context.Background())
+	if got := appsNowOf(t, ctx, d); !slices.Equal(got, []string{oldApp.ID}) {
+		t.Errorf("apps %v; want the old list", got)
+	}
+	answer := f.next(t) // the read in the background
+	r := running(t, d.apps)
+	for range 3 {
+		if got := appsNowOf(t, ctx, d); !slices.Equal(got, []string{oldApp.ID}) {
+			t.Errorf("apps %v while the list is read again; want the old list", got)
+		}
+	}
+	select {
+	case <-f.asked:
+		t.Fatal("the app list was read again while it was read in the background")
+	case <-time.After(50 * time.Millisecond):
+	}
+	listed := make(chan []driver.App, 1)
+	go func() {
+		apps, err := d.Apps(context.Background())
+		if err != nil {
+			t.Error(err)
+		}
+		listed <- apps
+	}()
+	waits(t, listed, "the app list")
+	answer <- browseAnswer{list: listOf(oldApp, newApp)}
+	ended(t, r)
+	if got := receive(t, listed, "the app list"); len(got) != 2 {
+		t.Errorf("Apps gave %v; want the list read in the background", got)
+	}
+	if got := appsNowOf(t, ctx, d); len(got) != 2 {
+		t.Errorf("apps %v after the read; want the new list", got)
+	}
+	if n := f.calls.Load(); n != 1 {
+		t.Errorf("the list was read %d times; want once", n)
+	}
+	if procs, apps := lookups.totals(); procs != 0 || apps != 0 {
+		t.Errorf("waited %v for the process list and %v for the app list; want neither", procs, apps)
+	}
+}
+
+// TestAppsNowWaitsForFirstList: with no list yet, or after an install or
+// uninstall dropped it, AppsNow waits for one.
+func TestAppsNowWaitsForFirstList(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		dev  func(*fakeBrowse) *Device
+	}{
+		{"no list yet", func(f *fakeBrowse) *Device { return &Device{browseFn: f.browse} }},
+		{"after an install", func(f *fakeBrowse) *Device {
+			d := oldDevice(f, oldApp)
+			d.appsChanged()
+			return d
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFakeBrowse()
+			d := c.dev(f)
+			got := make(chan []driver.App, 1)
+			go func() {
+				apps, err := d.AppsNow(context.Background())
+				if err != nil {
+					t.Error(err)
+				}
+				got <- apps
+			}()
+			answer := f.next(t)
+			waits(t, got, "the app list as it is")
+			answer <- browseAnswer{list: listOf(oldApp, newApp)}
+			if apps := receive(t, got, "the app list as it is"); len(apps) != 2 {
+				t.Errorf("apps %v; want the list read", apps)
+			}
+			if n := f.calls.Load(); n != 1 {
+				t.Errorf("the list was read %d times; want once", n)
+			}
+		})
+	}
+}
+
+// TestAppsNowWebDriverAgent: through WebDriverAgent the list is the one
+// kept as on the CoreDevice path, a Simulator's comes from simctl, and a
+// device with neither has none.
+func TestAppsNowWebDriverAgent(t *testing.T) {
+	phone := &WDADevice{entry: goios.DeviceEntry{DeviceID: 7}, apps: &appCatalog{}}
+	phone.apps.set(listOf(oldApp))
+	if got := appsNowOf(t, context.Background(), phone); !slices.Equal(got, []string{oldApp.ID}) {
+		t.Errorf("phone: apps %v; want the kept list", got)
+	}
+	sim := &WDADevice{appsFn: func(context.Context) ([]driver.App, error) { return []driver.App{newApp}, nil }}
+	if got := appsNowOf(t, context.Background(), sim); !slices.Equal(got, []string{newApp.ID}) {
+		t.Errorf("Simulator: apps %v; want simctl's", got)
+	}
+	if _, err := (&WDADevice{}).AppsNow(context.Background()); !errors.Is(err, driver.ErrUnsupported) {
+		t.Errorf("no list: %v; want ErrUnsupported", err)
+	}
+}
+
 func TestFindAppID(t *testing.T) {
 	apps := []driver.App{
 		{ID: "com.tencent.xin", Name: "微信", Aliases: []string{"WeChat"}},

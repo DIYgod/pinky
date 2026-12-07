@@ -135,6 +135,24 @@ func (c *appCatalog) serve(browse func() (appList, error)) (ok bool, age time.Du
 	return true, age
 }
 
+// ready returns once the catalog has a list to answer from: at once when it
+// has one, which serve reads again in the background when it is older than
+// appCacheTTL, else once a read brought one (await).
+func (c *appCatalog) ready(ctx context.Context, browse func() (appList, error)) error {
+	if ok, _ := c.serve(browse); ok {
+		return nil
+	}
+	_, err := c.await(ctx, appCacheTTL, browse)
+	return err
+}
+
+// list returns the apps on the home screen, as the catalog has them.
+func (c *appCatalog) list() []driver.App {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]driver.App(nil), c.apps...)
+}
+
 // invalidate drops the list after an install or uninstall: the next caller
 // waits for a new one, and a read begun before is not kept.
 func (c *appCatalog) invalidate() {
@@ -160,15 +178,27 @@ func (d *Device) Apps(ctx context.Context) ([]driver.App, error) {
 	return list, d.gone(err)
 }
 
+// AppsNow implements driver.AppsNower: the apps from the list as it is
+// (catalogNow), one older than appCacheTTL read again in the background.
+// The gateway finds the app phone_launch and phone_app name in it, and
+// Launch finds it in the same list (resolve).
+func (d *Device) AppsNow(ctx context.Context) ([]driver.App, error) {
+	c, err := d.catalogNow(ctx)
+	if err != nil {
+		return nil, d.gone(err)
+	}
+	return c.list(), nil
+}
+
+var _ driver.AppsNower = (*Device)(nil)
+
 // listApps is Apps without marking a dropped connection (gone).
 func (d *Device) listApps(ctx context.Context) ([]driver.App, error) {
 	c, err := d.catalog(ctx)
 	if err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return append([]driver.App(nil), c.apps...), nil
+	return c.list(), nil
 }
 
 // catalog returns the app catalog, refreshed when older than appCacheTTL.
@@ -675,10 +705,8 @@ func (c *appCatalog) resolve(ctx context.Context, app string, browse func() (app
 	if app == "" {
 		return "", fmt.Errorf("no app given: %w", driver.ErrNotFound)
 	}
-	if ok, _ := c.serve(browse); !ok {
-		if _, err := c.await(ctx, appCacheTTL, browse); err != nil {
-			return "", err
-		}
+	if err := c.ready(ctx, browse); err != nil {
+		return "", err
 	}
 	if id, ok := c.appID(app); ok {
 		return id, nil
