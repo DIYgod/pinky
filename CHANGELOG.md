@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1207.10 (2026-12-07)
 
 - Android phones whose adb already listens on the network can now be connected by their address: in Add phone, choose Android, then click Connect by IP address. An Android 10 phone switched to Wi-Fi on another computer can be reached this way, for example from a virtual machine without USB, and a phone you removed comes back this way too, without a cable or pairing. Not yet tried on a real phone. Thanks @pigracing for reporting it.
 - On an iPhone over Wi-Fi, opening or uninstalling an app by its name no longer waits first for the phone's list of apps, which could take a few seconds. Thanks again @SamuelZ12 for reporting it.
