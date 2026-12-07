@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- On an iPhone, launching an app, typing and waiting for the screen to settle after a step no longer wait for a screenshot Pinky is taking at the same time, such as the one it keeps for Activity, which over Wi-Fi can take many seconds.
+- On an iPhone, screenshots and waiting for the screen to settle no longer stall while Pinky reconnects to the phone's accessibility service, for example when an agent uses the phone again after a pause. Thanks again @fyihang for reporting it.
+
 ## 2026.1208.2 (2026-12-08)
 
 - On a Mac, when Add phone › Android says this computer's adb server can't reach phones on your network, Restart adb server… now shows right under that message too: click it, and the message goes away once the server restarts.
