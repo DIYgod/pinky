@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	mg "github.com/egoist/mygo/ui"
@@ -176,3 +177,308 @@ func TestNoServerRestartWithoutGateway(t *testing.T) {
 type noServerRestart struct{ *fakeapi.API }
 
 func (noServerRestart) RestartServer() {} // not serverRestarter's
+
+// pairCutOff is Add phone › Android's QR step while the computer's adb
+// server cannot reach the network, though Pinky can, as one another
+// program started without Local Network access.
+func pairCutOff(t *testing.T) *testApp {
+	t.Helper()
+	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, PairDelay: -1})
+	ta.sync()
+	ta.api.CutOffServerNetwork()
+	ta.page = pageAddPhone
+	ta.add.reset(ta.app)
+	ta.add.step = "qr"
+	return ta
+}
+
+// restartAt clicks Restart adb server… under an error on Add phone ›
+// Android, cancels the question, then asks again and confirms. Nothing
+// restarts until the person confirms; it waits for the n-th restart, for
+// Android, to end.
+func restartAt(t *testing.T, ta *testApp, tt *mg.Tester, n int) {
+	t.Helper()
+	if err := tt.Click(locales.PhoneServerRestart()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	mustHave(t, tt, locales.PhoneServerRestartTitle(), locales.PhoneServerRestartMessage())
+	if err := tt.Click(locales.SettingsCancel()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if hasText(tt, locales.PhoneServerRestartTitle()) || len(ta.api.ServerRestartsFor()) != n-1 {
+		t.Fatalf("after Cancel: restarts %q, %q", ta.api.ServerRestartsFor(), tt.Texts())
+	}
+	if err := tt.Click(locales.PhoneServerRestart()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if len(ta.api.ServerRestartsFor()) != n-1 {
+		t.Fatal("restarted before the person confirmed")
+	}
+	if err := tt.Click(locales.PhoneServerRestartConfirm()); err != nil {
+		t.Fatal(err)
+	}
+	ta.waitFor(t, "the restart", func() bool { return len(ta.api.ServerRestartsFor()) == n && !ta.srv.restarting })
+	if got := ta.api.ServerRestartsFor(); got[n-1] != driver.Android || len(ta.api.ServerRestarts()) != 0 {
+		t.Errorf("restarted for %q, and for the phones %q", got, ta.api.ServerRestarts())
+	}
+}
+
+// hasRestartButton reports whether the frame shows Restart adb server…,
+// not only the error's words that mention it.
+func hasRestartButton(tt *mg.Tester) bool {
+	_, ok := tt.Find(locales.PhoneServerRestart())
+	return ok
+}
+
+// restartAtFails restarts the adb server from under the error, with a
+// restart that fails (the first): a notice says why, and the error and the
+// button stay for another try.
+func restartAtFails(t *testing.T, ta *testApp, tt *mg.Tester) {
+	t.Helper()
+	err := errors.New("adb kill-server: exit status 1")
+	ta.api.SetServerRestartError(err)
+	ta.toasts = nil
+	restartAt(t, ta, tt, 1)
+	if want := locales.PhoneServerRestartFailed(errText(err)); !slices.Equal(ta.toasts, []string{want}) {
+		t.Errorf("toasts %q, want %q", ta.toasts, want)
+	}
+	tt.Frame()
+	if !hasText(tt, locales.PairingErrNoNetwork()) || !hasRestartButton(tt) {
+		t.Errorf("after a failed restart: %q", tt.Texts())
+	}
+	ta.api.SetServerRestartError(nil)
+}
+
+// restartAtWorks restarts the adb server from under the error (the second
+// restart): a notice says to try again, and the error and the button go.
+func restartAtWorks(t *testing.T, ta *testApp, tt *mg.Tester) {
+	t.Helper()
+	ta.toasts = nil
+	restartAt(t, ta, tt, 2)
+	if want := locales.PairingServerRestarted(); !slices.Equal(ta.toasts, []string{want}) {
+		t.Errorf("toasts %q, want %q", ta.toasts, want)
+	}
+	tt.Frame()
+	if hasText(tt, locales.PairingErrNoNetwork()) || hasRestartButton(tt) {
+		t.Errorf("the error stays after the restart: %q", tt.Texts())
+	}
+}
+
+// pairedOverWiFi reports whether the phone that paired over Wi-Fi shows.
+func pairedOverWiFi(ta *testApp) bool {
+	d := ta.device(ta.sel)
+	return ta.page == pagePhones && d != nil && d.Info.Name == "Pixel 8a" && d.Info.Connection == "wifi"
+}
+
+// TestPairQRServerNoNetwork: a QR pairing that fails because the computer's
+// adb server cannot reach the network, though Pinky can, says so in the
+// person's language and offers Restart adb server… under the error, as an
+// offline phone's page does (TestServerCutOffPage). It asks first, and
+// Cancel restarts nothing; a restart that fails says why and keeps the
+// error and the button; one that works says to try again, and the step
+// shows a new code, which pairs.
+func TestPairQRServerNoNetwork(t *testing.T) {
+	for _, lang := range testLanguages() {
+		t.Run(lang, func(t *testing.T) {
+			ta := pairCutOff(t)
+			tt := mg.NewTester(ta.view, 1280, 820)
+			inLanguage(t, lang, tt)
+			st := &ta.add.pair
+			ta.frameUntil(t, tt, "the QR code", func() bool { return st.code != nil && st.state == "waiting" })
+			ta.api.ScanPairing()
+			ta.frameUntil(t, tt, "the failure", func() bool { return st.state == "failed" })
+			if st.err != locales.PairingErrNoNetwork() {
+				t.Fatalf("error %q", st.err)
+			}
+			mustHave(t, tt, locales.PairingErrNoNetwork(), locales.AddPhoneTryAgain())
+			if !hasRestartButton(tt) {
+				t.Fatalf("no Restart adb server…: %q", tt.Texts())
+			}
+
+			restartAtFails(t, ta, tt)
+			if st.state != "failed" {
+				t.Errorf("after a failed restart: %q", st.state)
+			}
+			old := st.text
+			restartAtWorks(t, ta, tt)
+			ta.frameUntil(t, tt, "a new QR code", func() bool { return st.code != nil && st.state == "waiting" })
+			if st.text == old {
+				t.Errorf("the same QR code %q", st.text)
+			}
+			ta.api.ScanPairing()
+			ta.waitFor(t, "the paired phone", func() bool { return pairedOverWiFi(ta) })
+		})
+	}
+}
+
+// TestPairCodeServerNoNetwork: pairing with a code says so too when the adb
+// server cannot reach the network, with Restart adb server… under the
+// error; once it restarted, the error goes, what was typed stays, and Pair
+// pairs the phone.
+func TestPairCodeServerNoNetwork(t *testing.T) {
+	ta := pairCutOff(t)
+	tt := mg.NewTester(ta.view, 1280, 820)
+	tt.Frame()
+	if err := tt.Click(locales.PairingUseCode()); err != nil {
+		t.Fatal(err)
+	}
+	ta.sync()
+	st := &ta.add.pair
+	st.addr, st.pin = "192.168.1.20:37123", "123456"
+	tt.Frame()
+	if err := tt.Click(locales.PairingPair()); err != nil {
+		t.Fatal(err)
+	}
+	ta.frameUntil(t, tt, "the error", func() bool { return !st.formBusy && st.formErr != "" })
+	if st.formErr != locales.PairingErrNoNetwork() {
+		t.Fatalf("error %q", st.formErr)
+	}
+	if !hasText(tt, locales.PairingErrNoNetwork()) || !hasRestartButton(tt) {
+		t.Fatalf("no error with Restart adb server…: %q", tt.Texts())
+	}
+
+	restartAtFails(t, ta, tt)
+	restartAtWorks(t, ta, tt)
+	if st.formErr != "" || !st.form || st.addr != "192.168.1.20:37123" || st.pin != "123456" {
+		t.Errorf("after the restart: error %q, form %v, address %q, code %q", st.formErr, st.form, st.addr, st.pin)
+	}
+	if err := tt.Click(locales.PairingPair()); err != nil {
+		t.Fatal(err)
+	}
+	ta.waitFor(t, "the paired phone", func() bool { return pairedOverWiFi(ta) })
+}
+
+// TestPairConnectServerNoNetwork: so does connecting, after pairing with a
+// code, at the address Wireless debugging shows; once the adb server
+// restarted, Connect connects the phone.
+func TestPairConnectServerNoNetwork(t *testing.T) {
+	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, PairDelay: -1})
+	ta.sync()
+	ta.page = pageAddPhone
+	ta.add.reset(ta.app)
+	ta.add.step = "qr"
+	tt := mg.NewTester(ta.view, 1280, 820)
+	tt.Frame()
+	if err := tt.Click(locales.PairingUseCode()); err != nil {
+		t.Fatal(err)
+	}
+	ta.sync()
+	st := &ta.add.pair
+	st.addr, st.pin = "192.168.1.20:2", "123456" // pairs, but does not show up on the network
+	tt.Frame()
+	if err := tt.Click(locales.PairingPair()); err != nil {
+		t.Fatal(err)
+	}
+	ta.frameUntil(t, tt, "the connect step", func() bool { return st.connect && !st.formBusy })
+	ta.api.CutOffServerNetwork()
+	st.connAddr = "192.168.1.20:41234"
+	tt.Frame()
+	if err := tt.Click(locales.PairingConnect()); err != nil {
+		t.Fatal(err)
+	}
+	ta.frameUntil(t, tt, "the error", func() bool { return !st.formBusy && st.formErr != "" })
+	if st.formErr != locales.PairingErrNoNetwork() {
+		t.Fatalf("error %q", st.formErr)
+	}
+	if !hasText(tt, locales.PairingErrNoNetwork()) || !hasRestartButton(tt) {
+		t.Fatalf("no error with Restart adb server…: %q", tt.Texts())
+	}
+
+	restartAtFails(t, ta, tt)
+	restartAtWorks(t, ta, tt)
+	if st.formErr != "" || !st.connect || st.connAddr != "192.168.1.20:41234" {
+		t.Errorf("after the restart: error %q, connect step %v, address %q", st.formErr, st.connect, st.connAddr)
+	}
+	if err := tt.Click(locales.PairingConnect()); err != nil {
+		t.Fatal(err)
+	}
+	ta.waitFor(t, "the connected phone", func() bool { return pairedOverWiFi(ta) })
+}
+
+// TestTailnetServerNoNetwork: connecting to a phone through Tailscale says
+// so too when the adb server cannot reach the network, in the person's
+// language, with Restart adb server… under the error; once the server
+// restarted, the error goes, and Connect gets through to the phone, whose
+// adb then says it does not listen yet, and connects at the port Wireless
+// debugging shows.
+func TestTailnetServerNoNetwork(t *testing.T) {
+	const addr = "100.101.2.2"
+	for _, lang := range testLanguages() {
+		t.Run(lang, func(t *testing.T) {
+			ta := pairCutOff(t)
+			ta.add.step = "tailnet"
+			tt := mg.NewTester(ta.view, 1280, 1000)
+			inLanguage(t, lang, tt)
+			s := &ta.tn
+			ta.frameUntil(t, tt, "the tailnet", func() bool { return s.have })
+			if err := tt.Click(locales.TailnetConnect()); err != nil {
+				t.Fatal(err)
+			}
+			ta.frameUntil(t, tt, "the error", func() bool { return !s.connecting[addr] && s.connErr[addr] != "" })
+			if !s.noNet[addr] || s.refused[addr] || s.connErr[addr] != locales.PairingErrNoNetwork() {
+				t.Fatalf("no network %v, refused %v, error %q", s.noNet[addr], s.refused[addr], s.connErr[addr])
+			}
+			if !hasText(tt, locales.PairingErrNoNetwork()) || !hasRestartButton(tt) {
+				t.Fatalf("no error with Restart adb server…: %q", tt.Texts())
+			}
+
+			restartAtFails(t, ta, tt)
+			restartAtWorks(t, ta, tt)
+			if s.connErr[addr] != "" || s.noNet[addr] {
+				t.Errorf("after the restart: error %q, no network %v", s.connErr[addr], s.noNet[addr])
+			}
+			if err := tt.Click(locales.TailnetConnect()); err != nil {
+				t.Fatal(err)
+			}
+			ta.frameUntil(t, tt, "the phone's answer", func() bool { return !s.connecting[addr] && s.connErr[addr] != "" })
+			if !s.refused[addr] {
+				t.Fatalf("Connect after the restart: %q", s.connErr[addr])
+			}
+			s.port[addr] = "37123"
+			tt.Frame()
+			if err := tt.Click(locales.TailnetConnectPort()); err != nil {
+				t.Fatal(err)
+			}
+			ta.waitFor(t, "the phone", func() bool { return ta.page == pagePhones && strings.HasPrefix(ta.sel, "pixel-8a-tailnet-") })
+		})
+	}
+}
+
+// TestNoRestartAtWithoutGateway: without the gateway's restart where there
+// is no phone yet (a client of a gateway that has none), a QR pairing and a
+// connection through Tailscale that failed so still say why, without
+// Restart adb server….
+func TestNoRestartAtWithoutGateway(t *testing.T) {
+	ta := pairCutOff(t)
+	ta.app.api = noPlatformRestart{ta.api}
+	tt := mg.NewTester(ta.view, 1280, 1000)
+	st := &ta.add.pair
+	ta.frameUntil(t, tt, "the QR code", func() bool { return st.code != nil && st.state == "waiting" })
+	ta.api.ScanPairing()
+	ta.frameUntil(t, tt, "the failure", func() bool { return st.state == "failed" })
+	mustHave(t, tt, locales.PairingErrNoNetwork(), locales.AddPhoneTryAgain())
+	if hasRestartButton(tt) {
+		t.Errorf("Restart adb server… under the QR code's error: %q", tt.Texts())
+	}
+
+	const addr = "100.101.2.2"
+	ta.add.step = "tailnet"
+	ta.frameUntil(t, tt, "the tailnet", func() bool { return ta.tn.have })
+	if err := tt.Click(locales.TailnetConnect()); err != nil {
+		t.Fatal(err)
+	}
+	ta.frameUntil(t, tt, "the error", func() bool { return !ta.tn.connecting[addr] && ta.tn.connErr[addr] != "" })
+	mustHave(t, tt, locales.PairingErrNoNetwork())
+	if hasRestartButton(tt) {
+		t.Errorf("Restart adb server… under Tailscale's error: %q", tt.Texts())
+	}
+}
+
+// noPlatformRestart is the fake without its restart of the adb server
+// where there is no phone yet.
+type noPlatformRestart struct{ *fakeapi.API }
+
+func (noPlatformRestart) RestartServerFor() {} // not platformServerRestarter's

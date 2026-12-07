@@ -20395,26 +20395,34 @@ func (msgs Messages) PairingErrNoAdb() string {
 	return Catalog.Format(msgs.locale, "pairingErrNoAdb", nil)
 }
 
-// PairingErrNoNetwork says "This computer's adb server can't reach phones on your network, though Pinky can. If another program started it, quit …"
+// PairingErrNoNetwork says "This computer's adb server can't reach phones on your network, though Pinky can. Click Restart adb server… below: P…"
 // in the language the app shows.
 //
 // Pair over Wi-Fi, and connecting through Tailscale (macOS only): the error
 // when the adb server gets no route to the phone's address, which Pinky
-// itself reaches (the server lost Local Network access), and Pinky could
-// not fix it by restarting its own server. adb kill-server is a command:
-// keep it as it is. System Settings, Privacy & Security and Local Network
-// are macOS's own names: use those of macOS in Simplified Chinese.
+// itself reaches (on a Mac, the program that started the server lacks Local
+// Network access), and Pinky did not restart the server: another program
+// started it and phones or other programs use it (Pinky restarts an idle
+// one by itself), or one Pinky started cannot reach the phone either. The
+// Restart adb server… button follows (phoneServerRestart): use the same
+// words. adb is Android's own tool name: keep it as it is. System Settings,
+// Privacy & Security and Local Network are macOS's own names: use those of
+// macOS in each language.
 func PairingErrNoNetwork() string { return In(i18n.Locale()).PairingErrNoNetwork() }
 
-// PairingErrNoNetwork says "This computer's adb server can't reach phones on your network, though Pinky can. If another program started it, quit …"
+// PairingErrNoNetwork says "This computer's adb server can't reach phones on your network, though Pinky can. Click Restart adb server… below: P…"
 // in the language of msgs.
 //
 // Pair over Wi-Fi, and connecting through Tailscale (macOS only): the error
 // when the adb server gets no route to the phone's address, which Pinky
-// itself reaches (the server lost Local Network access), and Pinky could
-// not fix it by restarting its own server. adb kill-server is a command:
-// keep it as it is. System Settings, Privacy & Security and Local Network
-// are macOS's own names: use those of macOS in Simplified Chinese.
+// itself reaches (on a Mac, the program that started the server lacks Local
+// Network access), and Pinky did not restart the server: another program
+// started it and phones or other programs use it (Pinky restarts an idle
+// one by itself), or one Pinky started cannot reach the phone either. The
+// Restart adb server… button follows (phoneServerRestart): use the same
+// words. adb is Android's own tool name: keep it as it is. System Settings,
+// Privacy & Security and Local Network are macOS's own names: use those of
+// macOS in each language.
 func (msgs Messages) PairingErrNoNetwork() string {
 	return Catalog.Format(msgs.locale, "pairingErrNoNetwork", nil)
 }
@@ -20733,6 +20741,30 @@ func PairingQRLabel() string { return In(i18n.Locale()).PairingQRLabel() }
 // debugging and Pair device with QR code are Android's own names.
 func (msgs Messages) PairingQRLabel() string {
 	return Catalog.Format(msgs.locale, "pairingQRLabel", nil)
+}
+
+// PairingServerRestarted says "Restarted the adb server. Try again."
+// in the language the app shows.
+//
+// A notice on Add phone › Android after Pinky restarted the adb server
+// (phoneServerRestart) under the error of a pairing over Wi-Fi or a
+// connection through Tailscale that failed because the server couldn't
+// reach the network (pairingErrNoNetwork). The person then tries again; a
+// QR pairing shows a new code by itself. adb is Android's own tool name:
+// keep it as it is.
+func PairingServerRestarted() string { return In(i18n.Locale()).PairingServerRestarted() }
+
+// PairingServerRestarted says "Restarted the adb server. Try again."
+// in the language of msgs.
+//
+// A notice on Add phone › Android after Pinky restarted the adb server
+// (phoneServerRestart) under the error of a pairing over Wi-Fi or a
+// connection through Tailscale that failed because the server couldn't
+// reach the network (pairingErrNoNetwork). The person then tries again; a
+// QR pairing shows a new code by itself. adb is Android's own tool name:
+// keep it as it is.
+func (msgs Messages) PairingServerRestarted() string {
+	return Catalog.Format(msgs.locale, "pairingServerRestarted", nil)
 }
 
 // PairingStuckNoSearch says "Check that this computer is connected to Wi-Fi or Ethernet, or pair with a code instead. ({detail})"
@@ -22389,16 +22421,20 @@ func (msgs Messages) PhoneServerNoNetwork(name string) string {
 // in the language the app shows.
 //
 // The button on the page of an Android phone that this computer's adb
-// server can't reach on the network, and in its checkup: restarts the adb
-// server, after asking. adb is Android's own tool name: keep it as it is.
+// server can't reach on the network, in its checkup, and on Add phone ›
+// Android under a pairing over Wi-Fi or a connection through Tailscale that
+// failed for that reason (pairingErrNoNetwork): restarts the adb server,
+// after asking. adb is Android's own tool name: keep it as it is.
 func PhoneServerRestart() string { return In(i18n.Locale()).PhoneServerRestart() }
 
 // PhoneServerRestart says "Restart adb server…"
 // in the language of msgs.
 //
 // The button on the page of an Android phone that this computer's adb
-// server can't reach on the network, and in its checkup: restarts the adb
-// server, after asking. adb is Android's own tool name: keep it as it is.
+// server can't reach on the network, in its checkup, and on Add phone ›
+// Android under a pairing over Wi-Fi or a connection through Tailscale that
+// failed for that reason (pairingErrNoNetwork): restarts the adb server,
+// after asking. adb is Android's own tool name: keep it as it is.
 func (msgs Messages) PhoneServerRestart() string {
 	return Catalog.Format(msgs.locale, "phoneServerRestart", nil)
 }

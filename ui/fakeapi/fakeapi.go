@@ -142,10 +142,14 @@ type API struct {
 	fileProblems []gateway.FileProblem
 	removals     []Removal // RemoveDevice calls (remove.go)
 
-	// srvRestarts are the phones RestartServer was called for, which
-	// fails with srvErr (adbserver.go).
-	srvRestarts []string
-	srvErr      error
+	// srvRestarts are the phones RestartServer was called for, and
+	// srvRestartsFor the platforms RestartServerFor was, which fail with
+	// srvErr; while srvNoNet, pairing and connecting at an address fail as
+	// through an adb server cut off from the network (adbserver.go).
+	srvRestarts    []string
+	srvRestartsFor []driver.Platform
+	srvErr         error
+	srvNoNet       bool
 
 	iosHost    driver.HostCheck // what the computer lacks for iPhones (iphone.go)
 	wifiOff    bool             // iPhones over Wi-Fi turned off (wifi.go)

@@ -69,4 +69,8 @@ var (
 	_ foundChooser           = (*fakeapi.API)(nil)
 	_ deviceServiceRestarter = (*fakeapi.API)(nil)
 	_ serverRestarter        = (*fakeapi.API)(nil)
+
+	// Add phone › Android's restart of the adb server, with no phone yet.
+	_ platformServerRestarter = (*gateway.Gateway)(nil)
+	_ platformServerRestarter = (*fakeapi.API)(nil)
 )

@@ -52,20 +52,25 @@ type pairState struct {
 	// errCode: pairing with a code may get past what went wrong, so the
 	// failed QR pairing offers it.
 	errCode bool
-	since   time.Time // when the code showed
+	// noNet: the adb server could not reach the network
+	// (driver.ErrPairNoNetwork), so the failed QR pairing offers Restart
+	// adb server… (serverRestartAt); formNoNet is the same for formErr.
+	noNet bool
+	since time.Time // when the code showed
 	// progress is the pairing's (driver.PairingReporter); nil when it
 	// reports none.
 	progress func() driver.PairingProgress
 	foundAt  time.Time // when the phone showed up on the network
 
 	// The pairing-code form, and its connect step.
-	form     bool
-	addr     string
-	pin      string
-	formBusy bool
-	formErr  string
-	connect  bool   // the phone paired; the form asks where to connect to it
-	connAddr string // the address typed in the connect step
+	form      bool
+	addr      string
+	pin       string
+	formBusy  bool
+	formErr   string
+	formNoNet bool
+	connect   bool   // the phone paired; the form asks where to connect to it
+	connAddr  string // the address typed in the connect step
 }
 
 // prog returns the pairing's progress, the zero value when it reports
@@ -94,13 +99,14 @@ func (a *app) startPairing() {
 	seq := st.seq
 	ctx, cancel := context.WithCancel(a.ctx)
 	st.cancel = cancel
-	st.state, st.err, st.text, st.code = "starting", "", "", nil
+	st.state, st.err, st.text, st.code, st.noNet = "starting", "", "", nil, false
 	go func() {
 		pg, err := pr.StartPairing(ctx)
 		if err != nil {
 			a.post(func() {
 				if st.seq == seq {
 					st.state, st.err, st.errCode = "failed", pairError(err, true), false
+					st.noNet = errors.Is(err, driver.ErrPairNoNetwork)
 				}
 			})
 			return
@@ -141,7 +147,7 @@ func (a *app) stopPairing() {
 		st.cancel = nil
 	}
 	st.seq++
-	st.state, st.err, st.errCode = "", "", false
+	st.state, st.err, st.errCode, st.noNet = "", "", false, false
 	st.progress = nil
 }
 
@@ -153,6 +159,7 @@ func (a *app) pairWithCode() {
 	if !ok || st.formBusy {
 		return
 	}
+	st.formNoNet = false
 	addr := strings.TrimSpace(st.addr)
 	if msg := checkPairAddr(addr); msg != "" {
 		st.formErr = msg
@@ -183,6 +190,7 @@ func (a *app) connectWiFi() {
 	if !ok || st.formBusy {
 		return
 	}
+	st.formNoNet = false
 	via := viaConnect
 	if a.add.step == "address" {
 		via = viaAddress
@@ -240,15 +248,17 @@ func (a *app) paired(seq int, info driver.Info, err error, via pairVia) {
 			}
 		}
 		if err != nil {
+			noNet := errors.Is(err, driver.ErrPairNoNetwork)
 			switch {
 			case via == viaAddress:
-				st.formErr = connectError(err, true)
+				st.formErr, st.formNoNet = connectError(err, true), noNet
 			case via == viaConnect:
-				st.formErr = connectError(err, false)
+				st.formErr, st.formNoNet = connectError(err, false), noNet
 			case form:
-				st.formErr = pairError(err, false)
+				st.formErr, st.formNoNet = pairError(err, false), noNet
 			case st.seq == seq:
 				st.state, st.err, st.errCode = "failed", pairError(err, true), pairCodeHelps(err)
+				st.noNet = noNet
 			}
 			return
 		}
