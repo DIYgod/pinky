@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1207.9 (2026-12-07)
 
 - You can now make a new agent token: click New token in Settings › Agents › Remote agents. Agents connected over HTTP with the old token are cut off until you give them the new one, and agents that start Pinky on this computer pick it up by themselves.
 - When Tailscale Funnel puts Remote agents' address on the internet, Settings › Agents › Remote agents now shows it as a public URL, with a warning and the command that turns Funnel off. Not yet tried with a real Tailscale Funnel.
