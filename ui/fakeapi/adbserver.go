@@ -23,14 +23,28 @@ var serverHostCheck = driver.Check{ID: driver.CheckHost, Status: driver.CheckFai
 	Detail: "Android's adb server cannot reach phones on the local network: it got no route to 192.168.1.42:41000, which Pinky reaches."}
 
 // serverCutOffLocked reports whether the adb server cannot reach a phone
-// on the network: one listed so, until RestartServer brings it back.
+// on the network: one listed so, until a restart (RestartServer,
+// RestartServerFor) brings it back.
 func (a *API) serverCutOffLocked() bool {
 	return slices.ContainsFunc(a.devices, func(d *device) bool { return d.info.Setup == driver.SetupServerNoNetwork })
 }
 
+// serverHostLocked is what HostChecks reports for Android phones: while
+// the adb server cannot reach a phone on the network (serverCutOffLocked),
+// the Android driver's CheckHost says so, as serverHostCheck does in a
+// checkup; nothing otherwise.
+func (a *API) serverHostLocked() driver.HostCheck {
+	if !a.serverCutOffLocked() {
+		return driver.HostCheck{}
+	}
+	return driver.HostCheck{Missing: serverHostCheck.Fix, Detail: serverHostCheck.Detail}
+}
+
 // CutOffServer shows an Android phone as the driver lists one on the
 // network that the computer's adb server cannot reach, though Pinky can
-// (driver.SetupServerNoNetwork).
+// (driver.SetupServerNoNetwork). Until a restart, the host check says so
+// for Android phones (HostChecks), and their checkups start with the
+// computer's item (serverHostCheck).
 func (a *API) CutOffServer(deviceID string) {
 	a.mu.Lock()
 	if d := a.device(deviceID); d != nil {
