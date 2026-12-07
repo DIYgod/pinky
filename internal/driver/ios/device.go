@@ -140,6 +140,12 @@ type Device struct {
 	// it (probeHold). Guarded by mu.
 	probeStrikes int
 
+	// appMu guards apps, the app catalog, which guards its own list: not
+	// svcMu, which a screenshot or a dial holds for seconds, since the
+	// catalog serves the list it has at once (catalogNow, AppsNow).
+	appMu sync.Mutex
+	apps  *appCatalog
+
 	raxDialMu   sync.Mutex // one remoteAXService dial at a time (raxReady)
 	padReadMu   sync.Mutex // one read of a screenshot for the passcode pad at a time (padshot.go)
 	svcMu       sync.Mutex
@@ -150,7 +156,6 @@ type Device struct {
 	rax         *raxSession
 	raxErr      error // why rax could not connect, until raxFailedAt+raxRecheckFailures
 	raxFailedAt time.Time
-	apps        *appCatalog
 	pidApps     map[uint64]driver.App
 	pidMiss     map[uint64]time.Time          // processes that are no app, and when that was found
 	web         webCache                      // which processes of a walk are WebKit's web content

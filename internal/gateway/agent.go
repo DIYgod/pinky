@@ -1107,6 +1107,14 @@ type unknownApp struct {
 // match no installed app for sure, such as 天气 on a phone whose Weather app
 // has an English name, or 微信 where only 微信读书 holds it (findApp); nil
 // when the phone cannot list its apps.
+//
+// It finds the names in the list the driver has at once (findAppsNow), and
+// waits for the phone's list only for names that one lacks, and only
+// within the call's budget less switchReserve, as phone_connect's waits
+// for the phone do (GitHub issue #291): an iPhone's list read again takes
+// seconds over Wi-Fi. When the phone's list does not come in that time,
+// the names it was needed for stay as the agent gave them, and are not
+// said to match no app.
 func (g *Gateway) resolveTaskApps(ctx context.Context, l *lease) []unknownApp {
 	g.mu.Lock()
 	want := append([]string(nil), l.apps...)
@@ -1118,14 +1126,20 @@ func (g *Gateway) resolveTaskApps(ctx context.Context, l *lease) []unknownApp {
 	if dev == nil {
 		return nil
 	}
-	apps, err := dev.Apps(ctx)
-	if err != nil {
+	if dl, ok := budgetDeadline(ctx); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, dl.Add(-switchReserve))
+		defer cancel()
+	}
+	ms, err := findAppsNow(ctx, dev, want)
+	if ms == nil {
 		return nil
 	}
 	out := append([]string(nil), want...)
 	var unknown []unknownApp
-	for _, w := range want {
-		if m := findApp(apps, w); m.ok {
+	for i, w := range want {
+		switch m := ms[i]; {
+		case m.ok:
 			// An app clone counts by the package it shares with the
 			// app it copies, since the screen reads them alike.
 			for _, a := range []driver.App{m.app, m.app.Original()} {
@@ -1134,7 +1148,7 @@ func (g *Gateway) resolveTaskApps(ctx context.Context, l *lease) []unknownApp {
 					out = appendUniq(out, a.Name)
 				}
 			}
-		} else {
+		case err == nil:
 			unknown = append(unknown, unknownApp{name: w, similar: m.similar})
 		}
 	}
