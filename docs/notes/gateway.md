@@ -507,13 +507,18 @@ The Android driver lists a phone on the network that Pinky reaches but the compu
   - It passes the person's restart on to the phone's provider, when that implements `driver.ServerRestarter`. Otherwise it returns `driver.ErrUnsupported`, and for a phone it does not know, `ErrUnknownDevice`.
   - It logs the restart, and has discovery run at once (`discoverSoon`), so the phones come back without waiting for the next pass.
   - Every phone on the server disconnects for a moment, also those on a cable, and a task on one waits as for any short disconnection. Programs that use the server lose their connection.
+- **Without a phone** (2026-12-07). `Gateway.RestartServerFor(ctx, platform)`, also outside `gateway.API` (the client's `platformServerRestarter`, which the fake API has too), is the same restart from Add phone › Android, where pairing over Wi-Fi or connecting through Tailscale failed with `driver.ErrPairNoNetwork` and there is no phone to name ([client.md](client.md#an-adb-server-that-cant-reach-the-network-2026-12-06)).
+  - It takes the first provider of the platform that implements `driver.ServerRestarter`: in the app, Android's one provider. With none, it returns `driver.ErrUnsupported`.
+  - It logs the restart and runs `discoverSoon`, as `RestartServer` does, and the same phones and programs disconnect.
+  - `telemetry.Gateway` embeds the gateway, so the app's client finds it there too (`TestGatewayKeepsMethods`).
 
 Tests:
 - `internal/gateway/serverrestart_test.go`, `TestRestartServer`: the status line; a restart brings the phone back at once (discovery runs once an hour there); a restart that fails says why and leaves the phone as it was; a provider without a restart says so.
+- `internal/gateway/serverrestart_test.go`, `TestRestartServerFor`: it passes over an iPhone provider with a restart of its own and an Android provider without one; a restart that fails returns the provider's error and leaves the phone cut off; one that works brings it back at once; a gateway without such a provider returns `driver.ErrUnsupported`.
 - `internal/gateway/checkup_test.go`, `TestOfflineSaysWhy` ("the adb server cut off"): what agents read.
-- `cmd/pinky`: `TestDeviceFilterKeepsServerRestart`, the restart under `PINKY_DEVICES`.
+- `cmd/pinky`: `TestDeviceFilterKeepsServerRestart` and `TestDeviceFilterKeepsServerRestartFor`, the restarts under `PINKY_DEVICES`.
 
-Each test failed with its fix taken out: the status line, the Detail in agents' messages, the help in the no-phone message, `discoverSoon`, and the restart under `PINKY_DEVICES`.
+Each test failed with its fix taken out: the status line, the Detail in agents' messages, the help in the no-phone message, `discoverSoon`, and the restart under `PINKY_DEVICES`. Those of `RestartServerFor` (2026-12-07) failed with the platform ignored, `discoverSoon` left out, nil instead of `driver.ErrUnsupported`, a failed restart reported as done, and `onlyPairer` without the restart.
 
 ## Phones over Wi-Fi (2026-11-08)
 

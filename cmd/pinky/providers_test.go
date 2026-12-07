@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/DIYgod/pinky/internal/gateway"
 )
 
 // pairingProvider lists the phones it paired.
@@ -182,6 +183,28 @@ func TestDeviceFilterKeepsServerRestart(t *testing.T) {
 		if err := r.RestartServer(ctx); !errors.Is(err, driver.ErrUnsupported) {
 			t.Errorf("RestartServer of a provider that cannot = %v", err)
 		}
+	}
+}
+
+// TestDeviceFilterKeepsServerRestartFor checks that under PINKY_DEVICES
+// the person can still restart the adb server from Add phone › Android,
+// where there is no phone yet: the gateway's restart for Android reaches
+// the provider under the filter.
+func TestDeviceFilterKeepsServerRestartFor(t *testing.T) {
+	t.Setenv("PINKY_DEVICES", "usb-phone")
+	saved := providerFactories
+	t.Cleanup(func() { providerFactories = saved })
+	under := &restartingProvider{}
+	providerFactories = []func(*slog.Logger) (driver.Provider, error){
+		func(*slog.Logger) (driver.Provider, error) { return under, nil },
+	}
+	g, err := gateway.New(gateway.Options{Providers: realProviders(slog.New(slog.DiscardHandler)), DataDir: t.TempDir(), NoScreenshots: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	if err := g.RestartServerFor(context.Background(), driver.Android); err != nil || under.restarts != 1 {
+		t.Errorf("RestartServerFor = %v, restarts %d", err, under.restarts)
 	}
 }
 

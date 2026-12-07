@@ -7598,9 +7598,9 @@
   "@pairingErrNoAdb": {
     "description": "Pair over Wi-Fi: the error when adb does not work on this computer (no adb, or its server does not run); Add phone › Android, one step back, says why."
   },
-  "pairingErrNoNetwork": "This computer's adb server can't reach phones on your network, though Pinky can. If another program started it, quit that program or run adb kill-server in Terminal, and try again: Pinky then starts its own adb server. If Pinky started it, check that Pinky is on under System Settings › Privacy & Security › Local Network, and try again.",
+  "pairingErrNoNetwork": "This computer's adb server can't reach phones on your network, though Pinky can. Click Restart adb server… below: Pinky then starts its own adb server, and you can try again. If it still can't reach them, check that Pinky is on under System Settings › Privacy & Security › Local Network.",
   "@pairingErrNoNetwork": {
-    "description": "Pair over Wi-Fi, and connecting through Tailscale (macOS only): the error when the adb server gets no route to the phone's address, which Pinky itself reaches (the server lost Local Network access), and Pinky could not fix it by restarting its own server. adb kill-server is a command: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in Simplified Chinese."
+    "description": "Pair over Wi-Fi, and connecting through Tailscale (macOS only): the error when the adb server gets no route to the phone's address, which Pinky itself reaches (on a Mac, the program that started the server lacks Local Network access), and Pinky did not restart the server: another program started it and phones or other programs use it (Pinky restarts an idle one by itself), or one Pinky started cannot reach the phone either. The Restart adb server… button follows (phoneServerRestart): use the same words. adb is Android's own tool name: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in each language."
   },
   "pairingErrNotListening": "Nothing at that address is waiting to pair. Check the IP address and port in the Pair device with pairing code dialog, and keep it open until Pinky is done.",
   "@pairingErrNotListening": {
@@ -7695,6 +7695,10 @@
   "pairingQRLabel": "QR code to scan in Wireless debugging › Pair device with QR code",
   "@pairingQRLabel": {
     "description": "Pair over Wi-Fi: the accessibility label of the QR code. Wireless debugging and Pair device with QR code are Android's own names."
+  },
+  "pairingServerRestarted": "Restarted the adb server. Try again.",
+  "@pairingServerRestarted": {
+    "description": "A notice on Add phone › Android after Pinky restarted the adb server (phoneServerRestart) under the error of a pairing over Wi-Fi or a connection through Tailscale that failed because the server couldn't reach the network (pairingErrNoNetwork). The person then tries again; a QR pairing shows a new code by itself. adb is Android's own tool name: keep it as it is."
   },
   "pairingStuckNoSearch": "Check that this computer is connected to Wi-Fi or Ethernet, or pair with a code instead. ({detail})",
   "@pairingStuckNoSearch": {
@@ -8364,7 +8368,7 @@
   },
   "phoneServerRestart": "Restart adb server…",
   "@phoneServerRestart": {
-    "description": "The button on the page of an Android phone that this computer's adb server can't reach on the network, and in its checkup: restarts the adb server, after asking. adb is Android's own tool name: keep it as it is."
+    "description": "The button on the page of an Android phone that this computer's adb server can't reach on the network, in its checkup, and on Add phone › Android under a pairing over Wi-Fi or a connection through Tailscale that failed for that reason (pairingErrNoNetwork): restarts the adb server, after asking. adb is Android's own tool name: keep it as it is."
   },
   "phoneServerRestartTitle": "Restart the adb server?",
   "@phoneServerRestartTitle": {

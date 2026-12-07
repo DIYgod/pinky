@@ -83,3 +83,60 @@ func TestRestartServer(t *testing.T) {
 		t.Fatalf("restart through a provider without a server: %v", err)
 	}
 }
+
+// iosRestarter is a provider of iPhones with a server of its own to
+// restart, which a restart for Android leaves alone.
+type iosRestarter struct {
+	*demo.Provider
+	restarts atomic.Int32
+}
+
+func (p *iosRestarter) RestartServer(context.Context) error {
+	p.restarts.Add(1)
+	return nil
+}
+
+// TestRestartServerFor: on Add phone › Android, where there is no phone
+// yet, the person's restart goes to the first Android provider that can
+// restart its server, past one of another platform that could and one of
+// Android that cannot, and brings a phone it could not reach back at once
+// (discovery runs only once an hour here). A restart that fails says why
+// and leaves the phone as it was; a platform without a server to restart
+// says so.
+func TestRestartServerFor(t *testing.T) {
+	ios := &iosRestarter{Provider: demo.NewProvider(driver.IOS, demo.NewDevice("iphone", "iPhone 16", driver.IOS))}
+	plain := demo.NewProvider(driver.Android)
+	p := &cutOffProvider{Provider: demo.NewProvider(driver.Android, demo.NewDevice("pixel", "Pixel 9", driver.Android))}
+	p.cut.Store(true)
+	g, _ := newTestGateway(t, func(o *Options) {
+		o.Providers = []driver.Provider{ios, plain, p}
+		o.DiscoverEvery = time.Hour
+	})
+	ctx := context.Background()
+	if v, ok := viewOf(g, "pixel"); !ok || v.Info.Setup != driver.SetupServerNoNetwork {
+		t.Fatalf("the phone the adb server cannot reach = %+v", v)
+	}
+
+	p.fail = errors.New("adb kill-server: exit status 1")
+	if err := g.RestartServerFor(ctx, driver.Android); err == nil || err.Error() != "adb kill-server: exit status 1" {
+		t.Fatalf("a restart that fails: %v", err)
+	}
+	if v, _ := viewOf(g, "pixel"); v.Info.Setup != driver.SetupServerNoNetwork {
+		t.Fatalf("after a restart that failed: %+v", v)
+	}
+
+	p.fail = nil
+	if err := g.RestartServerFor(ctx, driver.Android); err != nil {
+		t.Fatal(err)
+	}
+	if n, m := p.restarts.Load(), ios.restarts.Load(); n != 2 || m != 0 {
+		t.Fatalf("%d restarts of Android's server and %d of the iPhones', want 2 and 0", n, m)
+	}
+	waitFor(t, "the phone back", func() bool { v, _ := viewOf(g, "pixel"); return v.Status == DeviceIdle })
+
+	// The demo provider has no server to restart.
+	g2, _ := newTestGateway(t)
+	if err := g2.RestartServerFor(ctx, driver.Android); !errors.Is(err, driver.ErrUnsupported) {
+		t.Fatalf("restart for a platform without a server: %v", err)
+	}
+}

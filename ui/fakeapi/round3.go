@@ -115,6 +115,9 @@ func (p *pairing) Wait(ctx context.Context) (driver.Info, error) {
 		p.a.mu.Lock()
 		err := p.err
 		p.a.mu.Unlock()
+		if err == nil {
+			err = p.a.serverNoNetwork("192.168.1.42:37123", true)
+		}
 		if err != nil {
 			return driver.Info{}, err
 		}
@@ -147,12 +150,16 @@ func (a *API) SetPairingProgress(pr driver.PairingProgress) {
 // PairWithCode pairs a fake phone by pairing code. The code 000000 is
 // wrong, port 1 refuses, port 3 does not answer, and a phone at port 2
 // pairs but does not show up on the network (ConnectWiFi then connects
-// it), to show the errors, worded as the driver's.
+// it), to show the errors, worded as the driver's. Nothing pairs while
+// the adb server cannot reach the network (CutOffServerNetwork).
 func (a *API) PairWithCode(ctx context.Context, addr, code string) (driver.Info, error) {
 	select {
 	case <-ctx.Done():
 		return driver.Info{}, ctx.Err()
 	case <-time.After(time.Duration(float64(1500*time.Millisecond) / a.opt.Speed)):
+	}
+	if err := a.serverNoNetwork(addr, true); err != nil {
+		return driver.Info{}, err
 	}
 	switch {
 	case code == "000000":
@@ -168,12 +175,16 @@ func (a *API) PairWithCode(ctx context.Context, addr, code string) (driver.Info,
 }
 
 // ConnectWiFi connects a fake phone that paired at the address it shows.
-// Port 1 refuses.
+// Port 1 refuses. Nothing connects while the adb server cannot reach the
+// network (CutOffServerNetwork).
 func (a *API) ConnectWiFi(ctx context.Context, addr string) (driver.Info, error) {
 	select {
 	case <-ctx.Done():
 		return driver.Info{}, ctx.Err()
 	case <-time.After(time.Duration(float64(800*time.Millisecond) / a.opt.Speed)):
+	}
+	if err := a.serverNoNetwork(addr, false); err != nil {
+		return driver.Info{}, err
 	}
 	if strings.HasSuffix(addr, ":1") {
 		return driver.Info{}, fmt.Errorf("adb: connect %s: failed to connect to '%s': Connection refused", addr, addr)

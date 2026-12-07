@@ -228,13 +228,17 @@ func (a *app) addQR(c *mg.Context) {
 	}
 	if canPair && !st.form && st.state == "failed" {
 		// Why it failed, with what to do next under it: the code where it
-		// may help, and a new QR code.
+		// may help, Restart adb server… where the server could not reach
+		// the network (adbserver.go), and a new QR code.
 		mg.Column(c).Gap(10).Padding(sp3, 14).Radius(rControl).Background(p.bg2).Role(mg.RoleStatus).Children(func() {
 			mg.Row(c).Gap(10).AlignItems(mg.Start).Children(func() {
 				mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amberDot).Shrink(0)
 				mg.Text(c, st.err).Grow(1).MinWidth(0)
 			})
 			mg.Row(c).Gap(10).Justify(mg.End).Wrap().Children(func() {
+				if st.noNet {
+					a.serverRestartAt(c, "pair")
+				}
 				if st.errCode && button(c, locales.PairingUseCode(), btnOpt{small: true}).Clicked() {
 					a.stopPairing()
 					st.form, st.formErr = true, ""
@@ -334,6 +338,9 @@ func (a *app) pairCodeForm(c *mg.Context) {
 		})
 		if st.formErr != "" {
 			mg.Text(c, st.formErr).FontSize(fsBody).TextColor(p.red).Role(mg.RoleStatus)
+			if st.formNoNet {
+				a.serverRestartAt(c, "pair-code")
+			}
 		}
 	})
 }
@@ -362,6 +369,9 @@ func (a *app) pairConnectForm(c *mg.Context) {
 		})
 		if st.formErr != "" {
 			mg.Text(c, st.formErr).FontSize(fsBody).TextColor(p.red).Role(mg.RoleStatus)
+			if st.formNoNet {
+				a.serverRestartAt(c, "pair-connect")
+			}
 		}
 	})
 }

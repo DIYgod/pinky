@@ -19,7 +19,9 @@ import (
 // it is offline and offers Restart adb server… instead of Reconnect, and so
 // does the checkup's item for the computer; the restart asks first, since
 // every phone on the server and every other program that uses it
-// disconnects.
+// disconnects. Add phone › Android offers the same under the error of a
+// pairing or a connection through Tailscale that failed for that reason
+// (driver.ErrPairNoNetwork), where there is no phone yet (serverRestartAt).
 
 // serverRestarter restarts the server on the computer that a phone's
 // provider goes through (gateway.RestartServer).
@@ -27,11 +29,21 @@ type serverRestarter interface {
 	RestartServer(ctx context.Context, deviceID string) error
 }
 
+// platformServerRestarter restarts the server on the computer that a
+// platform's provider goes through, where there is no phone yet
+// (gateway.RestartServerFor).
+type platformServerRestarter interface {
+	RestartServerFor(ctx context.Context, platform driver.Platform) error
+}
+
 // serverState is the restart of the adb server: asked about for which
-// phone, and whether it runs.
+// phone, or for which place on Add phone (atAsking, askAt), and whether it
+// runs.
 type serverState struct {
 	asking     bool
 	askFor     string
+	atAsking   bool
+	askAt      string
 	restarting bool
 }
 
@@ -104,4 +116,86 @@ func (a *app) restartServer(d gateway.DeviceView) {
 			a.toasts = append(a.toasts, locales.PhoneServerRestarted(name))
 		})
 	}()
+}
+
+// serverRestartAt is Restart adb server… on Add phone › Android, under the
+// error of a pairing or a connection through Tailscale that failed because
+// the adb server cannot reach the network (pairingErrNoNetwork), where
+// there is no phone yet. It asks first, as on a phone's page; once the
+// server restarted, a notice says to try again (afterServerRestart). at
+// names the place, so that only the one that asked shows the question. It
+// shows nothing where the gateway cannot restart the server without a
+// phone (gateway.RestartServerFor is not in gateway.API).
+func (a *app) serverRestartAt(c *mg.Context, at string) {
+	if _, ok := a.api.(platformServerRestarter); !ok {
+		return
+	}
+	st := &a.srv
+	mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
+		label := locales.PhoneServerRestart()
+		b := button(c.Key("server-restart-at-"+at), label, btnOpt{kind: btnPrimary, small: true}).Label(label).Disabled(st.restarting)
+		if b.Clicked() {
+			st.atAsking, st.askAt = true, at
+		}
+		if st.restarting {
+			spinner(c)
+		}
+	})
+	if !st.atAsking || st.askAt != at {
+		return
+	}
+	if mg.AlertDialog(c.Key("server-restart-at-ask"), &st.atAsking, locales.PhoneServerRestartTitle(), locales.PhoneServerRestartMessage(),
+		locales.SettingsCancel(), locales.PhoneServerRestartConfirm()) == 1 {
+		a.restartServerAt()
+	}
+	if !st.atAsking {
+		st.askAt = ""
+	}
+}
+
+// restartServerAt asks the gateway to restart Android's adb server for Add
+// phone, and says how it went in a notice.
+func (a *app) restartServerAt() {
+	r, ok := a.api.(platformServerRestarter)
+	st := &a.srv
+	if !ok || st.restarting {
+		return
+	}
+	st.atAsking, st.askAt, st.restarting = false, "", true
+	go func() {
+		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
+		defer cancel()
+		err := r.RestartServerFor(ctx, driver.Android)
+		a.post(func() {
+			st.restarting = false
+			if err != nil {
+				a.toasts = append(a.toasts, locales.PhoneServerRestartFailed(errText(err)))
+				return
+			}
+			a.afterServerRestart()
+			a.toasts = append(a.toasts, locales.PairingServerRestarted())
+		})
+	}()
+}
+
+// afterServerRestart drops what Add phone › Android said about the adb
+// server that could not reach the network, now that it restarted, for the
+// person to try again: a QR pairing that failed so stops, and its step
+// starts a new one with a new code when it shows (addQR); the code form,
+// the connect step and the phones on the tailnet drop that error, keeping
+// what was typed.
+func (a *app) afterServerRestart() {
+	st := &a.add.pair
+	if st.state == "failed" && st.noNet {
+		a.stopPairing()
+	}
+	if st.formNoNet {
+		st.formErr, st.formNoNet = "", false
+	}
+	tn := &a.tn
+	for addr, cut := range tn.noNet {
+		if cut {
+			tn.connErr[addr], tn.noNet[addr] = "", false
+		}
+	}
 }
