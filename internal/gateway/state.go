@@ -239,6 +239,10 @@ type agentState struct {
 	name     string
 	approved bool
 	scope    Scope
+	// removed is set when the person removed the agent (RemoveAgent).
+	// Until they allow it again, it is a new agent whose sessions are
+	// stopped (removeagent.go).
+	removed bool
 }
 
 // lease ties a device to a session for one task. Guarded by Gateway.mu,

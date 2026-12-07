@@ -359,6 +359,16 @@ func (s *Store) SaveAgent(ctx context.Context, a Agent) error {
 	return err
 }
 
+// DeleteAgent deletes an agent's row, with its approval and scope; the
+// person removed it. Its sessions and tasks stay in the history. Deleting
+// an agent that has no row does nothing.
+func (s *Store) DeleteAgent(ctx context.Context, name string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, err := s.db.ExecContext(ctx, `DELETE FROM agents WHERE name = ?`, name)
+	return err
+}
+
 // Session is one MCP session.
 type Session struct {
 	ID, Agent string
