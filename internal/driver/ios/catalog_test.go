@@ -774,15 +774,15 @@ func TestAppsNowWebDriverAgent(t *testing.T) {
 }
 
 // TestAppListNotBehindServices: finding the app catalog takes no svcMu,
-// which a screenshot or a service's dial holds for seconds without a
-// context (GitHub issue #291), so the list as it is comes at once while
-// one runs: for the gateway (AppsNow), for Launch by name (resolveApp) and
-// for naming the app on screen (catalogNow); and an install's drop of the
-// list (appsChanged) does not wait for one either.
+// which a service's dial holds for seconds without a context (GitHub issue
+// #291), so the list as it is comes at once while one runs: for the
+// gateway (AppsNow), for Launch by name (resolveApp) and for naming the
+// app on screen (catalogNow); and an install's drop of the list
+// (appsChanged) does not wait for one either.
 func TestAppListNotBehindServices(t *testing.T) {
 	f := newFakeBrowse()
 	d := oldDevice(f, oldApp)
-	d.svcMu.Lock() // a screenshot that takes its time
+	d.svcMu.Lock() // a dial that takes its time
 	defer d.svcMu.Unlock()
 	ctx := context.Background()
 	if got := appsNowOf(t, ctx, d); !slices.Equal(got, []string{oldApp.ID}) {

@@ -111,7 +111,7 @@ func (d *Device) link() *link {
 }
 
 // wakeUp opens a new tunnel to a resting phone. Callers may hold svcMu,
-// restartMu or inputMu: it takes none of them.
+// shotMu, restartMu or inputMu: it takes none of them.
 func (d *Device) wakeUp(ctx context.Context) (*link, error) {
 	d.wakeMu.Lock()
 	defer d.wakeMu.Unlock()
@@ -209,6 +209,15 @@ func (d *Device) restIfIdle(now time.Time) bool {
 	if !ok || !d.svcMu.TryLock() {
 		return false
 	}
+	if !d.shotMu.TryLock() { // a screenshot under way
+		d.svcMu.Unlock()
+		return false
+	}
+	if !d.axMu.TryLock() { // a look at the sessions
+		d.shotMu.Unlock()
+		d.svcMu.Unlock()
+		return false
+	}
 	var closers []func()
 	for _, s := range []*cdService{d.info2, d.shot} {
 		if s != nil {
@@ -234,9 +243,13 @@ func (d *Device) restIfIdle(now time.Time) bool {
 	}
 	d.info2, d.shot, d.inst, d.ax, d.rax, d.pb = nil, nil, nil, nil, nil, nil
 	d.raxErr = nil
+	// The locks go only once resting is set, so that a call that takes one
+	// next and needs a service wakes the phone (link) for a new one.
 	d.lmu.Lock()
 	d.resting, d.wakeLost = true, nil
 	d.lmu.Unlock()
+	d.axMu.Unlock()
+	d.shotMu.Unlock()
 	d.svcMu.Unlock()
 	d.logs.stopAll()
 	for _, c := range closers {
