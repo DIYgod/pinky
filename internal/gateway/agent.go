@@ -2178,18 +2178,15 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		}
 	}
 	b := approval.Binding{Session: s.id, Device: l.dev.id, Lease: l.id, Tool: "phone_handoff"}
-	g.mu.Lock()
-	if l.handedBack && req.ApprovalID == "" {
-		note := l.handBackNote
-		l.handedBack, l.handBackNote = false, ""
-		g.mu.Unlock()
-		return g.handedBackResult(ctx, l, note)
-	}
-	g.mu.Unlock()
-
 	id := req.ApprovalID
 	if id != "" {
 		if res := g.checkApproval(id, b); res != nil {
+			// The approval center forgot the answer, or keeps it for the
+			// session before a newer one that continues the task: the lease
+			// has it.
+			if r, ok := g.takeAnswer(ctx, l, id); ok {
+				return r
+			}
 			if res.Error != "" {
 				return g.finish(l, res)
 			}
@@ -2201,6 +2198,11 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 			if info.Binding == b {
 				id = info.ID
 			}
+		}
+	}
+	if id == "" {
+		if r, ok := g.takeAnswer(ctx, l, ""); ok {
+			return r
 		}
 	}
 	var info approval.Info
@@ -2306,15 +2308,72 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 	}
 	g.recordDecision(info, out)
 	tell(true)
+	g.mu.Lock()
+	l.answer = nil // this call returns it
+	g.mu.Unlock()
 	if out.Decision == approval.Deny {
 		g.closeStep(info.ID, string(StatusDenied), out.Waited)
 		return g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."})
 	}
 	g.closeStep(info.ID, string(StatusSettled), out.Waited)
-	g.mu.Lock()
-	l.handedBack, l.handBackNote = false, ""
-	g.mu.Unlock()
 	return g.handedBackResult(ctx, l, out.Note)
+}
+
+// answerHandoff gives the person's answer to the lease's open handoff id:
+// Allow once when they hand back, Deny when they decline. The step shows it
+// at once (handoffAnswered), and the lease keeps it for the agent's next
+// phone_handoff, which may come long after the approval center forgot it
+// (lease.answer), for as long as the lease lasts: an idle lease ends
+// Options.IdleTimeout after the answer.
+func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note string) error {
+	// Kept before the answer wakes a waiting call, which takes it back.
+	g.mu.Lock()
+	prev := l.answer
+	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), note: note}
+	g.mu.Unlock()
+	if err := g.approvals.Decide(id, d, note); err != nil {
+		g.mu.Lock()
+		if l.answer != nil && l.answer.id == id {
+			l.answer = prev
+		}
+		g.mu.Unlock()
+		return err
+	}
+	g.mu.Lock()
+	l.lastUsed = time.Now()
+	g.mu.Unlock()
+	if info, _ := g.approvals.Get(id); info.ID != "" {
+		g.handoffAnswered(info)
+	}
+	return nil
+}
+
+// takeAnswer returns, with ok, the person's answer to a handoff that no
+// call picked up (lease.answer), to a phone_handoff that asks for it: one
+// with that handoff's approval_id, or without one. An answer given while
+// no handoff was open goes to either.
+func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id string) (res *Result, ok bool) {
+	g.mu.Lock()
+	a := l.answer
+	if a == nil || (id != "" && a.id != "" && a.id != id) {
+		g.mu.Unlock()
+		return nil, false
+	}
+	l.answer = nil
+	g.mu.Unlock()
+	if a.id != "" {
+		// What opening the handoff did with the apps on the background
+		// display, as the handoff's last result says (Handoff).
+		if n := g.takeMovedNote(l, a.id); n != "" {
+			g.mu.Lock()
+			l.bgNote = joinNote(l.bgNote, n)
+			g.mu.Unlock()
+		}
+	}
+	if a.declined {
+		return g.finish(l, &Result{Status: StatusDenied, Note: a.note, Message: "The person declined the handoff."}), true
+	}
+	return g.handedBackResult(ctx, l, a.note), true
 }
 
 func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string) *Result {

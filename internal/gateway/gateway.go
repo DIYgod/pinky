@@ -903,12 +903,23 @@ func (g *Gateway) expireOffline() {
 }
 
 func (g *Gateway) expireIdle() {
+	// A lease waits as long as its handoff does (Options.HandoffTimeout),
+	// for an agent that ended its turn to come back once the person
+	// answered, which gives it Options.IdleTimeout again (answerHandoff),
+	// and while the approval center keeps an answer, so the step closes
+	// with it rather than with the lease.
+	handoff := map[string]bool{}
+	for _, info := range g.approvals.List(true) {
+		if info.Kind == approval.KindHandoff {
+			handoff[info.Binding.Lease] = true
+		}
+	}
 	now := time.Now()
 	g.mu.Lock()
 	var ls []*lease
 	for _, s := range g.sessions {
 		for _, l := range s.leases {
-			if l.inflight == 0 && now.Sub(l.lastUsed) > g.opt.IdleTimeout {
+			if l.inflight == 0 && now.Sub(l.lastUsed) > g.opt.IdleTimeout && !handoff[l.id] {
 				ls = append(ls, l)
 			}
 		}

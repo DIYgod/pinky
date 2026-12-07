@@ -280,10 +280,12 @@ type lease struct {
 	// tookOverSeen is set once the agent got user_took_over for the current
 	// takeover; later calls get paused.
 	tookOverSeen bool
-	// handedBack holds the person's note when they hand back before the
-	// agent calls phone_handoff.
-	handedBack   bool
-	handBackNote string
+	// answer is the person's answer to the task's handoff that no call
+	// picked up yet, or their hand-back while none was open: the agent's
+	// next phone_handoff returns it, also after the approval center forgot
+	// the decision (approval.Options.Keep), as an agent that ended its turn
+	// may come back much later (takeAnswer).
+	answer *handoffAnswer
 	// unlockHandoffs are handoffs opened while the phone was locked that ask
 	// only for unlocking (unlockOnly); Unlock from the computer ends them.
 	unlockHandoffs []string
@@ -377,6 +379,15 @@ type task struct {
 // keeps them all.
 const maxTaskSteps = 500
 
+// handoffAnswer is how the person answered a handoff (lease.answer).
+type handoffAnswer struct {
+	// id is the handoff's approval id; "" for a hand-back while no handoff
+	// was open.
+	id       string
+	declined bool
+	note     string
+}
+
 // stepRef points at a step held by an approval, so the repeated call can
 // finish the same step.
 type stepRef struct {
@@ -385,6 +396,10 @@ type stepRef struct {
 	tool  string
 	args  string
 	start time.Time
+	// answered is set once the person answered the handoff that holds the
+	// step, which shows their answer from then on, whether or not a call
+	// picks it up (handoffAnswered).
+	answered bool
 }
 
 // Outcomes record how a task ended.

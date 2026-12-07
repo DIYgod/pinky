@@ -74,8 +74,9 @@ Payments wait for the person: paying, buying, selling, swapping, trading, repayi
 ← settled · note: "enjoy"
 ```
 
-- A call blocks for at most 45 s. The person has 60 s from when the panel opens (5 minutes for your first connection); no answer means Deny.
+- A call blocks for at most 45 s. The person has 60 s from when the panel opens (5 minutes for your first connection, 15 for a `phone_handoff`); no answer means Deny.
 - Your first `phone_connect` asks the person to allow you (`rule: New agent`). If you must end your turn before they answer, ask them to tell you once they have allowed you, then call `phone_connect` again: Pinky remembers their Allow, so it connects without asking, with the `approval_id` or without it.
+- `phone_handoff` returns as soon as the person hands control back in Pinky, with their note and the screen. If you must end your turn before they do, ask them to tell you once they have handed it back, then repeat the call with its `approval_id`: Pinky keeps their answer for you. If it then says no phone is connected, your task ended meanwhile: call `phone_connect` again.
 - The id works once, only for that exact call. While an approval is open the phone takes no other action; `phone_observe` and `phone_wait_for` still work.
 - You cannot approve anything. `phone_request_approval` asks the person a question and returns their answer, but grants nothing: a later Pay still asks.
 - The person may always allow a kind of step in one app ("Always allow payments in Dinely"). Such a step runs at once, and its result says `No approval needed: the person always allows "Payments" in Dinely.` They did not see it first, so tell them what you did. Everything else still asks.
