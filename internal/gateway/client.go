@@ -964,7 +964,8 @@ type AgentView struct {
 	Scope    Scope
 }
 
-// Agents lists the agents that connected.
+// Agents lists the agents that connected, but not those the person removed
+// (RemoveAgent) unless they allowed them again.
 func (g *Gateway) Agents(ctx context.Context) ([]AgentView, error) {
 	seen := map[string]bool{}
 	var out []AgentView
@@ -980,13 +981,19 @@ func (g *Gateway) Agents(ctx context.Context) ([]AgentView, error) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	for i, a := range out {
+	kept := out[:0]
+	for _, a := range out {
 		if st, ok := g.agents[a.Name]; ok {
-			out[i].Approved, out[i].Scope = st.approved, st.scope
+			if st.gone() {
+				continue // removed: its row is being deleted
+			}
+			a.Approved, a.Scope = st.approved, st.scope
 		}
+		kept = append(kept, a)
 	}
+	out = kept
 	for name, st := range g.agents {
-		if !seen[name] {
+		if !seen[name] && !st.gone() {
 			out = append(out, AgentView{Name: name, Approved: st.approved, Scope: st.scope})
 		}
 	}

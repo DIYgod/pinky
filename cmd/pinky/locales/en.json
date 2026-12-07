@@ -9670,6 +9670,64 @@
   "@settingsAgentsNotAllowed": {
     "description": "Settings › Agents: an agent's second line while its first connection waits for the person."
   },
+  "settingsAgentsRemove": "Remove",
+  "@settingsAgentsRemove": {
+    "description": "Settings › Agents: a small button on the row of an agent the person allowed, beside Change, which asks before removing the agent from Pinky; and the button of that alert that removes it."
+  },
+  "settingsAgentsRemoveDone": "Removed {agent}",
+  "@settingsAgentsRemoveDone": {
+    "description": "Settings › Agents: a notice after the person removed an agent.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "settingsAgentsRemoveFailed": "Couldn't remove {agent}: {reason}",
+  "@settingsAgentsRemoveFailed": {
+    "description": "Settings › Agents: a notice when removing an agent failed. reason is the error, in English.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      },
+      "reason": {
+        "type": "String",
+        "example": "context deadline exceeded"
+      }
+    }
+  },
+  "settingsAgentsRemoveLabel": "Remove {agent}",
+  "@settingsAgentsRemoveLabel": {
+    "description": "Settings › Agents: the accessibility label of the Remove button of an agent's row.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "settingsAgentsRemoveMessage": "Pinky forgets that you allowed {agent}, what it may do and the actions you chose Always allow for it. If it is using a phone, its task stops. The next time it connects, Pinky asks you again. Its tasks stay in Activity.",
+  "@settingsAgentsRemoveMessage": {
+    "description": "Settings › Agents: the message of the alert before an agent is removed. Always allow is the approval card's choice (Settings › Safety lists what the person chose it for); Activity is the page of past tasks.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "settingsAgentsRemoveTitle": "Remove {agent}?",
+  "@settingsAgentsRemoveTitle": {
+    "description": "Settings › Agents: the title of the alert before an agent is removed.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
   "settingsAgentsRequest": "Connection request",
   "@settingsAgentsRequest": {
     "description": "Settings › Agents: the accessibility label of the card of an agent's first connection, which waits for the person to allow it."

@@ -26087,6 +26087,112 @@ func (msgs Messages) SettingsAgentsNotAllowed() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsNotAllowed", nil)
 }
 
+// SettingsAgentsRemove says "Remove"
+// in the language the app shows.
+//
+// Settings › Agents: a small button on the row of an agent the person
+// allowed, beside Change, which asks before removing the agent from Pinky;
+// and the button of that alert that removes it.
+func SettingsAgentsRemove() string { return In(i18n.Locale()).SettingsAgentsRemove() }
+
+// SettingsAgentsRemove says "Remove"
+// in the language of msgs.
+//
+// Settings › Agents: a small button on the row of an agent the person
+// allowed, beside Change, which asks before removing the agent from Pinky;
+// and the button of that alert that removes it.
+func (msgs Messages) SettingsAgentsRemove() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsRemove", nil)
+}
+
+// SettingsAgentsRemoveDone says "Removed {agent}"
+// in the language the app shows.
+//
+// Settings › Agents: a notice after the person removed an agent.
+func SettingsAgentsRemoveDone(agent string) string {
+	return In(i18n.Locale()).SettingsAgentsRemoveDone(agent)
+}
+
+// SettingsAgentsRemoveDone says "Removed {agent}"
+// in the language of msgs.
+//
+// Settings › Agents: a notice after the person removed an agent.
+func (msgs Messages) SettingsAgentsRemoveDone(agent string) string {
+	return Catalog.Format(msgs.locale, "settingsAgentsRemoveDone", map[string]any{"agent": agent})
+}
+
+// SettingsAgentsRemoveFailed says "Couldn't remove {agent}: {reason}"
+// in the language the app shows.
+//
+// Settings › Agents: a notice when removing an agent failed. reason is
+// the error, in English.
+func SettingsAgentsRemoveFailed(agent string, reason string) string {
+	return In(i18n.Locale()).SettingsAgentsRemoveFailed(agent, reason)
+}
+
+// SettingsAgentsRemoveFailed says "Couldn't remove {agent}: {reason}"
+// in the language of msgs.
+//
+// Settings › Agents: a notice when removing an agent failed. reason is
+// the error, in English.
+func (msgs Messages) SettingsAgentsRemoveFailed(agent string, reason string) string {
+	return Catalog.Format(msgs.locale, "settingsAgentsRemoveFailed", map[string]any{"agent": agent, "reason": reason})
+}
+
+// SettingsAgentsRemoveLabel says "Remove {agent}"
+// in the language the app shows.
+//
+// Settings › Agents: the accessibility label of the Remove button of an
+// agent's row.
+func SettingsAgentsRemoveLabel(agent string) string {
+	return In(i18n.Locale()).SettingsAgentsRemoveLabel(agent)
+}
+
+// SettingsAgentsRemoveLabel says "Remove {agent}"
+// in the language of msgs.
+//
+// Settings › Agents: the accessibility label of the Remove button of an
+// agent's row.
+func (msgs Messages) SettingsAgentsRemoveLabel(agent string) string {
+	return Catalog.Format(msgs.locale, "settingsAgentsRemoveLabel", map[string]any{"agent": agent})
+}
+
+// SettingsAgentsRemoveMessage says "Pinky forgets that you allowed {agent}, what it may do and the actions you chose Always allow for it. If it is using …"
+// in the language the app shows.
+//
+// Settings › Agents: the message of the alert before an agent is removed.
+// Always allow is the approval card's choice (Settings › Safety lists
+// what the person chose it for); Activity is the page of past tasks.
+func SettingsAgentsRemoveMessage(agent string) string {
+	return In(i18n.Locale()).SettingsAgentsRemoveMessage(agent)
+}
+
+// SettingsAgentsRemoveMessage says "Pinky forgets that you allowed {agent}, what it may do and the actions you chose Always allow for it. If it is using …"
+// in the language of msgs.
+//
+// Settings › Agents: the message of the alert before an agent is removed.
+// Always allow is the approval card's choice (Settings › Safety lists
+// what the person chose it for); Activity is the page of past tasks.
+func (msgs Messages) SettingsAgentsRemoveMessage(agent string) string {
+	return Catalog.Format(msgs.locale, "settingsAgentsRemoveMessage", map[string]any{"agent": agent})
+}
+
+// SettingsAgentsRemoveTitle says "Remove {agent}?"
+// in the language the app shows.
+//
+// Settings › Agents: the title of the alert before an agent is removed.
+func SettingsAgentsRemoveTitle(agent string) string {
+	return In(i18n.Locale()).SettingsAgentsRemoveTitle(agent)
+}
+
+// SettingsAgentsRemoveTitle says "Remove {agent}?"
+// in the language of msgs.
+//
+// Settings › Agents: the title of the alert before an agent is removed.
+func (msgs Messages) SettingsAgentsRemoveTitle(agent string) string {
+	return Catalog.Format(msgs.locale, "settingsAgentsRemoveTitle", map[string]any{"agent": agent})
+}
+
 // SettingsAgentsRequest says "Connection request"
 // in the language the app shows.
 //

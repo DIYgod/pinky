@@ -141,18 +141,19 @@ func (g *Gateway) busyElsewhereLocked(s *Session, d *device, task string) *Resul
 
 // barredLocked reports whether the person stopped s on d, or with Stop
 // all; or stopped an older session of the same resuming agent so within
-// stopHold.
+// stopHold; or removed s's agent (removeagent.go).
 func (g *Gateway) barredLocked(s *Session, d *device) bool {
-	if s.barred[d.id] || s.stopped {
+	if s.barred[d.id] || s.stopped || g.removedLocked(s) {
 		return true
 	}
 	return g.inheritedStopLocked(s, d.id)
 }
 
 // stoppedLocked reports whether the person stopped any task of s, or of an
-// older session of the same resuming agent within stopHold.
+// older session of the same resuming agent within stopHold, or removed s's
+// agent.
 func (g *Gateway) stoppedLocked(s *Session) bool {
-	return len(s.barred) > 0 || s.stopped || g.inheritedStopLocked(s, "*")
+	return len(s.barred) > 0 || s.stopped || g.removedLocked(s) || g.inheritedStopLocked(s, "*")
 }
 
 // inheritedStopLocked reports whether a Stop of an older session of s's
