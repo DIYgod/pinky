@@ -88,18 +88,42 @@ func appsNow(ctx context.Context, dev driver.Device) (apps []driver.App, now boo
 // which may be an app installed since it was read, is looked up once more
 // in the list Apps returns, read again when it is old.
 func findAppNow(ctx context.Context, dev driver.Device, name string) (appMatch, error) {
+	ms, err := findAppsNow(ctx, dev, []string{name})
+	if err != nil {
+		return appMatch{}, err
+	}
+	return ms[0], nil
+}
+
+// findAppsNow is findAppNow for several names, with one list for them all
+// and at most one more look in Apps, for every name the first list has no
+// sure match for. When that look fails, ms still holds the first list's
+// matches and err says why: whether the names without a sure match name
+// apps installed since cannot be told. When the first list fails, ms is
+// nil.
+func findAppsNow(ctx context.Context, dev driver.Device, names []string) (ms []appMatch, err error) {
 	apps, now, err := appsNow(ctx, dev)
 	if err != nil {
-		return appMatch{}, err
+		return nil, err
 	}
-	if m := findApp(apps, name); m.ok || !now {
-		return m, nil
+	ms = make([]appMatch, len(names))
+	again := false
+	for i, name := range names {
+		ms[i] = findApp(apps, name)
+		again = again || (!ms[i].ok && now)
 	}
-	apps, err = dev.Apps(ctx)
-	if err != nil {
-		return appMatch{}, err
+	if !again {
+		return ms, nil
 	}
-	return findApp(apps, name), nil
+	if apps, err = dev.Apps(ctx); err != nil {
+		return ms, err
+	}
+	for i, name := range names {
+		if !ms[i].ok {
+			ms[i] = findApp(apps, name)
+		}
+	}
+	return ms, nil
 }
 
 // matchApp finds an app by a sure match (see findApp).

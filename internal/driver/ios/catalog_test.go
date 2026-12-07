@@ -773,6 +773,45 @@ func TestAppsNowWebDriverAgent(t *testing.T) {
 	}
 }
 
+// TestAppListNotBehindServices: finding the app catalog takes no svcMu,
+// which a screenshot or a service's dial holds for seconds without a
+// context (GitHub issue #291), so the list as it is comes at once while
+// one runs: for the gateway (AppsNow), for Launch by name (resolveApp) and
+// for naming the app on screen (catalogNow); and an install's drop of the
+// list (appsChanged) does not wait for one either.
+func TestAppListNotBehindServices(t *testing.T) {
+	f := newFakeBrowse()
+	d := oldDevice(f, oldApp)
+	d.svcMu.Lock() // a screenshot that takes its time
+	defer d.svcMu.Unlock()
+	ctx := context.Background()
+	if got := appsNowOf(t, ctx, d); !slices.Equal(got, []string{oldApp.ID}) {
+		t.Errorf("apps %v; want the old list", got)
+	}
+	answer := f.next(t) // the read in the background
+	id := soon(t, "finding the app", func() string {
+		id, err := d.resolveApp(ctx, "Old")
+		if err != nil {
+			t.Error(err)
+		}
+		return id
+	})
+	if id != oldApp.ID {
+		t.Errorf("found %q; want %q", id, oldApp.ID)
+	}
+	if err := soon(t, "the catalog for naming the app on screen", func() error {
+		_, err := d.catalogNow(ctx)
+		return err
+	}); err != nil {
+		t.Error(err)
+	}
+	answer <- browseAnswer{list: listOf(oldApp)}
+	soon(t, "dropping the list after an install", func() bool {
+		d.appsChanged()
+		return true
+	})
+}
+
 func TestFindAppID(t *testing.T) {
 	apps := []driver.App{
 		{ID: "com.tencent.xin", Name: "微信", Aliases: []string{"WeChat"}},

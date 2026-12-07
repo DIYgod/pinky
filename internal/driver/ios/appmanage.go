@@ -337,9 +337,9 @@ func appProcesses(bundles []string, procs map[uint64]string) []uint64 {
 // appsChanged has the app list read again after an install or uninstall,
 // and drops a read of it that began before (appCatalog.invalidate).
 func (d *Device) appsChanged() {
-	d.svcMu.Lock()
+	d.appMu.Lock()
 	c := d.apps
-	d.svcMu.Unlock()
+	d.appMu.Unlock()
 	if c != nil {
 		c.invalidate()
 	}
