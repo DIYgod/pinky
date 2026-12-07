@@ -194,7 +194,7 @@ Every action tool also takes `device?` (required when the session holds more tha
 
 ### Sessions and leases
 
-- A lease belongs to one MCP session, which may hold several devices. It ends on `phone_release`, when the session closes, after 10 idle minutes (configurable), or on Stop. Over HTTP, a newer session of the same agent continues the leases its older sessions are not using, and a closed session's leases wait 2 minutes for it: some clients open a session for every call ([mcp.md](mcp.md#what-http-clients-may-do)).
+- A lease belongs to one MCP session, which may hold several devices. It ends on `phone_release`, when the session closes, after 10 idle minutes (configurable; not while a `phone_handoff` waits for the person), or on Stop. Over HTTP, a newer session of the same agent continues the leases its older sessions are not using, and a closed session's leases wait 2 minutes for it, or as long as a handoff waits for the person: some clients open a session for every call ([mcp.md](mcp.md#what-http-clients-may-do)).
 - Another session asking for a held device gets `lease_held` with the holder's task name. The person can revoke a lease from the device card.
 - A device that drops mid-action returns `uncertain`, then `device_offline`; if it reconnects within 60 s, the lease survives.
 - An MCP cancellation, or a session that closes, withdraws any open approval panel without acting.
@@ -323,7 +323,7 @@ Edits of `rules.yaml` and `apps.yaml` made by hand while Pinky runs take effect 
 
 - A floating panel that never takes focus shows the screenshot with the target highlighted, the agent's `intent`, the matched rule, the task and the agent. A system notification appears too; clicking it opens the panel.
 - Choices: Allow (once) and Deny, and under More options: Allow for this task, Always allow *payments* in *Dinely*, Take over, Deny with a note.
-- The timeout runs from when the panel opens: 60 s by default, then Deny. A tool call blocks for at most 45 s and then returns `approval_pending`; a decision made while no call is open is kept for the next call with that id until the timeout.
+- The timeout runs from when the panel opens: 60 s by default, then Deny. A tool call blocks for at most 45 s and then returns `approval_pending`; a decision made while no call is open is kept for the next call with that id until the timeout. An agent's first connection waits 5 minutes, and a handoff 15. The person's Allow of a first connection and their hand-back count without a call: an agent that ended its turn, as one in a chat does, gets them whenever it comes back ([mcp.md](mcp.md#approvals)).
 - While an approval is open, the device accepts no other action; `phone_observe` and `phone_wait_for` still work.
 - An `approval_id` is single-use and bound to the device, lease, tool and arguments; a call with other arguments is refused.
 - On approval the gateway re-checks the target's label and position and the screen text shown in the panel (status bar excluded). Any change returns `stale`, and nothing is done.

@@ -37,6 +37,10 @@ type Options struct {
 	Policy *policy.Engine
 
 	ApprovalTimeout time.Duration // default 60 s, from when the panel opens
+	// NewAgentTimeout is how long the person has to allow an agent's first
+	// connection, or ApprovalTimeout when that is longer; default 5 min.
+	// The card holds no phone, and the person may first have to find it.
+	NewAgentTimeout time.Duration
 	MaxBlock        time.Duration // default 45 s, longest a tool call blocks
 	CallBudget      time.Duration // default 45 s, the time one tool call may take in all (budget.go)
 	HandoffTimeout  time.Duration // default 15 min
@@ -108,6 +112,7 @@ func (o *Options) defaults() {
 		}
 	}
 	set(&o.ApprovalTimeout, 60*time.Second)
+	set(&o.NewAgentTimeout, 5*time.Minute)
 	set(&o.MaxBlock, 45*time.Second)
 	set(&o.CallBudget, 45*time.Second)
 	set(&o.HandoffTimeout, 15*time.Minute)
@@ -902,12 +907,23 @@ func (g *Gateway) expireOffline() {
 }
 
 func (g *Gateway) expireIdle() {
+	// A lease waits as long as its handoff does (Options.HandoffTimeout),
+	// for an agent that ended its turn to come back once the person
+	// answered, which gives it Options.IdleTimeout again (answerHandoff),
+	// and while the approval center keeps an answer, so the step closes
+	// with it rather than with the lease.
+	handoff := map[string]bool{}
+	for _, info := range g.approvals.List(true) {
+		if info.Kind == approval.KindHandoff {
+			handoff[info.Binding.Lease] = true
+		}
+	}
 	now := time.Now()
 	g.mu.Lock()
 	var ls []*lease
 	for _, s := range g.sessions {
 		for _, l := range s.leases {
-			if l.inflight == 0 && now.Sub(l.lastUsed) > g.opt.IdleTimeout {
+			if l.inflight == 0 && now.Sub(l.lastUsed) > g.opt.IdleTimeout && !handoff[l.id] {
 				ls = append(ls, l)
 			}
 		}

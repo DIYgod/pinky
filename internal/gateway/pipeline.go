@@ -468,7 +468,7 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 			return g.withCurrentScreen(l, statusResult(StatusLocked, "%s", lockedNote(r, locked)))
 		}
 	}
-	l.handedBack, l.handBackNote = false, ""
+	l.answer = nil // the agent went on without it
 	g.mu.Unlock()
 	if g.scopeOf(l.session).Mode == ScopeWatchOnly {
 		return errResult(ErrScopeDenied, "This agent may only watch: the person gave it watch-only access.")
@@ -1796,12 +1796,15 @@ func (g *Gateway) waitApproval(ctx context.Context, l *lease, id string, info ap
 func (g *Gateway) pendingResult(l *lease, info approval.Info) *Result {
 	g.setTaskState(l, TaskWaiting)
 	left := time.Until(info.Deadline)
-	what := "approve"
+	msg := fmt.Sprintf("Still waiting for the person to approve (%s). Nothing was done yet. Repeat the same call with approval_id %q; the person has %s left.",
+		info.Title, info.ID, approval.Human(left))
 	if info.Kind == approval.KindHandoff {
-		what = "hand control back"
+		// An agent that ends its turn, as one in a chat does, comes back
+		// only when the person says so; the answer waits for it (takeAnswer).
+		msg = fmt.Sprintf("Still waiting for the person to hand control back (%s). Nothing was done yet. Repeat the same call with approval_id %q: "+
+			"it returns as soon as they do; they have %s left. If you must end your turn instead, ask them to tell you once they have handed it back in Pinky, "+
+			"then repeat the call with that approval_id.", info.Title, info.ID, approval.Human(left))
 	}
-	msg := fmt.Sprintf("Still waiting for the person to %s (%s). Nothing was done yet. Repeat the same call with approval_id %q; the person has %s left.",
-		what, info.Title, info.ID, approval.Human(left))
 	g.mu.Lock()
 	waiting := info.Kind == approval.KindHandoff && waitingLocked(l.dev)
 	lost := waiting && l.dev.info.Setup == driver.SetupDeviceService

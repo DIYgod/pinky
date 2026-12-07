@@ -7284,7 +7284,7 @@
   },
   "needsAllow": "Allow",
   "@needsAllow": {
-    "description": "Primary button that allows the step once: on approval cards and in the floating approval panel."
+    "description": "Primary button that allows the step once: on approval cards and in the floating approval panel. Also the primary button on an agent's first-connection card, where it lets the agent use the phones as chosen above it: the agent and the remote agents' setup (remoteIntro) say \"allow\" too, so keep the same word."
   },
   "needsAllowTask": "Allow for this task",
   "@needsAllowTask": {
@@ -7368,13 +7368,9 @@
   "@needsAndTasksLabel": {
     "description": "The accessibility label of the Phones page's right-hand column, which holds the Needs you cards and the Tasks."
   },
-  "needsApprove": "Approve",
-  "@needsApprove": {
-    "description": "Primary button on an agent's first-connection card: lets the agent use the phones as chosen above it."
-  },
   "needsApproveNoApps": "Name at least one app",
   "@needsApproveNoApps": {
-    "description": "The tooltip of the disabled Approve button on a first-connection card, and of the disabled Save button under an agent in Settings › Agents, when \"Only the apps I choose\" is chosen and no app is named yet."
+    "description": "The tooltip of the disabled Allow button (needsAllow) on a first-connection card, and of the disabled Save button under an agent in Settings › Agents, when \"Only the apps I choose\" is chosen and no app is named yet."
   },
   "needsDecline": "Decline",
   "@needsDecline": {
@@ -7792,7 +7788,7 @@
   },
   "panelAllowed": "Allowed",
   "@panelAllowed": {
-    "description": "The floating approval panel's confirmation title after Approve on an agent's first connection."
+    "description": "The floating approval panel's confirmation title after Allow on an agent's first connection."
   },
   "panelAllowedOnce": "Allowed once",
   "@panelAllowedOnce": {
@@ -9594,9 +9590,9 @@
   "@settingsAgentsAllowed": {
     "description": "Settings › Agents: the state at the end of an agent's row, next to a gray dot: allowed, and no task of it runs."
   },
-  "settingsAgentsApprove": "approve the agent",
+  "settingsAgentsApprove": "allow the agent",
   "@settingsAgentsApprove": {
-    "description": "Completes \"Couldn't …: <error>\" in a toast when allowing an agent's first connection fails: a verb phrase."
+    "description": "Completes \"Couldn't …: <error>\" in a toast when allowing an agent's first connection fails: a verb phrase, with the word of the card's Allow button (needsAllow)."
   },
   "settingsAgentsApps": "Apps",
   "@settingsAgentsApps": {
