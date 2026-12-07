@@ -1182,10 +1182,27 @@ func (d *WDADevice) Apps(ctx context.Context) ([]driver.App, error) {
 	if _, err := c.await(ctx, appCacheTTL, d.readAppList); err != nil {
 		return nil, err
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return append([]driver.App(nil), c.apps...), nil
+	return c.list(), nil
 }
+
+// AppsNow implements driver.AppsNower: the list as it is, one older than
+// appCacheTTL read again in the background, as on the CoreDevice path
+// (appCatalog.ready). A Simulator's comes from simctl, as for Apps.
+func (d *WDADevice) AppsNow(ctx context.Context) ([]driver.App, error) {
+	if d.appsFn != nil {
+		return d.appsFn(ctx)
+	}
+	if d.entry.DeviceID == 0 {
+		return nil, fmt.Errorf("app list: %w", driver.ErrUnsupported)
+	}
+	c := d.appCache()
+	if err := c.ready(ctx, d.readAppList); err != nil {
+		return nil, err
+	}
+	return c.list(), nil
+}
+
+var _ driver.AppsNower = (*WDADevice)(nil)
 
 // appCache returns the app catalog, empty until read.
 func (d *WDADevice) appCache() *appCatalog {
