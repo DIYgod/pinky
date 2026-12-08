@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 有些 Xcode 版本（比如 Xcode 27.3）列出用数据线或 Wi-Fi 连接的 iPhone 时会缺少部分信息，以前安装 iPhone 上的 Pinky 会因此找不到已配对的 iPhone，现在不会了。感谢 @mycguo。
+
 ## 2026.1208.4 (2026-12-08)
 
 - Pinky 没有运行时，`pinky devices` 现在只说一次这台电脑缺少哪些 iPhone 需要的软件，不会再以日志行的形式重复一遍；其他写给 Pinky 日志的信息也不再显示，只保留警告。感谢 @6moran。
