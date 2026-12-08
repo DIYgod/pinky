@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- Android 手机上的 Pinky 现在可以让在这台手机上运行的智能体（例如 Termux 中的 Claude Code）使用手机：开启「设置 › 本机上的智能体 › 允许智能体连接」，再把「复制 Claude Code 命令」复制的命令粘贴到 Termux 里。每个新智能体首次连接前 Pinky 都会询问你，你的规则和审批同样适用。还没在真机上试过。感谢 @Alexisflore。
+
 ## 2026.1208.5 (2026-12-08)
 
 - 有些 Xcode 版本（比如 Xcode 27.3）列出用数据线或 Wi-Fi 连接的 iPhone 时会缺少部分信息，以前安装 iPhone 上的 Pinky 会因此找不到已配对的 iPhone，现在不会了。感谢 @mycguo。
