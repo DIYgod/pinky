@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- With several Node versions installed through nvm or fnm, Pinky now looks for an agent's command, such as `claude` or `codex`, in the newest version first. Before, an older version could come first, such as v20.9.0 before v20.18.0. Thanks @RubberDuck-OpenSourceTeam.
+
 ## 2026.1208.7 (2026-12-08)
 
 - In English, the card that asks before a new agent connects now says in plain words what the agent may do once allowed, such as "it can use all apps except blocked ones", instead of "Allowing gives it everything access".

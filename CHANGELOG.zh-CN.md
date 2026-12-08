@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 用 nvm 或 fnm 装了多个 Node 版本时，Pinky 现在先在最新的版本里找智能体的命令（比如 `claude`、`codex`）。以前旧版本可能排在前面，比如 v20.9.0 排在 v20.18.0 前面。感谢 @RubberDuck-OpenSourceTeam。
+
 ## 2026.1208.7 (2026-12-08)
 
 - 英文界面下，新智能体首次连接时的询问卡片现在用平常的话说明允许后它能做什么，不再显示 “everything access” 这样的写法。
