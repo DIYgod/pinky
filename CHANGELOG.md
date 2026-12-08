@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1208.5 (2026-12-08)
 
 - Installing Pinky on the iPhone no longer fails to find the paired iPhone when Xcode, 27.3 for one, lists a phone connected by cable or Wi-Fi without some of its details. Thanks @mycguo.
 
