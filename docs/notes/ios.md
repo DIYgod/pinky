@@ -583,6 +583,14 @@ What it does (`internal/driver/ios/helperinstall.go`, `cmd/pinky/helper.go`):
 
 Xcode's output goes to `<data>/WebDriverAgent/helper-install.log`; a failure names Xcode's errors and, when it recognizes them, what to do: trust the developer, turn on Developer Mode, unlock the phone, enter the passcode for automation, add an Apple ID in Xcode › Settings › Accounts. A helper running for Pinky at the time is replaced, and Pinky starts the new one when it next opens the phone.
 
+#### Device discovery without `reality`
+
+Xcode 27.3 can list a paired physical iPhone with `hardwareProperties.platform` set to `iOS` and no `hardwareProperties.reality`, on both the cable (`connectionProperties.transportType: wired`) and Wi-Fi (`localNetwork`). Requiring `reality: physical` drops that phone and makes `pinkyctl helper install` incorrectly say that no iPhone is paired, even when devicectl says it is available.
+
+`parsePhones` accepts the missing field only for `wired` and `localNetwork` transports. An explicit `reality` still has to be `physical`; `sameMachine`, missing and unknown transports do not stand in for a missing `reality`. The iOS platform, UDID, pairing and reachability checks stay in place. `TestParsePhonesWithoutReality` covers both transports and the excluded Simulator, watch and unpaired entries.
+
+Observed with Xcode 27.3 and an iPhone 13 on iOS 27.2.1: devicectl listed the paired phone without `reality` over both USB and Wi-Fi. With this fix, installation over USB completed after adding an Apple Development certificate and trusting the developer on the phone. Pinky Lite's WebDriverAgent answered the installer's startup check, and a subsequent MCP task with `connection: helper` connected successfully. Wi-Fi installation was not rerun after the fix. The full iPhone app's Network Extensions requirement on a personal team, the Lite fallback and certificate trust are separate from device discovery; this change leaves those paths as they are.
+
 #### From Pinky's window
 
 (2026-11-11) On a Mac with Xcode, Pinky's window runs the same install (`driver.HelperInstaller`, `Gateway.InstallHelper`, `ui/helper.go`). It offers **Install Pinky on the iPhone** (**Install again** once the helper has a signature that runs out):
