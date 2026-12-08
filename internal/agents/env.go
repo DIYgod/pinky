@@ -151,8 +151,21 @@ func usualDirs(e *Env) []string {
 	}
 	// Node's version managers keep a folder per version (v20.18.0): the
 	// newest first, by version number, not by name (v18 comes before v8).
-	dirs = append(dirs, nodeBinDirs(filepath.Join(h, ".nvm", "versions", "node"), "bin")...)
-	dirs = append(dirs, nodeBinDirs(filepath.Join(h, ".fnm", "node-versions"), "installation", "bin")...)
+	// nvm's installer puts nvm in ~/.nvm, or in XDG_CONFIG_HOME when that
+	// is set.
+	for _, nvm := range []string{filepath.Join(h, ".nvm"), filepath.Join(xdgConfig(e), "nvm")} {
+		dirs = append(dirs, nodeBinDirs(filepath.Join(nvm, "versions", "node"), "bin")...)
+	}
+	// fnm uses the first of these that is there: its data folder
+	// (~/.local/share/fnm, or in XDG_DATA_HOME), then those of its older
+	// versions, ~/.fnm and, on macOS, Application Support.
+	fnm := []string{filepath.Join(xdgData(e), "fnm"), filepath.Join(h, ".fnm")}
+	if e.GOOS == "darwin" {
+		fnm = append(fnm, filepath.Join(h, "Library", "Application Support", "fnm"))
+	}
+	for _, root := range fnm {
+		dirs = append(dirs, nodeBinDirs(filepath.Join(root, "node-versions"), "installation", "bin")...)
+	}
 	return dirs
 }
 
