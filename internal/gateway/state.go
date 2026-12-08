@@ -199,6 +199,21 @@ const (
 	ScopeApps       ScopeMode = "apps" // only the listed apps
 )
 
+// ScopeWords says what an agent with this mode may do, in the words of
+// the card that asks before a new agent connects ("If allowed, it can
+// only watch."). internal/gwtext matches them to translate the card.
+func ScopeWords(m ScopeMode) string {
+	switch m {
+	case ScopeReadOnly:
+		return "can browse and read, never commit"
+	case ScopeWatchOnly:
+		return "can only watch"
+	case ScopeApps:
+		return "can use only the apps chosen for it in Settings › Agents"
+	}
+	return "can use all apps except blocked ones"
+}
+
 // Scope is the person's grant to an agent at its first connection.
 type Scope struct {
 	Mode ScopeMode

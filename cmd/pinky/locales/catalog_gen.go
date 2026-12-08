@@ -14079,7 +14079,7 @@ func (msgs Messages) GuideXiaomiTap() string {
 	return Catalog.Format(msgs.locale, "guideXiaomiTap", nil)
 }
 
-// GwAgentGives says " Allowing gives it {scope} access."
+// GwAgentGives says " If allowed, it {scope}."
 // in the language the app shows.
 //
 // Follows gwAgentWants: what the agent may do if allowed; scope is
@@ -14087,7 +14087,7 @@ func (msgs Messages) GuideXiaomiTap() string {
 // English the gateway's own words show.
 func GwAgentGives(scope string) string { return In(i18n.Locale()).GwAgentGives(scope) }
 
-// GwAgentGives says " Allowing gives it {scope} access."
+// GwAgentGives says " If allowed, it {scope}."
 // in the language of msgs.
 //
 // Follows gwAgentWants: what the agent may do if allowed; scope is

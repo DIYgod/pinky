@@ -704,6 +704,9 @@ func TestNewAgentNeedsApproval(t *testing.T) {
 	if n.Rule != "New agent" || !strings.Contains(n.Title, "Claude Code") {
 		t.Fatalf("need %+v", n)
 	}
+	if !strings.HasSuffix(n.Detail, " for “Lunch”. If allowed, it can use all apps except blocked ones.") {
+		t.Errorf("detail %q", n.Detail)
+	}
 	g.Decide(n.ID, AllowOnce, "")
 	mustStatus(t, s.Connect(context.Background(), ConnectRequest{Call: Call{ApprovalID: res.ApprovalID}, Task: "Lunch"}), StatusSettled)
 	// Approved agents connect straight away next time.

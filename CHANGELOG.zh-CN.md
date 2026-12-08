@@ -2,6 +2,11 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 英文界面下，新智能体首次连接时的询问卡片现在用平常的话说明允许后它能做什么，不再显示 “everything access” 这样的写法。
+- 允许新智能体时如果选了更小的范围（比如只读），之后的确认不会再说它可以使用所有应用。
+
 ## 2026.1208.6 (2026-12-08)
 
 - Android 手机上的 Pinky 现在可以让在这台手机上运行的智能体（例如 Termux 中的 Claude Code）使用手机：开启「设置 › 本机上的智能体 › 允许智能体连接」，再把「复制 Claude Code 命令」复制的命令粘贴到 Termux 里。每个新智能体首次连接前 Pinky 都会询问你，你的规则和审批同样适用。还没在真机上试过。感谢 @Alexisflore。

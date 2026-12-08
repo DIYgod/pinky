@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- In English, the card that asks before a new agent connects now says in plain words what the agent may do once allowed, such as "it can use all apps except blocked ones", instead of "Allowing gives it everything access".
+- After you allow a new agent with a narrower choice, such as read-only, the confirmation no longer says the agent can use all apps.
+
 ## 2026.1208.6 (2026-12-08)
 
 - Pinky on your Android phone can now let an agent that runs on the phone itself, such as Claude Code in Termux, use the phone: turn on Settings › Agents on this phone › Let agents connect, then paste the command from Copy command for Claude Code into Termux. Pinky asks you before each new agent, and your rules and approvals apply to it. Not yet tried on a real phone. Thanks @Alexisflore.

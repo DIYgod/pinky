@@ -1312,7 +1312,7 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 		info := g.approvals.Open(approval.Request{
 			Kind: approval.KindAgent, Binding: b, Rule: "New agent", Agent: s.agent.Name,
 			Title:  fmt.Sprintf("Let %s use your phones?", s.agent.Name),
-			Detail: fmt.Sprintf("%s wants to connect for “%s”. Allowing gives it %s access.", s.agent.Name, title, mode),
+			Detail: fmt.Sprintf("%s wants to connect for “%s”. If allowed, it %s.", s.agent.Name, title, ScopeWords(mode)),
 			Data:   agentRequest{readOnly: readOnly, apps: cleanApps(apps)},
 			// The card holds no phone, and the person may first have to
 			// find it: it waits longer than an action's approval.

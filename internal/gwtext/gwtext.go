@@ -947,7 +947,7 @@ var (
 	reUnlockDetail = re(`^(.+) is waiting for the phone to unlock · (.*)$`)
 	reSetupDetail  = re(`^iOS asks for it on the phone before (?:Pinky on the iPhone|Pinky for iPhone|the WebDriverAgent helper) can control it, and stops asking after a while\. (.+) is waiting · (.*)$`)
 	reLostDetail   = re(`^This computer's device service lost the phone on Wi-Fi, and only someone at the computer can restart it\. (.+) is waiting · (.*)$`)
-	reAgentWants   = re(`^(.+) wants to connect for “(.*)”\.(?: Allowing gives it (\S+) access\.)?$`)
+	reAgentWants   = re(`^(.+) wants to connect for “(.*)”\.(?: If allowed, it (.+)\.| Allowing gives it (\S+) access\.)?$`)
 	reFilesDetail  = re(`^(.+) · into the phone's Pinky folder(: .*)?$`)
 	reSettingsBack = re(`^(.+) · Pinky puts it back when the task ends$`)
 )
@@ -968,8 +968,8 @@ func needDetail(n gateway.NeedView) string {
 	}
 	if m := reAgentWants.FindStringSubmatch(n.Detail); m != nil && newAgentNeed(n) {
 		d := locales.GwAgentWants(m[1], m[2])
-		if m[3] != "" {
-			d += locales.GwAgentGives(scopeLine(gateway.Scope{Mode: gateway.ScopeMode(m[3])}))
+		if mode, ok := agentGives(m[3], m[4]); ok {
+			d += locales.GwAgentGives(scopeLine(gateway.Scope{Mode: mode}))
 		}
 		return d
 	}

@@ -291,7 +291,7 @@ func TestGatewayWordsInChinese(t *testing.T) {
 	if got, want := needTitle(unlock)+" / "+needDetail(unlock), zh.GwUnlockTitle("Pixel 9")+" / "+zh.GwUnlockDetail("Claude Code", "Reorder lunch"); got != want {
 		t.Errorf("unlock need: %q, want %q", got, want)
 	}
-	agent := gateway.NeedView{Kind: gateway.NeedApproval, Rule: "New agent", Detail: "Codex wants to connect for “Book a table”. Allowing gives it everything access.",
+	agent := gateway.NeedView{Kind: gateway.NeedApproval, Rule: "New agent", Detail: "Codex wants to connect for “Book a table”. If allowed, it can use all apps except blocked ones.",
 		Created: time.Date(2026, 11, 7, 3, 51, 0, 0, time.Local)}
 	wants := zh.GwAgentWants("Codex", "Book a table")
 	if got, want := needDetail(agent), wants+zh.GwAgentGives(zh.ScopeLineEverything()); got != want {
@@ -299,6 +299,19 @@ func TestGatewayWordsInChinese(t *testing.T) {
 	}
 	if got, want := agentRequestDetail(agent, true), zh.SentencePair(wants, zh.AgentRequestAskedAt("03:51")); got != want {
 		t.Errorf("new agent detail with the picker: %q, want %q", got, want)
+	}
+	readOnly := agent
+	readOnly.Detail = "Codex wants to connect for “Book a table”. If allowed, it can browse and read, never commit."
+	if got, want := needDetail(readOnly), wants+zh.GwAgentGives(zh.ScopeLineReadOnly()); got != want {
+		t.Errorf("read-only agent detail: %q, want %q", got, want)
+	}
+	older := agent
+	older.Detail = "Codex wants to connect for “Book a table”. Allowing gives it read_only access."
+	if got, want := needDetail(older), wants+zh.GwAgentGives(zh.ScopeLineReadOnly()); got != want {
+		t.Errorf("an older card's detail: %q, want %q", got, want)
+	}
+	if got, want := agentRequestDetail(older, true), zh.SentencePair(wants, zh.AgentRequestAskedAt("03:51")); got != want {
+		t.Errorf("an older card's detail with the picker: %q, want %q", got, want)
 	}
 	status := map[string]string{
 		"Offline":                                         zh.GwStatusOffline(),

@@ -4728,7 +4728,7 @@
   "@guideXiaomiTap": {
     "description": "Add phone › Android, step 1 on Xiaomi, Redmi and POCO phones: the item to tap 7 times, as the phone names it."
   },
-  "gwAgentGives": " Allowing gives it {scope} access.",
+  "gwAgentGives": " If allowed, it {scope}.",
   "@gwAgentGives": {
     "description": "Follows gwAgentWants: what the agent may do if allowed; scope is scopeLineEverything and the like. Shown only in other languages; in English the gateway's own words show.",
     "placeholders": {
