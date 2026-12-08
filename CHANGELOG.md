@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1208.7 (2026-12-08)
 
 - In English, the card that asks before a new agent connects now says in plain words what the agent may do once allowed, such as "it can use all apps except blocked ones", instead of "Allowing gives it everything access".
 - After you allow a new agent with a narrower choice, such as read-only, the confirmation no longer says the agent can use all apps.
