@@ -89,6 +89,16 @@ A JSON config:
 - Each MCP session over HTTP is one Pinky session, with the same first-connection approval and scopes as over stdio. The agent's name gets " (remote)" after it ("Claude Code (remote)"), so a remote agent is asked about on its own first connection and never gets the scope the person gave the agent of that name on this computer. A newer session of the same remote agent continues the phone its older sessions left ([below](#what-http-clients-may-do)). Turning Remote agents off ends every session at once, with its leases and open approvals.
 - **A new agent token.** When the token may have leaked, or to cut off every remote agent that has it, click **New token** next to the agent token in Settings › Agents › Remote agents and confirm. Pinky puts a new random token in `agent-token` in the config directory in one step (mode 0600), and from then on the HTTP endpoint and Pinky's socket take only the new one: remote agents' sessions end at once, as when Remote agents is turned off, and their requests get `401` until you give them the new token (copy it again in Remote agents, or `pinkyctl token`). Agents that start Pinky on this computer (`pinkyctl mcp`) keep the connections they have and read the new token from the file when they connect again. Without the app, quit `pinkyctl daemon`, delete `agent-token` and start it again.
 
+#### An agent on the phone itself (Termux)
+
+Pinky for Android serves the same endpoint on the phone, for an agent that runs there, such as Claude Code in Termux. Turn on **Settings › Agents on this phone › Let agents connect** in Pinky on the phone, tap **Copy command for Claude Code**, and paste it in Termux:
+
+```sh
+claude mcp add --transport http pinky http://127.0.0.1:7465/mcp --header "Authorization: Bearer <token>"
+```
+
+It listens on the phone's loopback address only. The agent's first connection waits for you on Pinky's card, and the pill's Stop stops its task. [standalone-phone.md](notes/standalone-phone.md#agents-on-this-phone) has the details.
+
 #### Grok Bot over Tailscale
 
 Agents on your tailnet reach Pinky through Tailscale on this computer, while Pinky itself listens on this computer only. [Grok Bot](https://docs.x.ai/grok-bot/overview) is one: its Tailscale plugin joins your tailnet as a device of yours and reaches the MCP servers there ([Tailscale's announcement](https://tailscale.com/blog/oauth-apps-ga)).
