@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When Pinky isn't running, `pinky devices` now says only once what software this computer lacks for iPhones, instead of again as a log line, and leaves out the other lines meant for Pinky's own log, keeping only warnings. Thanks @6moran.
+
 ## 2026.1208.3 (2026-12-08)
 
 - On an iPhone, launching an app, typing and waiting for the screen to settle after a step no longer wait for a screenshot Pinky is taking at the same time, such as the one it keeps for Activity, which over Wi-Fi can take many seconds.
