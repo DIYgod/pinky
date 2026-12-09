@@ -1847,3 +1847,17 @@ The reporter tried 2026.1207.2 on their iPhone SE (3rd generation) on iOS 27.2.1
 - iPhones read through WebDriverAgent (below iOS 27) or the inspector are not covered: WebDriverAgent reaches assistivetouchd only by a hit test, and the inspector's walk has no frames.
 - The menu is closed by a tap outside it, as on the Simulator; on a phone that is not checked.
 - The gateway tells the menu's cover from the others only by the menu's element: on a screen that lists the menu, every cover but the button's is taken for the menu's panel. That holds while this driver puts nothing else in `Covered`; a driver change that adds other covers there must tell the gateway which is which.
+
+## Text as HID Unicode reports (GitHub issue #301, 2026-12-09)
+
+The issue suggested typing through the HID Unicode page (0x10). A Bluetooth LE keyboard (an ESP32-S3) whose report descriptor declares one 16-bit array field on that page entered any text into an iPhone 17 Pro on iOS 27, one UTF-16 code unit per report, whatever the input method and without the pasteboard; the issue credits IOHIDFamily, which parses a real device's descriptor.
+
+That cannot go through `universalhidservice`. Read off the developer disk image (`dtuhidd`, image build 27B52), not tried on a phone:
+
+- Its man page: it "receives HID events encoded using UniversalHID from the wire and posts them to the IOHIDEventSystem using the relevant IOHIDVirtualServices". It makes no HID device of the descriptor Pinky registers: of HID.framework it uses `HIDVirtualEventService`, `HIDEventSystemClient`, `HIDServiceClient` and `HIDEvent`, nothing of `IOHIDUserDevice` or `HIDUserDevice`, and its entitlements are event system client ones (`com.apple.private.hid.client.admin`, `.event-dispatch`, `.event-filter`, `.event-monitor`).
+- It decodes each report in formats of its own (a vendored UniversalHID): `KeyboardReport`, `DigitizerReport`, `PointerReport`, `AbsolutePointerReport`, `ScrollReport`, `ButtonReport`, `CustomButtonReport`, `ConsumerReport`, `GameControllerReport`, `AppleVendorKeyboardReport`, `AppleVendorTopCaseReport` and gesture reports (dock and navigation swipes, rotation, scale, translation, zoom toggle, fluid touch and generic gestures); the Indigo service takes button, digitizer, keyboard, scroll and vendor-defined events. That is why the keyboard reports Pinky sends need not follow `keyboardDescriptor` (`hid.go`).
+- None of them is text. Of IOKit's event constructors it imports keyboard, digitizer, button, pointer, scroll, gesture and vendor-defined ones, not `IOHIDEventCreateUnicodeEvent` (which IOKit exports on iOS), and no string in it mentions Unicode.
+
+Text that must not touch the pasteboard can already go in through Pinky on the iPhone, where XCTest types it ("Typing through the helper", above).
+
+To look again: attach the cryptex image in `/Library/Developer/DeveloperDiskImages/iOS_DDI/Restore` (the `.dmg` with a `.cryptex_info` in `Firmware`) read-only, with `hdiutil attach -readonly -nobrowse -mountpoint <an empty folder> <image>`. The daemon is `usr/libexec/dtuhidd`, its man page `usr/share/man/man1/dtuhidd.1`; `nm -u` lists its imports and `codesign -d --entitlements -` its entitlements. Detach the image afterwards.
