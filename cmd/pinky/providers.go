@@ -273,6 +273,19 @@ func (p *onlyProvider) StopVirtual(ctx context.Context, id string) error {
 	return l.StopVirtual(ctx, id)
 }
 
+func (p *onlyProvider) MuteSupported(info driver.Info) bool {
+	m, ok := p.Provider.(driver.Muter)
+	return ok && m.MuteSupported(info)
+}
+
+func (p *onlyProvider) SetMuted(ctx context.Context, deviceID string, muted bool) error {
+	m, ok := p.Provider.(driver.Muter)
+	if !ok {
+		return fmt.Errorf("mute: %w", driver.ErrUnsupported)
+	}
+	return m.SetMuted(ctx, deviceID, muted)
+}
+
 func (p *onlyProvider) allowed(id string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()

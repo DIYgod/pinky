@@ -51,7 +51,7 @@ func (g *Gateway) Devices() []DeviceView {
 			info.Setup, info.Detail = "", "" // nothing to set up while paused
 		}
 		st, line := g.statusLocked(d, open)
-		v := DeviceView{Info: info, Status: st, StatusLine: line, Paused: paused, Streaming: g.capturingLocked(d)}
+		v := DeviceView{Info: info, Status: st, StatusLine: line, Paused: paused, Muted: g.muted[d.id], Streaming: g.capturingLocked(d)}
 		v.ScreenOff = st == DeviceIdle && d.screenOff
 		if d.online && d.dev != nil {
 			v.Features = featuresOf(d.dev)
@@ -59,6 +59,7 @@ func (g *Gateway) Devices() []DeviceView {
 			// helper (helperneed.go).
 			v.Features.Rotate = v.Features.Rotate || g.helperReadyLocked(d)
 			v.Features.Pinch = v.Features.Pinch || g.helperReadyLocked(d)
+			v.Features.Mute = g.muteSupportedLocked(d)
 		}
 		if d.lease != nil {
 			v.TaskID = d.lease.task.id

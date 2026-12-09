@@ -209,6 +209,8 @@ type Provider struct {
 	usbNodes func() ([]usbNode, error)
 	// avd starts the Android Virtual Devices (avd.go).
 	avd *avdLauncher
+	// muter tracks saved stream volumes for muted Android emulators (mute.go).
+	muter avdMuter
 
 	// only limits the driver to some phones, by id; nil: all (limit.go).
 	only func(id string) bool

@@ -2700,7 +2700,7 @@
   "@checkForbidden": {
     "description": "A check of the model: the service answered HTTP 403, refusing the request: the key may not be allowed to use the model, or the service may not take requests from the person's country, region or network (some services don't serve every country, or refuse some networks' addresses); settingsAskCheckDetail follows with its words."
   },
-  "checkHelperExpired":"Pinky on {phone} stopped working on {when, date, ::MMMMEEEEdjmm}: its signature ran out. Install it again with pinkyctl helper install on a Mac with Xcode; signed with a free Apple ID, it lasts 7 days.",
+  "checkHelperExpired": "Pinky on {phone} stopped working on {when, date, ::MMMMEEEEdjmm}: its signature ran out. Install it again with pinkyctl helper install on a Mac with Xcode; signed with a free Apple ID, it lasts 7 days.",
   "@checkHelperExpired": {
     "description": "Checkup and the Phone screen, Pinky on the iPhone (WebDriverAgent): the signature (provisioning profile) made with the person's Apple ID ran out, so the iPhone no longer starts Pinky on the iPhone; pinkyctl helper install is a command that stays as it is; the button below opens how to install it. phone is the iPhone's name; when is when it ran out, with the time.",
     "placeholders": {
@@ -13503,5 +13503,31 @@
   "phoneWindowShowInPinky": "Show in Pinky",
   "@phoneWindowShowInPinky": {
     "description": "Button in a phone's own window while the phone shows no live screen (offline, paused, connecting, waiting for a step): opens the phone's page in Pinky's main window."
+  },
+  "mutePhoneMenu": "Mute sound",
+  "@mutePhoneMenu": {
+    "description": "A button and menu item for an iOS Simulator or Android emulator: mutes its audio on this computer."
+  },
+  "unmutePhoneMenu": "Unmute sound",
+  "@unmutePhoneMenu": {
+    "description": "A button and menu item for a muted iOS Simulator or Android emulator: restores its audio on this computer."
+  },
+  "mutePhoneDesc": "Silences this virtual phone on this computer without affecting other apps.",
+  "@mutePhoneDesc": {
+    "description": "Under Mute sound in the ⋯ menu under a virtual phone mirror."
+  },
+  "phoneMuteFailed": "Couldn’t change audio for {name}: {error}",
+  "@phoneMuteFailed": {
+    "description": "A notice when muting or unmuting a virtual phone failed. error is in English.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "iPhone 18 Pro"
+      },
+      "error": {
+        "type": "String",
+        "example": "unsupported"
+      }
+    }
   }
 }

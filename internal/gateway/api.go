@@ -86,6 +86,9 @@ type DeviceView struct {
 	// "Paused", and Pinky does not open it until they resume it or plug
 	// it in again.
 	Paused bool
+	// Muted is set while the person muted this virtual phone's audio
+	// (Gateway.SetMuted).
+	Muted bool
 	// Streaming is set while the phone sends its screen to Pinky right
 	// now: a mirror or a recording watches it, or the driver keeps
 	// capturing it (an iPhone's display stream, which iOS shows as screen
@@ -121,6 +124,7 @@ type Features struct {
 	Companion  bool // driver.CompanionInstaller: an Android companion app to install
 	Pinch      bool // driver.MultiToucher: the person pinches on the mirror (Touch2)
 	Rotate     bool // driver.Switcher, or the helper to move to (helperneed.go): the person turns the screen from the ⋯ menu (SetDeviceSwitch)
+	Mute       bool // driver.Muter: virtual phone audio can be muted from the client (SetMuted)
 }
 
 // TaskState is the state of an agent task.

@@ -96,6 +96,11 @@ type (
 		Platform driver.Platform `json:"platform"`
 		ID       string          `json:"id"`
 	}
+	// MuteParams mute or unmute a virtual phone's audio.
+	MuteParams struct {
+		Device string `json:"device"`
+		Muted  bool   `json:"muted"`
+	}
 )
 
 // How long the virtual phone methods may take, as long as Add phone gives
@@ -272,6 +277,17 @@ func (s *Server) dispatch(ctx context.Context, req rpcRequest, send func(rpcResp
 			return nil, g.StartVirtual(ctx, p.Platform, p.ID)
 		}
 		return nil, g.StopVirtual(ctx, p.Platform, p.ID)
+	case "mute_device":
+		var p MuteParams
+		if err := params(&p); err != nil {
+			return nil, err
+		}
+		if p.Device == "" {
+			return nil, &RPCError{Code: CodeParams, Message: "device is required"}
+		}
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		return nil, g.SetMuted(ctx, p.Device, p.Muted)
 	}
 	return nil, &RPCError{Code: CodeMethod, Message: "unknown method " + strconv.Quote(req.Method)}
 }

@@ -355,6 +355,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		}
 		a.phoneKeys(c, d, dockKey, off)
 		dockSeparator(c)
+		a.muteDockButton(c, d)
 		a.moreControls(c, d, m)
 	})
 	if strip {
@@ -534,6 +535,7 @@ func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {
 				a.setBackground(d, on)
 			}
 		})
+		a.muteMenuRow(c, d)
 		a.windowMenuRow(c, d)
 		if a.canPause() || a.canRemove() {
 			mg.Box(c).Height(1).Background(p.line).Margin(6, 4)

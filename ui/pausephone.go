@@ -53,6 +53,7 @@ func (a *app) phoneMenu(m *mg.Menu, d gateway.DeviceView) {
 	if m.Item(locales.PhoneOpenWindow()).Chosen() {
 		a.openPhoneWindow(d.Info.ID)
 	}
+	a.muteMenuItem(m, d)
 	if a.canPause() {
 		label := locales.PausePhoneMenu()
 		if d.Paused {

@@ -154,6 +154,11 @@ CREATE TABLE IF NOT EXISTS paused_devices (
 	paused_at INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS muted_devices (
+	device_id TEXT PRIMARY KEY,
+	muted_at  INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS recording_removals (
 	path TEXT PRIMARY KEY
 );

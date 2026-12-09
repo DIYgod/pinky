@@ -1543,6 +1543,16 @@ type Pauser interface {
 	SetPaused(id string, paused bool)
 }
 
+// Muter is a Provider that mutes and unmutes a virtual phone's audio on
+// this computer (an iOS Simulator or an Android emulator). Only the person
+// toggles it from the client: agents get no tool for it.
+type Muter interface {
+	// MuteSupported reports whether the provider can mute this device.
+	MuteSupported(info Info) bool
+	// SetMuted mutes or unmutes the device's audio.
+	SetMuted(ctx context.Context, deviceID string, muted bool) error
+}
+
 // CaptureReporter is a Device that says whether it captures the phone's
 // screen right now. On an iPhone that is the display stream, during which
 // iOS tells apps the screen is being shared, keeps the camera and the

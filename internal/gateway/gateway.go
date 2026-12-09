@@ -175,6 +175,7 @@ type Gateway struct {
 	removedUnplugged map[string]bool           // of those, the ones seen away from their cable since the removal: unlisted, or listed over Wi-Fi; in memory only, false after a restart (remove.go)
 	removedSaid      map[string]string         // of those, why updateDevice last logged that it hid each (sayRemovedLocked, remove.go)
 	paused           map[string]bool           // phones the person paused: listed, but not opened (pause.go)
+	muted            map[string]bool           // virtual phones whose audio the person muted (mute.go)
 	known            map[string]bool           // phones that are the person's, which providers may open over Wi-Fi (wifi.go)
 	names            map[string]history.Device // what the history store calls the phones Pinky has seen (wifi.go)
 	chosen           map[string]string         // the connection the person chose per phone, none for Automatic (connection.go)
@@ -236,6 +237,7 @@ func New(o Options) (*Gateway, error) {
 		removedUnplugged: map[string]bool{},
 		removedSaid:      map[string]string{},
 		paused:           map[string]bool{},
+		muted:            map[string]bool{},
 		known:            map[string]bool{},
 		names:            map[string]history.Device{},
 		chosen:           map[string]string{},
@@ -290,6 +292,7 @@ func New(o Options) (*Gateway, error) {
 		g.loadRemoved()
 		g.loadKnown()
 		g.loadPaused()
+		g.loadMuted()
 		g.loadSeen()
 	}
 	g.approvals = approval.New(approval.Options{
@@ -321,6 +324,7 @@ func (g *Gateway) Close() error {
 		g.mu.Unlock()
 		return nil
 	}
+	g.unmuteAllLocked()
 	g.closed = true
 	var sessions []*Session
 	for _, s := range g.sessions {
@@ -790,6 +794,7 @@ func (g *Gateway) open(ctx context.Context, d *device, p driver.Provider) {
 	d.moving = time.Time{}
 	d.workSent = false
 	g.noteWorkLocked(d)
+	g.reapplyMuteLocked(d)
 	info, over := d.info, d.over
 	leased := d.lease != nil
 	if d.lease != nil {

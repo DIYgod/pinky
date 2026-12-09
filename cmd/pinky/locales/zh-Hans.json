@@ -2250,5 +2250,9 @@
   "wiFiStoppedDesc": "{name} 的 Wi-Fi 连接已停止，手机重启后就会这样。插一次线，再点“重新启用 Wi-Fi 连接”即可恢复。",
   "wiFiTitle": "Wi-Fi 连接",
   "wiFiUse": "改用 Wi-Fi 连接…",
-  "wiFiUseAgain": "重新启用 Wi-Fi 连接"
+  "wiFiUseAgain": "重新启用 Wi-Fi 连接",
+  "mutePhoneMenu": "静音",
+  "unmutePhoneMenu": "取消静音",
+  "mutePhoneDesc": "在本机静音此虚拟手机的声音，不影响其他应用。",
+  "phoneMuteFailed": "无法更改 {name} 的静音状态：{error}"
 }

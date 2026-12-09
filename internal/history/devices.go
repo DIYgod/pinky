@@ -22,6 +22,7 @@ var deviceTables = []struct{ table, column string }{
 	{"device_settings", "device_id"},
 	{"device_connections", "device_id"},
 	{"paused_devices", "device_id"},
+	{"muted_devices", "device_id"},
 	{"traffic_devices", "device_id"},
 	{"traffic_blocklist", "device_id"},
 }
@@ -78,6 +79,27 @@ func (s *Store) PausedDevices(ctx context.Context) ([]string, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.strings(ctx, `SELECT device_id FROM paused_devices ORDER BY paused_at, device_id`)
+}
+
+// SetDeviceMuted records that the person muted a virtual phone's audio, or,
+// with muted false, that they unmuted it.
+func (s *Store) SetDeviceMuted(ctx context.Context, deviceID string, muted bool) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if !muted {
+		_, err := s.db.ExecContext(ctx, `DELETE FROM muted_devices WHERE device_id = ?`, deviceID)
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO muted_devices (device_id, muted_at) VALUES (?, ?)
+		ON CONFLICT(device_id) DO UPDATE SET muted_at=excluded.muted_at`, deviceID, ms(time.Now()))
+	return err
+}
+
+// MutedDevices returns the virtual phones the person muted and has not unmuted.
+func (s *Store) MutedDevices(ctx context.Context) ([]string, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.strings(ctx, `SELECT device_id FROM muted_devices ORDER BY muted_at, device_id`)
 }
 
 // RemovedDevices returns the phones the person removed and has not added

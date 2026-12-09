@@ -37284,3 +37284,67 @@ func PhoneWindowShowInPinky() string { return In(i18n.Locale()).PhoneWindowShowI
 func (msgs Messages) PhoneWindowShowInPinky() string {
 	return Catalog.Format(msgs.locale, "phoneWindowShowInPinky", nil)
 }
+
+// MutePhoneMenu says "Mute sound"
+// in the language the app shows.
+//
+// A button and menu item for an iOS Simulator or Android emulator: mutes
+// its audio on this computer.
+func MutePhoneMenu() string { return In(i18n.Locale()).MutePhoneMenu() }
+
+// MutePhoneMenu says "Mute sound"
+// in the language of msgs.
+//
+// A button and menu item for an iOS Simulator or Android emulator: mutes
+// its audio on this computer.
+func (msgs Messages) MutePhoneMenu() string {
+	return Catalog.Format(msgs.locale, "mutePhoneMenu", nil)
+}
+
+// UnmutePhoneMenu says "Unmute sound"
+// in the language the app shows.
+//
+// A button and menu item for a muted iOS Simulator or Android emulator:
+// restores its audio on this computer.
+func UnmutePhoneMenu() string { return In(i18n.Locale()).UnmutePhoneMenu() }
+
+// UnmutePhoneMenu says "Unmute sound"
+// in the language of msgs.
+//
+// A button and menu item for a muted iOS Simulator or Android emulator:
+// restores its audio on this computer.
+func (msgs Messages) UnmutePhoneMenu() string {
+	return Catalog.Format(msgs.locale, "unmutePhoneMenu", nil)
+}
+
+// MutePhoneDesc says "Silences this virtual phone on this computer without affecting other apps."
+// in the language the app shows.
+//
+// Under Mute sound in the ⋯ menu under a virtual phone mirror.
+func MutePhoneDesc() string { return In(i18n.Locale()).MutePhoneDesc() }
+
+// MutePhoneDesc says "Silences this virtual phone on this computer without affecting other apps."
+// in the language of msgs.
+//
+// Under Mute sound in the ⋯ menu under a virtual phone mirror.
+func (msgs Messages) MutePhoneDesc() string {
+	return Catalog.Format(msgs.locale, "mutePhoneDesc", nil)
+}
+
+// PhoneMuteFailed says "Couldn’t change audio for {name}: {error}"
+// in the language the app shows.
+//
+// A notice when muting or unmuting a virtual phone failed. error is in
+// English.
+func PhoneMuteFailed(name string, error string) string {
+	return In(i18n.Locale()).PhoneMuteFailed(name, error)
+}
+
+// PhoneMuteFailed says "Couldn’t change audio for {name}: {error}"
+// in the language of msgs.
+//
+// A notice when muting or unmuting a virtual phone failed. error is in
+// English.
+func (msgs Messages) PhoneMuteFailed(name string, error string) string {
+	return Catalog.Format(msgs.locale, "phoneMuteFailed", map[string]any{"name": name, "error": error})
+}

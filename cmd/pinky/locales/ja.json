@@ -2250,5 +2250,9 @@
   "wiFiStoppedDesc": "{name} の Wi-Fi 接続が停止しました。スマホを再起動するとこうなります。一度ケーブルで接続し、「Wi-Fi 接続を再開」を選んでください。",
   "wiFiTitle": "Wi-Fi 接続",
   "wiFiUse": "Wi-Fi 接続に切り替え…",
-  "wiFiUseAgain": "Wi-Fi 接続を再開"
+  "wiFiUseAgain": "Wi-Fi 接続を再開",
+  "mutePhoneMenu": "ミュート",
+  "unmutePhoneMenu": "ミュート解除",
+  "mutePhoneDesc": "ほかのアプリに影響せず、この仮想スマホの音声だけをパソコン上で消音します。",
+  "phoneMuteFailed": "{name} のミュート設定を変更できませんでした：{error}"
 }

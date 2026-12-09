@@ -67,6 +67,8 @@ type SimProvider struct {
 	brandMu sync.Mutex
 	brandOf string // the Products folder brandBuild last looked at
 
+	muter simMuter
+
 	// For tests.
 	findXcodeFn func() (xcode, error)
 	simctlFn    func(ctx context.Context, args ...string) ([]byte, error)
@@ -828,6 +830,7 @@ func (p *SimProvider) showSimulator(x xcode, id string) {
 
 // StopVirtual implements driver.VirtualLauncher: simctl shutdown.
 func (p *SimProvider) StopVirtual(ctx context.Context, id string) error {
+	_ = p.muter.setMuted(ctx, id, false)
 	x, err := p.xcodeNow()
 	if err != nil {
 		return err
