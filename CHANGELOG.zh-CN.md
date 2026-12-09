@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 iPhone 上，iOS 自带的键盘显示数字、符号或表情时，Pinky 现在也能认出它，智能体不会再看到被当成 App 按钮的键盘按键。感谢 @tangh。
+
 ## 2026.1208.9 (2026-12-08)
 
 - 用 fnm 或 nvm 装的 Node 版本里的智能体命令（比如 `claude`、`codex`），Pinky 现在能在更多位置找到：fnm 现在用的 `~/.local/share/fnm`、fnm 以前在 macOS 上用的 `~/Library/Application Support/fnm`，以及 `~/.config/nvm`。shell 的 PATH 里没有这个命令时，Pinky 会去这些地方找。
