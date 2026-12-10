@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 智能体给交给 Pinky 的任务发消息（`phone_task_steer`）或等它（`phone_task_wait`）时，关掉 Pinky 的窗口不会再让 Pinky 退出。感谢 @RubberDuck-OpenSourceTeam。
+
 ## 2026.1209.1 (2026-12-09)
 
 - 在 iPhone 上，iOS 自带的键盘显示数字、符号或表情时，Pinky 现在也能认出它，智能体不会再看到被当成 App 按钮的键盘按键。感谢 @tangh。

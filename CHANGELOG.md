@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Pinky no longer quits when you close its window while an agent is sending a message to a task it handed Pinky (`phone_task_steer`) or waiting for one (`phone_task_wait`). Thanks @RubberDuck-OpenSourceTeam.
+
 ## 2026.1209.1 (2026-12-09)
 
 - On iPhone, Pinky now also recognizes iOS's own keyboard when it shows numbers, symbols or emoji, so agents no longer see its keys as the app's buttons. Thanks @tangh.
