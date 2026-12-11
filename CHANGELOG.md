@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1211.1 (2026-12-11)
 
 - A scheduled task that comes due while another scheduled task is still running now waits up to 15 minutes for it, as when the phone is busy, and is then skipped as busy. Before, it waited 30 minutes and was reported as skipped because Pinky wasn't running. Thanks @6moran.
 
