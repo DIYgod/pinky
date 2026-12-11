@@ -330,11 +330,11 @@ func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 		if found(d) {
 			continue
 		}
-		list = append(list, fmt.Sprintf("%s (device %q, %s)", d.Info.Name, d.Info.ID, d.Status))
+		list = append(list, gateway.PhoneLine(d.Info.Name, d.Info, d.Info.ID, string(d.Status)))
 	}
-	listed := strings.Join(list, ", ")
-	if listed == "" {
-		listed = "none"
+	listed := " none"
+	if len(list) > 0 {
+		listed = "\n- " + strings.Join(list, "\n- ")
 	}
 	if ref != "" {
 		for _, match := range []func(d gateway.DeviceView) bool{
@@ -354,7 +354,7 @@ func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 				return found[0], nil
 			}
 		}
-		return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("No phone matches %q. Connected phones: %s.", ref, listed)})
+		return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("No phone matches %q. Connected phones:%s", ref, listed)})
 	}
 	var online, waiting []string
 	for _, d := range devs {
@@ -375,7 +375,7 @@ func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 	case 1:
 		return online[0], nil
 	}
-	return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("Several phones are connected: %s. Pass device.", listed)})
+	return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("Several phones are connected:%s\nPass device.", listed)})
 }
 
 // found reports whether the phone was found on Wi-Fi, or is new while

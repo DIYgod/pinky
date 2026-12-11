@@ -452,7 +452,7 @@ func (s *Session) acquireFor(ref string, input bool) (*lease, *Result) {
 	if ref != "" {
 		d := g.findDeviceLocked(ref)
 		if d == nil {
-			return nil, errResult(ErrInvalidArgument, "No phone matches %q. Connected phones: %s.", ref, g.deviceListLocked())
+			return nil, errResult(ErrInvalidArgument, "No phone matches %q. Connected phones:%s", ref, g.deviceListLocked())
 		}
 		if g.barredLocked(s, d) {
 			return nil, statusResult(StatusStopped, "The person stopped the task on %s and its lease is gone. End the task.", d.name())
@@ -600,12 +600,43 @@ func (g *Gateway) deviceListLocked() string {
 		default:
 			state = "offline"
 		}
-		out = append(out, fmt.Sprintf("%s (device %q, %s)", d.name(), d.id, state))
+		out = append(out, PhoneLine(d.name(), d.info, d.id, state))
 	}
 	if len(out) == 0 {
-		return "none"
+		return " none"
 	}
-	return strings.Join(out, ", ")
+	return "\n- " + strings.Join(out, "\n- ")
+}
+
+// PhoneLine is one phone in an agent's list of phones, as in
+// `iPhone 17 Pro (Simulator, device "6DCB…", online)`: a virtual phone
+// says so, for the agent to tell it from the person's real phones.
+func PhoneLine(name string, info driver.Info, id, state string) string {
+	if kind := virtualKind(info); kind != "" {
+		return fmt.Sprintf("%s (%s, device %q, %s)", name, kind, id, state)
+	}
+	return fmt.Sprintf("%s (device %q, %s)", name, id, state)
+}
+
+// virtualKind is "Simulator" or "emulator" for a virtual phone, "" for a
+// real one.
+func virtualKind(info driver.Info) string {
+	switch {
+	case !info.Virtual:
+		return ""
+	case info.Platform == driver.Android:
+		return "emulator"
+	}
+	return "Simulator"
+}
+
+// labelLocked is the phone's name for an agent, with what it is when
+// virtual: "iPhone 17 Pro (Simulator)". The caller holds g.mu.
+func labelLocked(d *device) string {
+	if kind := virtualKind(d.info); kind != "" {
+		return d.name() + " (" + kind + ")"
+	}
+	return d.name()
 }
 
 // notSeenHelp is what an agent can tell the person about a phone not seen
@@ -700,7 +731,7 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 		if d = g.findDeviceLocked(req.Device); d == nil {
 			list := g.deviceListLocked()
 			g.mu.Unlock()
-			return errResult(ErrInvalidArgument, "No phone matches %q. Connected phones: %s.", req.Device, list)
+			return errResult(ErrInvalidArgument, "No phone matches %q. Connected phones:%s", req.Device, list)
 		}
 	} else if d = g.taskPhoneLocked(s, title); d == nil {
 		// No phone runs this task: the one that is online, or with none,
@@ -737,7 +768,7 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 			list := g.deviceListLocked()
 			note := g.otherTasksNoteLocked(s, title)
 			g.mu.Unlock()
-			return errResult(ErrInvalidArgument, "%s", joinNote(fmt.Sprintf("Several phones are connected: %s. Pass device.", list), note))
+			return errResult(ErrInvalidArgument, "%s", joinNote(fmt.Sprintf("Several phones are connected:%s\nPass device.", list), note))
 		}
 	}
 	if g.paused[d.id] {
@@ -1207,7 +1238,7 @@ func (g *Gateway) firstScreen(ctx context.Context, l *lease) *Result {
 	}
 	if waitingLocked(l.dev) {
 		res := setupResultLocked(l.dev, fmt.Sprintf("Connected to %s for “%s”. The phone is connected but waits for a step before Pinky can use it.",
-			l.dev.name(), l.task.title))
+			labelLocked(l.dev), l.task.title))
 		res.Task = l.task.id
 		g.mu.Unlock()
 		return g.finish(l, res)
@@ -1257,8 +1288,8 @@ func (g *Gateway) firstScreen(ctx context.Context, l *lease) *Result {
 	g.startShot(l.dev, cur)
 	res.Status = StatusSettled
 	res.Task = l.task.id
-	res.Message = fmt.Sprintf("Connected to %s for “%s”.", l.dev.name(), l.task.title)
 	g.mu.Lock()
+	res.Message = fmt.Sprintf("Connected to %s for “%s”.", labelLocked(l.dev), l.task.title)
 	person := l.dev.person
 	onBG := l.bg != nil
 	l.unplaced = false // a client connecting again hears of them again
