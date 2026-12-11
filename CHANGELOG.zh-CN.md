@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 定时任务到点时如果另一个定时任务还在运行，现在会像手机正忙时一样最多等 15 分钟，之后记为手机正忙而跳过。以前会等满 30 分钟，再显示成「Pinky 当时没有运行」。感谢 @6moran。
+
 ## 2026.1210.1 (2026-12-10)
 
 - 智能体给交给 Pinky 的任务发消息（`phone_task_steer`）或等它（`phone_task_wait`）时，关掉 Pinky 的窗口不会再让 Pinky 退出。感谢 @RubberDuck-OpenSourceTeam。
