@@ -70,7 +70,7 @@ Desktop Pinky runs schedules **while it runs**, with its window closed too. The 
 
 When Pinky is not running, or the computer sleeps, nothing runs. When it starts or wakes:
 
-- a time missed by up to 30 minutes (`DefaultGrace`) runs late;
+- a time missed by up to 30 minutes (`DefaultGrace`) runs late; when the phone is busy or in use then, also with another late time's task, it waits its 15 minutes from when Pinky found it, not from when it was due;
 - older times are not run: the latest of them is recorded and told as skipped (`not_running`), with the number of times missed, so the person knows rather than finding a run at an odd hour.
 
 ## Android
