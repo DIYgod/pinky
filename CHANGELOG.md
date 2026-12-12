@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- `pinky task` with a command it doesn't know, such as a typo, now says which word it didn't recognize before showing the usage. Thanks @6moran.
+
 ## 2026.1212.1 (2026-12-12)
 
 - On iPhone, when an app's text field loses focus as Pinky starts typing into it, the agent is now told so and to type with the on-screen keyboard's keys, instead of being sent to tap the field and type again, which failed the same way. Thanks @SamuelZ12 for reporting it.
