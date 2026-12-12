@@ -28,7 +28,8 @@ const (
 	// running or the computer slept, is not run late but reported missed.
 	DefaultGrace = 30 * time.Minute
 	// DefaultWait: a time due while the phone is busy or in the person's
-	// hands waits this long for it, then is skipped.
+	// hands waits this long for it, from when Pinky finds it due, then is
+	// skipped.
 	DefaultWait = 15 * time.Minute
 	// retry is how soon a time that waits is looked at again.
 	retry = time.Minute
@@ -45,10 +46,14 @@ type Scheduler struct {
 	wg     sync.WaitGroup
 
 	mu      sync.Mutex
-	running string // the schedule whose task runs
-	waiting bool   // a due time waits for the phone or the running task
+	running string          // the schedule whose task runs
+	waits   map[string]wait // by schedule, the due times that wait for the phone or the running task
 	ended   []func()
 }
+
+// wait is a due time that waits, and since when: later than it was due when
+// Pinky was not running then, or the computer slept.
+type wait struct{ due, since time.Time }
 
 // New returns a Scheduler for st.
 func New(st *Store) *Scheduler {
@@ -76,10 +81,22 @@ func (sc *Scheduler) Running() (string, bool) {
 // of one in the background. It returns when to tick again: the next time
 // due, or soon while a time waits; zero when nothing is due again.
 func (sc *Scheduler) Tick(now time.Time, h Host) time.Time {
-	waiting := false
+	sc.mu.Lock()
+	before := sc.waits
+	sc.mu.Unlock()
+	waits := map[string]wait{}
 	for _, d := range sc.Store.dueAt(now) {
 		s := d.s
-		if now.Sub(d.at) > sc.Grace {
+		// A time Pinky has been waiting with is late by its wait alone.
+		w, ok := before[s.ID]
+		ok = ok && w.due.Equal(d.at)
+		late := now.Sub(d.at)
+		if ok {
+			late = now.Sub(w.since)
+		} else {
+			w = wait{due: d.at, since: now}
+		}
+		if late > sc.Grace {
 			sc.skip(h, s, Run{Due: d.at, Missed: d.missed}, SkipNotRunning, now)
 			continue
 		}
@@ -93,8 +110,8 @@ func (sc *Scheduler) Tick(now time.Time, h Host) time.Time {
 			// not one Pinky was not running for: the person is told of a
 			// skip as one (the skip reasons in docs/notes/schedules.md), and
 			// Pinky ran.
-			if now.Sub(d.at) < sc.Wait {
-				waiting = true
+			if now.Sub(w.since) < sc.Wait {
+				waits[s.ID] = w
 				continue
 			}
 			sc.skip(h, s, Run{Due: d.at, Missed: d.missed}, SkipBusy, now)
@@ -104,14 +121,14 @@ func (sc *Scheduler) Tick(now time.Time, h Host) time.Time {
 		switch {
 		case why == "":
 			sc.start(h, s, Run{Due: d.at, Missed: d.missed}, now)
-		case (why == SkipBusy || why == SkipInUse) && now.Sub(d.at) < sc.Wait:
-			waiting = true
+		case (why == SkipBusy || why == SkipInUse) && now.Sub(w.since) < sc.Wait:
+			waits[s.ID] = w
 		default:
 			sc.skip(h, s, Run{Due: d.at, Missed: d.missed}, why, now)
 		}
 	}
 	sc.mu.Lock()
-	sc.waiting = waiting
+	sc.waits = waits
 	sc.mu.Unlock()
 	return sc.NextTick(now)
 }
@@ -121,7 +138,7 @@ func (sc *Scheduler) Tick(now time.Time, h Host) time.Time {
 func (sc *Scheduler) NextTick(now time.Time) time.Time {
 	next := sc.Store.NextDue(now)
 	sc.mu.Lock()
-	waiting := sc.waiting
+	waiting := len(sc.waits) > 0
 	sc.mu.Unlock()
 	soon := now.Add(retry)
 	// A time still due after Tick waits for the phone or the running
