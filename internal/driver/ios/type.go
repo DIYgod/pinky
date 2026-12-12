@@ -186,7 +186,7 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		if err != nil {
 			return err
 		}
-		if note, err = d.checkTyped(ctx, text, opt.Append, prior, shown, method, pbErr, &st); err != nil {
+		if note, err = d.checkTyped(ctx, text, opt.Append, prior, pfield != nil, shown, method, pbErr, &st); err != nil {
 			if opt.Submit {
 				err = fmt.Errorf("%w; Return was not pressed", err)
 			}
@@ -216,8 +216,9 @@ const raxDialWait = 8 * time.Second
 // When the field cannot be read, what the app shows tells instead
 // (checkUnread; shown is what it showed before typing, nil when unknown).
 // prior is the field's value before, for appended text, nil when it could
-// not be read. Callers hold inputMu.
-func (d *Device) checkTyped(ctx context.Context, text string, appended bool, prior *string, shown *shownText, method string, pbErr error, st *TypeStats) (string, error) {
+// not be read; focused says a field had focus before typing. Callers hold
+// inputMu.
+func (d *Device) checkTyped(ctx context.Context, text string, appended bool, prior *string, focused bool, shown *shownText, method string, pbErr error, st *TypeStats) (string, error) {
 	unread := func() (string, error) { return d.checkUnread(ctx, text, shown, method, st) }
 	field, v, ferr := d.focusedField(ctx)
 	rax, err := d.raxNow()
@@ -238,6 +239,9 @@ func (d *Device) checkTyped(ctx context.Context, text string, appended bool, pri
 	}
 	if field == nil {
 		st.Checked = "unfocused"
+		if focused {
+			return "", errFocusLost
+		}
 		return "", errUnfocused
 	}
 	ok := func(v string) bool { return typedAs(v, text, appended, prior, st.Spaces) }
@@ -258,6 +262,13 @@ func (d *Device) checkTyped(ctx context.Context, text string, appended bool, pri
 // errUnfocused is checkTyped's error when nothing in the app in front has
 // focus after typing.
 var errUnfocused = errors.New("type: no field has focus in the app in front, so the text most likely went nowhere: look at the screen, and if the text is not there, tap the field until it shows a cursor or the keyboard, then type again")
+
+// errFocusLost is checkTyped's error when a field had focus before typing
+// and nothing has focus after. Typing attaches Pinky's virtual keyboard,
+// which hides the on-screen one, and some apps' own fields give up focus
+// then (GitHub issue #310, pull request #241): tapping the field and
+// typing again fails the same way, so the agent is told to tap the keys.
+var errFocusLost = errors.New("type: the field had focus before typing and lost it, so the text most likely went nowhere. Typing attaches a keyboard of Pinky's, which hides the on-screen keyboard, and some apps' fields give up focus when it hides, so typing again will most likely fail the same way: look at the screen, and if the text is not there, tap the field to bring back the on-screen keyboard and enter the text by tapping its keys")
 
 // judgeTyped tells what a field that reads v after typing text says: how
 // it checked (TypeStats.Checked), a note for the agent when the text could
