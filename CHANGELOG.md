@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1214.3 (2026-12-14)
 
 - An approval no longer comes twice on the computer, as the floating approval card and a notification that covered it: the card alone shows it. Unlocking a phone and steps on the phone still come as notifications.
 
