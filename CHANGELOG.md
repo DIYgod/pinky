@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When an agent copies files from the computer to the phone's Pinky folder, a file that is swapped for a link while it is being copied is now refused, so the file the link points to no longer reaches the phone in its place. Thanks @RubberDuck-OpenSourceTeam.
+
 ## 2026.1214.4 (2026-12-14)
 
 - **What's new** on the update card now shows the changes of every release since the version you run, not only the newest one, so you can see everything an update brings before you install it. Thanks @KorenKrita.
