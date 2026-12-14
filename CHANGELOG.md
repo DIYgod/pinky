@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1214.1 (2026-12-14)
 
 - Installing Pinky on an iPhone with a paid Apple developer team now gets the full Pinky with its own VPN instead of the lite version that needs LocalDevVPN. Thanks @pseudoyu, and @bkonia for the report.
 
