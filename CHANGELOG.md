@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- On an iPad in landscape, elements on the Home Screen, Dock, App Library and in system alerts now show where they really are, so tapping them by ref, reading their lists and telling whether the screenshot shows them work there too. Thanks @ArietidsZ for the detailed report.
+
 ## 2026.1215.5 (2026-12-15)
 
 - Network traffic an agent reads no longer shows a token in the part of a link after #, where some sign-ins put it, nor a credential written after "Bearer" on the next line or after a tab. Thanks @751836594.
