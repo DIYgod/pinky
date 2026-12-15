@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When an iPhone's screen reading stops answering, Pinky now keeps counting across reconnections of the phone, so the advice to restart the iPhone shows up even if the phone was connected again meanwhile. Thanks @pseudoyu, and @hpizaia for reporting it.
+- When an agent connects to a phone and its first look at the screen fails, Pinky now tells it that the phone stays with its task, so it can ask you for help or let the phone go instead of leaving it taken.
+
 ## 2026.1214.5 (2026-12-14)
 
 - When an agent copies files from the computer to the phone's Pinky folder, a file that is swapped for a link while it is being copied is now refused, so the file the link points to no longer reaches the phone in its place. Thanks @RubberDuck-OpenSourceTeam.
