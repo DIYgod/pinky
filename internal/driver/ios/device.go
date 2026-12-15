@@ -100,6 +100,13 @@ type Device struct {
 	running   bool
 	watchOnce sync.Once
 
+	// cdTurnable says the phone turns over CoreDevice (turn.go),
+	// cdTurnKnown that it answered either way, and cdTurnAsked when it was
+	// last asked (unix nanos).
+	cdTurnable  atomic.Bool
+	cdTurnKnown atomic.Bool
+	cdTurnAsked atomic.Int64
+
 	lastInput  atomic.Int64 // unix nanos of the last input or launch Pinky sent
 	lastLaunch atomic.Int64 // unix nanos of when the phone last answered a launch Pinky sent (markLaunched)
 	lastShot   atomic.Int64 // unix nanos of the last screenshot the phone gave
@@ -342,6 +349,8 @@ func (d *Device) readDisplays(ctx context.Context) error {
 	if mayFold(d.info.Model, d.info.OSVersion) && d.foldAsked.CompareAndSwap(0, time.Now().UnixNano()) {
 		d.askHingeLater(e)
 	}
+	d.cdTurnAsked.Store(time.Now().UnixNano())
+	go d.askTurn()
 	d.noteDisplays(di)
 	return nil
 }

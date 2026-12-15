@@ -732,7 +732,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			"Pinky puts back everything a task changed when it ends, and reset puts it back sooner. These change the phone's settings: on a real phone they always ask the person " +
 			"(rule Phone settings; up to 45 s, then approval_pending with an approval_id to repeat the call with), on emulators and Simulators only when the person chose to approve more. " +
 			"Read-only and watch-only agents may only read. What a phone cannot do returns unsupported with why: location works on Android emulators, iOS Simulators and iPhones with Pinky on the iPhone, not on Android phones. " +
-			"An iPhone or iPad on CoreDevice moves the task to Pinky on the iPhone for a change, when it is installed; folding a foldable iPhone does not need it. " +
+			"An iPhone or iPad on CoreDevice moves the task to Pinky on the iPhone to change the appearance or the location, when it is installed; turning the screen and folding a foldable iPhone do not need it. " +
 			"A fold returns once the phone shows the screen of that posture; the person folding the phone afterwards wins over it.",
 		InputSchema: schema[deviceIn](func(p map[string]*jsonschema.Schema) {
 			enum(p["rotation"], "portrait", "landscape", "upside_down", "reverse_landscape", "auto")
