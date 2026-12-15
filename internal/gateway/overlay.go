@@ -17,8 +17,8 @@ import (
 // asks a driver that can tell (driver.OverlayChecker) where such windows
 // have come since the read. A tap whose point lies in one is not sent: the
 // call returns stale with the screen as it is now. A window the read showed
-// does not count: the read left out the app's elements under it, and a tap
-// on its own elements is meant for it. A look that could not tell no longer
+// does not count where the read left out the app's elements under it: a
+// tap there is aimed at the window's own elements. A look that could not tell no longer
 // lets every tap go: on 2026.1214.5 a recent failed look made the check
 // pass at once, and a banner took a Back button's tap again.
 
@@ -99,6 +99,42 @@ func (g *Gateway) coveredTap(ctx context.Context, l *lease, a Action, p *prep, c
 		"Nothing was done: a notification or alert came over %d,%d after the screen was read (at %d,%d, %dx%d), "+
 			"and the tap would have gone to it instead. The screen now is below: wait for it to go, or act on it.",
 		p.point.X, p.point.Y, r.X, r.Y, r.W, r.H))
+}
+
+// A banner can still come down between the check and the touch, or while
+// SpringBoard draws it and does not list it yet: on 2026.1215.7 two taps on
+// Back buttons at the top of the screen opened other apps after checks
+// that found nothing. A tap that leaves its app for another, from an app's
+// own screen, then returns uncertain instead of settled, saying which app
+// came up, so that an agent that did not mean to open it goes back rather
+// than going on there. A tap on a notification is meant to open its app.
+
+// tapSwitched returns the note of a tap that left the app it was aimed on
+// (from) for another (next), or "" for any other action or outcome: a tap
+// on the home screen or other system UI, on a background display, on a
+// notification, or one after which the phone is locked or shows no app.
+func (g *Gateway) tapSwitched(l *lease, a Action, p *prep, from, next *screen.Screen, onBG bool) string {
+	if a.Tool != "tap" || onBG || from == nil || next == nil || from.Locked || next.Locked || noApp(from) || noApp(next) {
+		return ""
+	}
+	if sameApp(from.App, next.App) || g.policy.IsSystem(from.App) {
+		return ""
+	}
+	if p != nil && p.target != nil {
+		if _, ok := screen.NotificationApp(p.target.ID); ok {
+			return ""
+		}
+	}
+	was, _ := g.agentView(l, from)
+	now, _ := g.agentView(l, next)
+	fromName, toName := appLabel(was.App), appLabel(now.App)
+	if fromName == "" || toName == "" {
+		return ""
+	}
+	return fmt.Sprintf("The tap went out, and %s is in front now instead of %s. If the tap was meant to open %s, go on. "+
+		"If not, a notification or alert may have come over that place just before the touch and taken it: "+
+		"do not act in %s and do not repeat the tap blindly; go back to %s and read its screen first.",
+		toName, fromName, toName, toName, fromName)
 }
 
 // overlayOn returns the place of over that holds pt, if one does.

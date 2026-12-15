@@ -3,6 +3,7 @@ package ios
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -79,13 +80,22 @@ type springBoardWatch struct {
 	// overlay still shown ("" when not found), found when it came.
 	posted map[[2]uint64]string
 	// scale, turn, width and height are the last read's pixels per point,
-	// turn for SpringBoard's frames (sbTurn) and screen size, and read the
-	// overlays it showed: what NewOverlays places overlays with, and leaves
-	// out.
+	// turn for SpringBoard's frames (sbTurn) and screen size, and read what
+	// it made of the overlays it showed: what NewOverlays places overlays
+	// with, and compares them to.
 	scale         float64
 	turn          quarter
 	width, height int
-	read          map[[2]uint64]bool
+	read          map[[2]uint64]readOverlay
+}
+
+// readOverlay is what a read made of one of SpringBoard's overlays: its
+// kind, and the place it left the app's elements out of, empty for a
+// status banner, which leaves none out (overlayEvents), and for an overlay
+// without a place of its own.
+type readOverlay struct {
+	kind screen.EventKind
+	rect screen.Rect
 }
 
 // sbWait bounds a read's wait for the look at SpringBoard it started, once
@@ -151,11 +161,16 @@ func (d *Device) springBoardOverlays(done <-chan struct{}, wait time.Duration) (
 }
 
 // noteReadOverlays keeps a read's pixels per point, turn for SpringBoard's
-// frames and screen size, and the overlays it showed, for NewOverlays.
+// frames and screen size, and what it made of the overlays it showed
+// (over, with frames as SpringBoard gave them), for NewOverlays.
 func (d *Device) noteReadOverlays(scale float64, q quarter, w, h int, over []sbOverlay) {
-	read := make(map[[2]uint64]bool, len(over))
+	read := make(map[[2]uint64]readOverlay, len(over))
 	for _, o := range over {
-		read[o.key] = true
+		ro := readOverlay{kind: overlayKind(o.els)}
+		if ro.kind != screen.EventToast {
+			ro.rect = overlayRect(turnOverlay(o, q, scale, w, h), scale, w, h)
+		}
+		read[o.key] = ro
 	}
 	d.sb.mu.Lock()
 	d.sb.scale, d.sb.turn, d.sb.width, d.sb.height, d.sb.read = scale, q, w, h, read
@@ -166,12 +181,12 @@ func (d *Device) noteReadOverlays(scale float64, q quarter, w, h int, over []sbO
 // failed: it could not tell, though it had a way to look.
 var errOverlayLookFailed = errors.New("the look at SpringBoard's overlays failed")
 
-// NewOverlays returns where SpringBoard's notifications and alerts that
-// the last read did not show lie over the app in front now, from a look
-// begun after the call (driver.OverlayChecker): a tap's last check before
-// it touches. The look runs on its own deadline (kickSpringBoard); the call
-// waits for it until ctx ends. Status banners are left out, as reads leave
-// them out of the places they cut the app's elements from (overlayEvents).
+// NewOverlays returns where SpringBoard's overlays lie over the app in
+// front now that the last read did not leave the app's elements out under,
+// from a look begun after the call (driver.OverlayChecker): a tap's last
+// check before it touches. The look runs on its own deadline
+// (kickSpringBoard); the call waits for it until ctx ends. What the look
+// found is logged when it found anything, so that a report shows it.
 func (d *Device) NewOverlays(ctx context.Context) ([]screen.Rect, error) {
 	rax, err, ok := d.raxHeld(d.tunnelOnly())
 	if !ok || err != nil || rax == nil {
@@ -199,28 +214,66 @@ func (d *Device) NewOverlays(ctx context.Context) ([]screen.Rect, error) {
 		if p == nil || p.at.Before(begun) {
 			continue
 		}
-		return newOverlayRects(p, read, scale, q, sw, sh), nil
+		out, seen := newOverlayRects(p, read, scale, q, sw, sh)
+		if len(seen) > 0 && d.log != nil {
+			d.log.Info("iphone: overlays before a tap", "device", d.info.ID, "overlays", strings.Join(seen, "; "))
+		}
+		return out, nil
 	}
 	return nil, errOverlayLookFailed
 }
 
-// newOverlayRects returns the places of the overlays p found that read
-// does not hold and that take touches, their frames turned q as
-// turnOverlay says.
-func newOverlayRects(p *sbProbe, read map[[2]uint64]bool, scale float64, q quarter, w, h int) []screen.Rect {
+// newOverlayRects returns the places, their frames turned q as turnOverlay
+// says, where the overlays p found would take a tap that the read (read)
+// aimed at the app: an overlay the read did not show, status banners too
+// (a banner sliding in may have no button yet, GitHub issue #330); one
+// whose kind changed since (a banner the read took for a status banner,
+// whose elements under it it kept); and one that now reaches beyond where
+// the read left the app's elements out. A status banner the read showed
+// counts no more. It also returns a line on each overlay p found, for the
+// log.
+func newOverlayRects(p *sbProbe, read map[[2]uint64]readOverlay, scale float64, q quarter, w, h int) ([]screen.Rect, []string) {
 	if p.front {
-		return nil
+		return nil, nil
 	}
 	var out []screen.Rect
+	var seen []string
 	for _, o := range p.overlays {
-		if read[o.key] || overlayKind(o.els) == screen.EventToast {
-			continue
+		kind := overlayKind(o.els)
+		r := overlayRect(turnOverlay(o, q, scale, w, h), scale, w, h)
+		prev, shown := read[o.key]
+		var why string
+		switch {
+		case r.Empty():
+			why = "no place"
+		case !shown:
+			why = "new"
+		case prev.kind != kind:
+			why = "was " + string(prev.kind)
+		case kind == screen.EventToast:
+			why = "" // the read showed it, and it takes no touch the read left to the app
+		case !rectWithin(r, prev.rect):
+			why = "moved"
 		}
-		if r := overlayRect(turnOverlay(o, q, scale, w, h), scale, w, h); !r.Empty() {
+		counts := why != "" && why != "no place"
+		if counts {
 			out = append(out, r)
 		}
+		state := "read"
+		switch {
+		case counts:
+			state = "covers (" + why + ")"
+		case why == "no place":
+			state = why
+		}
+		seen = append(seen, fmt.Sprintf("%d %s %d,%d %dx%d %s", o.key[1], kind, r.X, r.Y, r.W, r.H, state))
 	}
-	return out
+	return out, seen
+}
+
+// rectWithin reports whether r lies inside outer.
+func rectWithin(r, outer screen.Rect) bool {
+	return !outer.Empty() && r.X >= outer.X && r.Y >= outer.Y && r.X+r.W <= outer.X+outer.W && r.Y+r.H <= outer.Y+outer.H
 }
 
 // probeSpringBoard reads SpringBoard's children that are not the status

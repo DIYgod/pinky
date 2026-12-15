@@ -174,3 +174,36 @@ func TestTapUncheckedAtTopIsStaleOnce(t *testing.T) {
 		t.Fatalf("on %q", dev2.Current())
 	}
 }
+
+// A banner that came down after the check, or that SpringBoard did not list
+// yet, took a tap on a Back button and opened its app: the tap returns
+// uncertain, naming the app that came up, not settled (GitHub issue #330).
+func TestTapThatOpensAnotherAppIsUncertain(t *testing.T) {
+	g, dev := newOverlayGateway(t)
+	s := inDinely(t, g)
+	res := s.Observe(context.Background(), ObserveRequest{})
+	account := ref(t, res, "Account")
+	dev.OnInput(func(demo.Input) { dev.Show("chats") })
+
+	res = tap(s, account)
+	mustStatus(t, res, StatusUncertain)
+	if !strings.Contains(res.Message, "in front now instead of Dinely") || !strings.Contains(res.Message, "do not repeat the tap blindly") {
+		t.Fatalf("message %q", res.Message)
+	}
+	if res.Screen == nil || appLabel(res.Screen.App) == "Dinely" {
+		t.Fatalf("screen %+v; want the app that came up", res.Screen)
+	}
+}
+
+// A tap on the home screen opens apps: it stays settled.
+func TestTapOnHomeScreenOpeningAppIsSettled(t *testing.T) {
+	g, _ := newOverlayGateway(t)
+	s, _ := connect(t, g, "Order lunch")
+	mustStatus(t, s.Act(context.Background(), Call{}, Action{Tool: "key", Key: "home"}), StatusSettled)
+	res := s.Observe(context.Background(), ObserveRequest{})
+	res = tap(s, ref(t, res, "Dinely"))
+	mustStatus(t, res, StatusSettled)
+	if appLabel(res.Screen.App) != "Dinely" {
+		t.Fatalf("screen %+v", res.Screen.App)
+	}
+}

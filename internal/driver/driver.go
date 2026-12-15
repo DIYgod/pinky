@@ -567,8 +567,8 @@ type Notification struct {
 // notification banner that arrived after the read the tap was aimed on
 // (GitHub issue #330): the gateway then sends no touch that such a window
 // would take instead of what it was aimed at. A window the last read showed
-// is not new: the read left out the app's elements under it and listed the
-// window's own. An error means the driver could not tell in time:
+// is not new where the read left out the app's elements under it and listed
+// the window's own. An error means the driver could not tell in time:
 // ErrNoOverlayLook when it has no way to look now, and the tap goes ahead;
 // any other error, ctx's deadline among them, when a look was tried and did
 // not answer, and a tap at the top of the screen, where banners come, returns
