@@ -91,8 +91,8 @@ type Device struct {
 	lastShot   atomic.Int64 // unix nanos of the last screenshot the phone gave
 
 	// stuck follows reads that find the accessibility daemon not answering
-	// (axstuck.go).
-	stuck axStuck
+	// (axstuck.go), the same for every connection of the phone.
+	stuck *axStuck
 
 	// Whether the last read remoteAXService answered showed web content,
 	// in which app, and whether Pinky took that app away since, for the
@@ -257,9 +257,15 @@ func dialDevice(ctx context.Context, info driver.Info, log *slog.Logger) (*Devic
 	if err != nil {
 		return nil, err
 	}
-	d := &Device{info: info, l: l, log: logTo(log), done: make(chan struct{}), two: twoScreens(info.Model)}
+	return newDevice(info, l, log), nil
+}
+
+// newDevice is a Device for the phone info names, over l.
+func newDevice(info driver.Info, l *link, log *slog.Logger) *Device {
+	d := &Device{info: info, l: l, log: logTo(log), done: make(chan struct{}), two: twoScreens(info.Model),
+		stuck: stuckRunOf(info.ID)}
 	d.lang = d.newLanguages()
-	return d, nil
+	return d
 }
 
 // run starts what an open device runs beside its stream.
