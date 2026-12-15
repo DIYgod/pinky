@@ -82,14 +82,15 @@ type WDADevice struct {
 	// whether it has one, the first time, and foldable keeps the answer.
 	// foldL is a tunnel of the hinge's own, when the device has none (l:
 	// WDA was running already); foldAsked is when Foldable last asked.
-	hinge     hinge
-	foldMu    sync.Mutex
-	foldKnown bool
-	foldable  bool
-	foldAsked time.Time
-	foldL     *link
-	foldLMu   sync.Mutex
-	idle      wdaIdle // rest_wda.go
+	hinge      hinge
+	foldMu     sync.Mutex
+	foldKnown  bool
+	foldable   bool
+	foldAsked  time.Time
+	foldL      *link
+	foldLMu    sync.Mutex
+	foldClosed bool    // under foldLMu: Close ended the hinge's tunnel
+	idle       wdaIdle // rest_wda.go
 
 	logs    appLogs // the apps whose logs a task reads (logs.go)
 	procMu  sync.Mutex

@@ -3,10 +3,12 @@ package ios
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"image/png"
 	"math"
 	"strings"
+	"sync"
 	"time"
 
 	goios "github.com/danielpaulus/go-ios/ios"
@@ -33,21 +35,54 @@ func mayFold(model, osVersion string) bool {
 // errNoHinge is what a phone without a hinge answers.
 var errNoHinge = fmt.Errorf("this phone does not fold: only a foldable iPhone, such as the iPhone Duo, opens and closes: %w", driver.ErrUnsupported)
 
+// hinges keeps what each phone, by its id, answered about its hinge, for
+// the helper's device of the same phone (WDADevice.Foldable), which then
+// need not ask.
+var hinges sync.Map // string → bool
+
+// hingeOf returns what the phone with this id answered, if it did.
+func hingeOf(id string) (has, known bool) {
+	v, ok := hinges.Load(id)
+	if !ok {
+		return false, false
+	}
+	return v.(bool), true
+}
+
 // initHinge points the hinge at the device's tunnel.
 func (d *Device) initHinge() {
 	d.hinge.entry = func() (goios.DeviceEntry, error) { return d.link().entry, nil }
 	d.hinge.log = d.log.Info
+	d.foldFirst = make(chan struct{})
+}
+
+// askHingeLater asks the phone whether it has a hinge, in the background
+// and on a connection of its own: every iPhone on iOS 27 is asked when its
+// displays are first read, and opening the phone or reading its displays
+// must not wait for the answer, which takes up to hingeAsk when the phone
+// gives none. Callers set foldAsked.
+func (d *Device) askHingeLater(e goios.DeviceEntry) {
+	go func() {
+		svc := coreDevice(e, deviceInfoService)
+		defer svc.Close()
+		d.askHinge(context.Background(), svc)
+	}()
 }
 
 // askHinge asks the phone whether it has a hinge, over svc. A phone with
 // one has two screens whatever its model, and its displays are followed
 // once the device runs (watchDisplays).
 func (d *Device) askHinge(ctx context.Context, svc *cdService) {
-	d.foldAsked.Store(time.Now().UnixNano())
+	defer d.foldOnce.Do(func() {
+		if d.foldFirst != nil {
+			close(d.foldFirst)
+		}
+	})
 	has, known := d.hinge.ask(ctx, svc)
 	if !known {
 		return
 	}
+	hinges.Store(d.info.ID, has)
 	d.foldKnown.Store(true)
 	if !has {
 		return
@@ -57,6 +92,11 @@ func (d *Device) askHinge(ctx context.Context, svc *cdService) {
 	d.two = true
 	running := d.running
 	d.mu.Unlock()
+	select {
+	case <-d.done:
+		return
+	default:
+	}
 	if running {
 		d.startWatch()
 	}
@@ -73,16 +113,31 @@ func (d *Device) Foldable() bool {
 		return false
 	}
 	asked := d.foldAsked.Load()
+	if asked != 0 && d.foldFirst != nil {
+		// The first question may still be under way, just after the
+		// phone was opened: wait for its answer.
+		t := time.NewTimer(hingeAsk)
+		select {
+		case <-d.foldFirst:
+		case <-t.C:
+		}
+		t.Stop()
+		if d.foldable.Load() {
+			return true
+		}
+		if d.foldKnown.Load() {
+			return false
+		}
+	}
 	if asked != 0 && time.Since(time.Unix(0, asked)) < foldAskAgain {
 		return false
 	}
 	if d.foldAsked.CompareAndSwap(asked, time.Now().UnixNano()) {
 		go func() {
-			svc, err := d.infoService()
-			if err != nil {
-				return
+			// link may wake a resting phone: no call waits for that.
+			if l := d.link(); l != nil {
+				d.askHingeLater(l.entry)
 			}
-			d.askHinge(context.Background(), svc)
 		}()
 	}
 	return false
@@ -147,13 +202,25 @@ func coverInFront(ds []displayEntry) (cover, ok bool) {
 // device has no tunnel (l), the hinge dials one of its own the first time
 // it needs it, which Close ends. A Simulator has neither, and never folds.
 
-// Foldable implements driver.Folder.
+// Foldable implements driver.Folder. It takes the answer the phone gave
+// the CoreDevice device (hinges), and otherwise asks in the background,
+// as every iPhone on iOS 27 is asked: a phone_device call does not wait
+// for a tunnel and an answer.
 func (d *WDADevice) Foldable() bool {
 	if !mayFold(d.info.Model, d.info.OSVersion) || (d.l == nil && d.entry.Properties.SerialNumber == "") {
 		return false
 	}
 	d.foldMu.Lock()
 	defer d.foldMu.Unlock()
+	if d.hinge.entry == nil {
+		d.hinge.entry = d.foldEntry
+		if d.log != nil {
+			d.hinge.log = d.log.Info
+		}
+	}
+	if has, known := hingeOf(d.info.ID); known {
+		return has
+	}
 	if d.foldKnown {
 		return d.foldable
 	}
@@ -161,19 +228,25 @@ func (d *WDADevice) Foldable() bool {
 		return false
 	}
 	d.foldAsked = time.Now()
-	d.hinge.entry = d.foldEntry
-	if d.log != nil {
-		d.hinge.log = d.log.Info
-	}
+	go d.askHinge()
+	return false
+}
+
+// askHinge asks the phone whether it has a hinge, over the hinge's tunnel.
+func (d *WDADevice) askHinge() {
 	e, err := d.foldEntry()
 	if err != nil {
-		return false
+		return
 	}
 	svc := coreDevice(e, deviceInfoService)
 	defer svc.Close()
 	has, known := d.hinge.ask(context.Background(), svc)
+	if known {
+		hinges.Store(d.info.ID, has)
+	}
+	d.foldMu.Lock()
 	d.foldKnown, d.foldable = known, has
-	return has
+	d.foldMu.Unlock()
 }
 
 // foldEntry returns the tunnel's entry for the hinge: the device's tunnel,
@@ -184,6 +257,9 @@ func (d *WDADevice) foldEntry() (goios.DeviceEntry, error) {
 	}
 	d.foldLMu.Lock()
 	defer d.foldLMu.Unlock()
+	if d.foldClosed {
+		return goios.DeviceEntry{}, errors.New("a tunnel for the hinge: the device is closed")
+	}
 	if d.foldL == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), wakeTimeout)
 		defer cancel()
@@ -200,6 +276,7 @@ func (d *WDADevice) foldEntry() (goios.DeviceEntry, error) {
 func (d *WDADevice) closeFoldLink() {
 	d.foldLMu.Lock()
 	defer d.foldLMu.Unlock()
+	d.foldClosed = true // a question still under way dials none
 	if d.foldL != nil {
 		d.foldL.Close()
 		d.foldL = nil

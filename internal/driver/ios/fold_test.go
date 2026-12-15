@@ -203,3 +203,49 @@ func TestUnknownFrom(t *testing.T) {
 		}
 	}
 }
+
+// The helper's device takes the answer the phone gave the CoreDevice
+// device, and otherwise returns at once: it asks in the background.
+func TestWDAFoldableWaitsForNoAnswer(t *testing.T) {
+	d := &WDADevice{info: driver.Info{ID: "fold-test-wda", Model: "iPhone19,4", OSVersion: "27.2"}}
+	d.entry.Properties.SerialNumber = "fold-test-wda"
+	d.closeFoldLink() // the background question dials no tunnel
+	start := time.Now()
+	if d.Foldable() {
+		t.Fatal("folds before any answer")
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("Foldable waited %v", took)
+	}
+	hinges.Store("fold-test-wda", true)
+	t.Cleanup(func() { hinges.Delete("fold-test-wda") })
+	if !d.Foldable() {
+		t.Fatal("the phone's answer is not taken")
+	}
+}
+
+func TestFoldEntryAfterClose(t *testing.T) {
+	d := &WDADevice{}
+	d.entry.Properties.SerialNumber = "fold-test-closed"
+	d.closeFoldLink()
+	if _, err := d.foldEntry(); err == nil {
+		t.Fatal("a closed device dials a tunnel for the hinge")
+	}
+}
+
+// Just after the phone was opened, Foldable waits for the first answer
+// rather than saying no while the question is under way.
+func TestFoldableWaitsForFirstAnswer(t *testing.T) {
+	d := &Device{info: driver.Info{ID: "fold-test-first", Model: "iPhone19,4", OSVersion: "27.2"}}
+	d.foldFirst = make(chan struct{})
+	d.foldAsked.Store(time.Now().UnixNano())
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		d.foldKnown.Store(true)
+		d.foldable.Store(true)
+		close(d.foldFirst)
+	}()
+	if !d.Foldable() {
+		t.Fatal("Foldable did not wait for the first answer")
+	}
+}

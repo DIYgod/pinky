@@ -95,6 +95,8 @@ type Device struct {
 	foldable  atomic.Bool
 	foldKnown atomic.Bool
 	foldAsked atomic.Int64
+	foldFirst chan struct{} // closed once the first question ended
+	foldOnce  sync.Once
 	running   bool
 	watchOnce sync.Once
 
@@ -324,7 +326,8 @@ func (d *Device) prepare(ctx context.Context) error {
 // readDisplays connects the display info service and reads the phone's
 // displays, which the stream starts on.
 func (d *Device) readDisplays(ctx context.Context) error {
-	svc, err := dialCoreDevice(d.link().entry, deviceInfoService)
+	e := d.link().entry
+	svc, err := dialCoreDevice(e, deviceInfoService)
 	if err != nil {
 		return err
 	}
@@ -336,8 +339,8 @@ func (d *Device) readDisplays(ctx context.Context) error {
 	d.svcMu.Lock()
 	d.info2, d.hasInfo = svc, true
 	d.svcMu.Unlock()
-	if mayFold(d.info.Model, d.info.OSVersion) {
-		d.askHinge(ctx, svc)
+	if mayFold(d.info.Model, d.info.OSVersion) && d.foldAsked.CompareAndSwap(0, time.Now().UnixNano()) {
+		d.askHingeLater(e)
 	}
 	d.noteDisplays(di)
 	return nil
