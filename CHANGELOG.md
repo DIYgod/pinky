@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1215.4 (2026-12-15)
 
 - An agent can now fold a foldable iPhone (the iPhone Duo, on iOS 27) with phone_device: closed, half open or open. As the phone folds, whether the agent or the person folds it, Pinky follows it to the screen in use. Thanks @ljh740.
 
