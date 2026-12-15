@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1215.1 (2026-12-15)
 
 - iPhone 读屏一直没有响应时，Pinky 在手机重新连接后会接着计数，中途重连过也能及时提示重启 iPhone。感谢 @pseudoyu，也感谢 @hpizaia 反馈。
 - 智能体连上手机后如果第一次读屏失败，Pinky 现在会告诉它手机仍归这个任务，它可以请你帮忙，或者主动释放手机，不会让手机一直被占着。
