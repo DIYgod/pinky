@@ -78,10 +78,12 @@ type springBoardWatch struct {
 	// posted is the bundle id of the app that posted each notification
 	// overlay still shown ("" when not found), found when it came.
 	posted map[[2]uint64]string
-	// scale, width and height are the last read's pixels per point and
-	// screen size, and read the overlays it showed: what NewOverlays
-	// places overlays with, and leaves out.
+	// scale, turn, width and height are the last read's pixels per point,
+	// turn for SpringBoard's frames (sbTurn) and screen size, and read the
+	// overlays it showed: what NewOverlays places overlays with, and leaves
+	// out.
 	scale         float64
+	turn          quarter
 	width, height int
 	read          map[[2]uint64]bool
 }
@@ -148,15 +150,15 @@ func (d *Device) springBoardOverlays(done <-chan struct{}, wait time.Duration) (
 	return w.last.overlays, true
 }
 
-// noteReadOverlays keeps a read's pixels per point and screen size, and
-// the overlays it showed, for NewOverlays.
-func (d *Device) noteReadOverlays(scale float64, w, h int, over []sbOverlay) {
+// noteReadOverlays keeps a read's pixels per point, turn for SpringBoard's
+// frames and screen size, and the overlays it showed, for NewOverlays.
+func (d *Device) noteReadOverlays(scale float64, q quarter, w, h int, over []sbOverlay) {
 	read := make(map[[2]uint64]bool, len(over))
 	for _, o := range over {
 		read[o.key] = true
 	}
 	d.sb.mu.Lock()
-	d.sb.scale, d.sb.width, d.sb.height, d.sb.read = scale, w, h, read
+	d.sb.scale, d.sb.turn, d.sb.width, d.sb.height, d.sb.read = scale, q, w, h, read
 	d.sb.mu.Unlock()
 }
 
@@ -177,7 +179,7 @@ func (d *Device) NewOverlays(ctx context.Context) ([]screen.Rect, error) {
 	}
 	w := &d.sb
 	w.mu.Lock()
-	scale, sw, sh, read := w.scale, w.width, w.height, w.read
+	scale, q, sw, sh, read := w.scale, w.turn, w.width, w.height, w.read
 	w.mu.Unlock()
 	if scale <= 0 || sw <= 0 || sh <= 0 {
 		return nil, driver.ErrNoOverlayLook // no read yet to place overlays with
@@ -197,14 +199,15 @@ func (d *Device) NewOverlays(ctx context.Context) ([]screen.Rect, error) {
 		if p == nil || p.at.Before(begun) {
 			continue
 		}
-		return newOverlayRects(p, read, scale, sw, sh), nil
+		return newOverlayRects(p, read, scale, q, sw, sh), nil
 	}
 	return nil, errOverlayLookFailed
 }
 
 // newOverlayRects returns the places of the overlays p found that read
-// does not hold and that take touches.
-func newOverlayRects(p *sbProbe, read map[[2]uint64]bool, scale float64, w, h int) []screen.Rect {
+// does not hold and that take touches, their frames turned q as
+// turnOverlay says.
+func newOverlayRects(p *sbProbe, read map[[2]uint64]bool, scale float64, q quarter, w, h int) []screen.Rect {
 	if p.front {
 		return nil
 	}
@@ -213,7 +216,7 @@ func newOverlayRects(p *sbProbe, read map[[2]uint64]bool, scale float64, w, h in
 		if read[o.key] || overlayKind(o.els) == screen.EventToast {
 			continue
 		}
-		if r := overlayRect(o, scale, w, h); !r.Empty() {
+		if r := overlayRect(turnOverlay(o, q, scale, w, h), scale, w, h); !r.Empty() {
 			out = append(out, r)
 		}
 	}
