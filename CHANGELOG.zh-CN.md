@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1215.6 (2026-12-15)
 
 - 横屏的 iPad 上，主屏幕、程序坞、App 资源库和系统弹窗里的元素现在显示在实际位置，按 ref 点按、读取列表和判断截图里有没有它都能正常工作。感谢 @ArietidsZ 详细的反馈。
 
