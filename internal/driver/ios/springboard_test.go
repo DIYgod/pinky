@@ -2,6 +2,7 @@ package ios
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -189,7 +190,27 @@ func TestNewOverlaysNoSession(t *testing.T) {
 	if !d.sb.read[banner().key] || d.sb.scale != 3 || d.sb.width != 1125 || d.sb.height != 2436 {
 		t.Fatalf("noted read %v, scale %v, size %dx%d", d.sb.read, d.sb.scale, d.sb.width, d.sb.height)
 	}
-	if _, err := d.NewOverlays(context.Background()); err == nil {
-		t.Fatal("a look without a session")
+	if _, err := d.NewOverlays(context.Background()); !errors.Is(err, driver.ErrNoOverlayLook) {
+		t.Fatalf("a look without a session: %v, want ErrNoOverlayLook", err)
+	}
+}
+
+// Within sbRecheck of a failed look, a read starts none; a tap's check
+// (force) waits for the look in flight like a read does.
+func TestKickSpringBoardAfterFailure(t *testing.T) {
+	d := &Device{}
+	d.sb.failedAt = time.Now()
+	select {
+	case <-d.kickSpringBoard(nil, false):
+	default:
+		t.Fatal("a read's kick after a failure started a look")
+	}
+	if d.sb.running != nil {
+		t.Fatal("a look runs")
+	}
+	running := make(chan struct{})
+	d.sb.running = running
+	if got := d.kickSpringBoard(nil, true); got != running {
+		t.Fatal("a forced kick did not wait for the look in flight")
 	}
 }

@@ -219,7 +219,7 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	// What SpringBoard shows over the app, and what AssistiveTouch shows
 	// over everything, looked at in the background while the app's tree
 	// comes (see springboard.go).
-	sbDone := d.kickSpringBoard(rax)
+	sbDone := d.kickSpringBoard(rax, false)
 	atDone := d.kickAssistiveTouch(rax)
 	// The display's orientation, read while the tree comes: the person
 	// may have turned the device since the last read.
