@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 iPhone 上，通知横幅还在滑入、已经盖住点击目标时，Pinky 不再发出这次点击。在所有手机上，点击后前台换成了别的 App 时，结果会写明换成了哪个 App，并返回 uncertain 而不是 settled，没打算打开它的智能体会先回到原来的 App，不会在错的 App 里接着操作。感谢 @bbnotcode 提供的日志。
+
 ## 2026.1215.7 (2026-12-15)
 
 - 「免确认解锁」现在在 Galaxy Z Flip4 这类手机上也能用了：这类手机唤醒时触摸屏会自己发出一个按键，Pinky 不会再把它当成有人在碰手机而暂停任务。感谢 @JTBCPD 查出原因。
