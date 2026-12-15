@@ -28,6 +28,11 @@ const (
 const (
 	evKey = 0x01
 	evAbs = 0x03
+
+	// The touch buttons (BTN_TOOL_PEN through BTN_TOOL_QUADTAP, with
+	// BTN_TOUCH and the stylus buttons) a touchscreen reports with a touch.
+	btnDigiFirst = 0x140
+	btnDigiLast  = 0x14f
 )
 
 // Keys that mean someone pressed a button on the phone.
@@ -152,11 +157,13 @@ func parseEventLine(line string) (inputEvent, bool) {
 }
 
 // personEvent reports whether an event is the person's input: a touch on
-// a touchscreen, or a key going down on a key device.
+// a touchscreen, or a key going down on a key device. Other keys a
+// touchscreen reports are left out: some send one by themselves when the
+// phone wakes (a Galaxy Z Flip4 sends 01c7).
 func (devs inputDevices) personEvent(ev inputEvent) bool {
 	switch {
 	case devs.touch[ev.path]:
-		return ev.typ == evAbs || ev.typ == evKey
+		return ev.typ == evAbs || ev.typ == evKey && ev.code >= btnDigiFirst && ev.code <= btnDigiLast
 	case devs.keys[ev.path]:
 		return ev.typ == evKey && ev.value == 1
 	}

@@ -85,9 +85,15 @@ func TestParseEventLine(t *testing.T) {
 
 func TestPersonEvents(t *testing.T) {
 	devs := classifyInputDevices(geteventDevices)
-	// A finger down and up on the screen, a volume key press and release,
-	// a fingerprint gesture and a headset button.
-	stream := `/dev/input/event5: 0003 0039 00000123
+	// A key the touchscreen sends by itself when the phone wakes (a Galaxy
+	// Z Flip4 sends 01c7, issue #346), a finger down and up on the screen,
+	// a volume key press and release, a fingerprint gesture and a headset
+	// button.
+	stream := `/dev/input/event5: 0001 01c7 00000001
+/dev/input/event5: 0000 0000 00000000
+/dev/input/event5: 0001 01c7 00000000
+/dev/input/event5: 0000 0000 00000000
+/dev/input/event5: 0003 0039 00000123
 /dev/input/event5: 0001 014a 00000001
 /dev/input/event5: 0003 0035 0000021c
 /dev/input/event5: 0003 0036 00000492
