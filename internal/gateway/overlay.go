@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/DIYgod/pinky/internal/driver"
@@ -117,12 +118,13 @@ func (g *Gateway) coveredTap(ctx context.Context, l *lease, a Action, p *prep, c
 // tapSwitched returns the note of a tap that left the app it was aimed on
 // (from) for another (next), or "" for any other action or outcome: a tap
 // on the home screen or other system UI, on a background display, on a
-// notification, or one after which the phone is locked or shows no app.
+// notification, one after which the phone is locked or shows no app, or one
+// that led to a screen no notification opens (opensOverApps), or back.
 func (g *Gateway) tapSwitched(l *lease, a Action, p *prep, from, next *screen.Screen, onBG bool) string {
 	if a.Tool != "tap" || onBG || from == nil || next == nil || from.Locked || next.Locked || noApp(from) || noApp(next) {
 		return ""
 	}
-	if sameApp(from.App, next.App) || g.policy.IsSystem(from.App) {
+	if sameApp(from.App, next.App) || g.opensOverApps(from.App) || g.opensOverApps(next.App) {
 		return ""
 	}
 	if p != nil && p.target != nil {
@@ -142,6 +144,17 @@ func (g *Gateway) tapSwitched(l *lease, a Action, p *prep, from, next *screen.Sc
 		"do not act in %s and do not repeat the tap blindly; go back to %s and read its screen first. "+
 		"To press a button at the top left there again, tap lower inside it by x and y.",
 		toName, fromName, toName, fromName, toName, fromName)
+}
+
+// permissionDialogs are the packages of Android's permission dialog, which
+// is an app of its own in front of the one that asked.
+var permissionDialogs = []string{"com.android.permissioncontroller", "com.google.android.permissioncontroller"}
+
+// opensOverApps reports whether app is one that a tap in another app leads
+// to and back from as a matter of course, and a notification does not open:
+// the home screen and other system UI, and Android's permission dialog.
+func (g *Gateway) opensOverApps(app screen.App) bool {
+	return g.policy.IsSystem(app) || slices.Contains(permissionDialogs, app.ID)
 }
 
 // overlayOn returns the place of over that holds pt, if one does.
