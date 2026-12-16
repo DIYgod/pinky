@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1216.3 (2026-12-16)
 
 - iOS 27 的 iPhone 和 iPad 现在不装 iPhone 上的 Pinky 也能旋转屏幕（需要手机支持，已在 iOS 27.2 上试过），Agent 和手机画面下方 ⋯ 菜单里的「旋转」都可以用。感谢 @ljh740。
 
