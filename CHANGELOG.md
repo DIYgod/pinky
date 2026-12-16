@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- iPhones and iPads on iOS 27 now turn the screen without Pinky on the iPhone when the phone supports it (tried on iOS 27.2), for agents and for Rotate in the ⋯ menu under the phone. Thanks @ljh740.
+
 ## 2026.1216.2 (2026-12-16)
 
 - Nano payment links (`nano:` and the older `xrb:`) now ask under Payments, like Bitcoin and the other wallet links. Thanks @dhyabi2.
