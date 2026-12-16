@@ -8477,6 +8477,28 @@ func (msgs Messages) CheckReadingStuck() string {
 	return Catalog.Format(msgs.locale, "checkReadingStuck", nil)
 }
 
+// CheckReadingStuckIPad says "The iPad's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps s…"
+// in the language the app shows.
+//
+// checkReadingStuck on an iPad: the checkup of an iPad on iPadOS 27 or
+// later, reading the screen, failed. The iPad's accessibility service
+// (axauditd) answered no read for minutes while the iPad still sent
+// pictures; only restarting the iPad brings it back, and Pinky never
+// restarts a device itself. The driver's details (in English) follow.
+func CheckReadingStuckIPad() string { return In(i18n.Locale()).CheckReadingStuckIPad() }
+
+// CheckReadingStuckIPad says "The iPad's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps s…"
+// in the language of msgs.
+//
+// checkReadingStuck on an iPad: the checkup of an iPad on iPadOS 27 or
+// later, reading the screen, failed. The iPad's accessibility service
+// (axauditd) answered no read for minutes while the iPad still sent
+// pictures; only restarting the iPad brings it back, and Pinky never
+// restarts a device itself. The driver's details (in English) follow.
+func (msgs Messages) CheckReadingStuckIPad() string {
+	return Catalog.Format(msgs.locale, "checkReadingStuckIPad", nil)
+}
+
 // CheckReadingTitle says "Reading the screen"
 // in the language the app shows.
 //
