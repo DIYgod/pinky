@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- `pinky app` 后面跟了它不接受的词（比如 `pinky app now --verbose`）时，现在会显示用法并退出，不再忽略这个词之后的参数直接启动，和 `pinky daemon`、`pinky mcp`、`pinky update` 一致。感谢 @6moran。
+
 ## 2026.1216.8 (2026-12-16)
 
 - 在 iPhone 上，在「活动」里左滑一个任务即可删除它，连同它的步骤、截图和录屏；长按任务的文字可以选中并复制。感谢 @ljh740。
