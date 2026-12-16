@@ -95,7 +95,7 @@ func featuresOf(dev driver.Device) Features {
 	_, f.Files = dev.(driver.Files)
 	_, f.Companion = dev.(driver.CompanionInstaller)
 	_, f.Pinch = dev.(driver.MultiToucher)
-	_, f.Rotate = dev.(driver.Switcher)
+	f.Rotate = hasSwitch(dev, driver.SwitchRotation)
 	return f
 }
 
