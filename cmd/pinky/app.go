@@ -45,14 +45,10 @@ func runApp(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return flagError(err)
 	}
-	// A word is a command line Pinky cannot use, as every other command
-	// ends it: flag.Parse stops at the first word, so `pinky app now
-	// --verbose` dropped --verbose and started the window quietly. A usage
-	// error, 2, before the window or the log is opened.
-	if fs.NArg() > 0 {
-		fmt.Fprintf(fs.Output(), "%s: unexpected %q: it takes no arguments, only flags\n\n", fs.Name(), fs.Arg(0))
-		fs.Usage()
-		return &exitError{code: 2}
+	// Before the window or the log is opened: `pinky app now --verbose`
+	// would drop --verbose and start the window quietly.
+	if err := wordsUsageError(fs); err != nil {
+		return err
 	}
 	// Opened from its icon, Pinky has no terminal for its errors: say in a
 	// dialog why it could not start. Started in the background, an agent's
