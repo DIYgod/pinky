@@ -428,8 +428,9 @@ type app struct {
 	unseen bool
 	hidAt  time.Time // when the main window last hid or minimized (mainHid)
 
-	mirrors map[string]*mirror
-	shots   map[string]*mg.Bitmap // approval screenshots by need ID
+	livePhone string // CoreDevice mirror explicitly requested on the phone page
+	mirrors   map[string]*mirror
+	shots     map[string]*mg.Bitmap // approval screenshots by need ID
 	// An approval's screenshot shown larger: in viewer, a window beside
 	// the floating panel, for the need viewing; over the main window for
 	// the need shotOpen.
@@ -841,6 +842,9 @@ func (a *app) afterRefresh(first bool) {
 			a.sel = a.devices[0].Info.ID
 		}
 	}
+	if d := a.device(a.livePhone); d == nil || d.Info.State != driver.StateOnline || d.Paused || d.Status == gateway.DeviceOffline {
+		a.livePhone = ""
+	}
 	a.loadPINs()
 	a.noteRefusedPINs()
 	a.setAwake(a.anyRunning())
@@ -1122,6 +1126,7 @@ func (a *app) selectPhone(id string) {
 	a.page = pagePhones
 	if id != "" {
 		a.sel = id
+		a.livePhone = id
 	}
 }
 

@@ -12085,7 +12085,49 @@ func (msgs Messages) ConnectionTitle() string {
 	return Catalog.Format(msgs.locale, "connectionTitle", nil)
 }
 
-// ConnectionWDA says "Pinky on the iPhone (WebDriverAgent)"
+// MirrorStart says "Start mirroring"
+// in the language the app shows.
+//
+// Button to start the live CoreDevice mirror of an idle iPhone.
+func MirrorStart() string { return In(i18n.Locale()).MirrorStart() }
+
+// MirrorStart says "Start mirroring"
+// in the language of msgs.
+//
+// Button to start the live CoreDevice mirror of an idle iPhone.
+func (msgs Messages) MirrorStart() string {
+	return Catalog.Format(msgs.locale, "mirrorStart", nil)
+}
+
+// CameraMode says "Camera compatibility settings"
+// in the language the app shows.
+//
+// Link to Settings > Phones where the person can choose WebDriverAgent.
+func CameraMode() string { return In(i18n.Locale()).CameraMode() }
+
+// CameraMode says "Camera compatibility settings"
+// in the language of msgs.
+//
+// Link to Settings > Phones where the person can choose WebDriverAgent.
+func (msgs Messages) CameraMode() string {
+	return Catalog.Format(msgs.locale, "cameraMode", nil)
+}
+
+// MirrorCameraNotice says "Mirroring with CoreDevice prevents apps from using the camera and microphone. For scanning or photos, choose camera c…"
+// in the language the app shows.
+//
+// Shown before starting an idle iPhone mirror.
+func MirrorCameraNotice() string { return In(i18n.Locale()).MirrorCameraNotice() }
+
+// MirrorCameraNotice says "Mirroring with CoreDevice prevents apps from using the camera and microphone. For scanning or photos, choose camera c…"
+// in the language of msgs.
+//
+// Shown before starting an idle iPhone mirror.
+func (msgs Messages) MirrorCameraNotice() string {
+	return Catalog.Format(msgs.locale, "mirrorCameraNotice", nil)
+}
+
+// ConnectionWDA says "Camera compatibility mode · Pinky on the iPhone (WebDriverAgent)"
 // in the language the app shows.
 //
 // Settings › Phones, an iPhone's connection choice: the way through Pinky
@@ -12096,7 +12138,7 @@ func (msgs Messages) ConnectionTitle() string {
 // same.
 func ConnectionWDA() string { return In(i18n.Locale()).ConnectionWDA() }
 
-// ConnectionWDA says "Pinky on the iPhone (WebDriverAgent)"
+// ConnectionWDA says "Camera compatibility mode · Pinky on the iPhone (WebDriverAgent)"
 // in the language of msgs.
 //
 // Settings › Phones, an iPhone's connection choice: the way through Pinky
@@ -21693,6 +21735,22 @@ func PausePhoneMenu() string { return In(i18n.Locale()).PausePhoneMenu() }
 // person resumes it. The phone stays in Pinky.
 func (msgs Messages) PausePhoneMenu() string {
 	return Catalog.Format(msgs.locale, "pausePhoneMenu", nil)
+}
+
+// PauseCameraDesc says "To use the camera on the phone now, pause the connection. This ends the task and stops mirroring until you resume or …"
+// in the language the app shows.
+//
+// Pause connection on an iPhone using CoreDevice. Explain that it ends the
+// task and releases the camera.
+func PauseCameraDesc() string { return In(i18n.Locale()).PauseCameraDesc() }
+
+// PauseCameraDesc says "To use the camera on the phone now, pause the connection. This ends the task and stops mirroring until you resume or …"
+// in the language of msgs.
+//
+// Pause connection on an iPhone using CoreDevice. Explain that it ends the
+// task and releases the camera.
+func (msgs Messages) PauseCameraDesc() string {
+	return Catalog.Format(msgs.locale, "pauseCameraDesc", nil)
 }
 
 // PausePhoneMenuDesc says "Stops the screen stream and agents until you resume. Plugging it in resumes it too."
