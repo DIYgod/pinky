@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- The mirror of an iPhone or iPad no longer shows a black strip at the right and bottom, so the frame around it is even whichever way the phone is turned, and an iPad's rounded corners no longer cut into its status bar. Thanks @liuzhiquann.
+
 ## 2026.1216.6 (2026-12-16)
 
 - On Android, a tap that opens or answers a permission dialog, or a button that closes its app and shows the home screen, no longer comes back as uncertain or stops a batch. Thanks @pseudoyu.
