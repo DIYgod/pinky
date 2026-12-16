@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- While an iPhone's or iPad's accessibility service does not answer, Pinky asks it at most every 15 seconds and answers the screen reads in between at once, so an agent no longer waits seconds for each read that cannot succeed. The words about restarting, for agents and in the checkup, now name the iPad on an iPad.
+
 ## 2026.1216.4 (2026-12-16)
 
 - On an iPhone, when a tap at the top left opens another app, the result now says the status bar's ◀ link back to another app may have taken it, and the log lists the status bar's items before every tap so the cause can be found.
