@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 Android 上，点出权限弹窗、在弹窗里作答，或点按钮关闭 App 回到主屏幕，都不会再被报成不确定，批量操作也不会因此停下。感谢 @pseudoyu。
+
 ## 2026.1216.5 (2026-12-16)
 
 - iPhone 或 iPad 的辅助功能服务不响应时，Pinky 最多每 15 秒问它一次，中间的读屏会立刻返回，Agent 不用再为每次注定失败的读屏等上好几秒。给 Agent 的提示和体检里关于重启的说法，在 iPad 上现在会写 iPad。
