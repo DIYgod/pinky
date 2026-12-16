@@ -253,3 +253,19 @@ func TestKickSpringBoardAfterFailure(t *testing.T) {
 		t.Fatal("a forced kick did not wait for the look in flight")
 	}
 }
+
+// The log of a tap's check lists the status bar's items, with the label of
+// one that is a button: the breadcrumb back to the app that opened this
+// one, at the top left, takes a tap there, and the check does not count
+// it (GitHub issue #330).
+func TestStatusLines(t *testing.T) {
+	clock := sbOverlay{key: [2]uint64{37, 800}, els: []raxElement{
+		sbEl(800, -1, xcStaticText, traitStatusBar|traitStaticText, "9:41", axpRect{30, 14, 50, 22})}}
+	crumb := sbOverlay{key: [2]uint64{37, 801}, els: []raxElement{
+		sbEl(801, -1, 0, traitStatusBar|traitButton, "Back to Safari", axpRect{16, 36, 80, 16})}}
+	got := statusLines(&sbProbe{status: []sbOverlay{clock, crumb}}, 3, 0, 1125, 2436)
+	want := []string{"800 90,42 150x66 traits=0x800040", `801 48,108 240x48 traits=0x800001 button "Back to Safari"`}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("logged %q, want %q", got, want)
+	}
+}

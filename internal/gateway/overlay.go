@@ -108,6 +108,11 @@ func (g *Gateway) coveredTap(ctx context.Context, l *lease, a Action, p *prep, c
 // own screen, then returns uncertain instead of settled, saying which app
 // came up, so that an agent that did not mean to open it goes back rather
 // than going on there. A tap on a notification is meant to open its app.
+// On an iPhone the status bar's breadcrumb back to the app that opened
+// this one, at the top left, may take a tap on a button just below it
+// (2026.1216.2: taps at 120,252 on a 1206-pixel-wide screen, after checks
+// that skip the status bar, opened the app it names), so the note names
+// it too.
 
 // tapSwitched returns the note of a tap that left the app it was aimed on
 // (from) for another (next), or "" for any other action or outcome: a tap
@@ -132,9 +137,11 @@ func (g *Gateway) tapSwitched(l *lease, a Action, p *prep, from, next *screen.Sc
 		return ""
 	}
 	return fmt.Sprintf("The tap went out, and %s is in front now instead of %s. If the tap was meant to open %s, go on. "+
-		"If not, a notification or alert may have come over that place just before the touch and taken it: "+
-		"do not act in %s and do not repeat the tap blindly; go back to %s and read its screen first.",
-		toName, fromName, toName, toName, fromName)
+		"If not, a notification or alert may have come over that place just before the touch and taken it, "+
+		"or, for a tap at the top left of an iPhone, the status bar's ◀ link back to the app that opened %s: "+
+		"do not act in %s and do not repeat the tap blindly; go back to %s and read its screen first. "+
+		"To press a button at the top left there again, tap lower inside it by x and y.",
+		toName, fromName, toName, fromName, toName, fromName)
 }
 
 // overlayOn returns the place of over that holds pt, if one does.

@@ -173,7 +173,7 @@ note: "<the person's note>"
 | Status | Meaning |
 | --- | --- |
 | `settled` | The call ran and the screen stopped changing; or settling hit its limit, 3 s or the action's `settle_ms` (`settle: timeout`); or, after a tap or typing on an iPhone over CoreDevice, the screen changes all the time, as a video does (`settle: live`, see [`settle_ms`](#common-arguments)) |
-| `uncertain` | The action may have happened (the driver failed mid-action, the phone dropped, or the phone answered too slowly to read the screen after it within the call's 45 s), or a tap in an app brought another app to the front, which a notification that came over the target just before the touch can do; the message names both apps. Observe before anything else |
+| `uncertain` | The action may have happened (the driver failed mid-action, the phone dropped, or the phone answered too slowly to read the screen after it within the call's 45 s), or a tap in an app brought another app to the front, which a notification that came over the target just before the touch can do, or on an iPhone the status bar's ◀ link back to the app that opened this one, at the top left; the message names both apps. Observe before anything else |
 | `blocked_by_policy` | A rule denied the action; `rule` names it (`credentials` for password and code fields, `Read-only`, `Finance apps`, …) |
 | `approval_denied` | The person said no, or nobody answered in time; `note` may say why |
 | `approval_pending` | The call blocked for 45 s; repeat it with `approval_id` |

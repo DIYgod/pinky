@@ -49,7 +49,7 @@ The first line of every result is its status (or `error: <code>`), with details 
 | Status | What it means | What you do |
 | --- | --- | --- |
 | `settled` | Done; the screen stopped changing (`settle: timeout` if it kept moving for 3 s, or for the `settle_ms` you gave; `settle: live` if it changes all the time, as a video does, which an iPhone tells after a tap or typing) | Continue |
-| `uncertain` | It may or may not have happened, e.g. the phone dropped after Send, or answered too slowly to show the result; or a tap brought another app to the front, which a notification that came over the target can do | `phone_observe` first. Never repeat it blindly. After a tap that opened an app you did not mean to open, go back to yours |
+| `uncertain` | It may or may not have happened, e.g. the phone dropped after Send, or answered too slowly to show the result; or a tap brought another app to the front, which a notification that came over the target can do, or on an iPhone the status bar's ◀ link back to another app at the top left | `phone_observe` first. Never repeat it blindly. After a tap that opened an app you did not mean to open, go back to yours |
 | `approval_pending` | The person is still deciding; nothing happened yet | Repeat the **same** call, same arguments, plus `approval_id` (`phone_batch`: from that step on) |
 | `approval_denied` | The person said no, or nobody answered in time | Read `note`; do not try the same thing another way |
 | `blocked_by_policy` | A rule refused it; the result names the rule | Choose another way, or ask the person with `phone_request_approval` |

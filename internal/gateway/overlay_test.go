@@ -187,7 +187,7 @@ func TestTapThatOpensAnotherAppIsUncertain(t *testing.T) {
 
 	res = tap(s, account)
 	mustStatus(t, res, StatusUncertain)
-	if !strings.Contains(res.Message, "in front now instead of Dinely") || !strings.Contains(res.Message, "do not repeat the tap blindly") {
+	if !strings.Contains(res.Message, "in front now instead of Dinely") || !strings.Contains(res.Message, "do not repeat the tap blindly") || !strings.Contains(res.Message, "status bar's ◀ link") {
 		t.Fatalf("message %q", res.Message)
 	}
 	if res.Screen == nil || appLabel(res.Screen.App) == "Dinely" {
