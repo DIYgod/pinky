@@ -1020,9 +1020,21 @@ func TestRAXBrokenSessionGoodbyeBeforeTunnelCloses(t *testing.T) {
 	}
 }
 
+// sessionLocksFree reports whether d's svcMu and axMu are both free, as
+// they are meant to be while a goodbye waits for the phone.
+func sessionLocksFree(d *Device) bool {
+	for _, mu := range []*sync.Mutex{&d.svcMu, &d.axMu} {
+		if !mu.TryLock() {
+			return false
+		}
+		mu.Unlock()
+	}
+	return true
+}
+
 // Quitting (Device.Close) and resting say goodbye to remoteAXService before
 // they close the tunnel, and the phone gets it and lets the session go.
-// Neither holds svcMu while it waits for the phone.
+// Neither holds svcMu or axMu while it waits for the phone.
 func TestDeviceSaysGoodbyeBeforeTunnelCloses(t *testing.T) {
 	for _, path := range []string{"close", "rest"} {
 		t.Run(path, func(t *testing.T) {
@@ -1030,10 +1042,9 @@ func TestDeviceSaysGoodbyeBeforeTunnelCloses(t *testing.T) {
 			newFakeAXD(t, map[uint64]string{321: testAXAuditd})
 			ph := newTunnelPhone(t, udid)
 			d := testDeviceOn(udid, ph)
-			var svc atomic.Int32 // 1: svcMu free as the phone got NO; 2: held
+			var svc atomic.Int32 // 1: svcMu and axMu free as the phone got NO; 2: held
 			phone := &raxPhone{bye: 100 * time.Millisecond, onNo: func() {
-				if d.svcMu.TryLock() {
-					d.svcMu.Unlock()
+				if sessionLocksFree(d) {
 					svc.Store(1)
 				} else {
 					svc.Store(2)
@@ -1064,7 +1075,7 @@ func TestDeviceSaysGoodbyeBeforeTunnelCloses(t *testing.T) {
 				t.Fatalf("the phone saw %+v", saw)
 			}
 			if svc.Load() != 1 {
-				t.Error("svcMu was held while the phone said goodbye")
+				t.Error("svcMu or axMu was held while the phone said goodbye")
 			}
 			if o, ok := orphanOf(udid); ok {
 				t.Errorf("evidence after a goodbye: %+v", o)
@@ -1074,23 +1085,23 @@ func TestDeviceSaysGoodbyeBeforeTunnelCloses(t *testing.T) {
 }
 
 // A session raxReady dialed while its device closed, which Close did not
-// see, says goodbye with svcMu free, as Close's own does: the other services
-// do not wait for the phone. raxReady used to close it under svcMu.
+// see, says goodbye with svcMu and axMu free, as Close's own does: the other
+// services and the steps that look at the sessions do not wait for the
+// phone. raxReady used to close it under svcMu.
 func TestRAXReadyGoodbyeAfterCloseDuringDial(t *testing.T) {
 	udid, _ := raxTestUDID(t)
 	newFakeAXD(t, map[uint64]string{321: testAXAuditd})
 	ph := newTunnelPhone(t, udid)
 	d := testDeviceOn(udid, ph)
-	var svc atomic.Int32 // 1: svcMu free as the phone got NO; 2: held
+	var svc atomic.Int32 // 1: svcMu and axMu free as the phone got NO; 2: held
 	phone := &raxPhone{bye: 100 * time.Millisecond,
-		onVersion: func() { // Close's turn at svcMu came and went
+		onVersion: func() { // Close's turn at the sessions came and went
 			d.mu.Lock()
 			d.closed = true
 			d.mu.Unlock()
 		},
 		onNo: func() {
-			if d.svcMu.TryLock() {
-				d.svcMu.Unlock()
+			if sessionLocksFree(d) {
 				svc.Store(1)
 			} else {
 				svc.Store(2)
@@ -1109,10 +1120,49 @@ func TestRAXReadyGoodbyeAfterCloseDuringDial(t *testing.T) {
 		t.Fatalf("the phone saw %+v", saw)
 	}
 	if svc.Load() != 1 {
-		t.Error("svcMu was held while the phone said goodbye")
+		t.Error("svcMu or axMu was held while the phone said goodbye")
 	}
 	if d.rax != nil {
 		t.Error("the closed device kept the session")
+	}
+	if o, ok := orphanOf(udid); ok {
+		t.Errorf("evidence after a goodbye: %+v", o)
+	}
+}
+
+// Unlocking drops remoteAXService's session for one made on the lock
+// screen (freshAX), and the old one says goodbye with svcMu and axMu free,
+// as Close's does: settling and typing do not wait for the phone meanwhile.
+func TestFreshAXGoodbyeOutsideLocks(t *testing.T) {
+	udid, _ := raxTestUDID(t)
+	newFakeAXD(t, map[uint64]string{321: testAXAuditd})
+	ph := newTunnelPhone(t, udid)
+	d := testDeviceOn(udid, ph)
+	var svc atomic.Int32 // 1: svcMu and axMu free as the phone got NO; 2: held
+	phone := &raxPhone{bye: 100 * time.Millisecond, onNo: func() {
+		if sessionLocksFree(d) {
+			svc.Store(1)
+		} else {
+			svc.Store(2)
+		}
+	}}
+	ph.listen(t, raxTestPort, phone.serve)
+	t.Cleanup(phone.closeAll)
+	d.rax = dialTestRAX(t, d.l.entry)
+	pc := phone.conn(t, 0)
+	waitDaemonRead(t, d.rax)
+	d.rax.byeWait = testWait
+
+	devicePower{d}.freshAX()
+	saw := pc.saw(t)
+	if !slices.Equal(saw.needs, []bool{true, false}) || saw.hostFirst {
+		t.Fatalf("the phone saw %+v", saw)
+	}
+	if svc.Load() != 1 {
+		t.Error("svcMu or axMu was held while the phone said goodbye")
+	}
+	if d.rax != nil {
+		t.Error("freshAX kept the session")
 	}
 	if o, ok := orphanOf(udid); ok {
 		t.Errorf("evidence after a goodbye: %+v", o)

@@ -54,10 +54,10 @@ func (g *Gateway) shotOf(ctx context.Context, d *device, dev driver.Device, back
 // shotBefore is shotOf for a caller that goes on by end, within its call's
 // budget: the driver's call gets end as its deadline, and a picture that
 // comes later is dropped, for drivers that do not heed it everywhere (an
-// iPhone's screenshot waits its turn with the reads for the phone's
-// services, and dials one with a bound of its own). It takes none when
-// less than minShotTime is left before end. Either way it returns
-// errShotTooSlow.
+// iPhone's screenshot waits its turn behind another one, and wakes a
+// resting phone and dials a service with bounds of their own). It takes
+// none when less than minShotTime is left before end. Either way it
+// returns errShotTooSlow.
 func (g *Gateway) shotBefore(ctx context.Context, d *device, dev driver.Device, background bool, end time.Time) (image.Image, error) {
 	if time.Until(end) < minShotTime {
 		return nil, errShotTooSlow

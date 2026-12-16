@@ -98,7 +98,7 @@ Six branches merged into `main` without conflicts: `claude/platform-5568b2`, `cl
 ### Fixes made while integrating
 
 - **The client's tests** expected the gateway's round-three stubs; the merged gateway records, exports and gives the demo phones unlocking, background work and files, so the client shows those controls (`TestGatewayRound3`, `TestGatewayLockedHandoff`).
-- **The agent token** reaches the window (`ui.Options.AgentToken`), which Settings › Agents › Remote agents shows.
+- **The agent token** reaches the window (`ui.Options.AgentToken`), which Settings › Agents › Remote agents shows. Its **New token** calls `ui.Options.NewAgentToken`, `runningGateway.NewToken`: a new `agent-token` (`api.NewToken`), then the socket (`api.Server.SetToken`) and the HTTP endpoint (`remoteAgents.SetToken`, which ends its sessions) take only the new one.
 - **`PINKY_DEVICES` hid Wi-Fi pairing**: the filter now passes `driver.Pairer` through and lets a paired phone in (`TestDeviceFilterKeepsPairing`).
 - **A wrong PIN** now carries `driver.ErrLocked` as well as `gateway.ErrWrongPIN`, so the client words it.
 - **Key frames on shared streams**: the gateway shares one stream among the mirror and the recorder, so drivers answer its key frame requests: iPhones with an RTCP FIR, Android phones by restarting the encoder (scrcpy's reset-video). Without it a background task's recording on Android was empty: scrcpy sends key frames only every 10 s, and the recorder drops what comes before the first readable screen.

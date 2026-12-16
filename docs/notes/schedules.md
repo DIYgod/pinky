@@ -32,7 +32,7 @@ A scheduled task is a task like any other: it runs with the person's settings fo
 A run started by a schedule is **unattended**; Run now is not (the person pressed it and sees it). For an unattended run:
 
 - **Payments are never made.** The prompt forbids paying, buying, ordering, subscribing, tipping, donating or moving money, and the agent finishes saying it skipped that step. Behind the prompt, the host denies at once any approval whose rule is about money (`schedule.IsPayment`: "payment", "pay", "purchase", "money", "transfer" and their Chinese and Japanese words), so the step never runs even if the agent tries. A denial the gateway refuses is not tried again (the approval then waits as any other, and no answer denies it); the desktop host writes the refusal to pinky.log (`pinky: scheduled task: could not deny a payment`, with the phone).
-- **Other approvals** reach the person as a notification, as for any task (desktop: Pinky's approval notification; Android: a high-priority notification while the task is unattended, which opens the task screen). They wait for the gateway's deadline (60 s from when the card opens); no answer is a denial, and the agent finishes saying which step it skipped.
+- **Other approvals** reach the person as for any task (desktop: Pinky's floating approval panel; Android: a high-priority notification while the task is unattended, which opens the task screen). They wait for the gateway's deadline (60 s from when the card opens); no answer is a denial, and the agent finishes saying which step it skipped.
 - **No handoff.** `phone_handoff` is left out of the agent's tools. When the phone needs the person (a sign-in, a code, a choice only they can make), the agent finishes with failed and says what it needed.
 - **The phone must be free.** Before a time runs, the host checks the phone (`Host.Check`):
 
@@ -40,7 +40,7 @@ A run started by a schedule is **unattended**; Run now is not (the person presse
   | --- | --- | --- | --- |
   | `locked` | The phone reports locked | Screen off or keyguard showing, unless the background screen is set up ([below](#only-while-the-phone-is-free)) | Skipped at once. Pinky never unlocks a phone, turns its screen on, or types a PIN for a schedule, not even while the person lets Pinky unlock the phone without asking: the gateway does not use an unlock window for an unattended run (`AgentInfo.Unattended`, through `ConnectUnattended`; [gateway.md](gateway.md#unlock-without-asking)), so a phone that locks during one stops it as before. |
   | `in_use` | The person took over | Screen on, unlocked, touched less than 60 s ago | Waits up to 15 minutes, looking again every minute, then skipped. |
-  | `busy` | Another task or agent has the phone | Another task runs | Waits up to 15 minutes, then skipped. |
+  | `busy` | Another task or agent has the phone | Another task runs, or an [agent on the phone](standalone-phone.md#agents-on-this-phone) has it | Waits up to 15 minutes, then skipped. |
   | `offline` | Not connected, paused, connecting or waiting for setup | (never) | Skipped at once. |
   | `no_key` | No model or key | No key for the model service | Skipped at once. |
   | `no_phone` | The phone is no longer Pinky's | (never) | Skipped at once. |
@@ -70,7 +70,7 @@ Desktop Pinky runs schedules **while it runs**, with its window closed too. The 
 
 When Pinky is not running, or the computer sleeps, nothing runs. When it starts or wakes:
 
-- a time missed by up to 30 minutes (`DefaultGrace`) runs late;
+- a time missed by up to 30 minutes (`DefaultGrace`) runs late; when the phone is busy or in use then, also with another late time's task, it waits its 15 minutes from when Pinky found it, not from when it was due;
 - older times are not run: the latest of them is recorded and told as skipped (`not_running`), with the number of times missed, so the person knows rather than finding a run at an odd hour.
 
 ## Android

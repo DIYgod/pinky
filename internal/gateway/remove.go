@@ -175,6 +175,7 @@ func (g *Gateway) forgetSettings(p driver.Provider, id string) {
 			g.log.Warn("forget device: connection", "device", id, "err", err)
 		}
 	}
+	unuse(p, id) // its next run is new (newphones.go)
 }
 
 // deleteDeviceHistory deletes the tasks of a removed phone that started
@@ -213,6 +214,7 @@ func (g *Gateway) unremove(id string) {
 	if g.removed[id] {
 		g.addedBackLocked(id)
 	}
+	delete(g.ignored, id) // a new phone the person ignored (newphones.go)
 	// Paired or connected by address: the person wants Pinky to use it.
 	if g.resumeLocked(id) {
 		g.log.Info("paused device connected again: resuming", "device", id)
@@ -244,7 +246,7 @@ func (g *Gateway) addedBackLocked(id string) {
 // up, connected with adb connect, which does not add a removed phone back,
 // gave no reason (GitHub DIYgod/pinky#296). Under g.mu.
 func (g *Gateway) sayRemovedLocked(info driver.Info) {
-	why := "listed over the network: plugging it in, pairing it again or connecting to it in Pinky adds it back"
+	why := "listed over the network: plugging it in, pairing it again or Connect by IP address in Add phone adds it back"
 	switch {
 	case info.Virtual:
 		why = "a Simulator or emulator: starting or using it from Add phone adds it back"

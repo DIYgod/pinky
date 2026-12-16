@@ -132,6 +132,11 @@ func (a *AXDevice) OpenLink(ctx context.Context, link string, app driver.App) er
 // Apps implements driver.Device.
 func (a *AXDevice) Apps(ctx context.Context) ([]driver.App, error) { return a.d.Apps(ctx) }
 
+// AppsNow implements driver.AppsNower.
+func (a *AXDevice) AppsNow(ctx context.Context) ([]driver.App, error) { return a.d.AppsNow(ctx) }
+
+var _ driver.AppsNower = (*AXDevice)(nil)
+
 // Locked implements driver.LockReporter.
 func (a *AXDevice) Locked(ctx context.Context) (bool, error) { return a.d.Locked(ctx) }
 

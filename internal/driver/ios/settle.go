@@ -128,9 +128,9 @@ func (v settleView) decide(waited time.Duration, since time.Time) (driver.Settle
 // that came since from.
 func (d *Device) settleView(m *media, now, from time.Time) settleView {
 	v := m.settleView(now, from)
-	d.svcMu.Lock()
+	d.axMu.Lock()
 	ax := d.ax
-	d.svcMu.Unlock()
+	d.axMu.Unlock()
 	if ax != nil {
 		v.axAt = ax.lastChange()
 		v.launched = ax.lastFronted()

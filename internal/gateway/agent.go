@@ -1107,6 +1107,14 @@ type unknownApp struct {
 // match no installed app for sure, such as 天气 on a phone whose Weather app
 // has an English name, or 微信 where only 微信读书 holds it (findApp); nil
 // when the phone cannot list its apps.
+//
+// It finds the names in the list the driver has at once (findAppsNow), and
+// waits for the phone's list only for names that one lacks, and only
+// within the call's budget less switchReserve, as phone_connect's waits
+// for the phone do (GitHub issue #291): an iPhone's list read again takes
+// seconds over Wi-Fi. When the phone's list does not come in that time,
+// the names it was needed for stay as the agent gave them, and are not
+// said to match no app.
 func (g *Gateway) resolveTaskApps(ctx context.Context, l *lease) []unknownApp {
 	g.mu.Lock()
 	want := append([]string(nil), l.apps...)
@@ -1118,14 +1126,20 @@ func (g *Gateway) resolveTaskApps(ctx context.Context, l *lease) []unknownApp {
 	if dev == nil {
 		return nil
 	}
-	apps, err := dev.Apps(ctx)
-	if err != nil {
+	if dl, ok := budgetDeadline(ctx); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, dl.Add(-switchReserve))
+		defer cancel()
+	}
+	ms, err := findAppsNow(ctx, dev, want)
+	if ms == nil {
 		return nil
 	}
 	out := append([]string(nil), want...)
 	var unknown []unknownApp
-	for _, w := range want {
-		if m := findApp(apps, w); m.ok {
+	for i, w := range want {
+		switch m := ms[i]; {
+		case m.ok:
 			// An app clone counts by the package it shares with the
 			// app it copies, since the screen reads them alike.
 			for _, a := range []driver.App{m.app, m.app.Original()} {
@@ -1134,7 +1148,7 @@ func (g *Gateway) resolveTaskApps(ctx context.Context, l *lease) []unknownApp {
 					out = appendUniq(out, a.Name)
 				}
 			}
-		} else {
+		case err == nil:
 			unknown = append(unknown, unknownApp{name: w, similar: m.similar})
 		}
 	}
@@ -1228,7 +1242,16 @@ func (g *Gateway) firstScreen(ctx context.Context, l *lease) *Result {
 		})
 	}
 	if err != nil {
-		return g.finish(l, g.readError(l, err))
+		// The task keeps the phone: a read that finds the iPhone's
+		// accessibility service stuck tells the agent to hand the phone
+		// over for a restart, which needs the lease. Say so, or the agent
+		// takes the error for a failed connect and leaves the phone held
+		// (GitHub issue #340).
+		res := g.readError(l, err)
+		res.Task = l.task.id
+		res.Message = fmt.Sprintf("Connected to %s for “%s”, and the phone stays with this task, but its first screen read did not work. %s "+
+			"If you give up, end the task with phone_release.", l.dev.name(), l.task.title, res.Message)
+		return g.finish(l, res)
 	}
 	res := g.screenResult(l, cur, true)
 	g.startShot(l.dev, cur)
@@ -1256,7 +1279,10 @@ func (g *Gateway) firstScreen(ctx context.Context, l *lease) *Result {
 }
 
 // approveAgent holds an agent's first connection until the person allows
-// it. It returns nil once the agent may connect.
+// it. It returns nil once the agent may connect. The person's Allow counts
+// from when they give it (Gateway.Decide), so an agent that ended its turn
+// meanwhile, as one in a chat does, connects whenever it comes back, with
+// its approval_id or without, expired or not.
 func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOnly bool, apps []string) *Result {
 	g := s.g
 	if g.agentApproved(ctx, s.agent) {
@@ -1295,8 +1321,11 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 		info := g.approvals.Open(approval.Request{
 			Kind: approval.KindAgent, Binding: b, Rule: "New agent", Agent: s.agent.Name,
 			Title:  fmt.Sprintf("Let %s use your phones?", s.agent.Name),
-			Detail: fmt.Sprintf("%s wants to connect for “%s”. Allowing gives it %s access.", s.agent.Name, title, mode),
+			Detail: fmt.Sprintf("%s wants to connect for “%s”. If allowed, it %s.", s.agent.Name, title, ScopeWords(mode)),
 			Data:   agentRequest{readOnly: readOnly, apps: cleanApps(apps)},
+			// The card holds no phone, and the person may first have to
+			// find it: it waits longer than an action's approval.
+			Timeout: g.newAgentTimeout(),
 		})
 		id = info.ID
 	}
@@ -1308,14 +1337,25 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 	}
 	switch {
 	case out.State == approval.Open:
+		left := max(time.Until(info.Deadline), 0)
 		return &Result{Status: StatusPending, ApprovalID: id, Rule: "New agent",
-			Message: fmt.Sprintf("This is %s's first connection, and the person must allow it in Pinky. Repeat phone_connect with approval_id %q.", s.agent.Name, id)}
+			Message: fmt.Sprintf("This is %s's first connection, and the person must allow it in Pinky; they have %s left. "+
+				"Repeat phone_connect with approval_id %q: it returns as soon as they answer. "+
+				"If you must end your turn instead, ask them to tell you once they have allowed it, then call phone_connect again; once allowed, it connects without asking.",
+				s.agent.Name, approval.Human(left), id)}
 	case out.State == approval.Used && out.Decision.Allows():
 		g.allowAgent(s.agent)
 		return nil
 	}
 	return &Result{Status: StatusDenied, Rule: "New agent", Note: denyNote(out),
 		Message: "The person did not allow this agent to use Pinky."}
+}
+
+// newAgentTimeout is how long the person has to answer an agent's first
+// connection: Options.NewAgentTimeout, or ApprovalTimeout (pinky daemon
+// --approval-timeout) when that is longer.
+func (g *Gateway) newAgentTimeout() time.Duration {
+	return max(g.opt.NewAgentTimeout, g.opt.ApprovalTimeout)
 }
 
 func denyNote(out approval.Outcome) string {
@@ -1372,8 +1412,9 @@ func (g *Gateway) setAgentApproved(a AgentInfo, scope Scope) {
 	g.approveAgentWith(a, func(*agentState) Scope { return scope })
 }
 
-// allowAgent approves an agent whose first connection the person allowed.
-// A scope the person chose meanwhile is kept: the client calls
+// allowAgent approves an agent whose first connection the person allowed:
+// when they answer (Gateway.Decide), and again when its call picks up the
+// answer. A scope the person chose meanwhile is kept: the client calls
 // SetAgentScope, which also approves, right before Decide. Otherwise the
 // agent gets DefaultScope.
 func (g *Gateway) allowAgent(a AgentInfo) {
@@ -2160,18 +2201,15 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		}
 	}
 	b := approval.Binding{Session: s.id, Device: l.dev.id, Lease: l.id, Tool: "phone_handoff"}
-	g.mu.Lock()
-	if l.handedBack && req.ApprovalID == "" {
-		note := l.handBackNote
-		l.handedBack, l.handBackNote = false, ""
-		g.mu.Unlock()
-		return g.handedBackResult(ctx, l, note)
-	}
-	g.mu.Unlock()
-
 	id := req.ApprovalID
 	if id != "" {
 		if res := g.checkApproval(id, b); res != nil {
+			// The approval center forgot the answer, or keeps it for the
+			// session before a newer one that continues the task: the lease
+			// has it.
+			if r, ok := g.takeAnswer(ctx, l, id); ok {
+				return r
+			}
 			if res.Error != "" {
 				return g.finish(l, res)
 			}
@@ -2183,6 +2221,11 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 			if info.Binding == b {
 				id = info.ID
 			}
+		}
+	}
+	if id == "" {
+		if r, ok := g.takeAnswer(ctx, l, ""); ok {
+			return r
 		}
 	}
 	var info approval.Info
@@ -2288,15 +2331,72 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 	}
 	g.recordDecision(info, out)
 	tell(true)
+	g.mu.Lock()
+	l.answer = nil // this call returns it
+	g.mu.Unlock()
 	if out.Decision == approval.Deny {
 		g.closeStep(info.ID, string(StatusDenied), out.Waited)
 		return g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."})
 	}
 	g.closeStep(info.ID, string(StatusSettled), out.Waited)
-	g.mu.Lock()
-	l.handedBack, l.handBackNote = false, ""
-	g.mu.Unlock()
 	return g.handedBackResult(ctx, l, out.Note)
+}
+
+// answerHandoff gives the person's answer to the lease's open handoff id:
+// Allow once when they hand back, Deny when they decline. The step shows it
+// at once (handoffAnswered), and the lease keeps it for the agent's next
+// phone_handoff, which may come long after the approval center forgot it
+// (lease.answer), for as long as the lease lasts: an idle lease ends
+// Options.IdleTimeout after the answer.
+func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note string) error {
+	// Kept before the answer wakes a waiting call, which takes it back.
+	g.mu.Lock()
+	prev := l.answer
+	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), note: note}
+	g.mu.Unlock()
+	if err := g.approvals.Decide(id, d, note); err != nil {
+		g.mu.Lock()
+		if l.answer != nil && l.answer.id == id {
+			l.answer = prev
+		}
+		g.mu.Unlock()
+		return err
+	}
+	g.mu.Lock()
+	l.lastUsed = time.Now()
+	g.mu.Unlock()
+	if info, _ := g.approvals.Get(id); info.ID != "" {
+		g.handoffAnswered(info)
+	}
+	return nil
+}
+
+// takeAnswer returns, with ok, the person's answer to a handoff that no
+// call picked up (lease.answer), to a phone_handoff that asks for it: one
+// with that handoff's approval_id, or without one. An answer given while
+// no handoff was open goes to either.
+func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id string) (res *Result, ok bool) {
+	g.mu.Lock()
+	a := l.answer
+	if a == nil || (id != "" && a.id != "" && a.id != id) {
+		g.mu.Unlock()
+		return nil, false
+	}
+	l.answer = nil
+	g.mu.Unlock()
+	if a.id != "" {
+		// What opening the handoff did with the apps on the background
+		// display, as the handoff's last result says (Handoff).
+		if n := g.takeMovedNote(l, a.id); n != "" {
+			g.mu.Lock()
+			l.bgNote = joinNote(l.bgNote, n)
+			g.mu.Unlock()
+		}
+	}
+	if a.declined {
+		return g.finish(l, &Result{Status: StatusDenied, Note: a.note, Message: "The person declined the handoff."}), true
+	}
+	return g.handedBackResult(ctx, l, a.note), true
 }
 
 func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string) *Result {

@@ -615,6 +615,8 @@ func TestTrafficRoute(t *testing.T) {
 	s, _ := connect(t, g, "Look at requests")
 	port := g.trafficPort()
 	waitUntil(t, "the route", func() bool { return rp.now() == "127.0.0.1:"+strconv.Itoa(port) })
+	// The phone's setting changes a moment before Pinky notes the route.
+	waitUntil(t, "the route noted", func() bool { st, _ := g.TrafficSetup("pixel"); return st.Routed })
 	if st, _ := g.TrafficSetup("pixel"); !st.CanRoute || !st.Route || !st.Routed {
 		t.Fatalf("setup %+v", st)
 	}

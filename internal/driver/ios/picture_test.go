@@ -399,12 +399,19 @@ func TestDiff(t *testing.T) {
 
 // TestGradePictures runs the grader on a stream that FFmpeg encodes from
 // made-up pictures, in real time: a square that moves for half a second,
-// holds still for a second, then the background fading lighter for half
-// a second, too slowly for two pictures in a row to differ, and holding
-// still again. The pictures change only while the square moves, hold
-// still pictureQuiet after it stopped while the encoder refines them,
+// holds still for a second and a half, then the background fading lighter
+// for half a second, too slowly for two pictures in a row to differ, and
+// holding still again. The pictures change only while the square moves,
+// hold still pictureQuiet after it stopped while the encoder refines them,
 // and the fade keeps them from holding still until pictureQuiet after it
 // ended.
+//
+// The pictures are drawn by their number, not by the clock, and their
+// frames get the same times on the phone, as a phone stamps a frame with
+// when its screen showed it. FrameStream stamps a frame when it leaves the
+// encoder, which a slow computer (the Windows runner) did tens of
+// milliseconds late and unevenly: the square then seemed to stop late, and
+// the pictures held still too late for the test.
 func TestGradePictures(t *testing.T) {
 	if testing.Short() {
 		t.Skip("encodes a stream in real time")
@@ -424,19 +431,20 @@ func TestGradePictures(t *testing.T) {
 	const (
 		w, h, fps = 256, 512, 30
 		moveEnd   = 500 * time.Millisecond
-		fadeStart = 1500 * time.Millisecond
-		fadeEnd   = 2000 * time.Millisecond
-		end       = 3200 * time.Millisecond
+		fadeStart = 2000 * time.Millisecond
+		fadeEnd   = 2500 * time.Millisecond
+		end       = 4000 * time.Millisecond
 	)
-	var start time.Time
+	// at is the n-th picture's time on the phone, and picAt the number of
+	// the picture shown at d.
+	at := func(n int) time.Duration { return time.Duration(n) * time.Second / fps }
+	picAt := func(d time.Duration) int { return int(d * fps / time.Second) }
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	drawn := 0
 	frame := func() image.Image {
-		if start.IsZero() {
-			start = time.Now()
-		}
-		el := time.Since(start)
-		x := int(min(el, moveEnd) * 128 / moveEnd)
-		bg := 100 + 2*int(min(max(el-fadeStart, 0), fadeEnd-fadeStart)*fps/time.Second)
+		x := min(drawn, picAt(moveEnd)) * 128 / picAt(moveEnd)
+		bg := 100 + 2*min(max(drawn-picAt(fadeStart), 0), picAt(fadeEnd-fadeStart))
+		drawn++
 		draw.Draw(img, img.Rect, image.NewUniform(color.Gray{byte(bg)}), image.Point{}, draw.Src)
 		draw.Draw(img, image.Rect(32+x, 200, 96+x, 264), image.NewUniform(color.White), image.Point{}, draw.Src)
 		return img
@@ -459,22 +467,28 @@ func TestGradePictures(t *testing.T) {
 	}()
 	pts := map[uint64]time.Duration{}
 	var cfg []byte
+	// The frames come one for each picture, in order (packetizer), and this
+	// loop keeps up with them, so the stream drops none: the n-th frame
+	// holds the n-th picture.
+	n := 0
 	for p := range s.Packets() {
 		if p.Config {
 			cfg = p.Data
 			continue
 		}
-		if p.PTS > end {
+		pt := at(n)
+		n++
+		if pt > end {
 			break
 		}
 		now := time.Now()
 		m.mu.Lock()
 		m.markLocked(frameMark{at: now, size: len(p.Data), key: p.KeyFrame})
-		u := gradeUnit{seq: m.frameSeq, at: now, pts: p.PTS, data: p.Data, key: p.KeyFrame}
+		u := gradeUnit{seq: m.frameSeq, at: now, pts: pt, data: p.Data, key: p.KeyFrame}
 		if p.KeyFrame {
 			u.cfg = cfg
 		}
-		pts[u.seq] = p.PTS
+		pts[u.seq] = pt
 		m.feedLocked(g, u)
 		m.mu.Unlock()
 	}

@@ -87,11 +87,15 @@ func (c *webCache) learn(pids []int, procs map[uint64]string, now time.Time) {
 // 99999, then starts again from 100), so within webKeep an id goes to
 // another process only after the phone started about a hundred thousand
 // processes. When the list cannot be read, the classification kept so far
-// stands.
+// stands. While another list is read on the kept connection (procConn),
+// the one in the background is left to a later read, as for AssistiveTouch
+// (relistAssistiveTouch): asked for now, it would take a connection of its
+// own, a handshake through the tunnel while this read goes on.
 func (d *Device) knowWeb(ctx context.Context, pids []int) {
+	busy := d.processListBusy() // before svcMu: the two locks are never held at once
 	d.svcMu.Lock()
 	unknown, old := d.web.stale(pids, time.Now())
-	background := len(unknown) == 0 && len(old) > 0 && d.web.reading == nil
+	background := len(unknown) == 0 && len(old) > 0 && d.web.reading == nil && !busy
 	if background {
 		d.web.reading = make(chan struct{})
 	}

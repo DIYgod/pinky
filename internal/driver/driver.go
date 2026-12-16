@@ -164,6 +164,12 @@ const (
 	// iPad once paired with this computer): the person says whether it is
 	// theirs. Until then nothing is done on the phone (WiFiFinder).
 	SetupConfirmWiFi = "confirm_wifi"
+	// SetupConfirmNew: the phone is on a cable or on this computer (an
+	// Android phone plugged in, an emulator another tool started), Pinky
+	// has not used it, and the person turned adding new phones
+	// automatically off (NewPhoneHolder): they choose Use or Ignore, as
+	// for SetupConfirmWiFi. Until then nothing is done on the phone.
+	SetupConfirmNew = "confirm_new"
 	// SetupDeviceService: the computer's device service (usbmuxd on a Mac)
 	// lost the phone on Wi-Fi: the phone is on the network, but the service
 	// no longer lists it, and will not for up to an hour. Restarting the
@@ -464,6 +470,12 @@ type Stream interface {
 
 // Optional capabilities. The gateway checks for them with type assertions.
 
+// ScreenSizer reports the size in pixels of the screen at the top left of
+// the frame before rotation, or 0, 0 if unknown. Stream.Size includes padding.
+type ScreenSizer interface {
+	ScreenSize() (width, height int)
+}
+
 // TouchAction is a raw touch phase, used for the person's input on the mirror.
 type TouchAction string
 
@@ -561,6 +573,31 @@ type Notification struct {
 	// like, each as the app set it.
 	Texts []string
 }
+
+// OverlayChecker looks, just before a tap, at where system windows have
+// come over the app since the last read and take touches, such as a
+// notification banner that arrived after the read the tap was aimed on
+// (GitHub issue #330): the gateway then sends no touch that such a window
+// would take instead of what it was aimed at. A window the last read showed
+// is not new where the read left out the app's elements under it and listed
+// the window's own. An error means the driver could not tell in time:
+// ErrNoOverlayLook when it has no way to look now, and the tap goes ahead;
+// any other error, ctx's deadline among them, when a look was tried and did
+// not answer, and a tap at the top of the screen, where banners come, returns
+// stale once.
+type OverlayChecker interface {
+	// NewOverlays returns the places, in screen pixels as reads give them,
+	// of the system windows over the app that take touches and that the
+	// last read did not show: none while the system's own screen (the
+	// home screen, the lock screen) is in front. It returns by ctx's
+	// deadline.
+	NewOverlays(ctx context.Context) ([]screen.Rect, error)
+}
+
+// ErrNoOverlayLook is the error of OverlayChecker.NewOverlays when the
+// driver has no way to look now, such as no session to look with or no
+// read yet to place what it finds: the tap goes ahead.
+var ErrNoOverlayLook = errors.New("no look at the system's windows")
 
 // Clipboard reads and writes the phone's clipboard.
 type Clipboard interface {
@@ -1198,6 +1235,21 @@ const (
 	CompanionStartSettingIgnored = "setting_ignored"
 )
 
+// AppsNower is a Device whose app list is slow to read, as an iPhone's over
+// Wi-Fi (the installation proxy and SpringBoard's icon layout through the
+// tunnel: seconds, GitHub issue #276), and that keeps the list it read. The
+// gateway finds the app phone_launch and phone_app name in it, and calls
+// Apps for a name the list does not find, which may be an app installed
+// since.
+type AppsNower interface {
+	// AppsNow returns the apps as Apps does, from the list the driver has,
+	// at once, also when Apps would read the list again first: an old one is
+	// read again in the background, for later calls. It waits only when the
+	// driver has no list, none read yet or one an install or uninstall
+	// dropped.
+	AppsNow(ctx context.Context) ([]App, error)
+}
+
 // AppManager installs, updates, uninstalls and stops apps for agents
 // (phone_app, docs/notes/apps.md). The gateway asks the person first and
 // refuses Pinky's own apps and system apps itself; a driver only does what
@@ -1612,6 +1664,25 @@ type WiFiUser interface {
 	// was on a cable, or the person chose to use it. The provider then
 	// prepares and opens it over Wi-Fi too.
 	UseOverWiFi(id string)
+}
+
+// NewPhoneHolder is a WiFiUser that can also leave alone a phone it has
+// not used that it reaches on a cable or on this computer, as the person
+// chooses in Settings › Phones (Android: a phone plugged in, an emulator
+// another tool started). Holding, it lists such a phone with
+// SetupConfirmNew, having read no more than its name, model and OS
+// version, and neither marks, prepares nor opens it until the gateway
+// says the phone is the person's (UseOverWiFi). A virtual phone the person
+// started or used from Add phone (VirtualLauncher.StartVirtual) is theirs.
+type NewPhoneHolder interface {
+	// SetAutoAdd turns adding new phones automatically on, which is how a
+	// provider starts, or off.
+	SetAutoAdd(on bool)
+	// Unuse takes back UseOverWiFi for a phone the gateway forgot by
+	// itself (an emulator that went away, whose next run is likely
+	// another phone under the same id): held, the provider lists it as
+	// new again when it comes back.
+	Unuse(id string)
 }
 
 // PhoneTruster is a Provider that checks that a phone reached over the

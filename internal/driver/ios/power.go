@@ -356,12 +356,12 @@ func (p devicePower) screenOn(ctx context.Context) (bool, error) { return p.d.Sc
 
 func (p devicePower) freshAX() {
 	d := p.d
-	d.svcMu.Lock()
+	d.axMu.Lock()
 	s := d.rax
 	d.rax, d.raxErr = nil, nil
-	d.svcMu.Unlock()
+	d.axMu.Unlock()
 	if s != nil {
-		s.Close() // waits for the phone's goodbye, so not under svcMu
+		s.Close() // waits for the phone's goodbye, so not under axMu
 	}
 }
 func (p devicePower) locked(ctx context.Context) (bool, error) { return p.d.Locked(ctx) }
@@ -419,8 +419,21 @@ func (p devicePower) pressPadButton(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	si := p.d.freshDisplay(ctx).upright()
-	scale := raxScale(els[0], si)
+	var sb bool
+	if els[0].Object != nil {
+		front, _ := p.d.appForPID(ctx, uint64(els[0].Object.PID))
+		sb = front.ID == springBoard // the lock screen
+	}
+	var scale float64
+	if sb {
+		scale = sbScale(els[0], si)
+	} else {
+		scale = raxScale(els[0], si)
+	}
 	els = turnRaxFrames(els, si, scale)
+	if sb {
+		els, _ = turnSpringBoard(els, els[0].Object.PID, sbTurn(si, false), scale, si.Width, si.Height, true, false)
+	}
 	b, ok := padButton(els[1:])
 	if !ok {
 		return false, nil

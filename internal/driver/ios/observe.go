@@ -72,24 +72,45 @@ func axRole(bits uint64, names []string, value string) (role string, states []st
 // observeLimits bound the accessibility walk of one Observe.
 var observeLimits = walkLimits{MaxElements: 150, Budget: 5 * time.Second, Batch: 8}
 
-// axReady returns the accessibility session, connecting on first use.
+// axReady returns the accessibility session, connecting on first use. A
+// session it has comes under axMu alone; a dial holds svcMu, one at a time
+// with the other dials under it, and publishes its session under axMu.
 func (d *Device) axReady(ctx context.Context) (*axSession, error) {
+	if a := d.axLive(); a != nil {
+		return a, nil
+	}
 	d.svcMu.Lock()
 	defer d.svcMu.Unlock()
+	if a := d.axLive(); a != nil { // another call dialed meanwhile
+		return a, nil
+	}
+	dial := dialAX
+	if d.axDial != nil {
+		dial = d.axDial
+	}
+	a, err := dial(ctx, d.link().base)
+	if err != nil {
+		return nil, err
+	}
+	d.axMu.Lock()
+	d.ax = a
+	d.axMu.Unlock()
+	return a, nil
+}
+
+// axLive returns the inspector's session while its connection is open, and
+// drops one whose connection closed; nil without one.
+func (d *Device) axLive() *axSession {
+	d.axMu.Lock()
+	defer d.axMu.Unlock()
 	if d.ax != nil {
 		select {
 		case <-d.ax.conn.Closed():
 			d.ax = nil
 		default:
-			return d.ax, nil
 		}
 	}
-	a, err := dialAX(ctx, d.link().base)
-	if err != nil {
-		return nil, err
-	}
-	d.ax = a
-	return a, nil
+	return d.ax
 }
 
 // ObserveStats describe the last Observe, for diagnostics.
@@ -180,7 +201,18 @@ func (d *Device) noteRead(ctx context.Context, total time.Duration, st ObserveSt
 	var stuck *axStuckError
 	if errors.As(err, &stuck) {
 		args = append(args, "stuck_for", stuck.For.Round(time.Second))
+		if stuck.Wait > 0 {
+			args = append(args, "paced", stuck.Wait.Round(time.Second))
+		}
 		err = stuck.Cause
+	}
+	var silent *axSilentError
+	if errors.As(err, &silent) {
+		args = append(args, "silent_reads", silent.Reads)
+		if silent.Wait > 0 {
+			args = append(args, "paced", silent.Wait.Round(time.Second))
+		}
+		err = silent.Cause
 	}
 	logged := map[string]bool{}
 	for _, e := range []struct {
@@ -249,6 +281,12 @@ func (d *Device) observeWithStats(ctx context.Context, opt driver.ObserveOptions
 		// On the phone itself the inspector is out of reach (it goes
 		// through lockdown over usbmuxd): say what remoteAXService said.
 		return nil, st, fmt.Errorf("reading the screen: %w", err)
+	}
+	// While the daemon does not answer, ask it at most every stuckRetry
+	// (axstuck.go).
+	if p, ok := d.stuck.paced(time.Now()); ok && lerr == nil {
+		st.Source = "paced"
+		return nil, st, d.pacedError(p)
 	}
 	s, st, err = d.observeInspector(ctx, opt, st)
 	// The daemon may be stuck, which only restarting the iPhone mends
@@ -349,11 +387,13 @@ func (d *Device) pressedHome() {
 // agent's phone_app stops apps.
 func (d *Device) stoppedApp(id string) {
 	d.svcMu.Lock()
-	defer d.svcMu.Unlock()
 	if w := &d.readWeb; w.shown && w.app != "" && w.app == id {
 		*w = webRead{at: time.Now()}
 	}
+	d.svcMu.Unlock()
+	d.axMu.Lock()
 	d.raxErr, d.raxFailedAt = nil, time.Time{}
+	d.axMu.Unlock()
 }
 
 // walkNamed records that a walk which began at at found the elements of

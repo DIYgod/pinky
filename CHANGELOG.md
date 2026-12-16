@@ -2,6 +2,246 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## 2026.1217.1 (2026-12-17)
+
+- New switch in Settings › Phones: Add new Android phones automatically. Turn it off and an Android phone or emulator Pinky hasn't used waits in the list as a new phone until you choose Use; until then Pinky installs nothing on it, changes nothing on it and lets no agent use it. Phones you've used before, and emulators you start from Add phone, connect as before.
+- A scheduled task set to run once, on a day when the clocks go forward at midnight (as in Chile), now runs on that day instead of a day early.
+
+## 2026.1216.10 (2026-12-16)
+
+- On Android, a tap that opens the share sheet or the photo picker, or that shares or picks a photo there, no longer comes back as uncertain or stops a batch. Thanks @pseudoyu.
+
+## 2026.1216.9 (2026-12-16)
+
+- `pinky app` with a word it does not take, such as `pinky app now --verbose`, now stops with its usage instead of starting without the flags after the word, as `pinky daemon`, `pinky mcp` and `pinky update` already do. Thanks @6moran.
+
+## 2026.1216.8 (2026-12-16)
+
+- On the iPhone, swipe a task in Activity to delete it with its steps, screenshots and recordings, and touch and hold a task's words to select and copy them. Thanks @ljh740.
+
+## 2026.1216.7 (2026-12-16)
+
+- The mirror of an iPhone or iPad no longer shows a black strip at the right and bottom, so the frame around it is even whichever way the phone is turned, and an iPad's rounded corners no longer cut into its status bar. Thanks @liuzhiquann.
+
+## 2026.1216.6 (2026-12-16)
+
+- On Android, a tap that opens or answers a permission dialog, or a button that closes its app and shows the home screen, no longer comes back as uncertain or stops a batch. Thanks @pseudoyu.
+
+## 2026.1216.5 (2026-12-16)
+
+- While an iPhone's or iPad's accessibility service does not answer, Pinky asks it at most every 15 seconds and answers the screen reads in between at once, so an agent no longer waits seconds for each read that cannot succeed. The words about restarting, for agents and in the checkup, now name the iPad on an iPad.
+
+## 2026.1216.4 (2026-12-16)
+
+- On an iPhone, when a tap at the top left opens another app, the result now says the status bar's ◀ link back to another app may have taken it, and the log lists the status bar's items before every tap so the cause can be found.
+
+## 2026.1216.3 (2026-12-16)
+
+- iPhones and iPads on iOS 27 now turn the screen without Pinky on the iPhone when the phone supports it (tried on iOS 27.2), for agents and for Rotate in the ⋯ menu under the phone. Thanks @ljh740.
+
+## 2026.1216.2 (2026-12-16)
+
+- Nano payment links (`nano:` and the older `xrb:`) now ask under Payments, like Bitcoin and the other wallet links. Thanks @dhyabi2.
+
+## 2026.1216.1 (2026-12-16)
+
+- On an iPhone, a tap is no longer sent when a notification banner that is still sliding in covers its target. On any phone, a tap that brings another app to the front now says which app came up and returns uncertain instead of settled, so an agent that did not mean to open it goes back instead of carrying on there. Thanks @bbnotcode for the logs.
+
+## 2026.1215.7 (2026-12-15)
+
+- Unlock without asking now works on phones such as the Galaxy Z Flip4, whose touchscreen sends a key of its own when the phone wakes: Pinky no longer takes that for the person touching the phone and pausing the task. Thanks @JTBCPD for tracking it down.
+
+## 2026.1215.6 (2026-12-15)
+
+- On an iPad in landscape, elements on the Home Screen, Dock, App Library and in system alerts now show where they really are, so tapping them by ref, reading their lists and telling whether the screenshot shows them work there too. Thanks @ArietidsZ for the detailed report.
+
+## 2026.1215.5 (2026-12-15)
+
+- Network traffic an agent reads no longer shows a token in the part of a link after #, where some sign-ins put it, nor a credential written after "Bearer" on the next line or after a tab. Thanks @751836594.
+
+## 2026.1215.4 (2026-12-15)
+
+- An agent can now fold a foldable iPhone (the iPhone Duo, on iOS 27) with phone_device: closed, half open or open. As the phone folds, whether the agent or the person folds it, Pinky follows it to the screen in use. Thanks @ljh740.
+
+## 2026.1215.3 (2026-12-15)
+
+- A size just under the next unit now shows in that unit: the update card says 1.0 MB instead of 1024 KB, and an agent reading network traffic sees 1.0 MB or GB instead of 1024.0 KB or MB. Thanks @6moran.
+
+## 2026.1215.2 (2026-12-15)
+
+- When Pinky cannot check in time whether a notification banner has come over a spot near the top of an iPhone's screen, it no longer taps there blindly: the agent is told once and taps again if nothing covers it. Each tap's check is now in the log too. Thanks @bbnotcode for reporting it again.
+
+## 2026.1215.1 (2026-12-15)
+
+- When an iPhone's screen reading stops answering, Pinky now keeps counting across reconnections of the phone, so the advice to restart the iPhone shows up even if the phone was connected again meanwhile. Thanks @pseudoyu, and @hpizaia for reporting it.
+- When an agent connects to a phone and its first look at the screen fails, Pinky now tells it that the phone stays with its task, so it can ask you for help or let the phone go instead of leaving it taken.
+
+## 2026.1214.5 (2026-12-14)
+
+- When an agent copies files from the computer to the phone's Pinky folder, a file that is swapped for a link while it is being copied is now refused, so the file the link points to no longer reaches the phone in its place. Thanks @RubberDuck-OpenSourceTeam.
+
+## 2026.1214.4 (2026-12-14)
+
+- **What's new** on the update card now shows the changes of every release since the version you run, not only the newest one, so you can see everything an update brings before you install it. Thanks @KorenKrita.
+
+## 2026.1214.3 (2026-12-14)
+
+- An approval no longer comes twice on the computer, as the floating approval card and a notification that covered it: the card alone shows it. Unlocking a phone and steps on the phone still come as notifications.
+
+## 2026.1214.2 (2026-12-14)
+
+- On Android phones, opening an app by name and showing app names no longer wait while Pinky reads the phone's app list again: it uses the list it has and refreshes it in the background. Thanks @KorenKrita.
+
+## 2026.1214.1 (2026-12-14)
+
+- Installing Pinky on an iPhone with a paid Apple developer team now gets the full Pinky with its own VPN instead of the lite version that needs LocalDevVPN. Thanks @pseudoyu, and @bkonia for the report.
+
+## 2026.1213.9 (2026-12-13)
+
+- Setting a phone's simulated location to a latitude or longitude of NaN is now refused instead of passed on to the phone. Thanks @sarankumar1325.
+
+## 2026.1213.8 (2026-12-13)
+
+- Sizes just under the next unit now read in that unit: 1 MB instead of 1000 KB, 1 TB instead of 1000 GB. Thanks @sarankumar1325.
+
+## 2026.1213.7 (2026-12-13)
+
+- When Pinky starts while your Mac is already on your iPhone's Personal Hotspot, it now finds the iPhone there instead of leaving it offline. Thanks @SamuelZ12.
+- If macOS doesn't let Pinky look for iPhones on your network, the iPhone's checkup now says so and opens the Local Network setting.
+
+## 2026.1213.6 (2026-12-13)
+
+- On an iPhone whose connection is slow, screen reads no longer take ten seconds or more each when the phone is slow to list its running apps. Thanks @bbnotcode.
+
+## 2026.1213.5 (2026-12-13)
+
+- On an iPhone, a tap no longer lands on a notification banner that came after the agent read the screen: Pinky looks again just before it taps, and when a banner now covers the spot, it taps nothing and tells the agent. Thanks @bbnotcode.
+
+## 2026.1213.4 (2026-12-13)
+
+- Pinky on an Android phone now counts a screen that is off, or shows only the always-on clock, as locked: the agent asks you to turn the phone on instead of reading an empty screen again and again. Thanks @pseudoyu.
+
+## 2026.1213.3 (2026-12-13)
+
+- While another agent on an Android phone (such as Claude Code in Termux) is using it, Pinky's own screens there now say so, with a **Stop** button. **Start** waits until it's done, and the floating button hides meanwhile, so it no longer gets in the agent's way. Thanks @pseudoyu.
+
+## 2026.1213.2 (2026-12-13)
+
+- A scheduled task in Pinky on an Android phone now waits, up to 15 minutes, while another agent on that phone (such as Claude Code in Termux) is using it, instead of failing and losing that run. Thanks @pseudoyu.
+- Connecting an Android phone by IP address or Tailscale address that has not allowed this computer yet now waits for you to tap Allow on the phone, instead of failing at once. Thanks @pseudoyu.
+- While an iPhone's accessibility service is not answering, a batch step that swipes until some text shows no longer stops at a row that is still scrolled out of view. Thanks @pseudoyu.
+- The diagnostics in **Help › Send Feedback…** no longer include task titles or Tailscale login names. Thanks @pseudoyu.
+
+## 2026.1213.1 (2026-12-13)
+
+- An Android phone you add with **Add phone › Android › Connect by IP address** now connects again by itself after Pinky, adb or the computer restarts, and says why while it is offline. Removing it from Pinky no longer turns off the network connection another computer set up on it. Thanks @pseudoyu.
+
+## 2026.1212.8 (2026-12-12)
+
+- When an iPhone's screen reader stops answering for a while, agents are now told after the second failed read that it often comes back within a minute or two, and to wait about 15 seconds before reading again, instead of only seeing a timeout. Thanks @bbnotcode.
+- A misspelled field in `rules.yaml` or `apps.yaml` that you edit by hand, such as `id` for `ids`, is no longer passed over silently: Settings › Safety says which line is wrong, and Pinky keeps the rules it had until you fix it. Thanks @pseudoyu.
+
+## 2026.1212.7 (2026-12-12)
+
+- Typing into a long text editor on an iPhone, such as an app's configuration editor, is no longer refused as a password or code field because of what the text in it says. When Pinky does refuse typing there, it now says what made it take the field for one. Thanks @bbnotcode.
+
+## 2026.1212.6 (2026-12-12)
+
+- When an agent cancels a task it handed to Pinky, it is now told at once that the task is cancelled, and can hand over the next one right away. Thanks @pseudoyu.
+- When a task an agent handed to Pinky ends before reading the agent's last message, the agent is now told, and can carry the task on. Thanks @pseudoyu.
+
+## 2026.1212.5 (2026-12-12)
+
+- `pinky task run` now also lists the step you approved. It used to be missing when that step was done within about 2 seconds of your answer. Thanks @pseudoyu.
+
+## 2026.1212.4 (2026-12-12)
+
+- When a new agent connects from two windows at once, allowing it on one card now lets both in. The second card used to stay open, and that window kept waiting for it. Thanks @pseudoyu.
+
+## 2026.1212.3 (2026-12-12)
+
+- A scheduled task that runs late, after Pinky starts or the computer wakes, now waits up to 15 minutes for a phone that is busy or in use, instead of being skipped at once. Thanks @pseudoyu.
+
+## 2026.1212.2 (2026-12-12)
+
+- `pinky task` with a command it doesn't know, such as a typo, now says which word it didn't recognize before showing the usage. Thanks @6moran.
+
+## 2026.1212.1 (2026-12-12)
+
+- On iPhone, when an app's text field loses focus as Pinky starts typing into it, the agent is now told so and to type with the on-screen keyboard's keys, instead of being sent to tap the field and type again, which failed the same way. Thanks @SamuelZ12 for reporting it.
+
+## 2026.1211.1 (2026-12-11)
+
+- A scheduled task that comes due while another scheduled task is still running now waits up to 15 minutes for it, as when the phone is busy, and is then skipped as busy. Before, it waited 30 minutes and was reported as skipped because Pinky wasn't running. Thanks @6moran.
+
+## 2026.1210.1 (2026-12-10)
+
+- Pinky no longer quits when you close its window while an agent is sending a message to a task it handed Pinky (`phone_task_steer`) or waiting for one (`phone_task_wait`). Thanks @RubberDuck-OpenSourceTeam.
+
+## 2026.1209.1 (2026-12-09)
+
+- On iPhone, Pinky now also recognizes iOS's own keyboard when it shows numbers, symbols or emoji, so agents no longer see its keys as the app's buttons. Thanks @tangh.
+
+## 2026.1208.9 (2026-12-08)
+
+- Pinky now also finds an agent's command, such as `claude` or `codex`, in Node versions installed with fnm in `~/.local/share/fnm`, where fnm keeps them today, or in `~/Library/Application Support/fnm`, where older fnm kept them on macOS, and with nvm in `~/.config/nvm`. It looks there when your shell's PATH doesn't have the command.
+
+## 2026.1208.8 (2026-12-08)
+
+- With several Node versions installed through nvm or fnm, Pinky now looks for an agent's command, such as `claude` or `codex`, in the newest version first. Before, an older version could come first, such as v20.9.0 before v20.18.0. Thanks @RubberDuck-OpenSourceTeam.
+
+## 2026.1208.7 (2026-12-08)
+
+- In English, the card that asks before a new agent connects now says in plain words what the agent may do once allowed, such as "it can use all apps except blocked ones", instead of "Allowing gives it everything access".
+- After you allow a new agent with a narrower choice, such as read-only, the confirmation no longer says the agent can use all apps.
+
+## 2026.1208.6 (2026-12-08)
+
+- Pinky on your Android phone can now let an agent that runs on the phone itself, such as Claude Code in Termux, use the phone: turn on Settings › Agents on this phone › Let agents connect, then paste the command from Copy command for Claude Code into Termux. Pinky asks you before each new agent, and your rules and approvals apply to it. Not yet tried on a real phone. Thanks @Alexisflore.
+
+## 2026.1208.5 (2026-12-08)
+
+- Installing Pinky on the iPhone no longer fails to find the paired iPhone when Xcode, 27.3 for one, lists a phone connected by cable or Wi-Fi without some of its details. Thanks @mycguo.
+
+## 2026.1208.4 (2026-12-08)
+
+- When Pinky isn't running, `pinky devices` now says only once what software this computer lacks for iPhones, instead of again as a log line, and leaves out the other lines meant for Pinky's own log, keeping only warnings. Thanks @6moran.
+
+## 2026.1208.3 (2026-12-08)
+
+- On an iPhone, launching an app, typing and waiting for the screen to settle after a step no longer wait for a screenshot Pinky is taking at the same time, such as the one it keeps for Activity, which over Wi-Fi can take many seconds.
+- On an iPhone, screenshots and waiting for the screen to settle no longer stall while Pinky reconnects to the phone's accessibility service, for example when an agent uses the phone again after a pause. Thanks again @fyihang for reporting it.
+
+## 2026.1208.2 (2026-12-08)
+
+- On a Mac, when Add phone › Android says this computer's adb server can't reach phones on your network, Restart adb server… now shows right under that message too: click it, and the message goes away once the server restarts.
+
+## 2026.1208.1 (2026-12-08)
+
+- On an iPhone, agents no longer see some notifications and app switcher cards of blocked apps for up to two minutes when the phone is slow to send its list of apps again.
+- On an iPhone, agents starting a task that lists the apps it needs, or reading an app's logs, no longer wait for the phone to send its list of apps again when Pinky already has one, and starting such a task now answers in time when the phone is slow to send that list. Thanks again @SamuelZ12 and @fyihang for the reports.
+
+## 2026.1207.11 (2026-12-07)
+
+- On a Mac, when pairing an Android phone over Wi-Fi, or connecting one by its IP address or through Tailscale, fails because this computer's adb server can't reach your network, Add phone now shows Restart adb server… right under the error: click it, then try again.
+
+## 2026.1207.10 (2026-12-07)
+
+- Android phones whose adb already listens on the network can now be connected by their address: in Add phone, choose Android, then click Connect by IP address. An Android 10 phone switched to Wi-Fi on another computer can be reached this way, for example from a virtual machine without USB, and a phone you removed comes back this way too, without a cable or pairing. Not yet tried on a real phone. Thanks @pigracing for reporting it.
+- On an iPhone over Wi-Fi, opening or uninstalling an app by its name no longer waits first for the phone's list of apps, which could take a few seconds. Thanks again @SamuelZ12 for reporting it.
+
+## 2026.1207.9 (2026-12-07)
+
+- You can now make a new agent token: click New token in Settings › Agents › Remote agents. Agents connected over HTTP with the old token are cut off until you give them the new one, and agents that start Pinky on this computer pick it up by themselves.
+- When Tailscale Funnel puts Remote agents' address on the internet, Settings › Agents › Remote agents now shows it as a public URL, with a warning and the command that turns Funnel off. Not yet tried with a real Tailscale Funnel.
+
+## 2026.1207.8 (2026-12-07)
+
+- When an agent connects for the first time, its card now waits 5 minutes for you instead of 60 seconds, and its button says Allow, the word the agent uses when it asks you.
+- Once you allow a new agent, it connects whenever it comes back, even if it ended its turn before you answered.
+- When you click Done to hand the phone back, the step now shows "You handed it back" right away instead of "Allowed, but the agent did not come back for it", and the agent still gets your note and the current screen if it comes back minutes later.
+- While an agent waits for you to hand the phone back, the phone stays with it as long as the card is open, even after 10 idle minutes or when the agent's app disconnects between turns. An agent that has to end its turn meanwhile is now told to ask you to tell it once you've handed the phone back.
+
 ## 2026.1207.7 (2026-12-07)
 
 - You can now remove an agent in Settings › Agents. Pinky forgets that you allowed it, what it may do and the actions you chose Always allow for it, stops its task if it is using a phone, and asks you again the next time it connects. Its tasks stay in Activity.

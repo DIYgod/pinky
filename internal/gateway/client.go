@@ -95,7 +95,7 @@ func featuresOf(dev driver.Device) Features {
 	_, f.Files = dev.(driver.Files)
 	_, f.Companion = dev.(driver.CompanionInstaller)
 	_, f.Pinch = dev.(driver.MultiToucher)
-	_, f.Rotate = dev.(driver.Switcher)
+	f.Rotate = hasSwitch(dev, driver.SwitchRotation)
 	return f
 }
 
@@ -111,6 +111,11 @@ func (g *Gateway) statusLocked(d *device, open []approval.Info) (DeviceStatus, s
 		}
 		if d.opening && d.info.State == driver.StateOnline {
 			return DeviceConnecting, connectingLine(d)
+		}
+		if newLocked(d) {
+			// New while adding new phones automatically is off: the
+			// person chooses Use or Ignore (newphones.go).
+			return DeviceNeedsSetup, "New phone"
 		}
 		if foundLocked(d) {
 			// Found on Wi-Fi: the person says whether it is theirs (wifi.go).
@@ -396,14 +401,44 @@ func (g *Gateway) Decide(needID string, d Decision, note string) error {
 		case TakeOver:
 			return g.TakeOver(info.Binding.Device)
 		case Deny:
-			return g.decide(needID, approval.Deny, note)
+			g.mu.Lock()
+			dev := g.devices[info.Binding.Device]
+			var l *lease
+			if dev != nil && dev.lease != nil && dev.lease.id == info.Binding.Lease {
+				l = dev.lease
+			}
+			g.mu.Unlock()
+			if l == nil {
+				return g.decide(needID, approval.Deny, note)
+			}
+			if err := g.answerHandoff(l, needID, approval.Deny, note); err != nil {
+				return ErrUnknownNeed
+			}
+			return nil
 		}
 		return g.HandBack(info.Binding.Device, note)
 	case approval.KindAgent:
 		if d == TakeOver {
 			dec = approval.Deny
 		}
-		return g.decide(needID, dec, note)
+		if err := g.decide(needID, dec, note); err != nil {
+			return err
+		}
+		// Allowed from now on, not only once a call picks up the answer:
+		// an agent that ended its turn, as one in a chat does, may come
+		// back after the answer was kept for it (approval.Options.Keep),
+		// and is then let in without asking again. A scope the client set
+		// right before (SetAgentScope) stays. The cards its other sessions
+		// opened ask the same question, so they are answered too.
+		if dec.Allows() {
+			g.allowAgent(AgentInfo{Name: info.Agent})
+			for _, o := range g.approvals.List(false) {
+				if o.Kind == approval.KindAgent && o.Agent == info.Agent {
+					_ = g.decide(o.ID, dec, note) // gone if its session just closed
+				}
+			}
+		}
+		return nil
 	}
 	if d == TakeOver {
 		if info.Rule == recordingsRule {
@@ -523,7 +558,7 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 		g.noteWorkLocked(d)
 		if l != nil {
 			l.tookOverSeen = false
-			l.handedBack, l.handBackNote = false, ""
+			l.answer = nil
 			l.task.state = TaskPaused
 			g.recordTaskLocked(l.task)
 		}
@@ -584,12 +619,14 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 		}
 	}
 	if len(handoffs) == 0 {
-		l.handedBack, l.handBackNote = true, note
+		// The agent's next phone_handoff returns at once, with the note.
+		l.answer = &handoffAnswer{note: note}
+		l.lastUsed = time.Now()
 	}
 	g.wakeLocked(d)
 	g.mu.Unlock()
 	for _, id := range handoffs {
-		_ = g.approvals.Decide(id, approval.AllowOnce, note)
+		_ = g.answerHandoff(l, id, approval.AllowOnce, note)
 	}
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})

@@ -85,9 +85,9 @@ func (d *Device) pictureMoved(m *media, t time.Time) bool {
 	if m == nil {
 		return false
 	}
-	d.svcMu.Lock()
+	d.axMu.Lock()
 	ax := d.ax
-	d.svcMu.Unlock()
+	d.axMu.Unlock()
 	axChanged := ax != nil && ax.lastChange().After(t)
 	all := m.framesSince(t.Add(-echoBefore))
 	var before, after []frameMark

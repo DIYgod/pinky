@@ -42,3 +42,33 @@ func (g *Gateway) RestartServer(ctx context.Context, deviceID string) error {
 	g.discoverSoon()
 	return nil
 }
+
+// RestartServerFor restarts the server on the computer that a platform's
+// provider goes through, where there is no phone yet: on Add phone ›
+// Android, when pairing or connecting through Tailscale failed because the
+// adb server cannot reach the network (driver.ErrPairNoNetwork). It takes
+// the first provider of the platform that can (driver.ServerRestarter): for
+// Android, the one whose adb server pairs and connects phones over the
+// network. It does what RestartServer does, and the same phones and
+// programs disconnect. It returns driver.ErrUnsupported when no provider
+// of the platform can. Like RestartServer, it is not in API: the client
+// finds it with a type assertion.
+func (g *Gateway) RestartServerFor(ctx context.Context, platform driver.Platform) error {
+	var r driver.ServerRestarter
+	for _, p := range g.opt.Providers {
+		if sr, ok := p.(driver.ServerRestarter); ok && p.Platform() == platform {
+			r = sr
+			break
+		}
+	}
+	if r == nil {
+		return fmt.Errorf("restarting the %s server: %w", platform, driver.ErrUnsupported)
+	}
+	g.log.Info("restarting the platform's server, as the person asked", "platform", platform)
+	if err := r.RestartServer(ctx); err != nil {
+		g.log.Warn("restart the platform's server", "platform", platform, "err", err)
+		return err
+	}
+	g.discoverSoon()
+	return nil
+}

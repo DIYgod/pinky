@@ -290,7 +290,8 @@ type deviceIn struct {
 	Rotation   string    `json:"rotation,omitempty" jsonschema:"Turn the screen: portrait, landscape (turned to the left, the top on the left), upside_down, reverse_landscape, or auto (Android: turn with how the phone is held)."`
 	Appearance string    `json:"appearance,omitempty" jsonschema:"light or dark."`
 	Location   *location `json:"location,omitempty" jsonschema:"Make the phone report this place, until reset or the end of the task."`
-	Reset      []string  `json:"reset,omitempty" jsonschema:"Put back what this task changed, before the task ends: rotation, appearance, location, language (the apps opened in another language), or all."`
+	Fold       string    `json:"fold,omitempty" jsonschema:"A foldable phone only: fold it closed (its outer screen), half (half open, the laptop or stand posture apps lay out for) or open (its inner screen), as if the person folded it."`
+	Reset      []string  `json:"reset,omitempty" jsonschema:"Put back what this task changed, before the task ends: rotation, appearance, location, fold, language (the apps opened in another language), or all."`
 	Intent     string    `json:"intent,omitempty" jsonschema:"One sentence on why, shown to the person on the approval panel and in history."`
 	ApprovalID string    `json:"approval_id,omitempty" jsonschema:"From an approval_pending result: repeat the same call with the same arguments and this id to keep waiting."`
 }
@@ -434,7 +435,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_connect", Title: "Connect to a phone",
 		Description: "Start a task on a phone: leases the phone to this session and returns its first screen. " +
 			"When another of your tools does a step directly (the app's own MCP server, an API, a command line tool), use it instead of the phone, unless the person asked for that step on the phone. " +
-			"The task name shows in Pinky, so the person knows what you are doing. The first connection of a new agent waits for the person's approval (approval_pending; repeat with approval_id). " +
+			"The task name shows in Pinky, so the person knows what you are doing. The first connection of a new agent waits for the person to allow it (approval_pending; repeat with approval_id); once allowed, any later phone_connect connects without asking. " +
 			"Another session's phone returns lease_held, and so does a phone that runs another task of yours: end that task with phone_release first. A phone that waits for the person to do a step before Pinky can use it (trust this computer, allow USB debugging, Developer Mode) " +
 			"returns device_needs_setup with the step: ask the person with phone_handoff. A phone the person paused in Pinky returns device_paused: " +
 			"ask them to resume it, or use another phone. Call phone_release when done.",
@@ -727,15 +728,17 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 		})
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_device", Title: "Phone settings for testing",
-		Description: "Turn the screen, switch light or dark appearance, or simulate a location, as developers do to test an app; without arguments, read them, with the phone's model, system, battery and storage. " +
+		Description: "Turn the screen, switch light or dark appearance, simulate a location, or fold a foldable phone, as developers do to test an app; without arguments, read them, with the phone's model, system, battery and storage. " +
 			"Pinky puts back everything a task changed when it ends, and reset puts it back sooner. These change the phone's settings: on a real phone they always ask the person " +
 			"(rule Phone settings; up to 45 s, then approval_pending with an approval_id to repeat the call with), on emulators and Simulators only when the person chose to approve more. " +
 			"Read-only and watch-only agents may only read. What a phone cannot do returns unsupported with why: location works on Android emulators, iOS Simulators and iPhones with Pinky on the iPhone, not on Android phones. " +
-			"An iPhone or iPad on CoreDevice moves the task to Pinky on the iPhone for a change, when it is installed.",
+			"An iPhone or iPad on CoreDevice moves the task to Pinky on the iPhone to change the appearance or the location, when it is installed; turning the screen and folding a foldable iPhone do not need it. " +
+			"A fold returns once the phone shows the screen of that posture; the person folding the phone afterwards wins over it.",
 		InputSchema: schema[deviceIn](func(p map[string]*jsonschema.Schema) {
 			enum(p["rotation"], "portrait", "landscape", "upside_down", "reverse_landscape", "auto")
 			enum(p["appearance"], "light", "dark")
-			enum(p["reset"].Items, "rotation", "appearance", "location", "language", "all")
+			enum(p["fold"], "closed", "half", "open")
+			enum(p["reset"].Items, "rotation", "appearance", "location", "fold", "language", "all")
 			nonNull(p, "location")
 			ll := p["location"].Properties
 			bounds(ll["latitude"], -90, 90)
@@ -747,7 +750,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 				Call: gateway.Call{Device: strings.TrimSpace(in.Device), Intent: strings.TrimSpace(in.Intent),
 					ApprovalID: strings.TrimSpace(in.ApprovalID), Progress: progress(ctx, req)},
 				Rotation: strings.ToLower(strings.TrimSpace(in.Rotation)), Appearance: strings.ToLower(strings.TrimSpace(in.Appearance)),
-				Reset: in.Reset}
+				Fold: strings.ToLower(strings.TrimSpace(in.Fold)), Reset: in.Reset}
 			if in.Location != nil {
 				dr.Location = &gateway.Location{Latitude: in.Location.Latitude, Longitude: in.Location.Longitude}
 			}
@@ -768,7 +771,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 		Description: "Ask the person to do something on the phone (sign in, enter a code, unlock, solve a captcha) and wait until they hand control back; returns their note and the screen. " +
 			"On a background display, which the person cannot reach, it first moves the apps open there to the phone's own screen, where the rest of the task runs; the result says so. " +
 			"Call it after user_took_over, paused, device_locked or device_needs_setup too; for device_needs_setup it ends by itself once the phone is ready. " +
-			"Blocks up to 45 s, then returns approval_pending with an approval_id to repeat the call with.",
+			"Blocks up to 45 s, then returns approval_pending with an approval_id to repeat the call with; if you end your turn meanwhile, the person's answer waits for that call.",
 		InputSchema: schema[handoffIn](nil), Annotations: &sdk.ToolAnnotations{OpenWorldHint: boolp(false)}},
 		func(ctx context.Context, req *sdk.CallToolRequest, in handoffIn) (*sdk.CallToolResult, any, error) {
 			return render(s.session(req, remote).Handoff(ctx, gateway.HandoffRequest{

@@ -299,3 +299,64 @@ func TestWebReadFails(t *testing.T) {
 		t.Errorf("web content %v after the read waited for failed; want 952, as classified before", got)
 	}
 }
+
+// TestWebReadWaitsForTheKeptConnection: while another process list is read
+// on the kept connection (procConn), a read that finds a classification
+// older than webTTL takes it as it is and leaves reading the list again to
+// a later read, which would otherwise dial a connection of its own; a
+// process with no classification still has the read wait for the list.
+func TestWebReadWaitsForTheKeptConnection(t *testing.T) {
+	f := newFakeProcs()
+	d := webDevice(f, webTTL+time.Second)
+	setBusy := func(busy bool) {
+		d.procs.mu.Lock()
+		d.procs.busy = busy
+		d.procs.mu.Unlock()
+	}
+	ctx := context.Background()
+	mark := func(pids ...int) []int {
+		return webPIDs(soon(t, "marking web content", func() []raxElement { return d.markWebContent(ctx, pageWalk(pids...)) }))
+	}
+	setBusy(true)
+	for range 2 {
+		if got := mark(952); !slices.Equal(got, []int{952}) {
+			t.Errorf("web content %v while another list is read; want 952, by its old classification", got)
+		}
+	}
+	select {
+	case <-f.asked:
+		t.Fatal("the process list was read in the background while another list was read on the kept connection")
+	case <-time.After(50 * time.Millisecond):
+	}
+	d.svcMu.Lock()
+	reading := d.web.reading
+	d.svcMu.Unlock()
+	if reading != nil {
+		t.Fatal("a read in the background is begun while another list is read on the kept connection")
+	}
+
+	// A process never classified cannot wait for a later read.
+	marked := make(chan []raxElement, 1)
+	go func() { marked <- d.markWebContent(ctx, pageWalk(952, 953)) }()
+	f.next(t) <- procsAnswer{procs: map[uint64]string{952: webContentExe, 953: webContentExe}}
+	if got := webPIDs(receive(t, marked, "marking web content")); !slices.Equal(got, []int{952, 953}) {
+		t.Errorf("web content %v; want 952 and 953, from the list the read waited for", got)
+	}
+
+	// Once the kept connection is free, the next read that finds the
+	// classification old has the list read in the background.
+	d.svcMu.Lock()
+	d.web.m[952] = webEntry{web: true, at: time.Now().Add(-webTTL - time.Second)}
+	d.svcMu.Unlock()
+	setBusy(false)
+	if got := mark(952); !slices.Equal(got, []int{952}) {
+		t.Errorf("web content %v; want 952, by its old classification", got)
+	}
+	answer := f.next(t)
+	done := webReading(t, d)
+	answer <- procsAnswer{procs: map[uint64]string{952: webContentExe}}
+	receive(t, done, "the read in the background")
+	if n := f.calls.Load(); n != 2 {
+		t.Errorf("the process list was read %d times; want twice, the one waited for and the one in the background", n)
+	}
+}

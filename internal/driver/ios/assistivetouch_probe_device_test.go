@@ -718,12 +718,12 @@ func atPictures(ctx context.Context, d *Device, w *os.File, n int, decode bool) 
 		}
 		fmt.Fprintf(w, "%s: %s (%d bytes)\n", name, p, len(b))
 	}
-	d.svcMu.Lock()
+	d.shotMu.Lock()
 	b, err := d.instrumentsShot(ctx)
 	save("instruments", b, err)
 	b, err = d.captureShot(ctx)
 	save("capture", b, err)
-	d.svcMu.Unlock()
+	d.shotMu.Unlock()
 	if !decode {
 		fmt.Fprintln(w, "video: no decoder")
 		return

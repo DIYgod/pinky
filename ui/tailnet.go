@@ -51,6 +51,7 @@ type tailnetState struct {
 	connecting map[string]bool
 	connErr    map[string]string // what went wrong, in the person's words
 	refused    map[string]bool   // its adb does not listen there
+	noNet      map[string]bool   // the adb server cannot reach the network (driver.ErrPairNoNetwork)
 	port       map[string]string // the Wireless debugging port typed
 
 	// Use away from home, by phone.
@@ -83,6 +84,7 @@ func (s *tailnetState) init() {
 		return
 	}
 	s.connecting, s.connErr, s.refused, s.port = map[string]bool{}, map[string]string{}, map[string]bool{}, map[string]string{}
+	s.noNet = map[string]bool{}
 	s.away, s.awayAt, s.awayLoading = map[string]driver.Away{}, map[string]time.Time{}, map[string]bool{}
 	s.awayFor, s.awaySeen = map[string]awayKey{}, map[string]awayKey{}
 	s.awayBusy, s.awayErr = map[string]bool{}, map[string]string{}
@@ -251,10 +253,15 @@ func (a *app) tailnetPhoneRow(c *mg.Context, ph driver.TailnetPhone) {
 			}
 		})
 		if msg := s.connErr[ph.Addr]; msg != "" {
-			if s.refused[ph.Addr] {
+			switch {
+			case s.refused[ph.Addr]:
 				guideProblem(c, locales.TailnetNotListening(name), locales.TailnetNotListeningDetail())
 				a.tailnetPortForm(c, ph, name)
-			} else {
+			case s.noNet[ph.Addr]:
+				// Restart adb server…, and Connect again (adbserver.go).
+				guideProblem(c, msg, "")
+				a.serverRestartAt(c, "tailnet-"+ph.Addr)
+			default:
 				guideProblem(c, msg, "")
 			}
 		}
@@ -288,7 +295,7 @@ func (a *app) connectTailnetAt(key, addr, name string) {
 	if !ok || s.connecting[key] {
 		return
 	}
-	s.connecting[key], s.connErr[key], s.refused[key] = true, "", false
+	s.connecting[key], s.connErr[key], s.refused[key], s.noNet[key] = true, "", false, false
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 45*time.Second)
 		defer cancel()
@@ -302,6 +309,7 @@ func (a *app) connectTailnetAt(key, addr, name string) {
 			s.at = time.Time{} // read the tailnet again
 			if err != nil {
 				s.refused[key] = errors.Is(err, driver.ErrNotListening)
+				s.noNet[key] = errors.Is(err, driver.ErrPairNoNetwork)
 				s.connErr[key] = tailnetError(err, name)
 				return
 			}

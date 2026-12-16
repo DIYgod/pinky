@@ -502,6 +502,40 @@
   "@activityTitle": {
     "description": "The title in the Activity page's header. Activity lists the finished tasks by day."
   },
+  "addAndroidAddress": "Connect by IP address",
+  "@addAndroidAddress": {
+    "description": "Add phone › Android: a link under the steps, next to addPhoneOrWiFi, that opens Connect by IP address, for a phone whose adb already listens on the network, such as an Android 10 phone switched to Wi-Fi on another computer."
+  },
+  "addAndroidAddressDetail": "For a phone whose adb already listens on the network, such as one switched to Wi-Fi with adb tcpip or Use Wi-Fi instead… on another computer: enter its IP address and port 5555. For a phone paired with this computer, use the address at the top of Wireless debugging. A phone you removed comes back this way too. If the phone asks whether to allow debugging, tap Allow.",
+  "@addAndroidAddressDetail": {
+    "description": "Add phone › Connect by IP address: the line under the heading. Use Wi-Fi instead… is wiFiUse; Wireless debugging and Allow are Android's own names."
+  },
+  "addAndroidAddressDone": "Connected to {name} over Wi-Fi",
+  "@addAndroidAddressDone": {
+    "description": "A notice once Connect by IP address connected a phone; its page opens. name is the phone's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "addAndroidAddressDonePhone": "Connected to the phone over Wi-Fi",
+  "@addAndroidAddressDonePhone": {
+    "description": "A notice once Connect by IP address connected a phone, when its name is unknown."
+  },
+  "addAndroidAddressErrUnreachable": "Couldn't connect at that address. Check the IP address and port, and that the phone is on the same network as this computer. After a restart, the phone stops listening until it's switched to Wi-Fi again over USB.",
+  "@addAndroidAddressErrUnreachable": {
+    "description": "Add phone › Connect by IP address: the error when nothing answered at the address typed."
+  },
+  "addAndroidAddressInvalid": "Enter the phone's IP address and port, like 192.168.1.20:5555.",
+  "@addAndroidAddressInvalid": {
+    "description": "Add phone › Connect by IP address: the error when what was typed is not an IP address and port."
+  },
+  "addAndroidAddressTitle": "Connect by IP address",
+  "@addAndroidAddressTitle": {
+    "description": "Add phone › Connect by IP address: the heading of the step that addAndroidAddress opens."
+  },
   "addAndroidBrandQuestion": "Which phone is it?",
   "@addAndroidBrandQuestion": {
     "description": "Add phone › Android: the label above the row of phone brands to pick from; the steps below follow the brand picked."
@@ -517,6 +551,16 @@
       "name": {
         "type": "String",
         "example": "Mi 10 Pro"
+      }
+    }
+  },
+  "addAndroidFoundNew": "Found {name}. Adding new phones automatically is off, so Pinky waits until you choose Use.",
+  "@addAndroidFoundNew": {
+    "description": "Add phone › Android: a plugged-in phone Pinky has not used waits for Use or Ignore, which follow, because adding new Android phones automatically is off in Settings › Phones. name is the phone's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
       }
     }
   },
@@ -2750,7 +2794,7 @@
   },
   "checkHostADBNoNetwork": "The adb server on this computer can't reach phones on your network, though Pinky can, so phones on Wi-Fi can't connect. If another program started it, restart the adb server (Restart adb server… on an offline phone's page or in its checkup), quit that program, or run adb kill-server in Terminal: Pinky then starts its own. On a Mac, also check that Pinky is on under System Settings › Privacy & Security › Local Network.",
   "@checkHostADBNoNetwork": {
-    "description": "The checkup and Add phone › Android: the adb server that runs gets no route to phones on the network that Pinky itself reaches (on a Mac, it lost Local Network access), and Pinky did not restart it: another program started it and phones or other programs use it (Pinky restarts an idle one by itself), or one Pinky started cannot either. Restart adb server… is the button's name (phoneServerRestart) and checkup the Checkup's (phoneCheckup): use the same words. adb kill-server is a command: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in Simplified Chinese."
+    "description": "The checkup's item for the computer and Add phone › Android's main step, both with the button Restart adb server… under these words: the adb server that runs gets no route to phones on the network that Pinky itself reaches (on a Mac, it lost Local Network access), and Pinky did not restart it: another program started it and phones or other programs use it (Pinky restarts an idle one by itself), or one Pinky started cannot either. Restart adb server… is the button's name (phoneServerRestart) and checkup the Checkup's (phoneCheckup): use the same words. adb kill-server is a command: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in Simplified Chinese."
   },
   "checkHostADBOld": "The adb server running on this computer is too old to pair phones over Wi-Fi. Quit the program that started it, such as an old Android SDK's tools, or update them: Pinky then starts its own.",
   "@checkHostADBOld": {
@@ -2781,6 +2825,10 @@
   "checkHostTitle": "This computer's software",
   "@checkHostTitle": {
     "description": "The checkup: the item for software this computer needs for the phone's platform, on a phone that is not Android (Android's is checkADBTitle)."
+  },
+  "checkHostLocalNetwork": "macOS doesn't let Pinky look for iPhones on your network, so it can't find an iPhone that connects over Wi-Fi. Turn on Pinky under System Settings › Privacy & Security › Local Network.",
+  "@checkHostLocalNetwork": {
+    "description": "The checkup's item for the computer on an iPhone's checkup, with a button to open the setting under these words: Pinky looks on the network for an iPhone used over Wi-Fi that the Mac's device service does not list, and macOS does not let it (Local Network privacy). System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in Simplified Chinese."
   },
   "checkInputFail": "Pinky couldn't send a key to the phone.",
   "@checkInputFail": {
@@ -2877,6 +2925,10 @@
   "checkReadingStuck": "The iPhone's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps still work. Restarting Pinky or reconnecting the iPhone won't help: restart the iPhone, then check again.",
   "@checkReadingStuck": {
     "description": "The checkup of an iPhone on iOS 27 or later, reading the screen: failed. The iPhone's accessibility service (axauditd), which Pinky reads the screen's text and elements through, answered no read for minutes while the phone still sent pictures; only restarting the iPhone brings it back, and Pinky never restarts a phone itself. The driver's details (in English) follow."
+  },
+  "checkReadingStuckIPad": "The iPad's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps still work. Restarting Pinky or reconnecting the iPad won't help: restart the iPad, then check again.",
+  "@checkReadingStuckIPad": {
+    "description": "checkReadingStuck on an iPad: the checkup of an iPad on iPadOS 27 or later, reading the screen, failed. The iPad's accessibility service (axauditd) answered no read for minutes while the iPad still sent pictures; only restarting the iPad brings it back, and Pinky never restarts a device itself. The driver's details (in English) follow."
   },
   "checkReadingTitle": "Reading the screen",
   "@checkReadingTitle": {
@@ -4694,7 +4746,7 @@
   "@guideXiaomiTap": {
     "description": "Add phone › Android, step 1 on Xiaomi, Redmi and POCO phones: the item to tap 7 times, as the phone names it."
   },
-  "gwAgentGives": " Allowing gives it {scope} access.",
+  "gwAgentGives": " If allowed, it {scope}.",
   "@gwAgentGives": {
     "description": "Follows gwAgentWants: what the agent may do if allowed; scope is scopeLineEverything and the like. Shown only in other languages; in English the gateway's own words show.",
     "placeholders": {
@@ -6004,6 +6056,10 @@
       }
     }
   },
+  "gwStatusNewPhone": "New phone",
+  "@gwStatusNewPhone": {
+    "description": "A phone's status: an Android phone or emulator Pinky has not used, which waits for the person to choose Use or Ignore because adding new phones automatically is off."
+  },
   "gwStatusNotSeenOnWiFi": "Not seen on Wi-Fi",
   "@gwStatusNotSeenOnWiFi": {
     "description": "A phone's status line: an iPhone or iPad unplugged a moment ago that this computer does not see on Wi-Fi."
@@ -6586,6 +6642,10 @@
   "@gwSwitchLocation": {
     "description": "Names a phone setting inside a step: the place the phone reports. Shown only in other languages; in English the gateway's own words show."
   },
+  "gwSwitchFold": "the fold",
+  "@gwSwitchFold": {
+    "description": "Names a phone setting inside a step, such as “Set the fold to closed”: how far a foldable phone is open, which an agent sets as if the person folded it. Shown only in other languages; in English the gateway's own words show."
+  },
   "gwSwitchRotation": "the screen's rotation",
   "@gwSwitchRotation": {
     "description": "Names a phone setting inside a step, such as “Set the screen's rotation to landscape”. Shown only in other languages; in English the gateway's own words show."
@@ -6689,6 +6749,18 @@
   "gwValueNoLocation": "none",
   "@gwValueNoLocation": {
     "description": "A value of the phone's location: no simulated place, the phone reports where it is. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwValueFoldClosed": "closed",
+  "@gwValueFoldClosed": {
+    "description": "A value of a foldable phone's fold: folded shut, its outer screen in use. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwValueFoldHalf": "half open",
+  "@gwValueFoldHalf": {
+    "description": "A value of a foldable phone's fold: half open, as a laptop or a stand, its inner screen in use. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwValueFoldOpen": "open",
+  "@gwValueFoldOpen": {
+    "description": "A value of a foldable phone's fold: opened flat, its inner screen in use. Shown only in other languages; in English the gateway's own words show."
   },
   "gwValuePlace": "{place}",
   "@gwValuePlace": {
@@ -7284,7 +7356,7 @@
   },
   "needsAllow": "Allow",
   "@needsAllow": {
-    "description": "Primary button that allows the step once: on approval cards and in the floating approval panel."
+    "description": "Primary button that allows the step once: on approval cards and in the floating approval panel. Also the primary button on an agent's first-connection card, where it lets the agent use the phones as chosen above it: the agent and the remote agents' setup (remoteIntro) say \"allow\" too, so keep the same word."
   },
   "needsAllowTask": "Allow for this task",
   "@needsAllowTask": {
@@ -7368,13 +7440,9 @@
   "@needsAndTasksLabel": {
     "description": "The accessibility label of the Phones page's right-hand column, which holds the Needs you cards and the Tasks."
   },
-  "needsApprove": "Approve",
-  "@needsApprove": {
-    "description": "Primary button on an agent's first-connection card: lets the agent use the phones as chosen above it."
-  },
   "needsApproveNoApps": "Name at least one app",
   "@needsApproveNoApps": {
-    "description": "The tooltip of the disabled Approve button on a first-connection card, and of the disabled Save button under an agent in Settings › Agents, when \"Only the apps I choose\" is chosen and no app is named yet."
+    "description": "The tooltip of the disabled Allow button (needsAllow) on a first-connection card, and of the disabled Save button under an agent in Settings › Agents, when \"Only the apps I choose\" is chosen and no app is named yet."
   },
   "needsDecline": "Decline",
   "@needsDecline": {
@@ -7532,6 +7600,38 @@
       }
     }
   },
+  "newPhoneDetail": "It's connected to this computer, but Pinky hasn't used it, and adding new phones automatically is off in Settings › Phones. So Pinky leaves it alone until you say it's yours: it doesn't install anything, change anything on it or let agents use it.",
+  "@newPhoneDetail": {
+    "description": "The page of a new Android phone or emulator that waits for Use or Ignore: why Pinky waits."
+  },
+  "newPhoneIgnoreNote": "If you ignore it, it stays off the list until you plug it in again, start the emulator again or restart Pinky.",
+  "@newPhoneIgnoreNote": {
+    "description": "Under the Use and Ignore buttons of a new Android phone or emulator: how an ignored one comes back."
+  },
+  "newPhoneIgnored": "Ignoring {name}. To use it after all, plug it in again, or turn on Add new Android phones automatically in Settings › Phones.",
+  "@newPhoneIgnored": {
+    "description": "A notice after the person chose Ignore for a new Android phone or emulator. name is the phone's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "newPhoneTitle": "Pinky hasn't used {phone}",
+  "@newPhoneTitle": {
+    "description": "The page of an Android phone or emulator Pinky has not used, which waits for Use or Ignore because adding new phones automatically is off. phone is its name.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "newPhoneUseNote": "Pinky then sets it up and connects to it, as with any phone you add.",
+  "@newPhoneUseNote": {
+    "description": "Under the Use and Ignore buttons of a new Android phone or emulator: what Use does."
+  },
   "pairingAddrField": "IP address and port",
   "@pairingAddrField": {
     "description": "Pair with a code: the label above the field for the address the phone shows (as 192.168.1.20:37123), and the field's accessibility label."
@@ -7576,6 +7676,10 @@
   "@pairingConnectDetail": {
     "description": "Pair with a code: the line under pairingConnectTitle. Wireless debugging is Android's own name."
   },
+  "pairingConnectErrOffline": "Pinky reached the phone, but it didn't come online. If the phone asks whether to allow debugging, tap Allow, then try again.",
+  "@pairingConnectErrOffline": {
+    "description": "Pair with a code's connect step and Add phone › Connect by IP address: the error when adb connected at the address but the phone did not come online, most often because it waits for the person to allow this computer. Allow is Android's own name."
+  },
   "pairingConnectErrOther": "Couldn't connect: {detail}",
   "@pairingConnectErrOther": {
     "description": "Pair with a code: the error when connecting in the connect step failed for another reason. detail is the error, in English.",
@@ -7602,9 +7706,9 @@
   "@pairingErrNoAdb": {
     "description": "Pair over Wi-Fi: the error when adb does not work on this computer (no adb, or its server does not run); Add phone › Android, one step back, says why."
   },
-  "pairingErrNoNetwork": "This computer's adb server can't reach phones on your network, though Pinky can. If another program started it, quit that program or run adb kill-server in Terminal, and try again: Pinky then starts its own adb server. If Pinky started it, check that Pinky is on under System Settings › Privacy & Security › Local Network, and try again.",
+  "pairingErrNoNetwork": "This computer's adb server can't reach phones on your network, though Pinky can. Click Restart adb server… below: Pinky then starts its own adb server, and you can try again. If it still can't reach them, check that Pinky is on under System Settings › Privacy & Security › Local Network.",
   "@pairingErrNoNetwork": {
-    "description": "Pair over Wi-Fi, and connecting through Tailscale (macOS only): the error when the adb server gets no route to the phone's address, which Pinky itself reaches (the server lost Local Network access), and Pinky could not fix it by restarting its own server. adb kill-server is a command: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in Simplified Chinese."
+    "description": "Pair over Wi-Fi, Connect by IP address, and connecting through Tailscale (macOS only): the error when the adb server gets no route to the phone's address, which Pinky itself reaches (on a Mac, the program that started the server lacks Local Network access), and Pinky did not restart the server: another program started it and phones or other programs use it (Pinky restarts an idle one by itself), or one Pinky started cannot reach the phone either. The Restart adb server… button follows (phoneServerRestart): use the same words. adb is Android's own tool name: keep it as it is. System Settings, Privacy & Security and Local Network are macOS's own names: use those of macOS in each language."
   },
   "pairingErrNotListening": "Nothing at that address is waiting to pair. Check the IP address and port in the Pair device with pairing code dialog, and keep it open until Pinky is done.",
   "@pairingErrNotListening": {
@@ -7700,6 +7804,10 @@
   "@pairingQRLabel": {
     "description": "Pair over Wi-Fi: the accessibility label of the QR code. Wireless debugging and Pair device with QR code are Android's own names."
   },
+  "pairingServerRestarted": "Restarted the adb server. Try again.",
+  "@pairingServerRestarted": {
+    "description": "A notice on Add phone › Android after Pinky restarted the adb server (phoneServerRestart) under the error of a pairing over Wi-Fi, a connection by IP address or one through Tailscale that failed because the server couldn't reach the network (pairingErrNoNetwork), or under the main step's problem that the server can't reach phones on the network (checkHostADBNoNetwork). The person then tries again; a QR pairing shows a new code by itself. adb is Android's own tool name: keep it as it is."
+  },
   "pairingStuckNoSearch": "Check that this computer is connected to Wi-Fi or Ethernet, or pair with a code instead. ({detail})",
   "@pairingStuckNoSearch": {
     "description": "Pair over Wi-Fi: the note's text under pairingStuckNoSearchTitle. detail is the error, in English.",
@@ -7792,7 +7900,7 @@
   },
   "panelAllowed": "Allowed",
   "@panelAllowed": {
-    "description": "The floating approval panel's confirmation title after Approve on an agent's first connection."
+    "description": "The floating approval panel's confirmation title after Allow on an agent's first connection."
   },
   "panelAllowedOnce": "Allowed once",
   "@panelAllowedOnce": {
@@ -8368,7 +8476,7 @@
   },
   "phoneServerRestart": "Restart adb server…",
   "@phoneServerRestart": {
-    "description": "The button on the page of an Android phone that this computer's adb server can't reach on the network, and in its checkup: restarts the adb server, after asking. adb is Android's own tool name: keep it as it is."
+    "description": "The button on the page of an Android phone that this computer's adb server can't reach on the network, in its checkup, and on Add phone › Android under a pairing over Wi-Fi, a connection by IP address or one through Tailscale that failed for that reason (pairingErrNoNetwork), and under the main step's problem that the server can't reach phones on the network (checkHostADBNoNetwork): restarts the adb server, after asking. adb is Android's own tool name: keep it as it is."
   },
   "phoneServerRestartTitle": "Restart the adb server?",
   "@phoneServerRestartTitle": {
@@ -8934,6 +9042,10 @@
   "@remoteCopyCommand": {
     "description": "Settings › Agents (Add an agent and Remote agents): the accessibility label of the copy button next to a command."
   },
+  "remoteCopyPublicURL": "Copy the public url",
+  "@remoteCopyPublicURL": {
+    "description": "Settings › Agents › Remote agents: the accessibility label of the copy button next to the public URL Tailscale Funnel gives Pinky at (remoteFunnelURL). The English has url in lower case."
+  },
   "remoteCopyTailnetURL": "Copy the tailnet url",
   "@remoteCopyTailnetURL": {
     "description": "Settings › Agents › Remote agents: the accessibility label of the copy button next to the tailnet URL (remoteTailnetURL). The English has url in lower case; tailnet is Tailscale's word for the person's private network: keep it."
@@ -8945,6 +9057,34 @@
   "remoteCopyURL": "Copy the url",
   "@remoteCopyURL": {
     "description": "Settings › Agents › Remote agents: the accessibility label of the copy button next to the URL. The English has url in lower case."
+  },
+  "remoteFunnelOff": "Turn off Tailscale Funnel",
+  "@remoteFunnelOff": {
+    "description": "Settings › Agents › Remote agents: the heading of how to turn Tailscale Funnel off for Pinky, at the end of Remote agents while Funnel gives Pinky to the whole internet (remoteFunnelURL). Tailscale Funnel is a product name: keep it."
+  },
+  "remoteFunnelOffForeground": "A tailscale funnel command running in a terminal on this computer puts Pinky on the internet. Stop that command there when your agent is done.",
+  "@remoteFunnelOffForeground": {
+    "description": "Settings › Agents › Remote agents: under remoteFunnelOff instead of a command, when Funnel is on through a tailscale funnel command that runs in a terminal window (started without --bg), which only stopping that command turns off. tailscale funnel is a command: keep it as it is. The person may run the command in any terminal app, so terminal is the common word for one here, not an app's name: don't put it in the brackets (「」) an app's name gets."
+  },
+  "remoteFunnelOffHint": "Run this on this computer. It stops Tailscale serving Pinky to your tailnet too; tailscale funnel status then shows what is still served.",
+  "@remoteFunnelOffHint": {
+    "description": "Settings › Agents › Remote agents: under remoteFunnelOff, above the command that turns Tailscale Funnel off for Pinky. tailscale funnel status is a command: keep it as it is. tailnet is Tailscale's word for the person's private network: keep it."
+  },
+  "remoteFunnelOffLabel": "Command to turn off Tailscale Funnel for Pinky",
+  "@remoteFunnelOffLabel": {
+    "description": "Settings › Agents › Remote agents: the accessibility label of the command under remoteFunnelOff. Tailscale Funnel is a product name: keep it."
+  },
+  "remoteFunnelURL": "Public URL (Tailscale Funnel)",
+  "@remoteFunnelURL": {
+    "description": "Settings › Agents › Remote agents: the row of the URL at which Tailscale Funnel gives Pinky to the whole internet, as https://macbook.tail1234.ts.net/mcp, shown instead of remoteTailnetURL while Funnel is on. Tailscale Funnel is a product name: keep it."
+  },
+  "remoteFunnelURLDesc": "Tailscale Funnel serves Pinky here to the whole internet, for agents that aren't on your tailnet. They need the agent token.",
+  "@remoteFunnelURLDesc": {
+    "description": "Settings › Agents › Remote agents: the line under remoteFunnelURL. Tailscale Funnel is a product name, tailnet is Tailscale's word for the person's private network: keep them. The agent token is the secret agents send (remoteToken)."
+  },
+  "remoteFunnelWarning": "Anyone on the internet can reach Pinky at this address, and only the agent token keeps them out. Turn Funnel off when your agent is done, and click New token if the token may have leaked.",
+  "@remoteFunnelWarning": {
+    "description": "Settings › Agents › Remote agents: a warning under the public URL (remoteFunnelURL) while Tailscale Funnel gives Pinky to the whole internet. Funnel is Tailscale Funnel, a product name: keep it. New token is the button next to the agent token (remoteNewToken): use its words."
   },
   "remoteHide": "Hide",
   "@remoteHide": {
@@ -8961,6 +9101,40 @@
   "remoteIntro": "For agents that can't start Pinky on this computer, such as one in a container. They connect over HTTP with the agent token, and you allow each one, as above.",
   "@remoteIntro": {
     "description": "Settings › Agents › Remote agents: the line under the heading. Agents on this computer start Pinky with a command (Add an agent, above it); the agent token is the secret agents present; as above refers to the connection requests above."
+  },
+  "remoteNewToken": "New token",
+  "@remoteNewToken": {
+    "description": "Settings › Agents › Remote agents: the small button on the Agent token row that makes a new agent token in place of the current one, after asking (remoteNewTokenTitle)."
+  },
+  "remoteNewTokenConfirm": "Make new token",
+  "@remoteNewTokenConfirm": {
+    "description": "The button of the dialog that asks before making a new agent token (remoteNewTokenTitle)."
+  },
+  "remoteNewTokenFailed": "Couldn't make a new agent token: {error}",
+  "@remoteNewTokenFailed": {
+    "description": "A notice when making a new agent token failed; the current token still works. error is what went wrong, in English.",
+    "placeholders": {
+      "error": {
+        "type": "String",
+        "example": "rename agent-token: permission denied"
+      }
+    }
+  },
+  "remoteNewTokenLabel": "Make a new agent token",
+  "@remoteNewTokenLabel": {
+    "description": "Settings › Agents › Remote agents: the accessibility label of the New token button (remoteNewToken)."
+  },
+  "remoteNewTokenMade": "New token made. Copy it again for agents that connect over HTTP.",
+  "@remoteNewTokenMade": {
+    "description": "Settings › Agents › Remote agents: the toast after a new agent token was made."
+  },
+  "remoteNewTokenMessage": "Agents that connect over HTTP with the current token are disconnected, and can't connect again until you give them the new one. Agents that start Pinky on this computer read the new token by themselves.",
+  "@remoteNewTokenMessage": {
+    "description": "The message of the dialog that asks before making a new agent token. Agents that start Pinky on this computer are those added with a command under Add an agent; they read the token from a file."
+  },
+  "remoteNewTokenTitle": "Make a new agent token?",
+  "@remoteNewTokenTitle": {
+    "description": "Settings › Agents › Remote agents: the title of the dialog that asks before making a new agent token (remoteNewToken)."
   },
   "remoteOthersWarning": "Other computers on your network can reach Pinky at this address. Anyone with the agent token can ask to use your phones.",
   "@remoteOthersWarning": {
@@ -9026,7 +9200,7 @@
   "@remoteURLTitle": {
     "description": "Settings › Agents › Remote agents: the row of the URL agents connect to, as http://127.0.0.1:7465/mcp."
   },
-  "removePhoneAddBackAndroid": "To add it back later, plug it in, or pair it again over Wi-Fi in Add phone.",
+  "removePhoneAddBackAndroid": "To add it back later, plug it in, or pair it again over Wi-Fi or connect by IP address in Add phone.",
   "@removePhoneAddBackAndroid": {
     "description": "In the Remove phone dialog, for an Android phone that is offline now: how to add it back. Add phone is the sidebar's sidebarAddPhone."
   },
@@ -9182,7 +9356,7 @@
   "@removePhoneVirtual": {
     "description": "A note in the Remove phone dialog for an iOS Simulator or Android emulator."
   },
-  "removePhoneWiFi": "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again in Add phone, or plug it in.",
+  "removePhoneWiFi": "Pinky disconnects from it and won't connect to it again by itself. To add it back, pair it again or connect by IP address in Add phone, or plug it in.",
   "@removePhoneWiFi": {
     "description": "In the Remove phone dialog, for an Android phone connected over Wi-Fi now. Add phone is the sidebar's sidebarAddPhone."
   },
@@ -9594,9 +9768,9 @@
   "@settingsAgentsAllowed": {
     "description": "Settings › Agents: the state at the end of an agent's row, next to a gray dot: allowed, and no task of it runs."
   },
-  "settingsAgentsApprove": "approve the agent",
+  "settingsAgentsApprove": "allow the agent",
   "@settingsAgentsApprove": {
-    "description": "Completes \"Couldn't …: <error>\" in a toast when allowing an agent's first connection fails: a verb phrase."
+    "description": "Completes \"Couldn't …: <error>\" in a toast when allowing an agent's first connection fails: a verb phrase, with the word of the card's Allow button (needsAllow)."
   },
   "settingsAgentsApps": "Apps",
   "@settingsAgentsApps": {
@@ -10196,6 +10370,14 @@
   "@settingsPhonesAdd": {
     "description": "Settings › Phones: the button under the list that opens Add phone."
   },
+  "settingsPhonesAutoAdd": "Add new Android phones automatically",
+  "@settingsPhonesAutoAdd": {
+    "description": "Settings › Phones: the switch that lets Pinky set up and connect to an Android phone or emulator it has not used as soon as it connects. Off, such a phone waits for Use or Ignore."
+  },
+  "settingsPhonesAutoAddDesc": "When an Android phone or emulator Pinky hasn't used connects to this computer, Pinky sets it up and connects to it. Turn this off to have Pinky leave such a phone alone until you choose Use. Phones you've used before connect as usual, and emulators you start from Add phone need no answer.",
+  "@settingsPhonesAutoAddDesc": {
+    "description": "Settings › Phones: under settingsPhonesAutoAdd."
+  },
   "settingsPhonesCheckupLabel": "Checkup of {name}",
   "@settingsPhonesCheckupLabel": {
     "description": "Settings › Phones: the accessible name of a phone's Checkup link.",
@@ -10225,6 +10407,10 @@
   "settingsPhonesNeedsSetup": "Needs setup",
   "@settingsPhonesNeedsSetup": {
     "description": "Settings › Phones: the state at the end of a phone's row, next to an amber dot: plugged in but not ready yet (USB debugging off, not trusted…)."
+  },
+  "settingsPhonesNew": "New phone",
+  "@settingsPhonesNew": {
+    "description": "Settings › Phones: the status of an Android phone or emulator Pinky has not used, while adding new phones automatically is off; Use and Ignore follow it."
   },
   "settingsPhonesNone": "No phones yet.",
   "@settingsPhonesNone": {

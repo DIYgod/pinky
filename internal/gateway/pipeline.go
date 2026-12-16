@@ -468,7 +468,7 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 			return g.withCurrentScreen(l, statusResult(StatusLocked, "%s", lockedNote(r, locked)))
 		}
 	}
-	l.handedBack, l.handBackNote = false, ""
+	l.answer = nil // the agent went on without it
 	g.mu.Unlock()
 	if g.scopeOf(l.session).Mode == ScopeWatchOnly {
 		return errResult(ErrScopeDenied, "This agent may only watch: the person gave it watch-only access.")
@@ -1443,21 +1443,24 @@ func hitTest(s *screen.Screen, p screen.Point) *screen.Element {
 	return &cp
 }
 
-// resolveLaunch finds the app phone_launch names.
+// resolveLaunch finds the app phone_launch and phone_app name, in the list
+// the driver has at once (findAppNow): an iPhone's old list is not read
+// again first, which took seconds over Wi-Fi (GitHub issue #276). Rules
+// judge the app it finds by its id, which Launch, UninstallApp and StopApp
+// then take, so an old list names no other app than the one they act on.
 func (g *Gateway) resolveLaunch(ctx context.Context, d *device, name string) (driver.App, *Result) {
 	name = strings.TrimSpace(name)
 	dev := g.driverOf(d)
 	if dev == nil {
 		return driver.App{}, errResult(ErrDeviceOffline, "%s is offline.", d.name())
 	}
-	apps, err := dev.Apps(ctx)
+	m, err := findAppNow(ctx, dev, name)
 	if errors.Is(err, driver.ErrUnsupported) {
 		return driver.App{ID: name, Name: name}, nil
 	}
 	if err != nil {
 		return driver.App{}, errResult(ErrInternal, "Listing apps failed: %v", err)
 	}
-	m := findApp(apps, name)
 	if m.ok {
 		return m.app, nil
 	}
@@ -1796,12 +1799,15 @@ func (g *Gateway) waitApproval(ctx context.Context, l *lease, id string, info ap
 func (g *Gateway) pendingResult(l *lease, info approval.Info) *Result {
 	g.setTaskState(l, TaskWaiting)
 	left := time.Until(info.Deadline)
-	what := "approve"
+	msg := fmt.Sprintf("Still waiting for the person to approve (%s). Nothing was done yet. Repeat the same call with approval_id %q; the person has %s left.",
+		info.Title, info.ID, approval.Human(left))
 	if info.Kind == approval.KindHandoff {
-		what = "hand control back"
+		// An agent that ends its turn, as one in a chat does, comes back
+		// only when the person says so; the answer waits for it (takeAnswer).
+		msg = fmt.Sprintf("Still waiting for the person to hand control back (%s). Nothing was done yet. Repeat the same call with approval_id %q: "+
+			"it returns as soon as they do; they have %s left. If you must end your turn instead, ask them to tell you once they have handed it back in Pinky, "+
+			"then repeat the call with that approval_id.", info.Title, info.ID, approval.Human(left))
 	}
-	msg := fmt.Sprintf("Still waiting for the person to %s (%s). Nothing was done yet. Repeat the same call with approval_id %q; the person has %s left.",
-		what, info.Title, info.ID, approval.Human(left))
 	g.mu.Lock()
 	waiting := info.Kind == approval.KindHandoff && waitingLocked(l.dev)
 	lost := waiting && l.dev.info.Setup == driver.SetupDeviceService
@@ -2039,6 +2045,12 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 		g.recordStep(l, step, a, c, p, res, start, before, "", "")
 		return res
 	}
+	// A notification may have come over the tap's target since the read
+	// (overlay.go).
+	if res := g.coveredTap(ctx, l, a, p, cur); res != nil {
+		g.recordStep(l, step, a, c, p, res, start, before, "", "")
+		return res
+	}
 	// The person taking over cancels the driver call in progress.
 	actx, cancel := context.WithCancel(ctx)
 	g.mu.Lock()
@@ -2163,6 +2175,12 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	g.mu.Unlock()
 	res := g.screenResult(l, next, false)
 	res.Status = StatusSettled
+	if note := g.tapSwitched(l, a, p, from, next, onBG); note != "" {
+		// A notification may have come over the target as the touch went
+		// out, and opened its app (overlay.go).
+		res.Status = StatusUncertain
+		res.Message = strings.TrimSpace(note + " " + res.Message)
+	}
 	if next.TreeTooSlow {
 		// Not uncertain: the phone took the input, only its tree is slow.
 		res.Message = strings.TrimSpace("The action was delivered to the phone; the screen after it is read without its elements. " + res.Message)

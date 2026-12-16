@@ -142,13 +142,18 @@ type API struct {
 	fileProblems []gateway.FileProblem
 	removals     []Removal // RemoveDevice calls (remove.go)
 
-	// srvRestarts are the phones RestartServer was called for, which
-	// fails with srvErr (adbserver.go).
-	srvRestarts []string
-	srvErr      error
+	// srvRestarts are the phones RestartServer was called for, and
+	// srvRestartsFor the platforms RestartServerFor was, which fail with
+	// srvErr; while srvNoNet, pairing and connecting at an address fail as
+	// through an adb server cut off from the network (adbserver.go).
+	srvRestarts    []string
+	srvRestartsFor []driver.Platform
+	srvErr         error
+	srvNoNet       bool
 
 	iosHost    driver.HostCheck // what the computer lacks for iPhones (iphone.go)
 	wifiOff    bool             // iPhones over Wi-Fi turned off (wifi.go)
+	autoAddOff bool             // adding new phones automatically turned off (wifi.go)
 	restarts   []string         // RestartDeviceService reasons (wifi.go)
 	restartErr error
 	quiet      bool          // restarts of the device service without a password allowed (wifi.go)
@@ -472,6 +477,8 @@ func (a *API) deviceView(d *device) gateway.DeviceView {
 		v.Status, v.StatusLine = gateway.DeviceOffline, "Offline"
 	case d.info.Setup == driver.SetupConfirmWiFi && d.info.State == driver.StateNeedsSetup:
 		v.Status, v.StatusLine = gateway.DeviceNeedsSetup, "Found on Wi-Fi"
+	case d.info.Setup == driver.SetupConfirmNew && d.info.State == driver.StateNeedsSetup:
+		v.Status, v.StatusLine = gateway.DeviceNeedsSetup, "New phone"
 	case d.info.Setup == driver.SetupDeviceService && d.info.State == driver.StateNeedsSetup:
 		v.Status, v.StatusLine = gateway.DeviceNeedsSetup, "Lost on Wi-Fi"
 	case d.info.Setup == driver.SetupOwnHotspot && d.info.State == driver.StateNeedsSetup:
