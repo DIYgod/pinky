@@ -464,6 +464,12 @@ type Stream interface {
 
 // Optional capabilities. The gateway checks for them with type assertions.
 
+// ScreenSizer reports the size in pixels of the screen at the top left of
+// the frame before rotation, or 0, 0 if unknown. Stream.Size includes padding.
+type ScreenSizer interface {
+	ScreenSize() (width, height int)
+}
+
 // TouchAction is a raw touch phase, used for the person's input on the mirror.
 type TouchAction string
 
