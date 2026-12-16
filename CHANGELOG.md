@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1217.1 (2026-12-17)
 
 - New switch in Settings › Phones: Add new Android phones automatically. Turn it off and an Android phone or emulator Pinky hasn't used waits in the list as a new phone until you choose Use; until then Pinky installs nothing on it, changes nothing on it and lets no agent use it. Phones you've used before, and emulators you start from Add phone, connect as before.
 - A scheduled task set to run once, on a day when the clocks go forward at midnight (as in Chile), now runs on that day instead of a day early.
