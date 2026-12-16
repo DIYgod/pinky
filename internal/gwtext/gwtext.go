@@ -1067,6 +1067,8 @@ func statusLine(d gateway.DeviceView) string {
 		return locales.GwStatusBusyComputer()
 	case "Found on Wi-Fi":
 		return locales.GwStatusFoundOnWiFi()
+	case "New phone":
+		return locales.GwStatusNewPhone()
 	case "Not the same phone":
 		return locales.GwStatusPhoneChanged()
 	case "Locked on Wi-Fi":

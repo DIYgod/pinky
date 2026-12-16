@@ -554,6 +554,16 @@
       }
     }
   },
+  "addAndroidFoundNew": "Found {name}. Adding new phones automatically is off, so Pinky waits until you choose Use.",
+  "@addAndroidFoundNew": {
+    "description": "Add phone › Android: a plugged-in phone Pinky has not used waits for Use or Ignore, which follow, because adding new Android phones automatically is off in Settings › Phones. name is the phone's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
   "addAndroidNamesDiffer": "Menu names change between models and system versions: where yours differ, go by the names on your phone.",
   "@addAndroidNamesDiffer": {
     "description": "Add phone › Android: a small note under the brands, since the menu names in the steps may differ from the person's phone."
@@ -6046,6 +6056,10 @@
       }
     }
   },
+  "gwStatusNewPhone": "New phone",
+  "@gwStatusNewPhone": {
+    "description": "A phone's status: an Android phone or emulator Pinky has not used, which waits for the person to choose Use or Ignore because adding new phones automatically is off."
+  },
   "gwStatusNotSeenOnWiFi": "Not seen on Wi-Fi",
   "@gwStatusNotSeenOnWiFi": {
     "description": "A phone's status line: an iPhone or iPad unplugged a moment ago that this computer does not see on Wi-Fi."
@@ -7585,6 +7599,38 @@
         "example": "Claude Code"
       }
     }
+  },
+  "newPhoneDetail": "It's connected to this computer, but Pinky hasn't used it, and adding new phones automatically is off in Settings › Phones. So Pinky leaves it alone until you say it's yours: it doesn't install anything, change anything on it or let agents use it.",
+  "@newPhoneDetail": {
+    "description": "The page of a new Android phone or emulator that waits for Use or Ignore: why Pinky waits."
+  },
+  "newPhoneIgnoreNote": "If you ignore it, it stays off the list until you plug it in again, start the emulator again or restart Pinky.",
+  "@newPhoneIgnoreNote": {
+    "description": "Under the Use and Ignore buttons of a new Android phone or emulator: how an ignored one comes back."
+  },
+  "newPhoneIgnored": "Ignoring {name}. To use it after all, plug it in again, or turn on Add new Android phones automatically in Settings › Phones.",
+  "@newPhoneIgnored": {
+    "description": "A notice after the person chose Ignore for a new Android phone or emulator. name is the phone's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "newPhoneTitle": "Pinky hasn't used {phone}",
+  "@newPhoneTitle": {
+    "description": "The page of an Android phone or emulator Pinky has not used, which waits for Use or Ignore because adding new phones automatically is off. phone is its name.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "newPhoneUseNote": "Pinky then sets it up and connects to it, as with any phone you add.",
+  "@newPhoneUseNote": {
+    "description": "Under the Use and Ignore buttons of a new Android phone or emulator: what Use does."
   },
   "pairingAddrField": "IP address and port",
   "@pairingAddrField": {
@@ -10324,6 +10370,14 @@
   "@settingsPhonesAdd": {
     "description": "Settings › Phones: the button under the list that opens Add phone."
   },
+  "settingsPhonesAutoAdd": "Add new Android phones automatically",
+  "@settingsPhonesAutoAdd": {
+    "description": "Settings › Phones: the switch that lets Pinky set up and connect to an Android phone or emulator it has not used as soon as it connects. Off, such a phone waits for Use or Ignore."
+  },
+  "settingsPhonesAutoAddDesc": "When an Android phone or emulator Pinky hasn't used connects to this computer, Pinky sets it up and connects to it. Turn this off to have Pinky leave such a phone alone until you choose Use. Phones you've used before connect as usual, and emulators you start from Add phone need no answer.",
+  "@settingsPhonesAutoAddDesc": {
+    "description": "Settings › Phones: under settingsPhonesAutoAdd."
+  },
   "settingsPhonesCheckupLabel": "Checkup of {name}",
   "@settingsPhonesCheckupLabel": {
     "description": "Settings › Phones: the accessible name of a phone's Checkup link.",
@@ -10353,6 +10407,10 @@
   "settingsPhonesNeedsSetup": "Needs setup",
   "@settingsPhonesNeedsSetup": {
     "description": "Settings › Phones: the state at the end of a phone's row, next to an amber dot: plugged in but not ready yet (USB debugging off, not trusted…)."
+  },
+  "settingsPhonesNew": "New phone",
+  "@settingsPhonesNew": {
+    "description": "Settings › Phones: the status of an Android phone or emulator Pinky has not used, while adding new phones automatically is off; Use and Ignore follow it."
   },
   "settingsPhonesNone": "No phones yet.",
   "@settingsPhonesNone": {

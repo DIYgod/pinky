@@ -112,6 +112,11 @@ func (g *Gateway) statusLocked(d *device, open []approval.Info) (DeviceStatus, s
 		if d.opening && d.info.State == driver.StateOnline {
 			return DeviceConnecting, connectingLine(d)
 		}
+		if newLocked(d) {
+			// New while adding new phones automatically is off: the
+			// person chooses Use or Ignore (newphones.go).
+			return DeviceNeedsSetup, "New phone"
+		}
 		if foundLocked(d) {
 			// Found on Wi-Fi: the person says whether it is theirs (wifi.go).
 			return DeviceNeedsSetup, "Found on Wi-Fi"

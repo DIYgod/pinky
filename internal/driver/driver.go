@@ -164,6 +164,12 @@ const (
 	// iPad once paired with this computer): the person says whether it is
 	// theirs. Until then nothing is done on the phone (WiFiFinder).
 	SetupConfirmWiFi = "confirm_wifi"
+	// SetupConfirmNew: the phone is on a cable or on this computer (an
+	// Android phone plugged in, an emulator another tool started), Pinky
+	// has not used it, and the person turned adding new phones
+	// automatically off (NewPhoneHolder): they choose Use or Ignore, as
+	// for SetupConfirmWiFi. Until then nothing is done on the phone.
+	SetupConfirmNew = "confirm_new"
 	// SetupDeviceService: the computer's device service (usbmuxd on a Mac)
 	// lost the phone on Wi-Fi: the phone is on the network, but the service
 	// no longer lists it, and will not for up to an hour. Restarting the
@@ -1658,6 +1664,25 @@ type WiFiUser interface {
 	// was on a cable, or the person chose to use it. The provider then
 	// prepares and opens it over Wi-Fi too.
 	UseOverWiFi(id string)
+}
+
+// NewPhoneHolder is a WiFiUser that can also leave alone a phone it has
+// not used that it reaches on a cable or on this computer, as the person
+// chooses in Settings › Phones (Android: a phone plugged in, an emulator
+// another tool started). Holding, it lists such a phone with
+// SetupConfirmNew, having read no more than its name, model and OS
+// version, and neither marks, prepares nor opens it until the gateway
+// says the phone is the person's (UseOverWiFi). A virtual phone the person
+// started or used from Add phone (VirtualLauncher.StartVirtual) is theirs.
+type NewPhoneHolder interface {
+	// SetAutoAdd turns adding new phones automatically on, which is how a
+	// provider starts, or off.
+	SetAutoAdd(on bool)
+	// Unuse takes back UseOverWiFi for a phone the gateway forgot by
+	// itself (an emulator that went away, whose next run is likely
+	// another phone under the same id): held, the provider lists it as
+	// new again when it comes back.
+	Unuse(id string)
 }
 
 // PhoneTruster is a Provider that checks that a phone reached over the

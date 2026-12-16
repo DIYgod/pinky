@@ -545,6 +545,9 @@ func applySettings(rg *runningGateway, old, s ui.Settings, log *slog.Logger) {
 	if s.IOSWiFi != old.IOSWiFi {
 		rg.G.SetWiFi(s.IOSWiFi)
 	}
+	if s.AutoAddPhones != old.AutoAddPhones {
+		rg.G.SetAutoAdd(s.AutoAddPhones)
+	}
 	if old.UnlockFromComputer && !s.UnlockFromComputer {
 		// Unlock without asking ends with it, on every phone.
 		rg.G.EndUnlockWindows()

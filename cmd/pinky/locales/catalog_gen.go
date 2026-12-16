@@ -1653,6 +1653,24 @@ func (msgs Messages) AddAndroidFoundAllow(name string) string {
 	return Catalog.Format(msgs.locale, "addAndroidFoundAllow", map[string]any{"name": name})
 }
 
+// AddAndroidFoundNew says "Found {name}. Adding new phones automatically is off, so Pinky waits until you choose Use."
+// in the language the app shows.
+//
+// Add phone › Android: a plugged-in phone Pinky has not used waits for
+// Use or Ignore, which follow, because adding new Android phones
+// automatically is off in Settings › Phones. name is the phone's name.
+func AddAndroidFoundNew(name string) string { return In(i18n.Locale()).AddAndroidFoundNew(name) }
+
+// AddAndroidFoundNew says "Found {name}. Adding new phones automatically is off, so Pinky waits until you choose Use."
+// in the language of msgs.
+//
+// Add phone › Android: a plugged-in phone Pinky has not used waits for
+// Use or Ignore, which follow, because adding new Android phones
+// automatically is off in Settings › Phones. name is the phone's name.
+func (msgs Messages) AddAndroidFoundNew(name string) string {
+	return Catalog.Format(msgs.locale, "addAndroidFoundNew", map[string]any{"name": name})
+}
+
 // AddAndroidNamesDiffer says "Menu names change between models and system versions: where yours differ, go by the names on your phone."
 // in the language the app shows.
 //
@@ -16731,6 +16749,24 @@ func (msgs Messages) GwStatusNeedsYou(title string) string {
 	return Catalog.Format(msgs.locale, "gwStatusNeedsYou", map[string]any{"title": title})
 }
 
+// GwStatusNewPhone says "New phone"
+// in the language the app shows.
+//
+// A phone's status: an Android phone or emulator Pinky has not used, which
+// waits for the person to choose Use or Ignore because adding new phones
+// automatically is off.
+func GwStatusNewPhone() string { return In(i18n.Locale()).GwStatusNewPhone() }
+
+// GwStatusNewPhone says "New phone"
+// in the language of msgs.
+//
+// A phone's status: an Android phone or emulator Pinky has not used, which
+// waits for the person to choose Use or Ignore because adding new phones
+// automatically is off.
+func (msgs Messages) GwStatusNewPhone() string {
+	return Catalog.Format(msgs.locale, "gwStatusNewPhone", nil)
+}
+
 // GwStatusNotSeenOnWiFi says "Not seen on Wi-Fi"
 // in the language the app shows.
 //
@@ -20231,6 +20267,88 @@ func NeedsUnblockHow(app string, rule string, agent string) string {
 // such as Finance apps.
 func (msgs Messages) NeedsUnblockHow(app string, rule string, agent string) string {
 	return Catalog.Format(msgs.locale, "needsUnblockHow", map[string]any{"app": app, "rule": rule, "agent": agent})
+}
+
+// NewPhoneDetail says "It's connected to this computer, but Pinky hasn't used it, and adding new phones automatically is off in Settings …"
+// in the language the app shows.
+//
+// The page of a new Android phone or emulator that waits for Use or Ignore:
+// why Pinky waits.
+func NewPhoneDetail() string { return In(i18n.Locale()).NewPhoneDetail() }
+
+// NewPhoneDetail says "It's connected to this computer, but Pinky hasn't used it, and adding new phones automatically is off in Settings …"
+// in the language of msgs.
+//
+// The page of a new Android phone or emulator that waits for Use or Ignore:
+// why Pinky waits.
+func (msgs Messages) NewPhoneDetail() string {
+	return Catalog.Format(msgs.locale, "newPhoneDetail", nil)
+}
+
+// NewPhoneIgnoreNote says "If you ignore it, it stays off the list until you plug it in again, start the emulator again or restart Pinky."
+// in the language the app shows.
+//
+// Under the Use and Ignore buttons of a new Android phone or emulator: how
+// an ignored one comes back.
+func NewPhoneIgnoreNote() string { return In(i18n.Locale()).NewPhoneIgnoreNote() }
+
+// NewPhoneIgnoreNote says "If you ignore it, it stays off the list until you plug it in again, start the emulator again or restart Pinky."
+// in the language of msgs.
+//
+// Under the Use and Ignore buttons of a new Android phone or emulator: how
+// an ignored one comes back.
+func (msgs Messages) NewPhoneIgnoreNote() string {
+	return Catalog.Format(msgs.locale, "newPhoneIgnoreNote", nil)
+}
+
+// NewPhoneIgnored says "Ignoring {name}. To use it after all, plug it in again, or turn on Add new Android phones automatically in Settings …"
+// in the language the app shows.
+//
+// A notice after the person chose Ignore for a new Android phone or
+// emulator. name is the phone's name.
+func NewPhoneIgnored(name string) string { return In(i18n.Locale()).NewPhoneIgnored(name) }
+
+// NewPhoneIgnored says "Ignoring {name}. To use it after all, plug it in again, or turn on Add new Android phones automatically in Settings …"
+// in the language of msgs.
+//
+// A notice after the person chose Ignore for a new Android phone or
+// emulator. name is the phone's name.
+func (msgs Messages) NewPhoneIgnored(name string) string {
+	return Catalog.Format(msgs.locale, "newPhoneIgnored", map[string]any{"name": name})
+}
+
+// NewPhoneTitle says "Pinky hasn't used {phone}"
+// in the language the app shows.
+//
+// The page of an Android phone or emulator Pinky has not used, which waits
+// for Use or Ignore because adding new phones automatically is off. phone
+// is its name.
+func NewPhoneTitle(phone string) string { return In(i18n.Locale()).NewPhoneTitle(phone) }
+
+// NewPhoneTitle says "Pinky hasn't used {phone}"
+// in the language of msgs.
+//
+// The page of an Android phone or emulator Pinky has not used, which waits
+// for Use or Ignore because adding new phones automatically is off. phone
+// is its name.
+func (msgs Messages) NewPhoneTitle(phone string) string {
+	return Catalog.Format(msgs.locale, "newPhoneTitle", map[string]any{"phone": phone})
+}
+
+// NewPhoneUseNote says "Pinky then sets it up and connects to it, as with any phone you add."
+// in the language the app shows.
+//
+// Under the Use and Ignore buttons of a new Android phone or emulator: what
+// Use does.
+func NewPhoneUseNote() string { return In(i18n.Locale()).NewPhoneUseNote() }
+
+// NewPhoneUseNote says "Pinky then sets it up and connects to it, as with any phone you add."
+// in the language of msgs.
+//
+// Under the Use and Ignore buttons of a new Android phone or emulator: what
+// Use does.
+func (msgs Messages) NewPhoneUseNote() string {
+	return Catalog.Format(msgs.locale, "newPhoneUseNote", nil)
 }
 
 // PairingAddrField says "IP address and port"
@@ -28303,6 +28421,38 @@ func (msgs Messages) SettingsPhonesAdd() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesAdd", nil)
 }
 
+// SettingsPhonesAutoAdd says "Add new Android phones automatically"
+// in the language the app shows.
+//
+// Settings › Phones: the switch that lets Pinky set up and connect to an
+// Android phone or emulator it has not used as soon as it connects. Off,
+// such a phone waits for Use or Ignore.
+func SettingsPhonesAutoAdd() string { return In(i18n.Locale()).SettingsPhonesAutoAdd() }
+
+// SettingsPhonesAutoAdd says "Add new Android phones automatically"
+// in the language of msgs.
+//
+// Settings › Phones: the switch that lets Pinky set up and connect to an
+// Android phone or emulator it has not used as soon as it connects. Off,
+// such a phone waits for Use or Ignore.
+func (msgs Messages) SettingsPhonesAutoAdd() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesAutoAdd", nil)
+}
+
+// SettingsPhonesAutoAddDesc says "When an Android phone or emulator Pinky hasn't used connects to this computer, Pinky sets it up and connects to it. T…"
+// in the language the app shows.
+//
+// Settings › Phones: under settingsPhonesAutoAdd.
+func SettingsPhonesAutoAddDesc() string { return In(i18n.Locale()).SettingsPhonesAutoAddDesc() }
+
+// SettingsPhonesAutoAddDesc says "When an Android phone or emulator Pinky hasn't used connects to this computer, Pinky sets it up and connects to it. T…"
+// in the language of msgs.
+//
+// Settings › Phones: under settingsPhonesAutoAdd.
+func (msgs Messages) SettingsPhonesAutoAddDesc() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesAutoAddDesc", nil)
+}
+
 // SettingsPhonesCheckupLabel says "Checkup of {name}"
 // in the language the app shows.
 //
@@ -28395,6 +28545,24 @@ func SettingsPhonesNeedsSetup() string { return In(i18n.Locale()).SettingsPhones
 // trusted…).
 func (msgs Messages) SettingsPhonesNeedsSetup() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesNeedsSetup", nil)
+}
+
+// SettingsPhonesNew says "New phone"
+// in the language the app shows.
+//
+// Settings › Phones: the status of an Android phone or emulator Pinky has
+// not used, while adding new phones automatically is off; Use and Ignore
+// follow it.
+func SettingsPhonesNew() string { return In(i18n.Locale()).SettingsPhonesNew() }
+
+// SettingsPhonesNew says "New phone"
+// in the language of msgs.
+//
+// Settings › Phones: the status of an Android phone or emulator Pinky has
+// not used, while adding new phones automatically is off; Use and Ignore
+// follow it.
+func (msgs Messages) SettingsPhonesNew() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesNew", nil)
 }
 
 // SettingsPhonesNone says "No phones yet."
