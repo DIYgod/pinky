@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1216.10 (2026-12-16)
 
 - On Android, a tap that opens the share sheet or the photo picker, or that shares or picks a photo there, no longer comes back as uncertain or stops a batch. Thanks @pseudoyu.
 
