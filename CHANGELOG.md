@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Nano payment links (`nano:` and the older `xrb:`) now ask under Payments, like Bitcoin and the other wallet links. Thanks @dhyabi2.
+
 ## 2026.1216.1 (2026-12-16)
 
 - On an iPhone, a tap is no longer sent when a notification banner that is still sliding in covers its target. On any phone, a tap that brings another app to the front now says which app came up and returns uncertain instead of settled, so an agent that did not mean to open it goes back instead of carrying on there. Thanks @bbnotcode for the logs.
