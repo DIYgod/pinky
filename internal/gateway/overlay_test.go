@@ -233,14 +233,18 @@ func (f *frontApp) set(app screen.App) {
 	f.mu.Unlock()
 }
 
-// A permission dialog the app asks for is another package in front, and
-// answering it brings the app back; an app that closes itself shows the
-// launcher. No notification opens any of these, so the tap stays settled,
-// and a batch goes on past it.
+// A permission dialog, share sheet or photo picker the app asks for is
+// another package in front, and answering it brings the app back; an app
+// that closes itself shows the launcher. No notification opens any of
+// these, so the tap stays settled, and a batch goes on past it.
 func TestTapThatOpensSystemScreenIsSettled(t *testing.T) {
 	for _, app := range []screen.App{
 		{ID: "com.google.android.permissioncontroller", Name: "Permission controller"},
 		{ID: "com.android.permissioncontroller", Name: "Permission controller"},
+		{ID: "com.android.intentresolver", Name: "IntentResolver"},
+		{ID: "android", Name: "Android System"},
+		{ID: "com.google.android.providers.media.module", Name: "Media"},
+		{ID: "com.android.providers.media.module", Name: "Media"},
 		{ID: "com.google.android.apps.nexuslauncher", Name: "Pixel Launcher"},
 	} {
 		t.Run(app.ID, func(t *testing.T) {
@@ -266,7 +270,7 @@ func TestTapThatOpensSystemScreenIsSettled(t *testing.T) {
 				t.Fatalf("screen %+v; want %s in front", res.Screen, app.ID)
 			}
 
-			// Back into the app, as Allow does.
+			// Back into the app, as Allow or a picked photo does.
 			dev.OnInput(func(demo.Input) { dev.set(screen.App{}) })
 			res = tap(s, ref(t, res, "Back"))
 			if res.Status != StatusSettled {

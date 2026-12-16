@@ -146,15 +146,24 @@ func (g *Gateway) tapSwitched(l *lease, a Action, p *prep, from, next *screen.Sc
 		toName, fromName, toName, fromName, toName, fromName)
 }
 
-// permissionDialogs are the packages of Android's permission dialog, which
-// is an app of its own in front of the one that asked.
-var permissionDialogs = []string{"com.android.permissioncontroller", "com.google.android.permissioncontroller"}
+// androidSheets are the packages of what Android itself shows over an app
+// that asks for it, each an app of its own in front of the one that asked.
+// Not the file picker: it is the Files app, which a notification can open.
+var androidSheets = []string{
+	// The permission dialog.
+	"com.android.permissioncontroller", "com.google.android.permissioncontroller",
+	// The share sheet and "Open with", from Android 14 on and before.
+	"com.android.intentresolver", "android",
+	// The photo picker.
+	"com.android.providers.media.module", "com.google.android.providers.media.module",
+}
 
 // opensOverApps reports whether app is one that a tap in another app leads
 // to and back from as a matter of course, and a notification does not open:
-// the home screen and other system UI, and Android's permission dialog.
+// the home screen and other system UI, and Android's permission dialog,
+// share sheet and photo picker.
 func (g *Gateway) opensOverApps(app screen.App) bool {
-	return g.policy.IsSystem(app) || slices.Contains(permissionDialogs, app.ID)
+	return g.policy.IsSystem(app) || slices.Contains(androidSheets, app.ID)
 }
 
 // overlayOn returns the place of over that holds pt, if one does.
