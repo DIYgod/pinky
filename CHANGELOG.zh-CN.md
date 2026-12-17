@@ -2,6 +2,11 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- iPhone 上的 Pinky 配对出错时，错误信息里过长的中文或 emoji 内容在截断处不会再显示成乱码。
+- 在 Android 手机上安装 App 时如果连接断开，不会再在手机上留下一份安装包；之前留下的安装包也会被清掉。
+
 ## 2026.1217.8 (2026-12-17)
 
 - 打开「任务期间经数据线转发」后，如果 Android 手机在 Pinky 设置转发时没有响应，「读取网络流量」不会再一直卡住，直到重启 Pinky。
