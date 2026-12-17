@@ -816,6 +816,9 @@ func (g *Gateway) open(ctx context.Context, d *device, p driver.Provider) {
 	g.noteWorkLocked(d)
 	info, over := d.info, d.over
 	leased := d.lease != nil
+	if leased && g.trafficOn[d.id] {
+		g.captureSoon() // its route went with the connection it had
+	}
 	if d.lease != nil {
 		// A task that connected while the phone waited for a step has not
 		// recorded yet (firstScreen); for others this does nothing.
