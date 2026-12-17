@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Pinky on an Android phone no longer gets stuck on the background screen when its Wireless debugging connection closes while it is sending.
+
 ## 2026.1217.5 (2026-12-17)
 
 - Listing the files in an Android phone's Pinky folder no longer hangs, or breaks the next file step, when the phone refuses to read a folder in it.
