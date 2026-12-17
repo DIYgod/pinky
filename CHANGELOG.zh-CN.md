@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 同时有 IPv4 和 IPv6 地址的 Android 手机通过 Wi-Fi 连接时，地址一变，Pinky 就会改用新地址，不会再继续连旧的 IPv4 地址，直到它过期。
+
 ## 2026.1217.6 (2026-12-17)
 
 - Android 手机上的 Pinky 使用「后台屏幕」时，如果无线调试连接在发送数据途中断开，不会再卡住。
