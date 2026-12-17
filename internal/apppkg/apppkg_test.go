@@ -292,3 +292,39 @@ func TestReadIOSAppDeepInfo(t *testing.T) {
 		t.Errorf("app: %v", err)
 	}
 }
+
+func TestXMLElemAttrNamespace(t *testing.T) {
+	toolsNS := "http://schemas.android.com/tools"
+
+	// Non-android namespace must not match when an android attribute id is requested.
+	onlyTools := xmlElem{
+		attrs: []xmlAttr{{ns: toolsNS, name: "label", raw: "wrong"}},
+	}
+	if a, ok := onlyTools.attr("label", attrLabel); ok {
+		t.Fatalf("matched non-android namespace attr: %+v", a)
+	}
+
+	// tools:label before android:label (both resID == 0) must still return android:label.
+	both := xmlElem{
+		attrs: []xmlAttr{
+			{ns: toolsNS, name: "label", raw: "wrong"},
+			{ns: androidNS, name: "label", raw: "right"},
+		},
+	}
+	got, ok := both.attr("label", attrLabel)
+	if !ok || got.raw != "right" {
+		t.Fatalf("attr(label, attrLabel) = (%+v, %v), want raw=\"right\"", got, ok)
+	}
+
+	// id == 0 must match only the un-namespaced attribute.
+	unns := xmlElem{
+		attrs: []xmlAttr{
+			{ns: toolsNS, name: "package", raw: "wrong"},
+			{ns: "", name: "package", raw: "com.example.app"},
+		},
+	}
+	gotPkg, ok := unns.attr("package", 0)
+	if !ok || gotPkg.raw != "com.example.app" {
+		t.Fatalf("attr(package, 0) = (%+v, %v), want raw=\"com.example.app\"", gotPkg, ok)
+	}
+}
