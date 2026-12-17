@@ -148,6 +148,13 @@ func TestReadIOSApp(t *testing.T) {
 	if a.BundleID != "com.example.sim" || a.Name != "Sim" || !a.ForSimulator() || a.Profile != nil {
 		t.Errorf("app %+v", a)
 	}
+	a, err = ReadIOSApp(app + string(filepath.Separator))
+	if err != nil {
+		t.Fatalf("ReadIOSApp with trailing slash failed: %v", err)
+	}
+	if a.BundleID != "com.example.sim" || a.BundleFolder != "Sim.app" {
+		t.Errorf("app with trailing slash %+v", a)
+	}
 
 	two := filepath.Join(dir, "two.ipa")
 	writeZip(t, two, map[string]string{"Payload/A.app/Info.plist": info, "Payload/B.app/Info.plist": info})
