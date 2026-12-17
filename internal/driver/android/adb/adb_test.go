@@ -534,6 +534,30 @@ func TestShellCancel(t *testing.T) {
 	}
 }
 
+func TestReverseCancel(t *testing.T) {
+	c := &Client{
+		Direct: func(ctx context.Context, serial, service string) (net.Conn, error) {
+			c1, c2 := net.Pipe()
+			t.Cleanup(func() { c2.Close() })
+			return c1, nil
+		},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		done <- c.Reverse(ctx, "3e8be48e", "tcp:9277", "tcp:9277")
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Reverse err = %v, want context.DeadlineExceeded", err)
+		}
+	case <-time.After(1 * time.Second):
+		t.Fatal("Reverse ignored context cancellation while waiting for second status frame")
+	}
+}
+
 func TestProps(t *testing.T) {
 	_, c := newFakeServer(t)
 	p, err := c.Props(context.Background(), "3e8be48e")
