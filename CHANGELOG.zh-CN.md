@@ -2,6 +2,11 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 「设置 › 手机 › 网页投屏」现在能显示分几次发送 HEVC 视频参数的手机画面，不会再一直空白。
+- 用 App ID 里的某个词打开 App 时，Pinky 会选 ID 中有一段正好是这个词的 App，即使它前面某一段只是包含这个词。
+
 ## 2026.1217.10 (2026-12-17)
 
 - 安装你自己构建的 Android App 时，即使它的清单里还有其他前缀（如 tools:）下的名称或版本，Pinky 也会显示 App 自己的名称和版本。

@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Web mirror (Settings › Phones › Web mirror) now shows the screen of a phone that sends its HEVC video settings in separate pieces, instead of staying blank.
+- Opening an app by a word from its app ID now picks the app whose ID has that exact word as one of its parts, also when an earlier part only contains the word.
+
 ## 2026.1217.10 (2026-12-17)
 
 - Installing an Android app you built now shows its own name and version, also when its manifest has a label or version under another prefix, such as tools:.
