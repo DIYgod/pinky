@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1217.3 (2026-12-17)
 
 - Installing an iPhone app from a .app folder now works when its path ends in a slash, as tab completion writes it, instead of being refused as not an app.
 
