@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1217.9 (2026-12-17)
 
 - An error from Pinky on an iPhone while it pairs no longer shows a garbled character where a long message in Chinese or with emoji was cut short.
 - Installing an app on an Android phone no longer leaves a copy of it on the phone when the connection drops during the install, and copies left by earlier installs are removed.
