@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- With Route over the cable during tasks on, an Android phone that stops answering while Pinky sets up its route no longer stalls Read network traffic until Pinky restarts.
+
 ## 2026.1217.7 (2026-12-17)
 
 - An Android phone on Wi-Fi with both IPv4 and IPv6 is now reached at its new address as soon as it announces one, instead of at its old IPv4 address until that runs out.
