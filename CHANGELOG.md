@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- With several Node prereleases installed through nvm or fnm, Pinky now uses the newest one, so rc.10 comes before rc.9. Thanks to @dhyabi2.
+
 ## 2026.1218.1 (2026-12-18)
 
 - Web mirror (Settings › Phones › Web mirror) now shows the screen of a phone that sends its HEVC video settings in separate pieces, instead of staying blank.
