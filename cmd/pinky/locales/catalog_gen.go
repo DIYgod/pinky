@@ -14391,6 +14391,42 @@ func (msgs Messages) GwAskTap(label string) string {
 	return Catalog.Format(msgs.locale, "gwAskTap", map[string]any{"label": label})
 }
 
+// GwAskDoubleTap says "Double-tap “{label}”?"
+// in the language the app shows.
+//
+// An approval's title: double-tap the element with this label (two quick
+// taps). Shown only in other languages; in English the gateway's own words
+// show.
+func GwAskDoubleTap(label string) string { return In(i18n.Locale()).GwAskDoubleTap(label) }
+
+// GwAskDoubleTap says "Double-tap “{label}”?"
+// in the language of msgs.
+//
+// An approval's title: double-tap the element with this label (two quick
+// taps). Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwAskDoubleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwAskDoubleTap", map[string]any{"label": label})
+}
+
+// GwAskTripleTap says "Triple-tap “{label}”?"
+// in the language the app shows.
+//
+// An approval's title: triple-tap the element with this label (three quick
+// taps). Shown only in other languages; in English the gateway's own words
+// show.
+func GwAskTripleTap(label string) string { return In(i18n.Locale()).GwAskTripleTap(label) }
+
+// GwAskTripleTap says "Triple-tap “{label}”?"
+// in the language of msgs.
+//
+// An approval's title: triple-tap the element with this label (three quick
+// taps). Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwAskTripleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwAskTripleTap", map[string]any{"label": label})
+}
+
 // GwAskTypeInto says "Type into “{label}”?"
 // in the language the app shows.
 //
@@ -14707,6 +14743,42 @@ func (msgs Messages) GwDidTap(label string) string {
 	return Catalog.Format(msgs.locale, "gwDidTap", map[string]any{"label": label})
 }
 
+// GwDidDoubleTap says "Double-tapped “{label}”"
+// in the language the app shows.
+//
+// A step: the agent double-tapped (two quick taps) the element with this
+// label (read from the phone). Shown only in other languages; in English
+// the gateway's own words show.
+func GwDidDoubleTap(label string) string { return In(i18n.Locale()).GwDidDoubleTap(label) }
+
+// GwDidDoubleTap says "Double-tapped “{label}”"
+// in the language of msgs.
+//
+// A step: the agent double-tapped (two quick taps) the element with this
+// label (read from the phone). Shown only in other languages; in English
+// the gateway's own words show.
+func (msgs Messages) GwDidDoubleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwDidDoubleTap", map[string]any{"label": label})
+}
+
+// GwDidTripleTap says "Triple-tapped “{label}”"
+// in the language the app shows.
+//
+// A step: the agent triple-tapped (three quick taps) the element with this
+// label (read from the phone). Shown only in other languages; in English
+// the gateway's own words show.
+func GwDidTripleTap(label string) string { return In(i18n.Locale()).GwDidTripleTap(label) }
+
+// GwDidTripleTap says "Triple-tapped “{label}”"
+// in the language of msgs.
+//
+// A step: the agent triple-tapped (three quick taps) the element with this
+// label (read from the phone). Shown only in other languages; in English
+// the gateway's own words show.
+func (msgs Messages) GwDidTripleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwDidTripleTap", map[string]any{"label": label})
+}
+
 // GwDidTapAt says "Tapped at {x},{y}"
 // in the language the app shows.
 //
@@ -14723,6 +14795,42 @@ func (msgs Messages) GwDidTapAt(x string, y string) string {
 	return Catalog.Format(msgs.locale, "gwDidTapAt", map[string]any{"x": x, "y": y})
 }
 
+// GwDidDoubleTapAt says "Double-tapped at {x},{y}"
+// in the language the app shows.
+//
+// A step: the agent double-tapped (two quick taps) at a point of the
+// screen, in pixels. Shown only in other languages; in English the
+// gateway's own words show.
+func GwDidDoubleTapAt(x string, y string) string { return In(i18n.Locale()).GwDidDoubleTapAt(x, y) }
+
+// GwDidDoubleTapAt says "Double-tapped at {x},{y}"
+// in the language of msgs.
+//
+// A step: the agent double-tapped (two quick taps) at a point of the
+// screen, in pixels. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwDidDoubleTapAt(x string, y string) string {
+	return Catalog.Format(msgs.locale, "gwDidDoubleTapAt", map[string]any{"x": x, "y": y})
+}
+
+// GwDidTripleTapAt says "Triple-tapped at {x},{y}"
+// in the language the app shows.
+//
+// A step: the agent triple-tapped (three quick taps) at a point of the
+// screen, in pixels. Shown only in other languages; in English the
+// gateway's own words show.
+func GwDidTripleTapAt(x string, y string) string { return In(i18n.Locale()).GwDidTripleTapAt(x, y) }
+
+// GwDidTripleTapAt says "Triple-tapped at {x},{y}"
+// in the language of msgs.
+//
+// A step: the agent triple-tapped (three quick taps) at a point of the
+// screen, in pixels. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwDidTripleTapAt(x string, y string) string {
+	return Catalog.Format(msgs.locale, "gwDidTripleTapAt", map[string]any{"x": x, "y": y})
+}
+
 // GwDidTapBare says "Tapped"
 // in the language the app shows.
 //
@@ -14737,6 +14845,40 @@ func GwDidTapBare() string { return In(i18n.Locale()).GwDidTapBare() }
 // languages; in English the gateway's own words show.
 func (msgs Messages) GwDidTapBare() string {
 	return Catalog.Format(msgs.locale, "gwDidTapBare", nil)
+}
+
+// GwDidDoubleTapBare says "Double-tapped"
+// in the language the app shows.
+//
+// A step: the agent double-tapped (two quick taps), without a known place.
+// Shown only in other languages; in English the gateway's own words show.
+func GwDidDoubleTapBare() string { return In(i18n.Locale()).GwDidDoubleTapBare() }
+
+// GwDidDoubleTapBare says "Double-tapped"
+// in the language of msgs.
+//
+// A step: the agent double-tapped (two quick taps), without a known place.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwDidDoubleTapBare() string {
+	return Catalog.Format(msgs.locale, "gwDidDoubleTapBare", nil)
+}
+
+// GwDidTripleTapBare says "Triple-tapped"
+// in the language the app shows.
+//
+// A step: the agent triple-tapped (three quick taps), without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDidTripleTapBare() string { return In(i18n.Locale()).GwDidTripleTapBare() }
+
+// GwDidTripleTapBare says "Triple-tapped"
+// in the language of msgs.
+//
+// A step: the agent triple-tapped (three quick taps), without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDidTripleTapBare() string {
+	return Catalog.Format(msgs.locale, "gwDidTripleTapBare", nil)
 }
 
 // GwDidTurn says "Turned with two fingers"
@@ -15643,6 +15785,42 @@ func (msgs Messages) GwDoTap(label string) string {
 	return Catalog.Format(msgs.locale, "gwDoTap", map[string]any{"label": label})
 }
 
+// GwDoDoubleTap says "double-tap “{label}”"
+// in the language the app shows.
+//
+// What a step asked for or would have done, after "Waiting for you: " and
+// the like: double-tap (two quick taps) the element with this label. Shown
+// only in other languages; in English the gateway's own words show.
+func GwDoDoubleTap(label string) string { return In(i18n.Locale()).GwDoDoubleTap(label) }
+
+// GwDoDoubleTap says "double-tap “{label}”"
+// in the language of msgs.
+//
+// What a step asked for or would have done, after "Waiting for you: " and
+// the like: double-tap (two quick taps) the element with this label. Shown
+// only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwDoDoubleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwDoDoubleTap", map[string]any{"label": label})
+}
+
+// GwDoTripleTap says "triple-tap “{label}”"
+// in the language the app shows.
+//
+// What a step asked for or would have done, after "Waiting for you: " and
+// the like: triple-tap (three quick taps) the element with this label.
+// Shown only in other languages; in English the gateway's own words show.
+func GwDoTripleTap(label string) string { return In(i18n.Locale()).GwDoTripleTap(label) }
+
+// GwDoTripleTap says "triple-tap “{label}”"
+// in the language of msgs.
+//
+// What a step asked for or would have done, after "Waiting for you: " and
+// the like: triple-tap (three quick taps) the element with this label.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwDoTripleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwDoTripleTap", map[string]any{"label": label})
+}
+
 // GwDoTapAt says "tap at {x},{y}"
 // in the language the app shows.
 //
@@ -15659,6 +15837,42 @@ func (msgs Messages) GwDoTapAt(x string, y string) string {
 	return Catalog.Format(msgs.locale, "gwDoTapAt", map[string]any{"x": x, "y": y})
 }
 
+// GwDoDoubleTapAt says "double-tap at {x},{y}"
+// in the language the app shows.
+//
+// What a step asked for: double-tap (two quick taps) at a point of the
+// screen. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDoDoubleTapAt(x string, y string) string { return In(i18n.Locale()).GwDoDoubleTapAt(x, y) }
+
+// GwDoDoubleTapAt says "double-tap at {x},{y}"
+// in the language of msgs.
+//
+// What a step asked for: double-tap (two quick taps) at a point of the
+// screen. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDoDoubleTapAt(x string, y string) string {
+	return Catalog.Format(msgs.locale, "gwDoDoubleTapAt", map[string]any{"x": x, "y": y})
+}
+
+// GwDoTripleTapAt says "triple-tap at {x},{y}"
+// in the language the app shows.
+//
+// What a step asked for: triple-tap (three quick taps) at a point of the
+// screen. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDoTripleTapAt(x string, y string) string { return In(i18n.Locale()).GwDoTripleTapAt(x, y) }
+
+// GwDoTripleTapAt says "triple-tap at {x},{y}"
+// in the language of msgs.
+//
+// What a step asked for: triple-tap (three quick taps) at a point of the
+// screen. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDoTripleTapAt(x string, y string) string {
+	return Catalog.Format(msgs.locale, "gwDoTripleTapAt", map[string]any{"x": x, "y": y})
+}
+
 // GwDoTapBare says "tap"
 // in the language the app shows.
 //
@@ -15673,6 +15887,42 @@ func GwDoTapBare() string { return In(i18n.Locale()).GwDoTapBare() }
 // languages; in English the gateway's own words show.
 func (msgs Messages) GwDoTapBare() string {
 	return Catalog.Format(msgs.locale, "gwDoTapBare", nil)
+}
+
+// GwDoDoubleTapBare says "double-tap"
+// in the language the app shows.
+//
+// What a step asked for: a double tap (two quick taps) without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDoDoubleTapBare() string { return In(i18n.Locale()).GwDoDoubleTapBare() }
+
+// GwDoDoubleTapBare says "double-tap"
+// in the language of msgs.
+//
+// What a step asked for: a double tap (two quick taps) without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDoDoubleTapBare() string {
+	return Catalog.Format(msgs.locale, "gwDoDoubleTapBare", nil)
+}
+
+// GwDoTripleTapBare says "triple-tap"
+// in the language the app shows.
+//
+// What a step asked for: a triple tap (three quick taps) without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDoTripleTapBare() string { return In(i18n.Locale()).GwDoTripleTapBare() }
+
+// GwDoTripleTapBare says "triple-tap"
+// in the language of msgs.
+//
+// What a step asked for: a triple tap (three quick taps) without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDoTripleTapBare() string {
+	return Catalog.Format(msgs.locale, "gwDoTripleTapBare", nil)
 }
 
 // GwDoTurn says "turn with two fingers"

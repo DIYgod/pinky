@@ -353,7 +353,29 @@ type ObserveOptions struct {
 // TapOptions tune Tap.
 type TapOptions struct {
 	LongPress bool
+	// Count is how many times the finger taps the point, quick enough for
+	// the phone to take them as one double or triple tap (MaxTapCount at
+	// most); 0 and 1 tap once. A driver sends the taps as one gesture,
+	// with no read of the screen between them, or returns ErrUnsupported
+	// when it cannot tap that fast. With LongPress it is 0 or 1.
+	Count int
 }
+
+// MaxTapCount is the most taps TapOptions.Count asks for.
+const MaxTapCount = 3
+
+// Multi-tap timing: how long each tap of a double or triple tap holds the
+// finger down, and how long the finger stays up between them. Both phones
+// take taps up to about 300 ms apart as one double tap (iOS's
+// UITapGestureRecognizer, Android's ViewConfiguration double-tap timeout);
+// these keep each tap short and the whole gesture well inside that.
+const (
+	MultiTapHold = 60 * time.Millisecond
+	MultiTapGap  = 100 * time.Millisecond
+)
+
+// Taps is how many times opt taps: Count, or 1 when it is 0 or less.
+func (opt TapOptions) Taps() int { return max(opt.Count, 1) }
 
 // TypeOptions tune Type.
 type TypeOptions struct {

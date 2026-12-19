@@ -1056,13 +1056,28 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// Tap implements driver.Device.
+// Tap implements driver.Device. A double or triple tap (opt.Count) goes
+// out as one gesture: one read of the display, then each tap's touch
+// down and up, driver.MultiTapGap apart, as the person's finger would
+// (GitHub issue #374: Type to Siri opens on a double tap at the bottom of
+// the screen, which two Taps a second apart are not).
 func (d *Device) Tap(ctx context.Context, p screen.Point, opt driver.TapOptions) error {
-	hold := 60 * time.Millisecond
-	if opt.LongPress {
-		hold = 800 * time.Millisecond
+	if opt.LongPress && opt.Taps() > 1 {
+		return errors.New("a long press taps once")
 	}
-	return d.gesture(ctx, []screen.Point{p}, hold)
+	if opt.LongPress {
+		return d.gesture(ctx, []screen.Point{p}, 800*time.Millisecond)
+	}
+	return d.strokes(ctx, tapStrokes(p, opt.Taps()), driver.MultiTapGap, nil)
+}
+
+// tapStrokes are n taps at p, each held driver.MultiTapHold.
+func tapStrokes(p screen.Point, n int) [][]driver.DragStep {
+	out := make([][]driver.DragStep, n)
+	for i := range out {
+		out[i] = []driver.DragStep{{P: p}, {Wait: driver.MultiTapHold, P: p}}
+	}
+	return out
 }
 
 // swipeRest is how long a swipe's finger rests at its end before it lifts.
@@ -1173,6 +1188,18 @@ func (d *Device) Drag(ctx context.Context, g driver.Drag) error {
 // and lifts it at the last. The finger always comes up, even when ctx
 // ends mid-gesture.
 func (d *Device) gestureSteps(ctx context.Context, steps []driver.DragStep, onDown func()) error {
+	return d.strokes(ctx, [][]driver.DragStep{steps}, 0, onDown)
+}
+
+// strokes is gestureSteps for a gesture whose finger lifts between
+// strokes, as a double tap's does: it goes down at each stroke's first
+// step, follows its steps, and lifts at its last, then rests apart before
+// the next. All of it maps through one read of the display and goes out
+// under one hold of inputMu, so nothing else comes between the strokes.
+// onDown runs once, after the first stroke's finger went down. The finger
+// always comes up, even when ctx ends mid-gesture, and no stroke starts
+// after that.
+func (d *Device) strokes(ctx context.Context, strokes [][]driver.DragStep, apart time.Duration, onDown func()) error {
 	d.inputMu.Lock()
 	defer d.inputMu.Unlock()
 	// The whole gesture maps through one description of the screen, read
@@ -1201,12 +1228,34 @@ func (d *Device) gestureSteps(ctx context.Context, steps []driver.DragStep, onDo
 	}
 	// Read again: a fold since waitInput moves the gesture to the other screen.
 	h.useSurface(touchSurface(si))
+	for i, steps := range strokes {
+		if i > 0 {
+			if err := sleepCtx(ctx, apart); err != nil {
+				return err
+			}
+		}
+		if err := d.stroke(ctx, h, si, steps, i == 0, onDown); err != nil {
+			return err
+		}
+		onDown = nil
+	}
+	return unseen
+}
+
+// stroke sends one stroke of strokes: the finger down at steps[0], along
+// the rest, and up at the last, even when ctx ends on the way. The first
+// stroke's touch is the gesture's, which a phone with several displays
+// checks the picture after (watchEcho): a double tap's later taps may
+// change nothing on their own.
+func (d *Device) stroke(ctx context.Context, h *hidSession, si screenInfo, steps []driver.DragStep, first bool, onDown func()) error {
 	x, y := panelPoint(steps[0].P, si)
 	sent := time.Now()
 	if err := h.touchAt(true, x, y); err != nil {
 		return err
 	}
-	defer d.watchEcho("touch", sent, x, y)
+	if first {
+		defer d.watchEcho("touch", sent, x, y)
+	}
 	if onDown != nil {
 		onDown()
 	}
@@ -1226,9 +1275,6 @@ func (d *Device) gestureSteps(ctx context.Context, steps []driver.DragStep, onDo
 	}
 	if err := h.touchAt(false, x, y); err != nil {
 		return errors.Join(gerr, err)
-	}
-	if gerr == nil {
-		return unseen
 	}
 	return gerr
 }
