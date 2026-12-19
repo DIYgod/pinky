@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- On Android, agents now read a slider's value along with its name, such as "Media volume, 33%", as they already did on iPhone, so after dragging a slider they see where it ended. Thanks @pseudoyu.
+- When an agent's settings file isn't valid JSON, Settings › Agents now gives the right column for the mistake also when the line has Chinese or other non-English text, or the file starts with a byte order mark. Thanks @6moran.
+
 ## 2026.1218.4 (2026-12-18)
 
 - `pinky decide -h`, `--help` and `help` now print the command's usage and exit with status 0, instead of failing with status 2 as a missing request and decision. Thanks @6moran.
