@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1219.1 (2026-12-19)
 
 - 在 Android 上，智能体现在能读到滑块的名称和当前值，比如「Media volume, 33%」，和 iPhone 上一样，拖动滑块后也能看到它停在哪里。感谢 @pseudoyu。
 - 智能体的设置文件不是有效的 JSON 时，即使那一行有中文等非英文字符，或者文件以 BOM 开头，「设置 › 智能体」现在也会指出错误所在的正确列号。感谢 @6moran。
