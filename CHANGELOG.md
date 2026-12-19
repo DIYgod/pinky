@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1219.2 (2026-12-19)
 
 - Agents can now double- or triple-tap: `phone_tap` takes a `count`, and the taps reach the phone as one quick gesture, so what a double tap opens works too, such as Type to Siri at the bottom of an iPhone's screen. Pinky asks about a double tap as it would about a single tap at the same place. Thanks @feichangyl.
 
