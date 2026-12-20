@@ -126,25 +126,26 @@ func TestFinishTypeNoFallback(t *testing.T) {
 		st      TypeStats
 		first   fakeCheck
 		noProbe bool
+		why     string // TypeStats.Fallback
 	}{
-		{"confirmed", "doctor", driver.TypeOptions{}, TypeStats{Method: "paste", Confirmed: true}, unread, false},
-		{"appended", "doctor", driver.TypeOptions{Append: true}, pasted(), unread, false},
-		{"non-ASCII", "หมอ", driver.TypeOptions{}, pasted(), unread, false},
-		{"reads other text", "doctor", driver.TypeOptions{}, pasted(), different, false},
-		{"unfocused", "doctor", driver.TypeOptions{}, pasted(), fakeCheck{checked: "unfocused", err: errUnfocused}, false},
-		{"focus lost", "doctor", driver.TypeOptions{}, pasted(), fakeCheck{checked: "unfocused", err: errFocusLost}, false},
-		{"shown", "doctor", driver.TypeOptions{}, pasted(), shownOK, false},
-		{"hidden", "doctor", driver.TypeOptions{}, pasted(), fakeCheck{checked: "hidden", note: "The field hides its text, so Pinky could not check what was typed."}, false},
-		{"typed by keys", "doctor", driver.TypeOptions{}, TypeStats{Method: "keys"}, unread, false},
-		{"no remoteAXService", "doctor", driver.TypeOptions{}, pasted(), unread, true},
-		{"offline", "doctor", driver.TypeOptions{}, pasted(), fakeCheck{checked: "unreadable", err: driver.ErrOffline}, false},
+		{"confirmed", "doctor", driver.TypeOptions{}, TypeStats{Method: "paste", Confirmed: true}, unread, false, "no:confirmed"},
+		{"appended", "doctor", driver.TypeOptions{Append: true}, pasted(), unread, false, "no:append"},
+		{"non-ASCII", "หมอ", driver.TypeOptions{}, pasted(), unread, false, "no:nonascii"},
+		{"reads other text", "doctor", driver.TypeOptions{}, pasted(), different, false, "no:check"},
+		{"unfocused", "doctor", driver.TypeOptions{}, pasted(), fakeCheck{checked: "unfocused", err: errUnfocused}, false, "no:check"},
+		{"focus lost", "doctor", driver.TypeOptions{}, pasted(), fakeCheck{checked: "unfocused", err: errFocusLost}, false, "no:check"},
+		{"shown", "doctor", driver.TypeOptions{}, pasted(), shownOK, false, "no:check"},
+		{"hidden", "doctor", driver.TypeOptions{}, pasted(), fakeCheck{checked: "hidden", note: "The field hides its text, so Pinky could not check what was typed."}, false, "no:check"},
+		{"typed by keys", "doctor", driver.TypeOptions{}, TypeStats{Method: "keys"}, unread, false, ""},
+		{"no remoteAXService", "doctor", driver.TypeOptions{}, pasted(), unread, true, "no:rax"},
+		{"offline", "doctor", driver.TypeOptions{}, pasted(), fakeCheck{checked: "unreadable", err: driver.ErrOffline}, false, "no:check"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := &fakeTypeSteps{checks: []fakeCheck{tc.first, sameOK}, noProbe: tc.noProbe}
 			st := tc.st
 			note, err := finishType(context.Background(), tc.text, tc.opt, nil, &st, f.steps(&st))
-			if len(f.did) != 1 || st.Fallback != "" {
-				t.Fatalf("did %q, fallback %q; want one check and no fallback", f.did, st.Fallback)
+			if len(f.did) != 1 || st.Fallback != tc.why {
+				t.Fatalf("did %q, fallback %q; want one check and fallback %q", f.did, st.Fallback, tc.why)
 			}
 			if note != tc.first.note || !errors.Is(err, tc.first.err) {
 				t.Errorf("note %q, err %v; want the check's own", note, err)
@@ -157,8 +158,8 @@ func TestFinishTypeNoFallback(t *testing.T) {
 	f := &fakeTypeSteps{checks: []fakeCheck{unread}}
 	st := pasted()
 	finishType(ctx, "doctor", driver.TypeOptions{}, nil, &st, f.steps(&st))
-	if len(f.did) != 1 {
-		t.Errorf("cancelled: did %q", f.did)
+	if len(f.did) != 1 || st.Fallback != "no:canceled" {
+		t.Errorf("cancelled: did %q, fallback %q", f.did, st.Fallback)
 	}
 }
 

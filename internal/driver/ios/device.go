@@ -231,6 +231,17 @@ type Device struct {
 
 	logs appLogs // the apps whose logs a task reads (logs.go)
 
+	// typing is the Type call in progress, nil outside one: typeText sets
+	// and clears it under inputMu, and only that call's steps use it
+	// (typecall.go).
+	typing *typeCall
+	// raxDialFn dials remoteAXService for raxReady; nil: dialRAX over the
+	// link. For tests.
+	raxDialFn func(ctx context.Context, wait time.Duration) (*raxSession, error)
+	// pressFn takes the strokes pressKeys would send; nil: the phone's
+	// virtual keyboard. For tests.
+	pressFn func(strokes []keyStroke) error
+
 	typeStats   TypeStats // guarded by mu
 	inputNote   string    // for the agent, about the last Type (TakeInputNote); guarded by mu
 	keysOnly    bool      // Type skips the pasteboard (TypeByKeys); guarded by mu
