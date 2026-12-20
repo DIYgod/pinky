@@ -3,6 +3,7 @@ package ios
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +22,8 @@ type fakePhone struct {
 	faceID     bool // the swipe unlocks it
 	unlockAt   int  // Face ID unlocks it after this many keys (0: never)
 	touchID    bool // a swipe shows the Touch ID prompt, whose button brings the pad
+	readsOn    bool // the backlight reads as on even while the screen is dark (#378)
+	homePad    bool // Home on a lit lock screen brings up the pad (Touch ID)
 
 	home, swipes int
 	keys         []keyStroke
@@ -32,15 +35,27 @@ type fakePhone struct {
 	axLooks      int // looks for the pad through accessibility
 	prompt       bool
 	presses      int // taps on the prompt's button
+	dark         int // swipes on a dark screen, which do nothing
+	notes        []string
 }
 
 func (f *fakePhone) freshAX() { f.fresh++ }
 
-func (f *fakePhone) screenOn(context.Context) (bool, error) { return f.on, nil }
-func (f *fakePhone) locked(context.Context) (bool, error)   { return f.isLocked, nil }
+func (f *fakePhone) backlight(context.Context) (string, error) {
+	if f.on || f.readsOn {
+		return backlightOn, nil
+	}
+	return backlightOff, nil
+}
+
+func (f *fakePhone) note(msg string, args ...any)         { f.notes = append(f.notes, msg) }
+func (f *fakePhone) locked(context.Context) (bool, error) { return f.isLocked, nil }
 
 func (f *fakePhone) pressHome(context.Context) error {
 	f.home++
+	if f.on && f.homePad && f.isLocked {
+		f.pad = true
+	}
 	if f.wakeOnHome {
 		f.on = true
 	}
@@ -49,7 +64,11 @@ func (f *fakePhone) pressHome(context.Context) error {
 
 func (f *fakePhone) swipeUp(context.Context) error {
 	if !f.on {
-		panic("swiped on a dark screen")
+		if !f.readsOn {
+			panic("swiped on a dark screen")
+		}
+		f.dark++
+		return nil
 	}
 	f.swipes++
 	if f.faceID {
@@ -265,6 +284,46 @@ func TestUnlock(t *testing.T) {
 		}
 		if len(f.keys) != 2 {
 			t.Errorf("%d keys typed; want typing to stop once unlocked", len(f.keys))
+		}
+	})
+	t.Run("the screen reads as on while dark", func(t *testing.T) {
+		// GitHub issue #378: the backlight said on, the screen was dark,
+		// and swipes on it brought no pad until Home woke it.
+		f := lockedPhone("123456")
+		f.readsOn = true
+		if err := unlock(ctx, f, "123456"); err != nil {
+			t.Fatal(err)
+		}
+		if f.home != 1 || f.dark != 1 || f.swipes != 1 || len(f.keys) != 6 {
+			t.Errorf("home %d, swipes on the dark screen %d, swipes %d, keys %d; want Home after the first swipe failed, then the pad", f.home, f.dark, f.swipes, len(f.keys))
+		}
+	})
+	t.Run("the screen reads as on and never wakes", func(t *testing.T) {
+		f := lockedPhone("123456")
+		f.readsOn, f.wakeOnHome = true, false
+		err := unlock(ctx, f, "123456")
+		if !errors.Is(err, driver.ErrPINNotEntered) || len(f.keys) != 0 {
+			t.Fatalf("err %v, keys %d; want ErrPINNotEntered and nothing typed", err, len(f.keys))
+		}
+		if f.home != unlockSwipes-1 {
+			t.Errorf("home %d; want Home before each swipe after the first", f.home)
+		}
+		for _, want := range []string{"may not have woken up", "backlight read as on (activeOn)"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("err %q; want it to say %q", err, want)
+			}
+		}
+	})
+	t.Run("Home brings up the pad", func(t *testing.T) {
+		// A lit lock screen of a Touch ID phone that the first swipe
+		// missed: Home shows the pad, and no second swipe takes it away.
+		f := lockedPhone("123456")
+		f.on, f.padAt, f.homePad = true, 3, true
+		if err := unlock(ctx, f, "123456"); err != nil {
+			t.Fatal(err)
+		}
+		if f.home != 1 || f.swipes != 1 || len(f.keys) != 6 {
+			t.Errorf("home %d, swipes %d, keys %d; want the pad after Home, without a second swipe", f.home, f.swipes, len(f.keys))
 		}
 	})
 	t.Run("screen stays off", func(t *testing.T) {
