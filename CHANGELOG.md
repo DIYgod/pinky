@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Typing on an iPhone now works in apps whose text fields let go of the cursor when the on-screen keyboard hides: Pinky gives the field its focus back before it types. Based on work by @wizd.
+- Typing on an iPhone now works in apps that ignore pasted text but take keys, such as some search fields: Pinky types the text as keys instead and says so. Thanks @SamuelZ12 for testing both in SkinX.
+
 ## 2026.1220.1 (2026-12-20)
 
 - Ask Pinky has a ready-made setting for Rapid-MLX, a model server that runs on Macs with Apple silicon, next to Ollama and LM Studio. Thanks @raullenchai.

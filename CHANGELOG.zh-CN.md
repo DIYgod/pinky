@@ -2,6 +2,11 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 iPhone 上输入文字时，如果应用的输入框在屏幕键盘收起后失去焦点，Pinky 现在会先让它重新获得焦点再输入。基于 @wizd 的工作。
+- 在 iPhone 上输入文字时，如果应用不接受粘贴、只接受按键（例如某些搜索框），Pinky 现在会改为逐键输入，并在结果中说明。感谢 @SamuelZ12 在 SkinX 里帮忙测试这两项。
+
 ## 2026.1220.1 (2026-12-20)
 
 - 「交给 Pinky」新增 Rapid-MLX 预设，和 Ollama、LM Studio 一样，可以使用在 Apple 芯片 Mac 上本地运行的模型。感谢 @raullenchai。
