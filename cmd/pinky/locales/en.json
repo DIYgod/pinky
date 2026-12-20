@@ -4902,6 +4902,26 @@
       }
     }
   },
+  "gwAskDoubleTap": "Double-tap “{label}”?",
+  "@gwAskDoubleTap": {
+    "description": "An approval's title: double-tap the element with this label (two quick taps). Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Photo"
+      }
+    }
+  },
+  "gwAskTripleTap": "Triple-tap “{label}”?",
+  "@gwAskTripleTap": {
+    "description": "An approval's title: triple-tap the element with this label (three quick taps). Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Photo"
+      }
+    }
+  },
   "gwAskTypeInto": "Type into “{label}”?",
   "@gwAskTypeInto": {
     "description": "An approval's title: type into the field with this label. Shown only in other languages; in English the gateway's own words show.",
@@ -5112,6 +5132,26 @@
       }
     }
   },
+  "gwDidDoubleTap": "Double-tapped “{label}”",
+  "@gwDidDoubleTap": {
+    "description": "A step: the agent double-tapped (two quick taps) the element with this label (read from the phone). Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Photo"
+      }
+    }
+  },
+  "gwDidTripleTap": "Triple-tapped “{label}”",
+  "@gwDidTripleTap": {
+    "description": "A step: the agent triple-tapped (three quick taps) the element with this label (read from the phone). Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Photo"
+      }
+    }
+  },
   "gwDidTapAt": "Tapped at {x},{y}",
   "@gwDidTapAt": {
     "description": "A step: the agent tapped at a point of the screen, in pixels. Shown only in other languages; in English the gateway's own words show.",
@@ -5126,9 +5166,45 @@
       }
     }
   },
+  "gwDidDoubleTapAt": "Double-tapped at {x},{y}",
+  "@gwDidDoubleTapAt": {
+    "description": "A step: the agent double-tapped (two quick taps) at a point of the screen, in pixels. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "x": {
+        "type": "String",
+        "example": "540"
+      },
+      "y": {
+        "type": "String",
+        "example": "1200"
+      }
+    }
+  },
+  "gwDidTripleTapAt": "Triple-tapped at {x},{y}",
+  "@gwDidTripleTapAt": {
+    "description": "A step: the agent triple-tapped (three quick taps) at a point of the screen, in pixels. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "x": {
+        "type": "String",
+        "example": "540"
+      },
+      "y": {
+        "type": "String",
+        "example": "1200"
+      }
+    }
+  },
   "gwDidTapBare": "Tapped",
   "@gwDidTapBare": {
     "description": "A step: the agent tapped, without a known place. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwDidDoubleTapBare": "Double-tapped",
+  "@gwDidDoubleTapBare": {
+    "description": "A step: the agent double-tapped (two quick taps), without a known place. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwDidTripleTapBare": "Triple-tapped",
+  "@gwDidTripleTapBare": {
+    "description": "A step: the agent triple-tapped (three quick taps), without a known place. Shown only in other languages; in English the gateway's own words show."
   },
   "gwDidTurn": "Turned with two fingers",
   "@gwDidTurn": {
@@ -5656,6 +5732,26 @@
       }
     }
   },
+  "gwDoDoubleTap": "double-tap “{label}”",
+  "@gwDoDoubleTap": {
+    "description": "What a step asked for or would have done, after \"Waiting for you: \" and the like: double-tap (two quick taps) the element with this label. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Photo"
+      }
+    }
+  },
+  "gwDoTripleTap": "triple-tap “{label}”",
+  "@gwDoTripleTap": {
+    "description": "What a step asked for or would have done, after \"Waiting for you: \" and the like: triple-tap (three quick taps) the element with this label. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "label": {
+        "type": "String",
+        "example": "Photo"
+      }
+    }
+  },
   "gwDoTapAt": "tap at {x},{y}",
   "@gwDoTapAt": {
     "description": "What a step asked for: tap at a point of the screen. Shown only in other languages; in English the gateway's own words show.",
@@ -5670,9 +5766,45 @@
       }
     }
   },
+  "gwDoDoubleTapAt": "double-tap at {x},{y}",
+  "@gwDoDoubleTapAt": {
+    "description": "What a step asked for: double-tap (two quick taps) at a point of the screen. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "x": {
+        "type": "String",
+        "example": "540"
+      },
+      "y": {
+        "type": "String",
+        "example": "1200"
+      }
+    }
+  },
+  "gwDoTripleTapAt": "triple-tap at {x},{y}",
+  "@gwDoTripleTapAt": {
+    "description": "What a step asked for: triple-tap (three quick taps) at a point of the screen. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "x": {
+        "type": "String",
+        "example": "540"
+      },
+      "y": {
+        "type": "String",
+        "example": "1200"
+      }
+    }
+  },
   "gwDoTapBare": "tap",
   "@gwDoTapBare": {
     "description": "What a step asked for: a tap without a known place. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwDoDoubleTapBare": "double-tap",
+  "@gwDoDoubleTapBare": {
+    "description": "What a step asked for: a double tap (two quick taps) without a known place. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwDoTripleTapBare": "triple-tap",
+  "@gwDoTripleTapBare": {
+    "description": "What a step asked for: a triple tap (three quick taps) without a known place. Shown only in other languages; in English the gateway's own words show."
   },
   "gwDoTurn": "turn with two fingers",
   "@gwDoTurn": {

@@ -297,6 +297,9 @@ When another app is in front than on the screen the agent last received, and not
 | `ref` | integer | The element to tap |
 | `x`, `y` | integers | A point instead of a ref (both or neither) |
 | `long_press` | boolean | Press and hold |
+| `count` | integer, 1–3 | Tap this many times in quick succession, as one gesture: 2 double-taps, 3 triple-taps. Default 1. Not with `long_press` |
+
+A `count` of 2 or 3 is judged and approved as one tap at that place: the policy and the person see the same elements as for a single tap, an approval that names the action names the count ("Double-tap at 540,1200?"; a rule's own title, "Pay: …?", stays as it is), and an approval given for a single tap does not cover a double tap there. Each tap is held about 60 ms, with about 100 ms between them. A phone that cannot tap that fast returns `unsupported`. In `phone_batch`, a `tap` step takes `count` too.
 
 The policy checks every element under the finger, not only the smallest: tapping a price label inside a Pay button counts as tapping Pay.
 
@@ -327,6 +330,8 @@ Pinky reads the field back after typing. Text that reads otherwise, or that went
 | `ref` | integer | Swipe inside this element (with `direction`) |
 | `from`, `to` | `{x, y}` | Exact points instead of a direction |
 | `duration_ms` | 80–1200 | Default 300 |
+
+A swipe that starts near an edge of the screen and moves away from it is a system gesture: on an iPhone it is sent fast and, from the left, right or bottom edge, starts on the edge itself. To go home or back, `phone_key` `home` and `back` are surer than such a swipe.
 
 ### phone_pinch
 

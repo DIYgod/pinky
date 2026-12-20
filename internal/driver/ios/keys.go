@@ -163,6 +163,9 @@ type keyStroke struct {
 // pressKeys types strokes on the virtual keyboard, one press and release
 // each, paced so the device sees every key. Callers hold inputMu.
 func (d *Device) pressKeys(ctx context.Context, strokes []keyStroke) error {
+	if d.pressFn != nil {
+		return d.pressFn(strokes)
+	}
 	h, err := d.waitInput(ctx)
 	if err != nil {
 		return err
