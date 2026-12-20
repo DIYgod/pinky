@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1220.5 (2026-12-20)
 
 - 在 iPhone 上，从底部或左侧边缘往里几个像素处开始的滑动，现在会从屏幕最边上起手，能回到主屏幕或返回上一页，不会只滚动 App 内容。Pinky 也会提醒智能体改用 phone_key 的 home 或 back。感谢 @noahark 的报告。
 
