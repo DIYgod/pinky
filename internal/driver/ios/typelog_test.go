@@ -16,7 +16,15 @@ import (
 // of an error only its kind, never the text or the app's name (#310).
 func TestLogType(t *testing.T) {
 	var buf bytes.Buffer
-	d := &Device{log: slog.New(slog.NewTextHandler(&buf, nil)), info: driver.Info{ID: "phone", Connection: "wifi"}}
+	// Without the time, which ends in "Z" in UTC and would match the
+	// character the last case looks for.
+	noTime := &slog.HandlerOptions{ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+		if len(groups) == 0 && a.Key == slog.TimeKey {
+			return slog.Attr{}
+		}
+		return a
+	}}
+	d := &Device{log: slog.New(slog.NewTextHandler(&buf, noTime)), info: driver.Info{ID: "phone", Connection: "wifi"}}
 	st := TypeStats{Method: "paste", RAX: "ready", Before: "none", Checked: "unreadable", Total: 1234 * time.Millisecond}
 	d.logType(st, nil)
 	line := buf.String()
