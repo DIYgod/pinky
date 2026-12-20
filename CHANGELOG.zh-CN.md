@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 「交给 Pinky」新增 Rapid-MLX 预设，和 Ollama、LM Studio 一样，可以使用在 Apple 芯片 Mac 上本地运行的模型。感谢 @raullenchai。
+
 ## 2026.1219.2 (2026-12-19)
 
 - 智能体现在可以双击或三击了：`phone_tap` 新增 `count` 参数，几次点击会作为一个快速手势送到手机上，所以要双击才能打开的东西也能用了，比如 iPhone 屏幕底部的 Type to Siri。双击时 Pinky 的询问方式和在同一位置单击时一样。感谢 @feichangyl。
