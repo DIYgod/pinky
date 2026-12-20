@@ -320,28 +320,16 @@ func (d *jdoc) decoded() (any, error) {
 }
 
 // decodeError places an error from the JSON reader at the byte it stopped
-// at: after the byte Offset of a syntax error, or at the end of the file
-// when the text ends in the middle of a value. plain reads through a byte
-// order mark, so a column on the first line counts from behind it.
+// at: the one before its Offset for a syntax error, or the end of the file
+// when the text ends in the middle of a value. plain keeps every byte where
+// it was, so the place counts in the file as written.
 func (d *jdoc) decodeError(err error) error {
 	at := len(d.src)
 	var se *json.SyntaxError
 	if errors.As(err, &se) {
 		at = int(se.Offset) - 1
 	}
-	at = max(0, min(at, len(d.src)))
-	start, line := 0, 1
-	if i := bytes.LastIndexByte(d.src[:at], '\n'); i >= 0 {
-		start = i + 1
-		line = bytes.Count(d.src[:at], []byte("\n")) + 1
-	} else if d.bom > 0 {
-		start = d.bom
-	}
-	col := 1
-	for range string(d.src[start:at]) {
-		col++
-	}
-	return &errNotJSON{line: line, col: col, msg: err.Error()}
+	return notJSON(d.src, max(0, at), err.Error())
 }
 
 // readJSONC reads a settings file's value: nil for an empty one.
