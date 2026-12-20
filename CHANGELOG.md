@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Unlocking an iPhone from the computer now presses Home to wake a dark screen that Pinky took for lit, instead of swiping on a black screen, and says when the screen may not have woken up. Thanks @noahark for the report.
+- Pressing Home under the phone's picture to wake a locked phone no longer pauses the agent working on it: it carries on as soon as the phone is unlocked. Thanks @noahark for the report.
+
 ## 2026.1220.5 (2026-12-20)
 
 - On an iPhone, a swipe that starts a few pixels inside the bottom or left edge now starts on the edge itself, so it can go home or back instead of scrolling the app. Agents are also told to use phone_key home or back for that. Thanks @noahark for the report.
