@@ -37,6 +37,7 @@ type TypeStats struct {
 	Total     time.Duration
 	Trace     []string // the keys path: what the keyboard probes found, with times
 	Checked   string   // the field read back: "same", "different", "hidden", "unchanged", "unfocused", "unreadable"; or, when it could not be read, the app: "shown" (it shows the text), "unchanged"
+	Refocus   string   // the field's focus once Pinky's keyboard was attached (refocus.go): "" (no field had focus, or it could not be read), "kept", "back" (it came back by itself), "tapped" (Pinky tapped the field once and it took focus again), "failed"
 }
 
 // LastTypeStats returns how the last Type call went.
@@ -95,12 +96,15 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 }
 
 // typeText is Type without marking a dropped connection (gone).
-func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptions) error {
+func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptions) (err error) {
 	start := time.Now()
 	st := TypeStats{}
 	var note string
+	var ref refocusResult // a tap of Pinky's own that gave the field its focus back
 	defer func() {
 		st.Total = time.Since(start)
+		st.Refocus = ref.Outcome
+		note, err = tellRefocus(ref, note, err)
 		d.mu.Lock()
 		d.typeStats = st
 		d.inputNote = note
@@ -144,7 +148,15 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		}
 		return d.pressKeys(ctx, []keyStroke{{usage: keyA, mod: keyLeftGUI}, {usage: keyBackspace}})
 	}
+	// The virtual keyboard goes on before the first key, so that a field
+	// that gives up its focus when the on-screen keyboard hides gets it back
+	// first, or nothing is typed (refocus.go).
 	if text == "" {
+		if !opt.Append {
+			if ref, err = d.attachKeyboard(ctx); err != nil {
+				return err
+			}
+		}
 		if err := clear(); err != nil {
 			return err
 		}
@@ -155,6 +167,9 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 			rctx, cancel := context.WithTimeout(ctx, raxDialWait)
 			d.raxReady(rctx)
 			cancel()
+		}
+		if ref, err = d.attachKeyboard(ctx); err != nil {
+			return err
 		}
 		pfield, value, perr := d.focusedField(ctx)
 		var prior *string // nil when it could not be read
@@ -171,7 +186,6 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 				}
 			}
 		}
-		var err error
 		if method == "paste" {
 			if err = clear(); err == nil {
 				look()
@@ -268,6 +282,8 @@ var errUnfocused = errors.New("type: no field has focus in the app in front, so 
 // which hides the on-screen one, and some apps' own fields give up focus
 // then (GitHub issue #310, pull request #241): tapping the field and
 // typing again fails the same way, so the agent is told to tap the keys.
+// Type gives a field that lost its focus while the keyboard was attached
+// its focus back first (keepFocus); this is for one that loses it later.
 var errFocusLost = errors.New("type: the field had focus before typing and lost it, so the text most likely went nowhere. Typing attaches a keyboard of Pinky's, which hides the on-screen keyboard, and some apps' fields give up focus when it hides, so typing again will most likely fail the same way: look at the screen, and if the text is not there, tap the field to bring back the on-screen keyboard and enter the text by tapping its keys")
 
 // judgeTyped tells what a field that reads v after typing text says: how

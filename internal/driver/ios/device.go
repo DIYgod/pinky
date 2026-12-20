@@ -1202,6 +1202,12 @@ func (d *Device) gestureSteps(ctx context.Context, steps []driver.DragStep, onDo
 func (d *Device) strokes(ctx context.Context, strokes [][]driver.DragStep, apart time.Duration, onDown func()) error {
 	d.inputMu.Lock()
 	defer d.inputMu.Unlock()
+	return d.strokesLocked(ctx, strokes, apart, onDown)
+}
+
+// strokesLocked is strokes for a caller that holds inputMu already, such
+// as Type giving a field its focus back (refocus.go).
+func (d *Device) strokesLocked(ctx context.Context, strokes [][]driver.DragStep, apart time.Duration, onDown func()) error {
 	// The whole gesture maps through one description of the screen, read
 	// fresh: the person may have turned the device since the last one, or
 	// folded it, which waitInput then follows to the display in use.
