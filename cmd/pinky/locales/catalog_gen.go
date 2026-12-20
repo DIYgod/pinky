@@ -14195,6 +14195,102 @@ func (msgs Messages) GwAskAgent(agent string) string {
 	return Catalog.Format(msgs.locale, "gwAskAgent", map[string]any{"agent": agent})
 }
 
+// GwAskAgentAgain says "Let {agent} use {phone} again?"
+// in the language the app shows.
+//
+// The title of the approval an agent needs to connect to a phone again
+// after the person stopped its task there. Shown only in other languages;
+// in English the gateway's own words show.
+func GwAskAgentAgain(agent string, phone string) string {
+	return In(i18n.Locale()).GwAskAgentAgain(agent, phone)
+}
+
+// GwAskAgentAgain says "Let {agent} use {phone} again?"
+// in the language of msgs.
+//
+// The title of the approval an agent needs to connect to a phone again
+// after the person stopped its task there. Shown only in other languages;
+// in English the gateway's own words show.
+func (msgs Messages) GwAskAgentAgain(agent string, phone string) string {
+	return Catalog.Format(msgs.locale, "gwAskAgentAgain", map[string]any{"agent": agent, "phone": phone})
+}
+
+// GwAfterStopOther says "You stopped “{stopped}” at {when}. {agent} now wants to connect for “{task}”."
+// in the language the app shows.
+//
+// After Stop card showing the stopped task, when the person stopped it (a
+// time of day such as 14:02, with the date before it when that was another
+// day) and the new request.
+func GwAfterStopOther(stopped string, when string, agent string, task string) string {
+	return In(i18n.Locale()).GwAfterStopOther(stopped, when, agent, task)
+}
+
+// GwAfterStopOther says "You stopped “{stopped}” at {when}. {agent} now wants to connect for “{task}”."
+// in the language of msgs.
+//
+// After Stop card showing the stopped task, when the person stopped it (a
+// time of day such as 14:02, with the date before it when that was another
+// day) and the new request.
+func (msgs Messages) GwAfterStopOther(stopped string, when string, agent string, task string) string {
+	return Catalog.Format(msgs.locale, "gwAfterStopOther", map[string]any{"stopped": stopped, "when": when, "agent": agent, "task": task})
+}
+
+// GwAfterStopSame says "You stopped “{task}” at {when}. {agent} wants to continue it."
+// in the language the app shows.
+//
+// After Stop card when the requested task has the same name; when is the
+// time the person stopped it.
+func GwAfterStopSame(task string, when string, agent string) string {
+	return In(i18n.Locale()).GwAfterStopSame(task, when, agent)
+}
+
+// GwAfterStopSame says "You stopped “{task}” at {when}. {agent} wants to continue it."
+// in the language of msgs.
+//
+// After Stop card when the requested task has the same name; when is the
+// time the person stopped it.
+func (msgs Messages) GwAfterStopSame(task string, when string, agent string) string {
+	return Catalog.Format(msgs.locale, "gwAfterStopSame", map[string]any{"task": task, "when": when, "agent": agent})
+}
+
+// GwAfterStopAll says "You pressed Stop all at {when}. {agent} now wants to connect for “{task}”."
+// in the language the app shows.
+//
+// After Stop all, when this phone had no task to name; when is the time the
+// person pressed it.
+func GwAfterStopAll(when string, agent string, task string) string {
+	return In(i18n.Locale()).GwAfterStopAll(when, agent, task)
+}
+
+// GwAfterStopAll says "You pressed Stop all at {when}. {agent} now wants to connect for “{task}”."
+// in the language of msgs.
+//
+// After Stop all, when this phone had no task to name; when is the time the
+// person pressed it.
+func (msgs Messages) GwAfterStopAll(when string, agent string, task string) string {
+	return Catalog.Format(msgs.locale, "gwAfterStopAll", map[string]any{"when": when, "agent": agent, "task": task})
+}
+
+// GwAfterStopAccess says "Allowing restores {agent}’s access to this phone, including in other conversations. If you deny, {agent} cannot ask…"
+// in the language the app shows.
+//
+// After Stop card explaining which conversations regain access, and until
+// when a no keeps the agent from asking again: after that time it may ask
+// once more, and is never let in without a yes.
+func GwAfterStopAccess(agent string, time_ string) string {
+	return In(i18n.Locale()).GwAfterStopAccess(agent, time_)
+}
+
+// GwAfterStopAccess says "Allowing restores {agent}’s access to this phone, including in other conversations. If you deny, {agent} cannot ask…"
+// in the language of msgs.
+//
+// After Stop card explaining which conversations regain access, and until
+// when a no keeps the agent from asking again: after that time it may ask
+// once more, and is never let in without a yes.
+func (msgs Messages) GwAfterStopAccess(agent string, time_ string) string {
+	return Catalog.Format(msgs.locale, "gwAfterStopAccess", map[string]any{"agent": agent, "time": time_})
+}
+
 // GwAskChange says "Change “{label}”?"
 // in the language the app shows.
 //
@@ -21551,6 +21647,46 @@ func (msgs Messages) PanelAgentDenied(agent string) string {
 	return Catalog.Format(msgs.locale, "panelAgentDenied", map[string]any{"agent": agent})
 }
 
+// PanelAfterStopAllowed says "{agent} can use {phone} again."
+// in the language the app shows.
+//
+// The floating approval panel's confirmation under Allowed, after the
+// person allowed an agent to use a phone again following a Stop.
+func PanelAfterStopAllowed(agent string, phone string) string {
+	return In(i18n.Locale()).PanelAfterStopAllowed(agent, phone)
+}
+
+// PanelAfterStopAllowed says "{agent} can use {phone} again."
+// in the language of msgs.
+//
+// The floating approval panel's confirmation under Allowed, after the
+// person allowed an agent to use a phone again following a Stop.
+func (msgs Messages) PanelAfterStopAllowed(agent string, phone string) string {
+	return Catalog.Format(msgs.locale, "panelAfterStopAllowed", map[string]any{"agent": agent, "phone": phone})
+}
+
+// PanelAfterStopDenied says "{agent} can't ask to use {phone} again until {time}."
+// in the language the app shows.
+//
+// The floating approval panel's confirmation under Denied, after the person
+// denied an agent's reconnection following a Stop: until the time given, a
+// time of day such as 14:42, the agent is refused without another card;
+// after it, it may ask again.
+func PanelAfterStopDenied(agent string, phone string, time_ string) string {
+	return In(i18n.Locale()).PanelAfterStopDenied(agent, phone, time_)
+}
+
+// PanelAfterStopDenied says "{agent} can't ask to use {phone} again until {time}."
+// in the language of msgs.
+//
+// The floating approval panel's confirmation under Denied, after the person
+// denied an agent's reconnection following a Stop: until the time given, a
+// time of day such as 14:42, the agent is refused without another card;
+// after it, it may ask again.
+func (msgs Messages) PanelAfterStopDenied(agent string, phone string, time_ string) string {
+	return Catalog.Format(msgs.locale, "panelAfterStopDenied", map[string]any{"agent": agent, "phone": phone, "time": time_})
+}
+
 // PanelAllowed says "Allowed"
 // in the language the app shows.
 //
@@ -25893,6 +26029,22 @@ func RuleAgentRequest() string { return In(i18n.Locale()).RuleAgentRequest() }
 // (phone_request_approval).
 func (msgs Messages) RuleAgentRequest() string {
 	return Catalog.Format(msgs.locale, "ruleAgentRequest", nil)
+}
+
+// RuleAfterStop says "After Stop"
+// in the language the app shows.
+//
+// The name of the rule of the approval an agent needs to connect to a phone
+// again after the person stopped its task there.
+func RuleAfterStop() string { return In(i18n.Locale()).RuleAfterStop() }
+
+// RuleAfterStop says "After Stop"
+// in the language of msgs.
+//
+// The name of the rule of the approval an agent needs to connect to a phone
+// again after the person stopped its task there.
+func (msgs Messages) RuleAfterStop() string {
+	return Catalog.Format(msgs.locale, "ruleAfterStop", nil)
 }
 
 // RuleAgentScope says "Agent scope"

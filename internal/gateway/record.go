@@ -350,6 +350,10 @@ func (g *Gateway) endLease(l *lease, outcome, summary string) {
 // endLeaseLocked ends a lease: the task ends with outcome, open approvals
 // are withdrawn and in-flight driver calls are cancelled.
 func (g *Gateway) endLeaseLocked(l *lease, outcome, summary string) {
+	g.finishLeaseLocked(l, outcome, summary, true)
+}
+
+func (g *Gateway) finishLeaseLocked(l *lease, outcome, summary string, noteStop bool) {
 	if l.ended {
 		return
 	}
@@ -381,9 +385,8 @@ func (g *Gateway) endLeaseLocked(l *lease, outcome, summary string) {
 		}
 		l.session.pausedOn[d.id] = true
 	}
-	if outcome == OutcomeStopped {
-		l.session.barred[d.id] = true
-		g.noteStopLocked(l.session, d.id)
+	if outcome == OutcomeStopped && noteStop {
+		g.noteStopLocked(l.session, d.id, l.task.title)
 	}
 	l.cancel()
 	t := l.task
