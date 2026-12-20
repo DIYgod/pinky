@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When your Mac is on your iPhone's Personal Hotspot and the iPhone doesn't announce itself on the network, Pinky now finds it there also when the iPhone won't say who it is until Pinky opens a session with it, instead of leaving it offline. Thanks @SamuelZ12 for the report and the log.
+
 ## 2026.1220.3 (2026-12-20)
 
 - When an agent's settings file isn't valid JSON, Settings › Agents now says on which line and column also for a mistake inside a value, such as `tru` for `true` or a number with a leading zero, where it used to give no place. Thanks @6moran.
