@@ -400,14 +400,21 @@ func (s *raxSession) element(ctx context.Context, o *axpObject) (raxElement, err
 // attachKeyboard reads the focused editor, attaches the virtual keyboard
 // and makes sure the editor kept its focus (keepFocus), before Type presses
 // any key. Without remoteAXService it only attaches the keyboard: typing
-// then goes on as before, and checkTyped judges it. Callers hold inputMu.
-func (d *Device) attachKeyboard(ctx context.Context) (refocusResult, error) {
+// then goes on as before, and checkTyped judges it. st.Before says what the
+// first read found. Callers hold inputMu.
+func (d *Device) attachKeyboard(ctx context.Context, st *TypeStats) (refocusResult, error) {
 	var snap *raxElement
 	var io focusIO
 	if rax, err := d.raxNow(); err == nil {
 		dio := deviceFocusIO{d: d, rax: rax}
 		io = dio
-		if e, err := dio.focused(context.WithoutCancel(ctx)); err == nil {
+		switch e, err := dio.focused(context.WithoutCancel(ctx)); {
+		case err != nil:
+			st.Before = "unreadable"
+		case e == nil:
+			st.Before = "none"
+		default:
+			st.Before = "field"
 			snap = e
 		}
 	}

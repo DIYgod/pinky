@@ -38,6 +38,8 @@ type TypeStats struct {
 	Trace     []string // the keys path: what the keyboard probes found, with times
 	Checked   string   // the field read back: "same", "different", "hidden", "unchanged", "unfocused", "unreadable"; or, when it could not be read, the app: "shown" (it shows the text), "unchanged"
 	Refocus   string   // the field's focus once Pinky's keyboard was attached (refocus.go): "" (no field had focus, or it could not be read), "kept", "back" (it came back by itself), "tapped" (Pinky tapped the field once and it took focus again), "failed"
+	RAX       string   // remoteAXService when Type began: "ready", or why it was not
+	Before    string   // the focus read before the keyboard was attached: "field", "none", "unreadable" (the read failed), "" (not read)
 }
 
 // LastTypeStats returns how the last Type call went.
@@ -105,6 +107,7 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		st.Total = time.Since(start)
 		st.Refocus = ref.Outcome
 		note, err = tellRefocus(ref, note, err)
+		d.logType(st, err)
 		d.mu.Lock()
 		d.typeStats = st
 		d.inputNote = note
@@ -153,7 +156,7 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 	// first, or nothing is typed (refocus.go).
 	if text == "" {
 		if !opt.Append {
-			if ref, err = d.attachKeyboard(ctx); err != nil {
+			if ref, err = d.attachKeyboard(ctx, &st); err != nil {
 				return err
 			}
 		}
@@ -161,14 +164,21 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 			return err
 		}
 	} else {
-		if method == "keys" {
-			// The keys path checks the keyboard through remoteAXService:
-			// wait for it rather than type blind, as right after Open.
-			rctx, cancel := context.WithTimeout(ctx, raxDialWait)
-			d.raxReady(rctx)
-			cancel()
+		// Both paths read the field through remoteAXService: before the
+		// keyboard goes on, to give a field that loses its focus then its
+		// focus back (refocus.go), and after typing, to check the text; the
+		// keys path checks the keyboard through it too. Wait for it rather
+		// than type blind, as right after Open or after its session broke
+		// (GitHub issue #310: over Wi-Fi a paste went in blind and nothing
+		// was checked).
+		rctx, cancel := context.WithTimeout(ctx, raxDialWait)
+		if _, rerr := d.raxReady(rctx); rerr != nil {
+			st.RAX = rerr.Error()
+		} else {
+			st.RAX = "ready"
 		}
-		if ref, err = d.attachKeyboard(ctx); err != nil {
+		cancel()
+		if ref, err = d.attachKeyboard(ctx, &st); err != nil {
 			return err
 		}
 		pfield, value, perr := d.focusedField(ctx)
@@ -952,4 +962,52 @@ func hasCandidates(els []raxElement) bool {
 		}
 	}
 	return false
+}
+
+// logType logs how a Type call went, one line per call (GitHub issue #310:
+// a person whose text did not go in found nothing of it in the log). It
+// logs neither the text nor what the screen shows, and of an error only
+// its kind: some name the app in front or a character of the text.
+func (d *Device) logType(st TypeStats, err error) {
+	if d.log == nil { // a bare Device in tests
+		return
+	}
+	args := []any{"device", d.info.ID, "connection", d.info.Connection,
+		"method", st.Method, "rax", st.RAX, "before", st.Before,
+		"refocus", st.Refocus, "checked", st.Checked,
+		"total", st.Total.Round(time.Millisecond)}
+	if st.Method == "paste" {
+		args = append(args, "confirmed", st.Confirmed, "restore", st.Restore)
+	}
+	if err != nil {
+		args = append(args, "err", typeErrKind(err))
+	}
+	d.log.Info("iphone: type", args...)
+}
+
+// typeErrKind names the kind of a Type error for the log.
+func typeErrKind(err error) string {
+	var re *refocusError
+	switch {
+	case errors.As(err, &re):
+		if re.tapped {
+			return "refocus failed after a tap: " + re.why
+		}
+		return "refocus failed: " + re.why
+	case errors.Is(err, errFocusLost):
+		return "focus lost"
+	case errors.Is(err, errUnfocused):
+		return "unfocused"
+	case errors.Is(err, errNotTaken):
+		return "not taken"
+	case errors.Is(err, driver.ErrUnsupported):
+		return "unsupported"
+	case errors.Is(err, driver.ErrOffline):
+		return "offline"
+	case errors.Is(err, driver.ErrConnDropped):
+		return "connection dropped"
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return "canceled"
+	}
+	return "other"
 }
