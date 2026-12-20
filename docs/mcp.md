@@ -331,6 +331,8 @@ Pinky reads the field back after typing. Text that reads otherwise, or that went
 | `from`, `to` | `{x, y}` | Exact points instead of a direction |
 | `duration_ms` | 80–1200 | Default 300 |
 
+A swipe that starts near an edge of the screen and moves away from it is a system gesture: on an iPhone it is sent fast and, from the left, right or bottom edge, starts on the edge itself. To go home or back, `phone_key` `home` and `back` are surer than such a swipe.
+
 ### phone_pinch
 
 | Argument | Type | Meaning |

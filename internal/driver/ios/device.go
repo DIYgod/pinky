@@ -1105,7 +1105,8 @@ const swipeRest = 150 * time.Millisecond
 // sees every row. A swipe from the edge of the screen toward its middle
 // is a system gesture (Home from the bottom, back from the left, the
 // Notification Center from the top), which iOS takes only at speed, so
-// it is lifted still moving, as fling does.
+// it is lifted still moving, as fling does, and only from the edge
+// itself, so it starts there (edgeStart).
 func (d *Device) Swipe(ctx context.Context, from, to screen.Point, dur time.Duration) error {
 	s := d.freshDisplay(ctx).upright()
 	return d.gestureSteps(ctx, swipeSteps(from, to, dur, s.Width, s.Height), nil)
@@ -1120,13 +1121,14 @@ func (d *Device) fling(ctx context.Context, from, to screen.Point, dur time.Dura
 
 // swipeSteps is the finger's path for Swipe on a screen of w by h pixels
 // (0 when unknown): eased in and out and resting swipeRest at to, or a
-// fling's steady line for a swipe from the screen's edge.
+// fling's steady line for a swipe from the screen's edge, which starts on
+// the edge's last row or column (edgeStart).
 func swipeSteps(from, to screen.Point, dur time.Duration, w, h int) []driver.DragStep {
 	if dur <= 0 {
 		dur = 300 * time.Millisecond
 	}
 	if edgeSwipe(from, to, w, h) {
-		path := swipePath(from, to, dur)
+		path := swipePath(edgeStart(from, to, w, h), to, dur)
 		steps := make([]driver.DragStep, 0, len(path))
 		steps = append(steps, driver.DragStep{P: path[0]})
 		for _, p := range path[1:] {
@@ -1147,6 +1149,35 @@ func edgeSwipe(from, to screen.Point, w, h int) bool {
 	mx, my := max(w/50, 1), max(h/50, 1)
 	return (from.Y >= h-my && to.Y < from.Y) || (from.Y < my && to.Y > from.Y) ||
 		(from.X < mx && to.X > from.X) || (from.X >= w-mx && to.X < from.X)
+}
+
+// edgeStart moves the start of an edge swipe (edgeSwipe) onto the edge it
+// leaves: x 0 from the left, w-1 from the right, h-1 from the bottom. A
+// swipe a few pixels in did not go home or back on an iPhone 11 with iOS
+// 27.3 (GitHub issue #380, (414,1790) of 828x1792 and (1,900), (5,900):
+// the app scrolled instead), while Back (x 0) and Home's swipe and the
+// lock screen's (h-1) work. A swipe from the top keeps its start: one
+// 5 px down opened the Notification Center in that report. In a corner it
+// takes the edge the swipe moves farther away from.
+func edgeStart(from, to screen.Point, w, h int) screen.Point {
+	if w <= 0 || h <= 0 {
+		return from
+	}
+	mx, my := max(w/50, 1), max(h/50, 1)
+	p, best := from, 0
+	if from.Y >= h-my && from.Y-to.Y > best {
+		p, best = screen.Point{X: from.X, Y: h - 1}, from.Y-to.Y
+	}
+	if from.Y < my && to.Y-from.Y > best {
+		p, best = from, to.Y-from.Y // the top: as given
+	}
+	if from.X < mx && to.X-from.X > best {
+		p, best = screen.Point{X: 0, Y: from.Y}, to.X-from.X
+	}
+	if from.X >= w-mx && from.X-to.X > best {
+		p = screen.Point{X: w - 1, Y: from.Y}
+	}
+	return p
 }
 
 // swipePath is a straight line from from to to, one point per 10 ms.

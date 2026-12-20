@@ -165,7 +165,7 @@ For a simple task where only the outcome matters (set an alarm, look something u
 ## Tips
 
 - `phone_tap { ref: 7, count: 2 }` double-taps (`count: 3` triple-taps): to zoom a map or photo, like a post, or open what a double tap opens, such as Type to Siri at the bottom of an iPhone's screen. The taps go out as one quick gesture; two `phone_tap` calls in a row are too slow to count as a double tap.
-- `phone_swipe { direction: "up" }` moves the finger up, which scrolls the content down to show what is below. Pass `ref` to scroll inside a list.
+- `phone_swipe { direction: "up" }` moves the finger up, which scrolls the content down to show what is below. Pass `ref` to scroll inside a list. To go home or back, use `phone_key` `home` or `back`, not a swipe from the screen's edge.
 - `phone_pinch { ref: 7, scale: 2 }` zooms a map, photo or page in around element 7 (`scale: 0.5` zooms out; `rotation: 90` turns it). How far the content follows is up to the app: observe and pinch again if it is not enough. Pinch on the content itself, not on a small button inside it.
 - `phone_drag` moves things: an app icon, a list row, a slider's knob, a map pin. Use it, not `phone_swipe`, whenever something must end up somewhere: it keeps the finger down through every point and rests before letting go, so nothing flings on.
   - To move an app to another home screen page: press it with `hold_ms: 800` to pick it up (300 is too short), rest about 700 ms near the left or right edge to turn one page (a longer rest turns more), then let go on the page: `phone_drag { ref: 12, hold_ms: 800, via: [{ x: 1170, y: 1300, pause_ms: 700 }], to: { x: 187, y: 702 } }`. Swipe to that page and observe it first, so you know where to let go: the drag cannot show you the page it turns to.

@@ -523,7 +523,8 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 		})
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_swipe", Title: "Swipe",
-		Description: "Swipe the screen in a direction (where the finger moves: up shows content below), inside an element (ref with direction), or from one point to another.",
+		Description: "Swipe the screen in a direction (where the finger moves: up shows content below), inside an element (ref with direction), or from one point to another. " +
+			"To go home or back, use phone_key home or back rather than a swipe from the screen's edge.",
 		InputSchema: schema[swipeIn](func(p map[string]*jsonschema.Schema) { patchSwipe(p); patchSettle(p) }), Annotations: acting},
 		func(ctx context.Context, req *sdk.CallToolRequest, in swipeIn) (*sdk.CallToolResult, any, error) {
 			a := gateway.Action{Tool: "swipe", Ref: in.Ref, Direction: strings.ToLower(strings.TrimSpace(in.Direction)),
