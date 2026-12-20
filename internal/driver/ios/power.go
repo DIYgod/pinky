@@ -128,7 +128,7 @@ const (
 const unlockSwipes = 3
 
 func wake(ctx context.Context, p powerPhone) error {
-	_, _, err := wakeUp(ctx, p)
+	_, _, err := wakeUp(ctx, p, false)
 	return err
 }
 
@@ -142,8 +142,10 @@ func screenLit(ctx context.Context, p powerPhone) (bool, error) {
 }
 
 // wakeUp is wake that reports whether the screen was dark, so that it had
-// to press Home, and the backlight state it read first.
-func wakeUp(ctx context.Context, p powerPhone) (woke bool, state string, err error) {
+// to press Home, and the backlight state it read first. It logs the state
+// when it presses Home, or always when tell is set: the gateway wakes the
+// phone before its reads and actions, and a lit screen there is no news.
+func wakeUp(ctx context.Context, p powerPhone, tell bool) (woke bool, state string, err error) {
 	state, err = p.backlight(ctx)
 	if err != nil {
 		return false, "", err
@@ -152,7 +154,9 @@ func wakeUp(ctx context.Context, p powerPhone) (woke bool, state string, err err
 	if err != nil {
 		return false, state, err
 	}
-	p.note("iphone: waking the screen", "backlight", state, "press_home", !on)
+	if tell || !on {
+		p.note("iphone: waking the screen", "backlight", state, "press_home", !on)
+	}
 	if on {
 		return false, state, nil
 	}
@@ -278,7 +282,7 @@ func unlock(ctx context.Context, p powerPhone, pin string) error {
 // not locked, or Face ID opened it on the way. An error wraps
 // ErrPINNotEntered once the phone was found locked.
 func reachPad(ctx context.Context, p powerPhone) (unlocked bool, err error) {
-	woke, state, err := wakeUp(ctx, p)
+	woke, state, err := wakeUp(ctx, p, true)
 	if err != nil {
 		return false, fmt.Errorf("unlock: %w", err)
 	}
@@ -336,11 +340,20 @@ func reachPad(ctx context.Context, p powerPhone) (unlocked bool, err error) {
 		var err error
 		if swipe > 1 {
 			// The screen may have gone dark while the pad was looked for.
-			woke, _, werr := wakeUp(ctx, p)
+			woke, _, werr := wakeUp(ctx, p, false)
 			if werr != nil {
 				return false, fmt.Errorf("unlock: %w: %w", werr, driver.ErrPINNotEntered)
 			}
 			if !woke {
+				// Face ID may have opened the phone while the pad was
+				// looked for, and Home on an unlocked phone leaves the app.
+				l, lerr := p.locked(ctx)
+				if lerr != nil {
+					return false, fmt.Errorf("unlock: %w: %w", lerr, driver.ErrPINNotEntered)
+				}
+				if !l {
+					return true, nil
+				}
 				// The screen reads as on, yet the swipe brought no pad: it
 				// may be dark all the same, the backlight state saying
 				// otherwise (GitHub issue #378, an iPhone 11 on iOS 27.3,

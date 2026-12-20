@@ -24,6 +24,7 @@ type fakePhone struct {
 	touchID    bool // a swipe shows the Touch ID prompt, whose button brings the pad
 	readsOn    bool // the backlight reads as on even while the screen is dark (#378)
 	homePad    bool // Home on a lit lock screen brings up the pad (Touch ID)
+	lateFaceID bool // Face ID opens the phone once the first wait for the pad gave up
 
 	home, swipes int
 	keys         []keyStroke
@@ -96,6 +97,10 @@ func (f *fakePhone) keypadShown(context.Context) (bool, error) {
 }
 
 func (f *fakePhone) pressPadButton(context.Context) (bool, error) {
+	if f.lateFaceID && f.isLocked {
+		f.isLocked = false
+		return false, nil
+	}
 	if !f.isLocked || f.pad || !f.prompt {
 		return false, nil
 	}
@@ -314,6 +319,28 @@ func TestUnlock(t *testing.T) {
 			}
 		}
 	})
+	t.Run("Face ID opens it before the second swipe", func(t *testing.T) {
+		// The screen reads as on, so the retry would press Home, which on
+		// the phone Face ID just opened would leave the app.
+		f := lockedPhone("123456")
+		f.padOnSwipe, f.lateFaceID = false, true
+		if err := unlock(ctx, f, "123456"); err != nil {
+			t.Fatal(err)
+		}
+		if f.home != 1 || f.swipes != 1 || len(f.keys) != 0 {
+			t.Errorf("home %d, swipes %d, keys %d; want only the first Home, one swipe and nothing typed", f.home, f.swipes, len(f.keys))
+		}
+	})
+	t.Run("one note of the backlight per unlock", func(t *testing.T) {
+		f := lockedPhone("123456")
+		f.on, f.padAt = true, 2
+		if err := unlock(ctx, f, "123456"); err != nil {
+			t.Fatal(err)
+		}
+		if len(f.notes) != 1 {
+			t.Errorf("notes %q; want one, from the first wake", f.notes)
+		}
+	})
 	t.Run("Home brings up the pad", func(t *testing.T) {
 		// A lit lock screen of a Touch ID phone that the first swipe
 		// missed: Home shows the pad, and no second swipe takes it away.
@@ -351,9 +378,15 @@ func TestWake(t *testing.T) {
 	if err := wake(ctx, f); err != nil || f.home != 0 {
 		t.Errorf("screen on: err %v, home %d; want nothing pressed", err, f.home)
 	}
+	if len(f.notes) != 0 {
+		t.Errorf("screen on: notes %q; want none, the gateway wakes before every read", f.notes)
+	}
 	f.on = false
 	if err := wake(ctx, f); err != nil || f.home != 1 {
 		t.Errorf("screen off: err %v, home %d; want one Home", err, f.home)
+	}
+	if len(f.notes) != 1 {
+		t.Errorf("screen off: notes %q; want one, with the backlight state", f.notes)
 	}
 	f = &fakePhone{}
 	if err := wake(ctx, f); err == nil || f.home != 1 || f.slept < wakeWait {
