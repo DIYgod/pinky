@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 连着多台手机时，智能体拿到的手机列表现在会标出哪些是 iOS 模拟器（Simulator）或 Android 模拟器（emulator），方便它和你的真手机区分开。感谢 @tangh。
+
 ## 2026.1221.3 (2026-12-21)
 
 - 导出的历史报告里，耗时差一点到一分钟的任务、步骤或标记，现在显示为「1 min 0 s」，不再是「60.0 s」。感谢 @6moran。
