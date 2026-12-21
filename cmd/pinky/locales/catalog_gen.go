@@ -18915,20 +18915,28 @@ func (msgs Messages) HelperLiteDone() string {
 // in the language the app shows.
 //
 // Dialog after Pinky installed the lite version of Pinky on the iPhone
-// (built for a free Apple ID, without its own VPN): why, and that Pinky on
-// the iPhone needs the App Store app LocalDevVPN (a name, never translated)
-// to run tasks by itself. Numbered steps follow. phone is the iPhone's
-// name, or "the iPhone".
+// (built for a free Apple ID, without its own VPN): why; that Pinky on the
+// computer can use the phone as it is, but Pinky on the iPhone needs the
+// app LocalDevVPN (a name, never translated) to run tasks by itself; that
+// LocalDevVPN is no longer in the App Store (Apple removed it in December
+// 2026) and can only be downloaded again by someone who downloaded it
+// before; and that with a paid Apple Developer account Pinky installs the
+// full version, which needs no LocalDevVPN. Numbered steps follow. phone is
+// the iPhone's name, or "the iPhone".
 func HelperLiteIntro(phone string) string { return In(i18n.Locale()).HelperLiteIntro(phone) }
 
 // HelperLiteIntro says "Your Apple ID can't sign Pinky's own VPN (that takes a paid Apple Developer account), so Pinky installed the lite ver…"
 // in the language of msgs.
 //
 // Dialog after Pinky installed the lite version of Pinky on the iPhone
-// (built for a free Apple ID, without its own VPN): why, and that Pinky on
-// the iPhone needs the App Store app LocalDevVPN (a name, never translated)
-// to run tasks by itself. Numbered steps follow. phone is the iPhone's
-// name, or "the iPhone".
+// (built for a free Apple ID, without its own VPN): why; that Pinky on the
+// computer can use the phone as it is, but Pinky on the iPhone needs the
+// app LocalDevVPN (a name, never translated) to run tasks by itself; that
+// LocalDevVPN is no longer in the App Store (Apple removed it in December
+// 2026) and can only be downloaded again by someone who downloaded it
+// before; and that with a paid Apple Developer account Pinky installs the
+// full version, which needs no LocalDevVPN. Numbered steps follow. phone is
+// the iPhone's name, or "the iPhone".
 func (msgs Messages) HelperLiteIntro(phone string) string {
 	return Catalog.Format(msgs.locale, "helperLiteIntro", map[string]any{"phone": phone})
 }
@@ -18973,52 +18981,40 @@ func (msgs Messages) HelperLiteStepConnect() string {
 	return Catalog.Format(msgs.locale, "helperLiteStepConnect", nil)
 }
 
-// HelperLiteStepInstall says "On the iPhone, install LocalDevVPN from the App Store."
+// HelperLiteStepInstall says "On the iPhone, open the App Store, tap your account, then Purchased, and download LocalDevVPN again."
 // in the language the app shows.
 //
 // First step in the LocalDevVPN dialog after Pinky installed the lite
-// version of Pinky on the iPhone.
+// version of Pinky on the iPhone: download LocalDevVPN again from the App
+// Store's list of purchases. Purchased is the App Store's own name
+// (Simplified Chinese: 已购项目; Japanese: 購入済み).
 func HelperLiteStepInstall() string { return In(i18n.Locale()).HelperLiteStepInstall() }
 
-// HelperLiteStepInstall says "On the iPhone, install LocalDevVPN from the App Store."
+// HelperLiteStepInstall says "On the iPhone, open the App Store, tap your account, then Purchased, and download LocalDevVPN again."
 // in the language of msgs.
 //
 // First step in the LocalDevVPN dialog after Pinky installed the lite
-// version of Pinky on the iPhone.
+// version of Pinky on the iPhone: download LocalDevVPN again from the App
+// Store's list of purchases. Purchased is the App Store's own name
+// (Simplified Chinese: 已购项目; Japanese: 購入済み).
 func (msgs Messages) HelperLiteStepInstall() string {
 	return Catalog.Format(msgs.locale, "helperLiteStepInstall", nil)
-}
-
-// HelperLiteStore says "LocalDevVPN in the App Store"
-// in the language the app shows.
-//
-// Link in the LocalDevVPN dialog: opens LocalDevVPN's App Store page in the
-// browser.
-func HelperLiteStore() string { return In(i18n.Locale()).HelperLiteStore() }
-
-// HelperLiteStore says "LocalDevVPN in the App Store"
-// in the language of msgs.
-//
-// Link in the LocalDevVPN dialog: opens LocalDevVPN's App Store page in the
-// browser.
-func (msgs Messages) HelperLiteStore() string {
-	return Catalog.Format(msgs.locale, "helperLiteStore", nil)
 }
 
 // HelperLiteTitle says "One more step on {phone}: LocalDevVPN"
 // in the language the app shows.
 //
 // Title of the dialog after Pinky installed the lite version of Pinky on
-// the iPhone, which needs the App Store app LocalDevVPN on the phone. phone
-// is the iPhone's name, or "the iPhone".
+// the iPhone, which needs the app LocalDevVPN on the phone. phone is the
+// iPhone's name, or "the iPhone".
 func HelperLiteTitle(phone string) string { return In(i18n.Locale()).HelperLiteTitle(phone) }
 
 // HelperLiteTitle says "One more step on {phone}: LocalDevVPN"
 // in the language of msgs.
 //
 // Title of the dialog after Pinky installed the lite version of Pinky on
-// the iPhone, which needs the App Store app LocalDevVPN on the phone. phone
-// is the iPhone's name, or "the iPhone".
+// the iPhone, which needs the app LocalDevVPN on the phone. phone is the
+// iPhone's name, or "the iPhone".
 func (msgs Messages) HelperLiteTitle(phone string) string {
 	return Catalog.Format(msgs.locale, "helperLiteTitle", map[string]any{"phone": phone})
 }

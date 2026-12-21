@@ -7052,9 +7052,9 @@
   "@helperLiteDone": {
     "description": "Button closing the dialog on LocalDevVPN that shows once Pinky installed the lite version of Pinky on the iPhone."
   },
-  "helperLiteIntro": "Your Apple ID can't sign Pinky's own VPN (that takes a paid Apple Developer account), so Pinky installed the lite version of Pinky on the iPhone. Pinky on this computer can use {phone} as it is. For Pinky on the iPhone to run tasks on the phone by itself, it needs LocalDevVPN, a free app from the App Store:",
+  "helperLiteIntro": "Your Apple ID can't sign Pinky's own VPN (that takes a paid Apple Developer account), so Pinky installed the lite version of Pinky on the iPhone. Pinky on this computer can use {phone} as it is. For Pinky on the iPhone to run tasks on the phone by itself, it needs the app LocalDevVPN. LocalDevVPN is no longer in the App Store, but if you downloaded it before, you can download it again from your purchases. With a paid Apple Developer account, Pinky installs the full version instead, with its own VPN and no need for LocalDevVPN.",
   "@helperLiteIntro": {
-    "description": "Dialog after Pinky installed the lite version of Pinky on the iPhone (built for a free Apple ID, without its own VPN): why, and that Pinky on the iPhone needs the App Store app LocalDevVPN (a name, never translated) to run tasks by itself. Numbered steps follow. phone is the iPhone's name, or \"the iPhone\".",
+    "description": "Dialog after Pinky installed the lite version of Pinky on the iPhone (built for a free Apple ID, without its own VPN): why; that Pinky on the computer can use the phone as it is, but Pinky on the iPhone needs the app LocalDevVPN (a name, never translated) to run tasks by itself; that LocalDevVPN is no longer in the App Store (Apple removed it in December 2026) and can only be downloaded again by someone who downloaded it before; and that with a paid Apple Developer account Pinky installs the full version, which needs no LocalDevVPN. Numbered steps follow. phone is the iPhone's name, or \"the iPhone\".",
     "placeholders": {
       "phone": {
         "type": "String",
@@ -7080,17 +7080,13 @@
   "@helperLiteStepConnect": {
     "description": "Third step in the LocalDevVPN dialog. Connect is LocalDevVPN's button (Japanese: 接続; English in Simplified Chinese)."
   },
-  "helperLiteStepInstall": "On the iPhone, install LocalDevVPN from the App Store.",
+  "helperLiteStepInstall": "On the iPhone, open the App Store, tap your account, then Purchased, and download LocalDevVPN again.",
   "@helperLiteStepInstall": {
-    "description": "First step in the LocalDevVPN dialog after Pinky installed the lite version of Pinky on the iPhone."
-  },
-  "helperLiteStore": "LocalDevVPN in the App Store",
-  "@helperLiteStore": {
-    "description": "Link in the LocalDevVPN dialog: opens LocalDevVPN's App Store page in the browser."
+    "description": "First step in the LocalDevVPN dialog after Pinky installed the lite version of Pinky on the iPhone: download LocalDevVPN again from the App Store's list of purchases. Purchased is the App Store's own name (Simplified Chinese: 已购项目; Japanese: 購入済み)."
   },
   "helperLiteTitle": "One more step on {phone}: LocalDevVPN",
   "@helperLiteTitle": {
-    "description": "Title of the dialog after Pinky installed the lite version of Pinky on the iPhone, which needs the App Store app LocalDevVPN on the phone. phone is the iPhone's name, or \"the iPhone\".",
+    "description": "Title of the dialog after Pinky installed the lite version of Pinky on the iPhone, which needs the app LocalDevVPN on the phone. phone is the iPhone's name, or \"the iPhone\".",
     "placeholders": {
       "phone": {
         "type": "String",
