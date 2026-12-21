@@ -1860,6 +1860,17 @@ var (
 	ErrConnDropped = errors.New("the connection to the phone dropped before it answered")
 )
 
+// RetryAfterError is an error of Observe that says when the driver asks
+// the phone again: a read sooner fails at once, without asking it, as an
+// iPhone's reads do while its accessibility service does not answer
+// (GitHub issues #273 and #381). What reads the screen on its own, with no
+// agent waiting for the answer (the task's recording), waits RetryAfter
+// before it reads again. Find it with errors.As.
+type RetryAfterError interface {
+	error
+	RetryAfter() time.Duration
+}
+
 // BusyError is ErrBusy with who holds the phone: By "phone" for Pinky on
 // the phone running a task of its own, Task that task's name when it has
 // one. A driver returns it from Observe and the actions while an agent

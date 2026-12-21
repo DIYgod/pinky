@@ -510,3 +510,65 @@ func TestStuckWordsNameTheIPad(t *testing.T) {
 		t.Errorf("the early warning on an iPad: %s", w)
 	}
 }
+
+// TestPacedReadsLogOnce (GitHub issue #381): a caller that read again at
+// once while reads were paced logged a line every 20 to 40 ms for the 15 s
+// of the wait. Only the first paced read after a read that asked the phone
+// is logged; the next read that asks counts the ones left out, and the
+// paced read after it is logged again.
+func TestPacedReadsLogOnce(t *testing.T) {
+	p := newFallbackPhone()
+	p.insp.walkErr = errSilentWalk
+	p.d.lastShot.Store(time.Now().UnixNano())
+	for range 2 {
+		p.read(t)
+	}
+	lines := func(src string) int { return strings.Count(p.logs.String(), "source="+src) }
+	inspected := lines("inspector")
+	const paced = 50
+	for range paced {
+		_, st, err := p.read(t)
+		var se *axSilentError
+		if st.Source != "paced" || !errors.As(err, &se) || se.Wait <= 0 {
+			t.Fatalf("a read within stuckRetry: source %q, %v", st.Source, err)
+		}
+	}
+	if n := lines("paced"); n != 1 {
+		t.Fatalf("%d paced reads logged %d lines, want 1:\n%s", paced, n, p.logs.String())
+	}
+
+	p.retryDue()
+	p.read(t)
+	if n := lines("inspector"); n != inspected+1 {
+		t.Fatalf("the read after stuckRetry logged %d lines, want 1:\n%s", n-inspected, p.logs.String())
+	}
+	if want := fmt.Sprintf("paced_reads_not_logged=%d", paced-1); !strings.Contains(p.logs.String(), want) {
+		t.Errorf("the read after stuckRetry does not count the paced reads left out (%s):\n%s", want, p.logs.String())
+	}
+	p.read(t)
+	if n := lines("paced"); n != 2 {
+		t.Errorf("the first paced read after a read that asked the phone was not logged: %d lines", n)
+	}
+}
+
+// The words of a read while the daemon does not answer say how long until
+// a read asks the phone again (driver.RetryAfterError): the paced wait, or
+// all of stuckRetry after a read that asked.
+func TestSilentReadRetryAfter(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want time.Duration
+	}{
+		{&axSilentError{Reads: 2, Wait: 4 * time.Second}, 4 * time.Second},
+		{&axSilentError{Reads: 2}, stuckRetry},
+		{&axStuckError{Wait: 9 * time.Second}, 9 * time.Second},
+		{&axStuckError{}, stuckRetry},
+	} {
+		r, ok := errors.AsType[driver.RetryAfterError](fmt.Errorf("reading: %w", c.err))
+		if !ok {
+			t.Errorf("%T is no driver.RetryAfterError", c.err)
+		} else if got := r.RetryAfter(); got != c.want {
+			t.Errorf("%+v: RetryAfter %v, want %v", c.err, got, c.want)
+		}
+	}
+}

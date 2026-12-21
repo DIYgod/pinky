@@ -175,15 +175,29 @@ func (d *Device) ObserveWithStats(ctx context.Context, opt driver.ObserveOptions
 // Wi-Fi a read takes about 2 s, and a person who finds that slow can then
 // send a log that says where the time went. The trace holds timings and
 // counts, not what the screen shows.
+//
+// Of the paced reads, which ask the phone nothing (axstuck.go), it logs
+// the first after each read that asked it, and that read's line counts the
+// ones it left out (notePaced): a caller that read again at once logged
+// one such line every 20 to 40 ms for 15 s, thousands in two minutes,
+// which pushed what came before out of the log (GitHub issue #381).
 func (d *Device) noteRead(ctx context.Context, total time.Duration, st ObserveStats, err error) {
 	if ctx.Err() != nil {
 		return
 	}
-	if total < slowRead && st.RAXError == nil && err == nil && !d.sampleNow(total) {
+	log, skipped := d.notePaced(st.Source == "paced")
+	if !log {
+		return
+	}
+	if total < slowRead && st.RAXError == nil && err == nil && skipped == 0 && !d.sampleNow(total) {
 		return
 	}
 	args := []any{"device", d.info.ID, "connection", d.info.Connection, "total", total.Round(time.Millisecond), "source", st.Source,
 		"elements", st.Elements, "complete", st.Complete, "walk", st.Walk.Round(time.Millisecond)}
+	if skipped > 0 {
+		// The paced reads since the last line, which noteRead left out.
+		args = append(args, "paced_reads_not_logged", skipped)
+	}
 	if st.ProcessList > 0 {
 		args = append(args, "process_list", st.ProcessList.Round(time.Millisecond))
 	}
@@ -228,6 +242,26 @@ func (d *Device) noteRead(ctx context.Context, total time.Duration, st ObserveSt
 		args = append(args, "trace", strings.Join(st.Trace, "; "))
 	}
 	d.log.Info("iphone: slow or failed screen read", args...)
+}
+
+// notePaced counts a read for noteRead: paced, one that asked the phone
+// nothing. log is false for a paced read after the first since the last
+// read that asked the phone, which it counts instead; for a read that
+// asked, skipped is how many it counted since.
+func (d *Device) notePaced(paced bool) (log bool, skipped int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if paced {
+		if d.pacedLogged {
+			d.pacedSkipped++
+			return false, 0
+		}
+		d.pacedLogged = true
+		return true, 0
+	}
+	skipped = d.pacedSkipped
+	d.pacedLogged, d.pacedSkipped = false, 0
+	return true, skipped
 }
 
 // The quicker reads noteRead logs: one of sampleRead or more, at most once

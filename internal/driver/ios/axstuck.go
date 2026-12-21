@@ -328,6 +328,26 @@ func (e *axSilentError) Error() string {
 		orIPhone(e.Device), e.Reads, e.For.Round(time.Second), int(stuckRetry/time.Second), pacedWords(e.Wait), e.Cause)
 }
 
+// RetryAfter implements driver.RetryAfterError: until the next read that
+// asks the phone. A read that asked it and found the daemon silent (Wait
+// 0) starts the wait anew.
+func (e *axStuckError) RetryAfter() time.Duration { return pacedRetry(e.Wait) }
+
+// RetryAfter implements driver.RetryAfterError, as for axStuckError.
+func (e *axSilentError) RetryAfter() time.Duration { return pacedRetry(e.Wait) }
+
+func pacedRetry(wait time.Duration) time.Duration {
+	if wait > 0 {
+		return wait
+	}
+	return stuckRetry
+}
+
+var (
+	_ driver.RetryAfterError = (*axStuckError)(nil)
+	_ driver.RetryAfterError = (*axSilentError)(nil)
+)
+
 func orIPhone(dev string) string {
 	if dev == "" {
 		return "iPhone"
