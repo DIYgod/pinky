@@ -1050,7 +1050,7 @@
   "helperInstallNote": "Pinky 会用 Xcode 构建 iPhone 上的 Pinky，并用你的 Apple ID 签名。完成前请保持 iPhone 解锁。",
   "helperInstalledToast": "Pinky 已装到 {phone} 上。",
   "helperLiteDone": "完成",
-  "helperLiteIntro": "你的 Apple ID 无法为 Pinky 自带的 VPN 签名（这需要付费的 Apple 开发者账号），所以 Pinky 装的是精简版的 iPhone 上的 Pinky。这台电脑上的 Pinky 现在就能使用 {phone}；要让 iPhone 上的 Pinky 自己在手机上执行任务，还需要应用 LocalDevVPN。LocalDevVPN 已从 App Store 下架，但以前下载过的话，可以在已购项目中重新下载。如果有付费的 Apple 开发者账号，Pinky 会改装完整版，它有自己的 VPN，不需要 LocalDevVPN。",
+  "helperLiteIntro": "你的 Apple ID 无法为 Pinky 自带的 VPN 签名（这需要付费的 Apple 开发者账号），所以 Pinky 装的是精简版的 iPhone 上的 Pinky。这台电脑上的 Pinky 现在就能使用 {phone}；要让 iPhone 上的 Pinky 自己在手机上执行任务，还需要应用 LocalDevVPN。LocalDevVPN 已从 App Store 下架，但以前下载过的话，可以在「已购项目」中重新下载。如果有付费的 Apple 开发者账号，Pinky 会改装完整版，它有自己的 VPN，不需要 LocalDevVPN。",
   "helperLiteStepAddresses": "在 LocalDevVPN 中打开 Settings › Network Configuration，把 Tunnel IP 设为 {tunnel}，Device IP 设为 {device}，然后保存。",
   "helperLiteStepConnect": "在 LocalDevVPN 中点按 Connect，然后打开 iPhone 上的 Pinky，按它的步骤操作。",
   "helperLiteStepInstall": "在 iPhone 上打开 App Store，点按你的账户，再点按「已购项目」，重新下载 LocalDevVPN。",

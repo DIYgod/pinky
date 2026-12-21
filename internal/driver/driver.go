@@ -762,7 +762,7 @@ const (
 	HelperUnlock     HelperStep = "unlock"     // Xcode waits for the phone to be unlocked
 	// HelperLite is news rather than a step: the app Pinky installs is its
 	// lite build, without a VPN of its own (the team cannot sign one, as a
-	// free Apple ID's cannot), which needs LocalDevVPN from the App Store to
+	// free Apple ID's cannot), which needs LocalDevVPN (no longer in the App Store, #383) to
 	// run tasks on the phone itself. It comes once Xcode has built that
 	// app, and the steps go on; clients tell the person once the install
 	// is done, and keep showing the step before it meanwhile.
