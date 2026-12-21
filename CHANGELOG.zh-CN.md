@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1221.2 (2026-12-21)
 
 - Apple 已将 LocalDevVPN 从 App Store 下架，Pinky 不再引导你去 App Store 下载它。在 iPhone 上安装精简版 Pinky 时，会说明以前下载过的人如何从 App Store 的「已购项目」重新下载，电脑上的 Pinky 不需要它也能用，以及付费的 Apple 开发者账号可以装不需要它的完整版 Pinky。
 
