@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1221.1 (2026-12-21)
 
 - While an iPhone's or iPad's accessibility service isn't answering, a task's screen recording no longer re-reads the screen many times a second, and Pinky's log no longer fills with thousands of repeated lines that push out the earlier ones. Thanks @rayyyyw for the report.
 
