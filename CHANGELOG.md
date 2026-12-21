@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- In an exported history report, a task, step or mark that took just under a minute now reads "1 min 0 s" instead of "60.0 s". Thanks to @6moran.
+
 ## 2026.1221.2 (2026-12-21)
 
 - Apple has removed LocalDevVPN from the App Store, so Pinky no longer sends you there for it. Installing the lite Pinky on an iPhone now explains how to download LocalDevVPN again from your App Store purchases if you had it before, that Pinky on the computer works without it, and that a paid Apple Developer account gets the full Pinky, which doesn't need it.
