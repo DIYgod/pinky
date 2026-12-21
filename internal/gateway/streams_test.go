@@ -93,13 +93,17 @@ type videoDev struct {
 	mu      sync.Mutex
 	streams []*feedStream
 	opened  chan *feedStream
-	noApp   bool // reads name no app, as during a hand-over between apps
+	noApp   bool  // reads name no app, as during a hand-over between apps
+	readErr error // reads fail with it, as when an iPhone's accessibility service is silent
 }
 
 func (v *videoDev) Observe(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
 	s, err := v.Device.Observe(ctx, opt)
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if v.readErr != nil {
+		return nil, v.readErr
+	}
 	if err == nil && v.noApp {
 		s.App = screen.App{}
 	}

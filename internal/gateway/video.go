@@ -57,6 +57,12 @@ const (
 	videoStopRead = 15 * time.Second // the last read, when a task ends
 )
 
+// videoConfirmGap is the least time between two reads the recorder starts
+// itself. A read that fails at once (an iPhone whose accessibility service
+// is silent: its driver answers without asking, GitHub issue #381) leaves the
+// packets held, and the next packet, some 20 ms later, would read again.
+const videoConfirmGap = 2 * time.Second
+
 // vpacket is a packet on its way to the file. A key frame carries the
 // configuration it was encoded with, written before it when it starts the
 // file again after a gap.
@@ -96,6 +102,7 @@ type taskVideo struct {
 	ready    []vpacket
 	queued   int // pictures a read moved to ready that the write loop has not written yet
 	reading  bool
+	readAt   time.Time // the arrival of the packet the recorder last read the screen at
 	stopping bool
 	reads    map[uint64]time.Time // reads in progress, by token, and when they started
 	readNext uint64
@@ -297,8 +304,9 @@ func (v *taskVideo) packet(tp timedPacket, codec driver.Codec) {
 		v.dropLocked() // no read came in time: this part is lost
 		return
 	}
-	if !v.reading && tp.at.Sub(v.held[0].arrived) >= videoConfirm {
+	if !v.reading && tp.at.Sub(v.held[0].arrived) >= videoConfirm && tp.at.Sub(v.readAt) >= videoConfirmGap {
 		v.reading = true
+		v.readAt = tp.at
 		go v.confirm()
 	}
 }
