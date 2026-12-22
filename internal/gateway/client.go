@@ -676,7 +676,7 @@ func (g *Gateway) StopAll() error {
 		}
 	}
 	// One Stop all has one approval binding per agent and phone.
-	at := time.Now()
+	at := stamp()
 	for s, tasks := range tasksBySession {
 		g.addStopLocked(&stopNote{session: s, tasks: tasks, at: at})
 	}

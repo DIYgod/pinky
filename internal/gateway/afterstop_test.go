@@ -604,6 +604,7 @@ func TestAfterStopAll(t *testing.T) {
 
 // An old approval must never lift a newer Stop.
 func TestAfterStopOldCardNewStop(t *testing.T) {
+	windowsClock(t) // everything in one tick
 	ctx := context.Background()
 	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 30 * time.Millisecond })
 	earlier := call(t, g, grok)
@@ -615,7 +616,6 @@ func TestAfterStopOldCardNewStop(t *testing.T) {
 	old := call(t, g, grok).Connect(ctx, ConnectRequest{Task: "Lunch"})
 	mustStatus(t, old, StatusPending)
 	mustStatus(t, earlier.Connect(ctx, ConnectRequest{Task: "Mail"}), StatusSettled)
-	time.Sleep(2 * time.Millisecond)
 	if err := g.Stop("pixel"); err != nil {
 		t.Fatal(err)
 	}
@@ -912,6 +912,7 @@ func TestAfterStopHandedOverResume(t *testing.T) {
 // The person's own Continue needs no card, and is no Allow for the agent; a
 // new Stop of the continued task holds again. Unattended runs have nobody to ask.
 func TestAfterStopPersonContinued(t *testing.T) {
+	windowsClock(t) // everything in one tick
 	ctx := context.Background()
 	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 30 * time.Millisecond })
 	owner := call(t, g, agent)

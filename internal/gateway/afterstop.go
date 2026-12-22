@@ -39,10 +39,10 @@ const (
 
 // One stopNote per Stop, shared by all MCP sessions that inherit it.
 type stopNote struct {
-	session *Session          // session that held the tasks; its owner's group is barred
-	device  string            // "" for Stop all, which bars every phone
-	tasks   map[string]string // the stopped tasks' titles by device id
-	at      time.Time
+	session *Session              // session that held the tasks; its owner's group is barred
+	device  string                // "" for Stop all, which bars every phone
+	tasks   map[string]string     // the stopped tasks' titles by device id
+	at      time.Time             // a stamp: ordered against sessions and other Stops (clock.go)
 	phones  map[string]*stopPhone // per-device state
 }
 
@@ -150,7 +150,7 @@ func (n *stopNote) supersededBy(next *stopNote) bool {
 }
 
 func (g *Gateway) noteStopLocked(s *Session, device, task string) {
-	g.addStopLocked(&stopNote{session: s, device: device, tasks: map[string]string{device: task}, at: time.Now()})
+	g.addStopLocked(&stopNote{session: s, device: device, tasks: map[string]string{device: task}, at: stamp()})
 }
 
 func (g *Gateway) addStopLocked(n *stopNote) {

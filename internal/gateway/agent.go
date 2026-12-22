@@ -382,7 +382,7 @@ func (g *Gateway) OpenSession(a AgentInfo) *Session {
 	if strings.TrimSpace(a.Name) == "" {
 		a.Name = "Agent"
 	}
-	s := &Session{g: g, id: history.NewID("s_"), agent: a, started: time.Now(),
+	s := &Session{g: g, id: history.NewID("s_"), agent: a, started: stamp(), // ordered against Stops (clock.go)
 		leases: map[string]*lease{}}
 	g.mu.Lock()
 	g.sessionSeq++
