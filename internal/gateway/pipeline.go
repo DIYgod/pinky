@@ -1870,7 +1870,7 @@ func (g *Gateway) pendingResult(l *lease, info approval.Info) *Result {
 
 func (g *Gateway) withdrawnResult(l *lease, out approval.Outcome) *Result {
 	if out.Reason == OutcomeStopped {
-		return statusResult(StatusStopped, "The person pressed Stop; the lease is gone. End the task.")
+		return statusResult(StatusStopped, stoppedNow)
 	}
 	if out.Reason == OutcomePaused {
 		return pausedResult(l.dev.name())

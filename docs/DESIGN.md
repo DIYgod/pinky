@@ -230,7 +230,7 @@ ocr "Delivery in 25–35 min" @200,300
 | `stale` | The screen changed while the approval waited, so nothing was done | Observe and decide again |
 | `user_took_over` | The person used the phone; returned at once with the current screen | Call `phone_handoff` to wait for control and the note |
 | `paused` | The person paused the agent | Wait with `phone_handoff` |
-| `stopped` | The person pressed Stop; the lease is gone | End the task |
+| `stopped` | Stop released the phone | Resume the stopped task only at the user’s request |
 | `device_locked` | The screen is locked; the person can unlock from the computer or the phone. While the person lets Pinky unlock the phone without asking, Pinky enters the PIN itself and the agent gets this only when that unlock failed | Call `phone_handoff` |
 | `device_needs_setup` | The phone is connected but waits for a step before Pinky can use it (trust this computer, allow USB debugging, Developer Mode, the passcode iOS asks for before automation); the result names the step | Call `phone_handoff`; it ends once the phone is ready |
 

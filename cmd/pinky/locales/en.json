@@ -4790,6 +4790,92 @@
       }
     }
   },
+  "gwAskAgentAgain": "Let {agent} use {phone} again?",
+  "@gwAskAgentAgain": {
+    "description": "The title of the approval an agent needs to connect to a phone again after the person stopped its task there. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      },
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "gwAfterStopOther": "You stopped “{stopped}” at {when}. {agent} now wants to connect for “{task}”.",
+  "@gwAfterStopOther": {
+    "description": "After Stop card showing the stopped task, when the person stopped it (a time of day such as 14:02, with the date before it when that was another day) and the new request.",
+    "placeholders": {
+      "stopped": {
+        "type": "String",
+        "example": "Order lunch"
+      },
+      "when": {
+        "type": "String",
+        "example": "14:02"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      },
+      "task": {
+        "type": "String",
+        "example": "Reorder lunch"
+      }
+    }
+  },
+  "gwAfterStopSame": "You stopped “{task}” at {when}. {agent} wants to continue it.",
+  "@gwAfterStopSame": {
+    "description": "After Stop card when the requested task has the same name; when is the time the person stopped it.",
+    "placeholders": {
+      "task": {
+        "type": "String",
+        "example": "Reorder lunch"
+      },
+      "when": {
+        "type": "String",
+        "example": "14:02"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      }
+    }
+  },
+  "gwAfterStopAll": "You pressed Stop all at {when}. {agent} now wants to connect for “{task}”.",
+  "@gwAfterStopAll": {
+    "description": "After Stop all, when this phone had no task to name; when is the time the person pressed it.",
+    "placeholders": {
+      "when": {
+        "type": "String",
+        "example": "14:02"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      },
+      "task": {
+        "type": "String",
+        "example": "Reorder lunch"
+      }
+    }
+  },
+  "gwAfterStopAccess": "Allowing restores {agent}’s access to this phone, including in other conversations. If you deny, {agent} cannot ask again until {time}.",
+  "@gwAfterStopAccess": {
+    "description": "After Stop card explaining which conversations regain access, and until when a no keeps the agent from asking again: after that time it may ask once more, and is never let in without a yes.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      },
+      "time": {
+        "type": "String",
+        "example": "14:42"
+      }
+    }
+  },
   "gwAskChange": "Change “{label}”?",
   "@gwAskChange": {
     "description": "An approval's title: change the setting with this label. Shown only in other languages; in English the gateway's own words show.",
@@ -8036,6 +8122,38 @@
       }
     }
   },
+  "panelAfterStopAllowed": "{agent} can use {phone} again.",
+  "@panelAfterStopAllowed": {
+    "description": "The floating approval panel's confirmation under Allowed, after the person allowed an agent to use a phone again following a Stop.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      },
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "panelAfterStopDenied": "{agent} can't ask to use {phone} again until {time}.",
+  "@panelAfterStopDenied": {
+    "description": "The floating approval panel's confirmation under Denied, after the person denied an agent's reconnection following a Stop: until the time given, a time of day such as 14:42, the agent is refused without another card; after it, it may ask again.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Codex"
+      },
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      },
+      "time": {
+        "type": "String",
+        "example": "14:42"
+      }
+    }
+  },
   "panelAllowed": "Allowed",
   "@panelAllowed": {
     "description": "The floating approval panel's confirmation title after Allow on an agent's first connection."
@@ -9647,6 +9765,10 @@
   "ruleAgentRequest": "Agent request",
   "@ruleAgentRequest": {
     "description": "The name of the rule of an approval the agent asked for itself (phone_request_approval)."
+  },
+  "ruleAfterStop": "After Stop",
+  "@ruleAfterStop": {
+    "description": "The name of the rule of the approval an agent needs to connect to a phone again after the person stopped its task there."
   },
   "ruleAgentScope": "Agent scope",
   "@ruleAgentScope": {
