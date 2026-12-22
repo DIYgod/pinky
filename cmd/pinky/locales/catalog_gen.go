@@ -5078,15 +5078,15 @@ func (msgs Messages) AwayBusy() string {
 // AwayByHandButton says "Enter address…"
 // in the language the app shows.
 //
-// Button by awayNoTailscaleHere: opens the dialog to enter the phone's
-// tailnet address by hand.
+// Button by awayNoTailscaleHere and awayNoTailscalePhone: opens the dialog
+// to enter the phone's tailnet address by hand.
 func AwayByHandButton() string { return In(i18n.Locale()).AwayByHandButton() }
 
 // AwayByHandButton says "Enter address…"
 // in the language of msgs.
 //
-// Button by awayNoTailscaleHere: opens the dialog to enter the phone's
-// tailnet address by hand.
+// Button by awayNoTailscaleHere and awayNoTailscalePhone: opens the dialog
+// to enter the phone's tailnet address by hand.
 func (msgs Messages) AwayByHandButton() string {
 	return Catalog.Format(msgs.locale, "awayByHandButton", nil)
 }
@@ -5107,6 +5107,28 @@ func AwayByHandOffer(name string) string { return In(i18n.Locale()).AwayByHandOf
 // way to join a tailnet.
 func (msgs Messages) AwayByHandOffer(name string) string {
 	return Catalog.Format(msgs.locale, "awayByHandOffer", map[string]any{"name": name})
+}
+
+// AwayByHandPhoneOffer says "If {name} runs Tailscale another way, such as in an app that doesn't use the VPN or in the proxy app itself, you can …"
+// in the language the app shows.
+//
+// Under awayNoTailscalePhone and awayOneVPN for a connected phone, while
+// Tailscale runs on this computer: the alternative to Tailscale's own app
+// on the phone, which needs Android's only VPN. Some apps run Tailscale
+// next to a proxy app without using the VPN, and some proxy apps (sing-box)
+// run it themselves. Don't promise that it works.
+func AwayByHandPhoneOffer(name string) string { return In(i18n.Locale()).AwayByHandPhoneOffer(name) }
+
+// AwayByHandPhoneOffer says "If {name} runs Tailscale another way, such as in an app that doesn't use the VPN or in the proxy app itself, you can …"
+// in the language of msgs.
+//
+// Under awayNoTailscalePhone and awayOneVPN for a connected phone, while
+// Tailscale runs on this computer: the alternative to Tailscale's own app
+// on the phone, which needs Android's only VPN. Some apps run Tailscale
+// next to a proxy app without using the VPN, and some proxy apps (sing-box)
+// run it themselves. Don't promise that it works.
+func (msgs Messages) AwayByHandPhoneOffer(name string) string {
+	return Catalog.Format(msgs.locale, "awayByHandPhoneOffer", map[string]any{"name": name})
 }
 
 // AwayByHandTitle says "Reach {name} at its tailnet address?"
@@ -5157,29 +5179,33 @@ func (msgs Messages) AwayByHandField() string {
 	return Catalog.Format(msgs.locale, "awayByHandField", nil)
 }
 
-// AwayByHandPrivacy says "Pinky can't see how this computer routes traffic to that address, and adb's own connection isn't encrypted. The conne…"
+// AwayByHandPrivacy says "Pinky doesn't check how this computer routes traffic to that address, and adb's own connection isn't encrypted. The c…"
 // in the language the app shows.
 //
 // The address dialog, and under awayOnByHandDesc while it is on: what Pinky
-// cannot vouch for. Say it plainly.
+// cannot vouch for. It also shows while Tailscale runs on this computer, so
+// it says that Pinky doesn't check the route, not that it can't. Say it
+// plainly.
 func AwayByHandPrivacy() string { return In(i18n.Locale()).AwayByHandPrivacy() }
 
-// AwayByHandPrivacy says "Pinky can't see how this computer routes traffic to that address, and adb's own connection isn't encrypted. The conne…"
+// AwayByHandPrivacy says "Pinky doesn't check how this computer routes traffic to that address, and adb's own connection isn't encrypted. The c…"
 // in the language of msgs.
 //
 // The address dialog, and under awayOnByHandDesc while it is on: what Pinky
-// cannot vouch for. Say it plainly.
+// cannot vouch for. It also shows while Tailscale runs on this computer, so
+// it says that Pinky doesn't check the route, not that it can't. Say it
+// plainly.
 func (msgs Messages) AwayByHandPrivacy() string {
 	return Catalog.Format(msgs.locale, "awayByHandPrivacy", nil)
 }
 
-// AwayByHandChecks says "Before it turns on, Pinky checks over the cable or Wi-Fi that the address is on {name}'s own VPN, then that this comp…"
+// AwayByHandChecks says "Before it turns on, Pinky checks over the cable or Wi-Fi that the address can be {name}'s own, then that this compute…"
 // in the language the app shows.
 //
 // The address dialog: what Pinky checks before it turns on.
 func AwayByHandChecks(name string) string { return In(i18n.Locale()).AwayByHandChecks(name) }
 
-// AwayByHandChecks says "Before it turns on, Pinky checks over the cable or Wi-Fi that the address is on {name}'s own VPN, then that this comp…"
+// AwayByHandChecks says "Before it turns on, Pinky checks over the cable or Wi-Fi that the address can be {name}'s own, then that this compute…"
 // in the language of msgs.
 //
 // The address dialog: what Pinky checks before it turns on.
@@ -5233,25 +5259,31 @@ func (msgs Messages) AwayByHandRange(addr string) string {
 	return Catalog.Format(msgs.locale, "awayByHandRange", map[string]any{"addr": addr})
 }
 
-// AwayByHandNotOnPhone says "{addr} isn't on {name}'s VPN. Check the address in Tailscale on the phone, and that Tailscale is connected there."
+// AwayByHandNotOnPhone says "{addr} doesn't look like {name}'s own tailnet address. Check it in the app that runs Tailscale on the phone, and that…"
 // in the language the app shows.
 //
-// The address dialog: the phone does not have the address on its VPN
-// interface.
+// The address dialog: the address is not the phone's own as far as the
+// phone shows: its VPN has another tailnet address, the address is its
+// carrier's, or no VPN is on and Tailscale on this computer does not list
+// it as an Android device. The app that runs Tailscale may be another than
+// Tailscale's own.
 func AwayByHandNotOnPhone(name string, addr string) string {
 	return In(i18n.Locale()).AwayByHandNotOnPhone(name, addr)
 }
 
-// AwayByHandNotOnPhone says "{addr} isn't on {name}'s VPN. Check the address in Tailscale on the phone, and that Tailscale is connected there."
+// AwayByHandNotOnPhone says "{addr} doesn't look like {name}'s own tailnet address. Check it in the app that runs Tailscale on the phone, and that…"
 // in the language of msgs.
 //
-// The address dialog: the phone does not have the address on its VPN
-// interface.
+// The address dialog: the address is not the phone's own as far as the
+// phone shows: its VPN has another tailnet address, the address is its
+// carrier's, or no VPN is on and Tailscale on this computer does not list
+// it as an Android device. The app that runs Tailscale may be another than
+// Tailscale's own.
 func (msgs Messages) AwayByHandNotOnPhone(name string, addr string) string {
 	return Catalog.Format(msgs.locale, "awayByHandNotOnPhone", map[string]any{"name": name, "addr": addr})
 }
 
-// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that your route to the tailnet is on, then try again."
+// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that Tailscale is connected on the phone and that this computer's r…"
 // in the language the app shows.
 //
 // The address dialog: nothing answered at the address from this computer.
@@ -5259,7 +5291,7 @@ func AwayByHandUnreachable(name string, addr string) string {
 	return In(i18n.Locale()).AwayByHandUnreachable(name, addr)
 }
 
-// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that your route to the tailnet is on, then try again."
+// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that Tailscale is connected on the phone and that this computer's r…"
 // in the language of msgs.
 //
 // The address dialog: nothing answered at the address from this computer.
@@ -5502,7 +5534,8 @@ func (msgs Messages) AwayNoTailscaleHere() string {
 //
 // Under awayTitle when the phone has no Tailscale connection: Tailscale is
 // not installed, signed out or off on it, or another VPN is on instead.
-// awayOneVPN follows.
+// awayOneVPN follows, then awayByHandPhoneOffer for a phone connected by
+// cable or on this computer's network.
 func AwayNoTailscalePhone(name string) string { return In(i18n.Locale()).AwayNoTailscalePhone(name) }
 
 // AwayNoTailscalePhone says "Tailscale isn't connected on {name}. Install it there, open it and sign in to the same account as on this computer."
@@ -5510,7 +5543,8 @@ func AwayNoTailscalePhone(name string) string { return In(i18n.Locale()).AwayNoT
 //
 // Under awayTitle when the phone has no Tailscale connection: Tailscale is
 // not installed, signed out or off on it, or another VPN is on instead.
-// awayOneVPN follows.
+// awayOneVPN follows, then awayByHandPhoneOffer for a phone connected by
+// cable or on this computer's network.
 func (msgs Messages) AwayNoTailscalePhone(name string) string {
 	return Catalog.Format(msgs.locale, "awayNoTailscalePhone", map[string]any{"name": name})
 }
@@ -5520,10 +5554,9 @@ func (msgs Messages) AwayNoTailscalePhone(name string) string {
 //
 // Under awayTitle when the phone is not connected; also when turning it on
 // at an address entered by hand fails because the phone is not connected by
-// cable or Wi-Fi, while Tailscale does not run on this computer. Add phone
-// › Android is addPhoneLabel › Android, where addAndroidTailnet leads
-// to the steps through Tailscale (tailnetTitle). Wireless debugging is
-// Android's own name: use that of Android's settings.
+// cable or Wi-Fi. Add phone › Android is addPhoneLabel › Android, where
+// addAndroidTailnet leads to the steps through Tailscale (tailnetTitle).
+// Wireless debugging is Android's own name: use that of Android's settings.
 func AwayNotConnected(name string) string { return In(i18n.Locale()).AwayNotConnected(name) }
 
 // AwayNotConnected says "Connect {name} by cable or on this computer's Wi-Fi to set it up. While Tailscale runs on this computer, you can also…"
@@ -5531,10 +5564,9 @@ func AwayNotConnected(name string) string { return In(i18n.Locale()).AwayNotConn
 //
 // Under awayTitle when the phone is not connected; also when turning it on
 // at an address entered by hand fails because the phone is not connected by
-// cable or Wi-Fi, while Tailscale does not run on this computer. Add phone
-// › Android is addPhoneLabel › Android, where addAndroidTailnet leads
-// to the steps through Tailscale (tailnetTitle). Wireless debugging is
-// Android's own name: use that of Android's settings.
+// cable or Wi-Fi. Add phone › Android is addPhoneLabel › Android, where
+// addAndroidTailnet leads to the steps through Tailscale (tailnetTitle).
+// Wireless debugging is Android's own name: use that of Android's settings.
 func (msgs Messages) AwayNotConnected(name string) string {
 	return Catalog.Format(msgs.locale, "awayNotConnected", map[string]any{"name": name})
 }
@@ -23555,7 +23587,7 @@ func (msgs Messages) PhoneTailnetAway(name string) string {
 	return Catalog.Format(msgs.locale, "phoneTailnetAway", map[string]any{"name": name})
 }
 
-// PhoneByHandAway says "Pinky can't reach {name} at {addr} now. It tries again by itself; check that this computer's route to your tailnet is…"
+// PhoneByHandAway says "Pinky can't reach {name} at {addr} now. It tries again by itself; check that Tailscale is connected on the phone and …"
 // in the language the app shows.
 //
 // An offline phone's page, for a phone used away from home at a tailnet
@@ -23565,7 +23597,7 @@ func PhoneByHandAway(name string, addr string) string {
 	return In(i18n.Locale()).PhoneByHandAway(name, addr)
 }
 
-// PhoneByHandAway says "Pinky can't reach {name} at {addr} now. It tries again by itself; check that this computer's route to your tailnet is…"
+// PhoneByHandAway says "Pinky can't reach {name} at {addr} now. It tries again by itself; check that Tailscale is connected on the phone and …"
 // in the language of msgs.
 //
 // An offline phone's page, for a phone used away from home at a tailnet
