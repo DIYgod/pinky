@@ -79,6 +79,7 @@ func (s *shimSession) run(conn net.Conn, br *bufio.Reader, stdin io.Reader) erro
 			}
 			return nil
 		}
+		_, own := conn.(quitConn)
 		err = errQuit
 		if update.Restarting(s.dirs.Config) {
 			conn, br, err = s.reconnect()
@@ -86,7 +87,7 @@ func (s *shimSession) run(conn net.Conn, br *bufio.Reader, stdin io.Reader) erro
 		if err != nil && !errors.Is(err, errAgentGone) {
 			// Pinky quit, or did not come back from its update: wait for
 			// the person to open it.
-			conn, br, err = s.awaitReopen()
+			conn, br, err = s.awaitReopen(own)
 		}
 		if err != nil {
 			s.giveUp()
@@ -290,9 +291,10 @@ func (s *shimSession) reconnect() (net.Conn, *bufio.Reader, error) {
 // awaitReopen waits, as long as the agent keeps its session, for the
 // person to open Pinky again after it quit. Meanwhile the shim answers the
 // agent's requests itself (send), starting with those the gateway left
-// unanswered. It does not start Pinky: quitting it is how the person stops
-// every agent.
-func (s *shimSession) awaitReopen() (net.Conn, *bufio.Reader, error) {
+// unanswered; own says those went to the shim's own server (shimquit.go),
+// not to a gateway. It does not start Pinky: quitting it is how the person
+// stops every agent.
+func (s *shimSession) awaitReopen(own bool) (net.Conn, *bufio.Reader, error) {
 	s.mu.Lock()
 	s.away = true
 	left := s.pending
@@ -301,7 +303,7 @@ func (s *shimSession) awaitReopen() (net.Conn, *bufio.Reader, error) {
 	s.mu.Unlock()
 	for id, p := range left {
 		msg := notRunning
-		if p.method == "tools/call" {
+		if p.method == "tools/call" && !own {
 			msg = quitDuring // it may have acted on the phone
 		}
 		s.write(awayAnswer(id, p.method, msg))

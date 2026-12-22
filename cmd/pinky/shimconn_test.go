@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
+	"net"
 	"os"
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DIYgod/pinky/internal/api"
 )
@@ -66,6 +68,48 @@ func TestShimConnectsWithANewToken(t *testing.T) {
 	defer conn.Close()
 	if got := <-hello; got != tok {
 		t.Fatalf("hello with %q, want the new token %q", got, tok)
+	}
+}
+
+// A call that the shim's own server had not answered yet when the person
+// opened Pinky never reached a phone: the agent must not hear that Pinky
+// quit during it, which only a call on a gateway can.
+func TestCallAsPinkyOpens(t *testing.T) {
+	for name, c := range map[string]struct {
+		wrap func(shim, server net.Conn) net.Conn
+		want string
+	}{
+		"own server": {func(shim, server net.Conn) net.Conn { return quitConn{shim, server} }, notRunning},
+		"gateway":    {func(shim, _ net.Conn) net.Conn { return shim }, quitDuring},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := quitDirs(t) // no gateway there
+			agentIn, shimIn := io.Pipe()
+			shimOut, agentOut := io.Pipe()
+			s := newShimSession(d, "token", agentOut)
+			s.poll = 20 * time.Millisecond
+			shim, server := net.Pipe()
+			conn := c.wrap(shim, server)
+			done := make(chan error, 1)
+			go func() { done <- s.run(conn, bufio.NewReader(conn), agentIn) }()
+
+			go func() {
+				bufio.NewReader(server).ReadBytes('\n')
+				server.Close() // before it answers
+			}()
+			io.WriteString(shimIn, `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"phone_connect"}}`+"\n")
+			got, err := bufio.NewReader(shimOut).ReadString('\n')
+			if want := string(awayAnswer("7", "tools/call", c.want)); err != nil || got != want {
+				t.Errorf("answer %q, %v, want %q", got, err, want)
+			}
+
+			shimIn.Close()
+			select {
+			case <-done:
+			case <-time.After(10 * time.Second):
+				t.Fatal("the shim did not end with the session")
+			}
+		})
 	}
 }
 
