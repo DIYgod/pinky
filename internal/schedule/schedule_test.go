@@ -581,3 +581,96 @@ func TestTickWaitsFromWhenItIsFound(t *testing.T) {
 		}
 	})
 }
+
+func TestSchedulerCloseAndRunNowConcurrency(t *testing.T) {
+	now := at(shanghai, "2026-11-13 09:00")
+
+	t.Run("no start after close", func(t *testing.T) {
+		st := newStore(t)
+		sc := New(st)
+		s, err := st.Save(Schedule{Task: "Check mail", Repeat: Daily, Times: []string{"08:00"}}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sc.Close()
+
+		ran := make(chan struct{}, 1)
+		h := newHost()
+		h.run = func(s Schedule, r Run) Run {
+			ran <- struct{}{}
+			r.End = "error"
+			return r
+		}
+		if err := sc.RunNow(s.ID, now, h); err == nil {
+			t.Fatal("RunNow succeeded after Close()")
+		}
+		select {
+		case <-ran:
+			t.Fatal("Host.Run executed after Close() returned")
+		case <-time.After(50 * time.Millisecond):
+		}
+	})
+
+	t.Run("concurrent RunNow and Close", func(t *testing.T) {
+		st := newStore(t)
+		s, err := st.Save(Schedule{Task: "Check mail", Repeat: Daily, Times: []string{"08:00"}}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 50 {
+			sc := New(st)
+			h := newHost()
+			gate := make(chan struct{})
+			var wg sync.WaitGroup
+			wg.Add(2)
+			go func() {
+				defer wg.Done()
+				<-gate
+				_ = sc.RunNow(s.ID, now, h)
+			}()
+			go func() {
+				defer wg.Done()
+				<-gate
+				sc.Close()
+			}()
+			close(gate)
+			wg.Wait()
+		}
+	})
+
+	t.Run("concurrent RunNow TOCTOU", func(t *testing.T) {
+		st := newStore(t)
+		s, err := st.Save(Schedule{Task: "Check mail", Repeat: Daily, Times: []string{"08:00"}}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for range 50 {
+			sc := New(st)
+			release := make(chan struct{})
+			h := newHost()
+			h.run = func(s Schedule, r Run) Run {
+				<-release
+				r.End = "done"
+				return r
+			}
+			gate := make(chan struct{})
+			errs := make([]error, 2)
+			var wg sync.WaitGroup
+			for i := range 2 {
+				wg.Add(1)
+				go func(idx int) {
+					defer wg.Done()
+					<-gate
+					errs[idx] = sc.RunNow(s.ID, now, h)
+				}(i)
+			}
+			close(gate)
+			wg.Wait()
+			close(release)
+			sc.Close()
+			if (errs[0] == nil) == (errs[1] == nil) {
+				t.Fatalf("concurrent RunNow results = %v, want one nil and one ErrRunning", errs)
+			}
+		}
+	})
+}
