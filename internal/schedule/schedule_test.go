@@ -378,6 +378,38 @@ func TestCondition(t *testing.T) {
 	}
 }
 
+// "At most once a day" at 8:00 every day tells every day, also when the
+// clocks move forward in between and the two are 23 hours apart.
+func TestCooldownAcrossAClockChange(t *testing.T) {
+	ny := mustZone("America/New_York")
+	for _, c := range []struct {
+		name, from, to string
+		cooldown       int
+		want           bool
+	}{
+		{"a day, clocks forward", "2026-03-07 08:00", "2026-03-08 08:00", 24 * 60, true},
+		{"a day, clocks back", "2026-10-31 08:00", "2026-11-01 08:00", 24 * 60, true},
+		{"earlier the next day, clocks forward", "2026-03-07 08:00", "2026-03-08 07:00", 24 * 60, false},
+		{"half an hour, clocks forward", "2026-03-08 01:45", "2026-03-08 03:15", 60, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			st := newStore(t)
+			s, err := st.Save(Schedule{Task: "Check the weather", Condition: "it will rain", Cooldown: c.cooldown,
+				Repeat: Daily, Times: []string{"08:00"}, Zone: "America/New_York"}, at(ny, "2026-01-01 00:00"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			met := true
+			if _, r, err := st.finish(s.ID, Run{Due: at(ny, c.from), End: "done", Met: &met}); err != nil || !r.Notify {
+				t.Fatalf("the first time: %+v, %v", r, err)
+			}
+			if _, r, err := st.finish(s.ID, Run{Due: at(ny, c.to), End: "done", Met: &met}); err != nil || r.Notify != c.want {
+				t.Errorf("told = %v, %v, want %v", r.Notify, err, c.want)
+			}
+		})
+	}
+}
+
 func TestStore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "schedules.json")
 	st, _ := Open(path)
