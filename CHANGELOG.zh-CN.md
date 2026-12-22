@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1222.7 (2026-12-22)
 
 - 电脑上开着 Tailscale、Pinky 却在手机上看不到它时，「离家时使用」现在也可以「输入地址…」。适合一直开着代理应用、改用不占用 VPN 的应用运行 Tailscale 的 Android 手机。这类应用我们还没在真机上试过。感谢 @rr5201314 的建议。
 - 用输入的 tailnet 地址设置的 Android 手机，即使在「添加手机」里点过「连接」，重启后也能「再次打开」了。
