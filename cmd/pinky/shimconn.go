@@ -21,7 +21,8 @@ import (
 //
 //   - when the app restarts for an update (update.Restarting), it waits for
 //     the new version, and the agent's requests wait with it. Requests the
-//     old gateway did not answer get an error to retry.
+//     old gateway did not answer are sent again, except tool calls, which
+//     may have acted on a phone: the agent hears so (settlePending).
 //   - when the person quits Pinky, it waits until they open it again, as
 //     long as the agent keeps the session. Meanwhile every request gets an
 //     answer at once that says Pinky is not running.
