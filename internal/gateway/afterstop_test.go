@@ -59,7 +59,9 @@ func ageStops(g *Gateway, by time.Duration) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	for _, n := range g.stops {
-		n.at = n.at.Add(-by)
+		// A second more: a stamp may be a little ahead of the time.Now
+		// that ago reads.
+		n.at = n.at.Add(-by - time.Second)
 		for _, p := range n.phones {
 			if !p.refused.IsZero() {
 				p.refused = p.refused.Add(-by)
