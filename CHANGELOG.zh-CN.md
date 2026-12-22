@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- iPhone 的辅助功能服务发来 Pinky 读不懂的数据时，Pinky 不会再因此退出，也不会再卡住、读不了屏幕。感谢 @pseudoyu。
+
 ## 2026.1222.2 (2026-12-22)
 
 - 在 Android 上，点按按钮打开通行密钥登录面板，或关掉这个面板时，不会再被报成「不确定」，批量操作也不会因此停下。感谢 @pseudoyu。
