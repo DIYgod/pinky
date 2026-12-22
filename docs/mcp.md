@@ -250,8 +250,10 @@ Leases a phone for a task and returns its first screen.
 Stop ends the task and releases the phone. Resume that task only if the user asks. From then on, reconnecting to that phone requires the user's approval, however long ago the Stop was: nothing but their Allow lets the MCP session back. Stop all applies this rule separately to every phone in each affected MCP session.
 
 - **Request.** `phone_connect` opens an `After Stop` card, which names the stopped task and when the user stopped it, and can return `approval_pending`. Repeat with `approval_id`. Cancelling a call stops that caller's wait. The card stays open for other conversations and later turns. Unattended runs get `stopped` without a card.
-- **Allow.** All conversations sharing the MCP session can use that phone again until the next Stop.
+- **Allow.** All conversations sharing the MCP session, and the tasks it hands Pinky, can use that phone again until the next Stop.
 - **Deny or timeout.** A waiting call gets `approval_denied`. A retry with the matching `approval_id` can also retrieve the user's note while Pinky retains the decision. Other attempts return `stopped` with the next request time. Pinky uses the later of 10 minutes after the card opened and the approval deadline, rounded up to the next whole minute. At that time, `phone_connect` can ask again. It still requires approval.
+
+**Tasks handed to Pinky.** An MCP session and the tasks it hands over with [phone_task_run](#phone_task_run) count as one here. Stopping your own task holds back the next task you hand over, stopping a task you handed over holds back your own `phone_connect` and your other tasks, and all of them share one card and one answer. Other local MCP sessions of the same agent are not affected.
 
 **Other calls.** Until the user allows it, calls without a lease on that phone return `stopped`, naming the stopped task and how long ago it ended. All of this ends with the MCP session, unless a [newer MCP session over HTTP](#what-http-clients-may-do) inherits it.
 
@@ -686,7 +688,9 @@ A task on a background display (Settings › Phones › Work in the background) 
 
 Hands the task to Pinky's own agent ([Ask Pinky](notes/builtin-agent.md)), which does it on the phone by itself with the model, key and limits the person set in Settings › Agents › Ask Pinky. Returns at once: `running · task_id: t3f9c… · Pixel 9 · steps: 0`, then the model and the limits. Follow it with `phone_task_wait`.
 
-The task works as the agent that handed it over, not as Pinky: its gateway session carries that agent's name, so the agent's first connection asks the person (rule `New agent`, shown as `waiting_for_person` with `waiting: approval`), the agent's scope and read-only mode apply, and a Stop keeps that agent off the phone as it would after its own task. The calling agent cannot answer the task's approvals or handoffs; the person does, in Pinky. Activity shows the task under the agent's name; the box at the top of Tasks shows Pinky working, "Asked by" the agent, with Stop.
+The task works as the agent that handed it over, not as Pinky: its gateway session carries that agent's name, so the agent's first connection asks the person (rule `New agent`, shown as `waiting_for_person` with `waiting: approval`), and the agent's scope and read-only mode apply. The calling agent cannot answer the task's approvals or handoffs; the person does, in Pinky. Activity shows the task under the agent's name; the box at the top of Tasks shows Pinky working, "Asked by" the agent, with Stop.
+
+A Stop holds for your MCP session and the tasks it hands over alike ([After Stop](#after-stop)). A task you hand over after one waits for the person's `After Stop` card (`waiting_for_person` with `waiting: approval`). If they deny it or do not answer, the task ends as `error`, with their note; until you may ask again, further tasks end as `stopped` at once, and the message says from when.
 
 Errors: `unsupported` while Pinky's window is closed (`pinky daemon`), while Ask Pinky is off, or without a model or API key; `device_busy` while Pinky's agent does another task on that phone; `invalid_argument` and `device_offline` as for `phone_connect`. A phone another session holds, yours included, ends the task at once as `error` with `lease_held`'s message: release it first.
 
@@ -702,9 +706,9 @@ The first line is the status, `task_id`, the phone and `steps`:
 | Status | Meaning |
 | --- | --- |
 | `running` | Pinky's agent is working |
-| `waiting_for_person` | It waits for the person: `waiting: approval` (an approval, or the agent's first connection) or `waiting: handoff` (it handed them the phone). Nothing for you to do but wait or tell them |
+| `waiting_for_person` | It waits for the person: `waiting: approval` (an approval, the agent's first connection, or its return [after a Stop](#after-stop)) or `waiting: handoff` (it handed them the phone). Nothing for you to do but wait or tell them |
 | `done` / `failed` | The model finished; the message has its summary |
-| `stopped` | The person stopped it in Pinky. Do not start it again unless they ask |
+| `stopped` | The person stopped it in Pinky, or did not let you back on the phone after a Stop (the message then says when you may ask again). Do not start it again unless they ask |
 | `cancelled` | You cancelled it |
 | `limit_reached` | It reached Ask Pinky's `limit: steps`, `time` or `cost` |
 | `refused`, `no_key`, `bad_key`, `error` | The model declined, Pinky has no key or the API refused it, or something failed; the message says what |
@@ -734,9 +738,11 @@ A message sent while the model writes its last answer comes too late to be read.
 
 The model gets your message marked as the agent's, apart from the person's, and is told the person's words win where they differ. Activity shows it as "Claude Code said: “…”", and your task's steps as `your message: “…”`. It approves nothing: risky steps still wait for the person.
 
-The person can write to the task and continue it in Pinky too, as their own. Either way it stays your task: it carries on as your session, with your scope and their rules, never as Pinky's. Your task's steps show their messages as `the person's message in Pinky: “…”`; when they quoted part of Pinky's reply, as `the person's message in Pinky, quoting Pinky's reply: “…”`, or `the person's message in Pinky: a quote of Pinky's reply, with no words of their own` when they sent the quote alone. The steps never hold what they quoted.
+After a Stop on the phone, an ended task you carry on waits for the person's `After Stop` card first, as a new one does. A task that runs there meanwhile (another session's, or yours that the person continued) takes no message from you until they allow you back.
 
-Errors: `unsupported` for a task the person stopped (their Stop is theirs; tell them instead), for one Pinky can no longer carry on (the phone had another task of Pinky's since, or the app restarted), and while Ask Pinky is off; `device_busy` while Pinky's agent works on another task on that phone; `invalid_argument` for an empty message.
+The person can write to the task and continue it in Pinky too, as their own, also after they stopped it: that needs no card, and does not let you back on the phone. Either way it stays your task: it carries on as your session, with your scope and their rules, never as Pinky's. Your task's steps show their messages as `the person's message in Pinky: “…”`; when they quoted part of Pinky's reply, as `the person's message in Pinky, quoting Pinky's reply: “…”`, or `the person's message in Pinky: a quote of Pinky's reply, with no words of their own` when they sent the quote alone. The steps never hold what they quoted.
+
+Errors: `unsupported` for a task the person stopped (their Stop is theirs; tell them instead), for one Pinky can no longer carry on (the phone had another task of Pinky's since, or the app restarted), for a running task while a Stop keeps you off its phone, and while Ask Pinky is off; `device_busy` while Pinky's agent works on another task on that phone; `invalid_argument` for an empty message.
 
 ### phone_task_cancel
 

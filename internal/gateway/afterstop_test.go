@@ -807,3 +807,200 @@ func TestAfterStopBeforeAdoption(t *testing.T) {
 	}
 	mustStatus(t, first.Observe(ctx, ObserveRequest{Call: phone}), StatusSettled)
 }
+
+// handOver opens the session of a task that owner handed Pinky's own agent,
+// as mcp.Server.ConnectFor does.
+func handOver(t *testing.T, g *Gateway, owner *Session, f ...func(*AgentInfo)) *Session {
+	t.Helper()
+	a := owner.Agent()
+	a.Resume, a.Reconnect, a.Pilot, a.Owner = false, false, true, owner
+	for _, x := range f {
+		x(&a)
+	}
+	return call(t, g, a)
+}
+
+func personContinued(a *AgentInfo) { a.PersonContinued = true }
+
+// A Stop holds between an MCP session and the tasks it hands over, in both
+// directions and between two of the tasks, with one card and one answer.
+func TestAfterStopHandedOver(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		name            string
+		stopped, barred func(owner, task, next *Session) *Session
+	}{
+		{"session to task", func(o, _, _ *Session) *Session { return o }, func(_, _, n *Session) *Session { return n }},
+		{"task to session", func(_, x, _ *Session) *Session { return x }, func(o, _, _ *Session) *Session { return o }},
+		{"task to task", func(_, x, _ *Session) *Session { return x }, func(_, _, n *Session) *Session { return n }},
+	} {
+		for _, all := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, all %v", c.name, all), func(t *testing.T) {
+				g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 30 * time.Millisecond })
+				owner := call(t, g, agent)
+				task, next := handOver(t, g, owner), handOver(t, g, owner)
+				stopped, barred := c.stopped(owner, task, next), c.barred(owner, task, next)
+				mustStatus(t, stopped.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+				stop := func() error { return g.Stop("pixel") }
+				if all {
+					stop = g.StopAll
+				}
+				if err := stop(); err != nil {
+					t.Fatal(err)
+				}
+				asked := barred.Connect(ctx, ConnectRequest{Task: "Dinner"})
+				mustStatus(t, asked, StatusPending)
+				again := stopped.Connect(ctx, ConnectRequest{Task: "Lunch"})
+				if again.ApprovalID != asked.ApprovalID || afterStopCards(g) != 1 {
+					t.Fatalf("cards %s and %s, %d open; want one", asked.ApprovalID, again.ApprovalID, afterStopCards(g))
+				}
+				if err := g.Decide(asked.ApprovalID, Deny, ""); err != nil {
+					t.Fatal(err)
+				}
+				for _, s := range []*Session{owner, task, next} {
+					mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Dinner"}), StatusStopped)
+				}
+				if afterStopCards(g) != 0 {
+					t.Fatal("a card after the person's no")
+				}
+				// Another MCP session of the agent, and its tasks, are apart.
+				other := call(t, g, agent)
+				for _, s := range []*Session{other, handOver(t, g, other)} {
+					mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Other window"}), StatusSettled)
+					mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
+				}
+				ageStops(g, stopHold+time.Minute)
+				asked = barred.Connect(ctx, ConnectRequest{Task: "Dinner"})
+				mustStatus(t, asked, StatusPending)
+				if err := g.Decide(asked.ApprovalID, AllowOnce, ""); err != nil {
+					t.Fatal(err)
+				}
+				for _, s := range []*Session{owner, task, next} {
+					mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Dinner"}), StatusSettled)
+					mustStatus(t, s.Release(ctx, ReleaseRequest{}), StatusSettled)
+				}
+			})
+		}
+	}
+}
+
+// For a remote agent, whose client may open a session for every call, a
+// Stop of a task it handed over holds for its newer sessions and their tasks.
+func TestAfterStopHandedOverResume(t *testing.T) {
+	ctx := context.Background()
+	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 30 * time.Millisecond })
+	first := call(t, g, grok)
+	task := handOver(t, g, first)
+	mustStatus(t, task.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+	first.Close()
+	if err := g.Stop("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	task.Close()
+	asked := call(t, g, grok).Connect(ctx, ConnectRequest{Task: "Dinner"})
+	mustStatus(t, asked, StatusPending)
+	next := handOver(t, g, call(t, g, grok))
+	if res := next.Connect(ctx, ConnectRequest{Task: "Dinner"}); res.ApprovalID != asked.ApprovalID {
+		t.Fatalf("a task of a newer session: %+v", res)
+	}
+	if err := g.Decide(asked.ApprovalID, AllowOnce, ""); err != nil {
+		t.Fatal(err)
+	}
+	mustStatus(t, next.Connect(ctx, ConnectRequest{Task: "Dinner"}), StatusSettled)
+}
+
+// The person's own Continue needs no card, and is no Allow for the agent; a
+// new Stop of the continued task holds again. Unattended runs have nobody to ask.
+func TestAfterStopPersonContinued(t *testing.T) {
+	ctx := context.Background()
+	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 30 * time.Millisecond })
+	owner := call(t, g, agent)
+	mustStatus(t, handOver(t, g, owner).Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+	if err := g.Stop("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	mustStatus(t, handOver(t, g, owner, func(a *AgentInfo) { a.Unattended = true }).Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusStopped)
+	s := handOver(t, g, owner, personContinued)
+	mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+	mustStatus(t, s.Observe(ctx, ObserveRequest{Call: Call{Device: "pixel"}}), StatusSettled)
+	if afterStopCards(g) != 0 || !owner.Stopped("pixel") {
+		t.Fatalf("%d cards, the agent stopped: %v", afterStopCards(g), owner.Stopped("pixel"))
+	}
+	if err := g.Stop("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	mustStatus(t, s.Observe(ctx, ObserveRequest{Call: Call{Device: "pixel"}}), StatusStopped)
+	mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusPending)
+}
+
+// The MCP session may end before a task it handed over: the card stays while
+// the task waits, and the Stop holds, also after a later Stop elsewhere.
+func TestAfterStopOwnerCloses(t *testing.T) {
+	ctx := context.Background()
+	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 30 * time.Millisecond })
+	owner := call(t, g, agent)
+	mustStatus(t, owner.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+	if err := g.Stop("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	task := handOver(t, g, owner)
+	asked := task.Connect(ctx, ConnectRequest{Task: "Dinner"})
+	mustStatus(t, asked, StatusPending)
+	owner.Close()
+	if afterStopCards(g) != 1 {
+		t.Fatal("the card went with the session that handed the task over")
+	}
+	other, _ := connect(t, g, "Other window")
+	if err := g.Stop("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	if res := task.Connect(ctx, ConnectRequest{Task: "Dinner"}); res.ApprovalID != asked.ApprovalID {
+		t.Fatalf("after another session's Stop: %+v", res)
+	}
+	task.Close()
+	if afterStopCards(g) != 0 {
+		t.Fatal("a card nobody is left for")
+	}
+	other.Close()
+}
+
+// A Stop on one phone leaves the calls of the session, or of its task, on
+// another phone alone, also without device: each makes its own calls.
+func TestAfterStopHandedOverOtherPhone(t *testing.T) {
+	ctx := context.Background()
+	for _, taskStopped := range []bool{true, false} {
+		g := stopTestPhones(t)
+		owner := call(t, g, agent)
+		stopped, working := handOver(t, g, owner), owner
+		if !taskStopped {
+			stopped, working = working, stopped
+		}
+		mustStatus(t, stopped.Connect(ctx, ConnectRequest{Call: Call{Device: "pixel"}, Task: "Lunch"}), StatusSettled)
+		mustStatus(t, working.Connect(ctx, ConnectRequest{Call: Call{Device: "iphone"}, Task: "Mail"}), StatusSettled)
+		if err := g.Stop("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		mustStatus(t, working.Observe(ctx, ObserveRequest{}), StatusSettled)
+		mustStatus(t, working.Observe(ctx, ObserveRequest{Call: Call{Device: "pixel"}}), StatusStopped)
+		mustStatus(t, working.Release(ctx, ReleaseRequest{}), StatusSettled)
+	}
+}
+
+// Removing the agent clears the Stops of the tasks it handed over.
+func TestAfterStopHandedOverRemoved(t *testing.T) {
+	ctx := context.Background()
+	g, _ := newTestGateway(t)
+	owner := call(t, g, agent)
+	mustStatus(t, handOver(t, g, owner).Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+	if err := g.Stop("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	if !owner.Stopped("pixel") {
+		t.Fatal("the Stop does not hold for the session")
+	}
+	if err := g.RemoveAgent(ctx, agent.Name); err != nil {
+		t.Fatal(err)
+	}
+	g.allowAgent(agent)
+	mustStatus(t, owner.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+}

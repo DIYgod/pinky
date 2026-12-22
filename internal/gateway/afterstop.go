@@ -17,6 +17,11 @@ import (
 //
 // Deny or no answer refuses further requests for stopHold, so an agent that
 // keeps trying shows one card in that time. Then it may ask again.
+//
+// A task handed to Pinky's own agent (phone_task_run) runs in a gateway
+// session of its own, whose AgentInfo.Owner is the MCP session that handed
+// it over. Stops count by owner, so one Stop, card and answer hold for the
+// MCP session and all the tasks it hands over.
 // Gateway.mu protects all Stop state.
 
 const (
@@ -34,7 +39,7 @@ const (
 
 // One stopNote per Stop, shared by all MCP sessions that inherit it.
 type stopNote struct {
-	session *Session          // MCP session that held the tasks
+	session *Session          // session that held the tasks; its owner's group is barred
 	device  string            // "" for Stop all, which bars every phone
 	tasks   map[string]string // the stopped tasks' titles by device id
 	at      time.Time
@@ -73,23 +78,56 @@ func (n *stopNote) bars(device string) bool {
 	return n.covers(device) && !n.on(device).allowed
 }
 
-// countsFor includes newer MCP sessions of the same resuming agent.
+// owner is the MCP session that s works for: the one that handed Pinky the
+// task s does, or s itself.
+func (s *Session) owner() *Session {
+	if o := s.agent.Owner; o != nil {
+		return o
+	}
+	return s
+}
+
+// ownerInUseLocked reports whether owner, or a task it handed over, still
+// has a session open.
+func (g *Gateway) ownerInUseLocked(owner *Session) bool {
+	for _, s := range g.sessions {
+		if s.owner() == owner {
+			return true
+		}
+	}
+	return false
+}
+
+// countsFor includes the tasks an MCP session handed over, and newer MCP
+// sessions of the same resuming agent. A task the person continued is held
+// only by the Stops since.
 func (n *stopNote) countsFor(s *Session) bool {
+	if s.agent.PersonContinued && !n.at.After(s.started) {
+		return false
+	}
+	o, p := n.session.owner(), s.owner()
+	return o == p || (n.sharedWith(s) && o.seq < p.seq)
+}
+
+// heldBy reports whether s itself, or an MCP session it resumes, held the
+// stopped tasks, so that a late call of s may be meant for them. A task
+// that was handed over makes its calls in its own session.
+func (n *stopNote) heldBy(s *Session) bool {
 	o := n.session
-	return o == s || (n.sharedWith(s) && o.seq < s.seq)
+	return o == s || (o.agent.Owner == nil && s.agent.Owner == nil && n.countsFor(s))
 }
 
 // sharedWith groups MCP sessions by agent for answers. Unlike countsFor, it
 // includes older MCP sessions.
 func (n *stopNote) sharedWith(s *Session) bool {
-	o := n.session
-	return o == s || (s.agent.Resume && o.agent.Resume && o.agent.Name == s.agent.Name)
+	o, p := n.session.owner(), s.owner()
+	return o == p || (p.agent.Resume && o.agent.Resume && o.agent.Name == p.agent.Name)
 }
 
 // A later Stop all can replace an earlier one only if it covers every
 // affected MCP session and no task or cooldown would be lost.
 func (n *stopNote) supersededBy(next *stopNote) bool {
-	if n.session.closed && !n.session.agent.Resume {
+	if o := n.session.owner(); !o.agent.Resume && !o.g.ownerInUseLocked(o) {
 		return true
 	}
 	if n.device != "" {
@@ -160,6 +198,15 @@ func (g *Gateway) barredLocked(s *Session, d *device) bool {
 	return st != stopNone || g.removedLocked(s)
 }
 
+// Stopped reports whether a Stop keeps the session off a phone until the
+// person allows it back.
+func (s *Session) Stopped(deviceID string) bool {
+	s.g.mu.Lock()
+	defer s.g.mu.Unlock()
+	st, _ := s.g.stopStateLocked(s, deviceID)
+	return st != stopNone
+}
+
 // Several Stops may apply after Stop all or an HTTP reconnect.
 func (g *Gateway) stoppedTaskLocked(s *Session, device string) *stopNote {
 	var latest *stopNote
@@ -216,7 +263,7 @@ func (g *Gateway) ambiguousStopLocked(s *Session, candidates []*device) *Result 
 		return nil
 	}
 	for _, n := range g.stops {
-		if !n.countsFor(s) {
+		if !n.heldBy(s) {
 			continue
 		}
 		for dev := range n.tasks {
@@ -320,9 +367,10 @@ func (g *Gateway) afterStopDecided(info approval.Info, d approval.Decision) {
 // The binding names the Stop and the card refused before, so that asking
 // again after a refusal opens a new card.
 func (s *Session) afterStopBinding(device string, at time.Time, refused string) approval.Binding {
-	id := s.id
-	if s.agent.Resume {
-		id = "agent:" + s.agent.Name
+	o := s.owner()
+	id := o.id
+	if o.agent.Resume {
+		id = "agent:" + o.agent.Name
 	}
 	return approval.Binding{Session: id, Device: device, Tool: "phone_connect",
 		Args: "after stop " + at.Format(time.RFC3339Nano) + " " + refused}

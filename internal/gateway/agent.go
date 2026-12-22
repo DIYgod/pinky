@@ -59,6 +59,15 @@ type AgentInfo struct {
 	// own agent that ran by itself. An unlock window never unlocks the
 	// phone for it (unlockwindow.go). Only Pinky's MCP server sets it.
 	Unattended bool
+	// Owner is, for a session of Pinky's own agent (Pilot) doing a task
+	// another agent handed it, the MCP session that handed it over, or that
+	// carried it on last: a Stop and the person's answer to it hold for
+	// both (afterstop.go). nil for every other session.
+	Owner *Session
+	// PersonContinued marks a session with an Owner that the person started
+	// themself, by continuing the task in Pinky: the Stops before it do not
+	// hold it, though they still hold its Owner.
+	PersonContinued bool
 }
 
 // Status is the outcome of a call, from DESIGN.md's Results table.
@@ -420,8 +429,17 @@ func (s *Session) end(outcome string, keep bool) {
 	if len(kept) > 0 {
 		g.noteNewerSharedLocked(s)
 	}
+	owner := s.owner()
+	inUse := g.ownerInUseLocked(owner)
 	g.mu.Unlock()
-	gone := g.approvals.WithdrawWhere(func(i approval.Info) bool { return i.Binding.Session == s.id && !kept[i.Binding.Lease] }, "the agent disconnected")
+	gone := g.approvals.WithdrawWhere(func(i approval.Info) bool {
+		if i.Kind == approval.KindAfterStop {
+			// It asks for the session and the tasks it handed over alike:
+			// it goes with the last of them.
+			return i.Binding.Session == owner.id && !inUse
+		}
+		return i.Binding.Session == s.id && !kept[i.Binding.Lease]
+	}, "the agent disconnected")
 	g.closePendingSteps(gone, "withdrawn")
 	g.recordSession(s)
 }

@@ -150,7 +150,9 @@ func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task s
 // another agent handed it (phone_task_run), as ConnectBuiltinTask does.
 // Its gateway session is that agent's: its approval as a new agent, its
 // scope and everything else are the agent's, as if it made the calls
-// itself. task continues an ended task of it, as in ConnectBuiltinTask.
+// itself. agent.Owner, the session that handed the task over, shares its
+// Stops with it. task continues an ended task of it, as in
+// ConnectBuiltinTask.
 func (s *Server) ConnectFor(ctx context.Context, t sdk.Transport, agent gateway.AgentInfo, task string) error {
 	agent.Trusted = false
 	return s.connectBuiltin(ctx, t, &agent, task)
