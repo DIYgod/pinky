@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- A daily scheduled task set to tell you "At most once a day" now also tells you on the day the clocks go forward. Thanks to @pseudoyu.
+
 ## 2026.1222.5 (2026-12-22)
 
 - When Pinky restarts for an update while an agent is using a phone, the agent is now told to check the phone first instead of repeating its last action. Thanks to @pseudoyu.
