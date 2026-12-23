@@ -66,6 +66,31 @@ func TestMoneyMovingButtonsAskByDefault(t *testing.T) {
 	}
 }
 
+// TestPayButtonsWithALeadIn: what a button says before "pay" or "buy", when
+// or how, does not hide the payment, and pages about paying stay plain.
+func TestPayButtonsWithALeadIn(t *testing.T) {
+	e := Default()
+	for _, l := range []string{
+		"极速支付", "免密支付", "一键支付", "继续支付", "继续付款", "指纹支付", "刷脸支付", "面容支付", "立即免密支付 ¥12.80",
+		"立即抢购", "立即充值", "立即转账", "马上提现", "直接购买", "直接購買", "繼續付款", "馬上購買",
+		"今すぐ購入", "今すぐ買う", "今すぐ支払う", "바로 구매", "바로결제", "지금 구매하기", "계속 결제",
+		"Agree and pay", "Accept & pay", "Continue and buy", "Proceed to checkout", "Continue to checkout", "Proceed to pay",
+		"Aceptar y pagar", "Continuer et payer", "Продолжить и оплатить",
+	} {
+		if v := e.Evaluate(tapOn(dex, *button(l))); v.Decision != Ask || v.Rule != "Payments" {
+			t.Errorf("%q: %v %q (kinds %v), want a payment that asks", l, v.Decision, v.Rule, v.Kinds)
+		}
+	}
+	for _, l := range []string{
+		"继续", "继续购物", "立即登录", "一键登录", "指纹登录", "免密支付设置", "支付方式", "微信支付", "限时抢购", "今すぐダウンロード", "바로가기",
+		"Continue", "Continue shopping", "Agree and continue", "Proceed to payment methods",
+	} {
+		if v := commitsEngine(t).Evaluate(tapOn(dex, *button(l))); v.Decision != Allow {
+			t.Errorf("%q: %v %q (kinds %v), want a plain tap", l, v.Decision, v.Rule, v.Kinds)
+		}
+	}
+}
+
 func TestCoinAmounts(t *testing.T) {
 	for _, s := range []string{"0.5 ETH", "1,200.50 USDC", "BTC 0.01", "≈ 12 USDT", "2.5 SOL", "100 USDe"} {
 		if !hasCurrency(s) {
