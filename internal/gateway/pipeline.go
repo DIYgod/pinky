@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -814,7 +815,8 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 // as tapping Pay, and against the text only OCR reads there (p.ocr), so
 // "Pay" on a web page without accessibility elements counts too. Text that may
 // press a button is checked as a tap on each it may press (p.pressable). The
-// strictest verdict wins; p.decider records which element decided.
+// strictest verdict wins, and verdicts that ask add up; p.decider records which
+// element decided.
 func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 	v := g.policy.Evaluate(p.input)
 	p.decider = p.target
@@ -825,6 +827,21 @@ func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 		case w.Decision > v.Decision:
 			v = w
 			p.decider = e
+		case w.Decision == policy.Ask && v.Decision == policy.Ask:
+			// Both ask: what the person allowed for the task must cover
+			// every rule that asked, and the card names the payment.
+			first, second := v, w
+			if paymentRank(w, e) > paymentRank(v, p.decider) {
+				first, second = w, v
+				p.decider = e
+			}
+			v = first
+			v.Asks = slices.Clone(first.Asks)
+			for _, r := range second.Asks {
+				if !slices.Contains(v.Asks, r) {
+					v.Asks = append(v.Asks, r)
+				}
+			}
 		case w.Decision == policy.Allow && v.Decision == policy.Allow && len(v.Exempted) == 0 && len(w.Exempted) > 0:
 			// The Pay button around the price label: what lets the tap
 			// through is the person's Always allow for it.
@@ -853,6 +870,19 @@ func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 		also(p.input.Op, &under[i])
 	}
 	return v
+}
+
+// paymentRank orders the elements an approval may name: one that moves money
+// by itself (Pay), then one that counts as a payment for an amount elsewhere
+// on the screen (Delete next to a price), then any other.
+func paymentRank(v policy.Verdict, e *screen.Element) int {
+	switch {
+	case !v.Has(policy.Payment):
+		return 0
+	case !policy.MovesMoney(e):
+		return 1
+	}
+	return 2
 }
 
 // fingers returns where a tap, swipe or pinch first touches the screen:

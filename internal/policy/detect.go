@@ -1034,6 +1034,16 @@ func isInput(e *screen.Element) bool {
 	return e != nil && (e.Role == screen.RoleInput || e.Has(screen.StateEditable))
 }
 
+// MovesMoney reports whether an element says by itself that it moves money:
+// Pay or Buy, or a commit with an amount in its label.
+func MovesMoney(e *screen.Element) bool {
+	if e == nil {
+		return false
+	}
+	commit, money := commitParts(e)
+	return money || isMoneyIcon(e) || commit && hasCurrency(e.Label)
+}
+
 // commitParts reports whether an element's label commits, and whether
 // that commit moves money by itself. Text that only OCR read is judged by
 // its pieces too (ocrParts).

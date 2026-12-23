@@ -6,6 +6,7 @@ import (
 
 	"github.com/DIYgod/pinky/internal/demo"
 	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/DIYgod/pinky/internal/policy"
 	"github.com/DIYgod/pinky/internal/screen"
 )
 
@@ -116,4 +117,81 @@ func TestTypingWithNothingFocusedOnAnIPhone(t *testing.T) {
 	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: demo.Dinely}), StatusSettled)
 	dev.SetOverlay([]screen.Element{{Role: screen.RoleButton, Label: "Pay $6.00", Source: screen.SourceTree, Bounds: screen.Rect{X: 100, Y: 1500, W: 800, H: 120}}})
 	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "type", Text: "a b"}), StatusSettled)
+}
+
+// TestAllowedStepHidesNoPayment: an action that may press several buttons
+// asks for each of them. Allowing Call or Delete for the task does not let a
+// Pay button go through, neither one that typed text may press nor one around
+// the button the finger is on, and the card names the payment.
+func TestAllowedStepHidesNoPayment(t *testing.T) {
+	for _, label := range []string{"Call", "Delete"} {
+		t.Run(label, func(t *testing.T) { allowedStepHidesNoPayment(t, label) })
+	}
+}
+
+func allowedStepHidesNoPayment(t *testing.T, label string) {
+	ctx := context.Background()
+	g, dev := newTestGateway(t)
+	if err := g.Policy().SetPreset(policy.PresetCommits); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := connect(t, g, "Lunch")
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: demo.Dinely}), StatusSettled)
+	button := func(label string, r screen.Rect) screen.Element {
+		return screen.Element{Role: screen.RoleButton, Label: label, Source: screen.SourceTree, Bounds: r}
+	}
+	other, on := button(label, screen.Rect{X: 100, Y: 1300, W: 200, H: 120}), &screen.Point{X: 200, Y: 1360}
+	below, around := button("Pay $6.00", screen.Rect{X: 100, Y: 1500, W: 800, H: 120}), button("Pay $6.00", screen.Rect{X: 100, Y: 1290, W: 800, H: 140})
+	typed, tapped := Action{Tool: "type", Text: "a b"}, Action{Tool: "tap", Point: on}
+	asksForPay := func(when string, act Action) {
+		t.Helper()
+		asked := make(chan NeedView, 1)
+		answer(t, g, Deny, func(n NeedView) { asked <- n })
+		mustStatus(t, s.Act(ctx, Call{}, act), StatusDenied)
+		if n := <-asked; n.Rule != "Payments" || n.Title != "Pay: “Pay $6.00”?" {
+			t.Fatalf("%s: %s asked under %q: %q", when, act.Tool, n.Rule, n.Title)
+		}
+	}
+	dev.SetOverlay([]screen.Element{other, below})
+	asksForPay("before", typed)
+	dev.SetOverlay([]screen.Element{around, other})
+	asksForPay("before", tapped)
+
+	dev.SetOverlay([]screen.Element{other})
+	answer(t, g, AllowTask, nil)
+	mustStatus(t, s.Act(ctx, Call{}, tapped), StatusSettled)
+	dev.SetOverlay([]screen.Element{other})
+	mustStatus(t, s.Act(ctx, Call{}, tapped), StatusSettled) // allowed for the task
+
+	dev.SetOverlay([]screen.Element{other, below})
+	asksForPay(label+" allowed", typed)
+	dev.SetOverlay([]screen.Element{around, other})
+	asksForPay(label+" allowed", tapped)
+}
+
+// TestAllowedPaymentHidesNoCall is the other way round: Pay is allowed for the
+// task, and text that may press Call or Pay still asks, for the call.
+func TestAllowedPaymentHidesNoCall(t *testing.T) {
+	ctx := context.Background()
+	g, dev := newTestGateway(t)
+	if err := g.Policy().SetPreset(policy.PresetCommits); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := connect(t, g, "Lunch")
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: demo.Dinely}), StatusSettled)
+	button := func(label string, y int) screen.Element {
+		return screen.Element{Role: screen.RoleButton, Label: label, Source: screen.SourceTree, Bounds: screen.Rect{X: 100, Y: y, W: 800, H: 120}}
+	}
+	call, pay := button("Call", 1300), button("Pay $6.00", 1500)
+	typed := Action{Tool: "type", Text: "a b"}
+	dev.SetOverlay([]screen.Element{pay})
+	answer(t, g, AllowTask, nil)
+	mustStatus(t, s.Act(ctx, Call{}, typed), StatusSettled)
+	dev.SetOverlay([]screen.Element{pay})
+	mustStatus(t, s.Act(ctx, Call{}, typed), StatusSettled) // allowed for the task
+	for _, els := range [][]screen.Element{{call, pay}, {pay, call}} {
+		dev.SetOverlay(els)
+		answer(t, g, Deny, nil)
+		mustStatus(t, s.Act(ctx, Call{}, typed), StatusDenied)
+	}
 }
