@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1223.7 (2026-12-23)
 
 - 在 Android 上，如果点了输入框却没有选中它（比如已停用的输入框，或点了会弹出选择器的日期框），智能体输入的文字不会再不经询问就按下付款按钮。感谢 @pseudoyu。
 
