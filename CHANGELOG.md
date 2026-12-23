@@ -5,6 +5,8 @@ What changed for people in each release of Pinky, newest first. A version is the
 ## Unreleased
 
 - Stopping a task while its agent on this computer is reconnecting now holds: the agent needs your Allow before it can use the phone again. Thanks to @pseudoyu.
+- **Hide codes from agents** now also hides codes written in parentheses, and codes that a message calls 动态密码, 短信码, ワンタイムパスワード or 보안코드. Thanks to @pseudoyu.
+- Pinky no longer starts a scheduled task while it is quitting, and running a task now while another one starts at the same moment says that one is already running. Thanks to @lvhaojie456.
 
 ## 2026.1222.9 (2026-12-22)
 
