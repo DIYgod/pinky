@@ -150,6 +150,21 @@ func containsAny(s string, subs []string) bool {
 	return false
 }
 
+// cutLeadIns removes the words before a CJK label's verb that say when or
+// how: "立即免密支付" is "支付".
+func cutLeadIns(core string) string {
+	for {
+		rest := core
+		for _, l := range cjkLeadIns {
+			rest = strings.TrimPrefix(rest, l)
+		}
+		if rest == core {
+			return core
+		}
+		core = rest
+	}
+}
+
 // isCommitLabel reports whether a button label is a commit, in any
 // supported language.
 func isCommitLabel(label string) bool {
@@ -161,7 +176,7 @@ func isCommitLabel(label string) bool {
 		if core == "" || len([]rune(core)) > maxCJKRunes || containsAny(core, cjkNegatives) {
 			return false
 		}
-		if hasPrefixAny(core, cjkCommitPrefixes) {
+		if hasPrefixAny(core, cjkCommitPrefixes) || hasPrefixAny(cutLeadIns(core), cjkCommitPrefixes) {
 			return true
 		}
 		// "同意并支付", "確認して購入": a commit after a conjunction.
@@ -186,6 +201,10 @@ func isCommitLabel(label string) bool {
 	}
 	// "Yes, delete", "OK, send it".
 	if affirmativeWords[ws[0]] && len(ws) >= 2 && (commitVerbs[ws[1]] || startsWithPhrase(ws[1:], commitPhrases)) {
+		return true
+	}
+	// "Agree and pay", "Proceed to checkout".
+	if affirmativeWords[ws[0]] && len(ws) >= 3 && jointWords[ws[1]] && (commitVerbs[ws[2]] || startsWithPhrase(ws[2:], commitPhrases)) {
 		return true
 	}
 	// "Slide to pay", "Swipe to confirm", "Tap to send".
