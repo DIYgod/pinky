@@ -542,6 +542,9 @@ type prep struct {
 	// decider is the element whose verdict decided, which may enclose the
 	// target (a Pay button around a price label).
 	decider *screen.Element
+	// pressable lists the buttons that typed text may press because nothing
+	// has the focus (pressableByText).
+	pressable []screen.Element
 	// unplaced is set when the ref is on the screen without a position.
 	unplaced bool
 	// exempted lists the rules the person always allows in the app that
@@ -809,11 +812,28 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 // against every element under the finger (both fingers of a pinch), not
 // only the smallest one, so a price label inside a Pay button still counts
 // as tapping Pay, and against the text only OCR reads there (p.ocr), so
-// "Pay" on a web page without accessibility elements counts too. The strictest verdict wins;
-// p.decider records which element decided.
+// "Pay" on a web page without accessibility elements counts too. Text that may
+// press a button is checked as a tap on each it may press (p.pressable). The
+// strictest verdict wins; p.decider records which element decided.
 func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 	v := g.policy.Evaluate(p.input)
 	p.decider = p.target
+	also := func(op policy.Op, e *screen.Element) {
+		in := p.input
+		in.Op, in.Target = op, e
+		switch w := g.policy.Evaluate(in); {
+		case w.Decision > v.Decision:
+			v = w
+			p.decider = e
+		case w.Decision == policy.Allow && v.Decision == policy.Allow && len(v.Exempted) == 0 && len(w.Exempted) > 0:
+			// The Pay button around the price label: what lets the tap
+			// through is the person's Always allow for it.
+			v.Exempted = w.Exempted
+		}
+	}
+	for i := range p.pressable {
+		also(policy.OpTap, &p.pressable[i])
+	}
 	pts := p.fingers()
 	if len(pts) == 0 {
 		return v
@@ -830,18 +850,7 @@ func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 	}
 	under = append(under, p.ocr...)
 	for i := range under {
-		e := under[i]
-		in := p.input
-		in.Target = &e
-		switch w := g.policy.Evaluate(in); {
-		case w.Decision > v.Decision:
-			v = w
-			p.decider = &e
-		case w.Decision == policy.Allow && v.Decision == policy.Allow && len(v.Exempted) == 0 && len(w.Exempted) > 0:
-			// The Pay button around the price label: what lets the tap
-			// through is the person's Always allow for it.
-			v.Exempted = w.Exempted
-		}
+		also(p.input.Op, &under[i])
 	}
 	return v
 }
@@ -1103,6 +1112,8 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
 				Message: "This screen has a password or code field and Pinky cannot tell which field has focus. Nothing was done. Pass ref to type into a specific field, or call phone_handoff for credentials."}
+		} else if prov.Platform() == driver.Android {
+			p.pressable = pressableByText(a, cur)
 		}
 	case "swipe":
 		p.input.Op = policy.OpSwipe
@@ -1262,6 +1273,28 @@ func credentialOnScreen(s *screen.Screen) bool {
 		}
 	}
 	return false
+}
+
+// pressableByText returns the buttons that text typed on an Android screen
+// may press when nothing on it has the focus. The first key makes Android
+// focus an element of its choice, such as Pay in a dialog that just opened,
+// and a space or Enter after it presses that. The app may also hold the
+// focus in something the tree does not show, which cannot be told apart.
+func pressableByText(a Action, cur *screen.Screen) []screen.Element {
+	if !a.Submit && !strings.ContainsAny(a.Text, " \n\r") {
+		return nil
+	}
+	var out []screen.Element
+	for _, e := range cur.Elements {
+		if e.Source == screen.SourceOCR || e.Has(screen.StateDisabled) || e.Has(screen.StateEditable) {
+			continue
+		}
+		switch e.Role {
+		case screen.RoleButton, screen.RoleLink, screen.RoleSwitch, screen.RoleCheckbox:
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // listSwipeLine is swipeLine for a phone_read_list swipe: the finger
