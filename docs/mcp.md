@@ -414,6 +414,8 @@ Android phones drag on their own screen and on the background display; iPhones d
 | --- | --- | --- |
 | `key` | `back` `home` `recents` `enter` `tab` `delete` `forward_delete` `escape` `dpad_up` `dpad_down` `dpad_left` `dpad_right` `page_up` `page_down` | Keys the phone lacks return `unsupported` |
 
+When a button has the focus (`focused`), `enter` presses it on Android, and so does `phone_type` with a space in the text or with `submit`. The rules judge that as a tap on the button: on Pay it asks.
+
 `home` always works, even in a blocked app, except on an iPhone below iOS 27 without Pinky on the iPhone, WebDriverAgent (see Limits).
 
 ### phone_launch
