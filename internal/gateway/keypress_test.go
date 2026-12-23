@@ -265,3 +265,49 @@ func TestTypingIntoAFieldThatTakesNoFocus(t *testing.T) {
 		}
 	}
 }
+
+// TestTypingIntoAFieldThatOpensAnother names a search box whose tap gives the
+// focus to a field of another name. The text goes there, so it is judged by
+// that field: a search field takes it, a chat's field asks before it sends,
+// and read-only types into search fields only.
+func TestTypingIntoAFieldThatOpensAnother(t *testing.T) {
+	ctx := context.Background()
+	g, dev := newTestGateway(t)
+	if err := g.Policy().SetPreset(policy.PresetCommits); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := connect(t, g, "Chat")
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: demo.Chatter}), StatusSettled)
+	typeInto := func(label string, act Action) *Result {
+		t.Helper()
+		dev.SetOverlay([]screen.Element{
+			{Role: screen.RoleInput, Label: "Search", Source: screen.SourceTree, States: []string{screen.StateEditable}, Bounds: screen.Rect{X: 100, Y: 1100, W: 800, H: 120}},
+			{Role: screen.RoleInput, Label: label, Source: screen.SourceTree, States: []string{screen.StateEditable, screen.StateFocused}, Bounds: screen.Rect{X: 100, Y: 1500, W: 800, H: 120}},
+		})
+		for _, e := range s.Observe(ctx, ObserveRequest{}).Screen.Elements {
+			if e.Label == "Search" && !e.Has(screen.StateFocused) {
+				act.Ref = e.Ref
+			}
+		}
+		if act.Ref == 0 {
+			t.Fatal("no search box on the screen")
+		}
+		return s.Act(ctx, Call{}, act)
+	}
+	submit, words := Action{Tool: "type", Text: "lunch", Submit: true}, Action{Tool: "type", Text: "a b"}
+	blocked := func(res *Result) {
+		t.Helper()
+		mustStatus(t, res, StatusBlocked)
+		if !strings.Contains(res.Message, "a text field that reads differently has the focus") || !strings.Contains(res.Message, "Nothing was typed") {
+			t.Errorf("message: %q", res.Message)
+		}
+	}
+	mustStatus(t, typeInto("Search messages", submit), StatusSettled)
+	mustStatus(t, typeInto("Message Sam", words), StatusSettled)
+	blocked(typeInto("Message Sam", submit))
+	if err := g.Policy().SetReadOnly(g.Devices()[0].Info.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	mustStatus(t, typeInto("Search messages", words), StatusSettled)
+	blocked(typeInto("Message Sam", words))
+}

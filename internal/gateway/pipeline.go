@@ -1335,12 +1335,22 @@ func pressableByText(a Action, cur *screen.Screen) []screen.Element {
 // the rules do not let it press unasked.
 type noFocusError struct {
 	verdict policy.Verdict
+	field   bool // a text field has the focus, and the rules do not let the text into it unasked
 	screen  *screen.Screen
 }
 
 func (e *noFocusError) Error() string { return "the field did not take the focus" }
 
 func (e *noFocusError) result(ref int) *Result {
+	if e.field {
+		msg := fmt.Sprintf("After the tap on [%d], a text field that reads differently has the focus. The text would go there, which the rule %q ", ref, e.verdict.Rule)
+		if e.verdict.Decision == policy.Deny {
+			msg += "refuses. Nothing was typed."
+		} else {
+			msg += "asks the person about. Nothing was typed. To type there, call phone_type without ref, which asks them."
+		}
+		return &Result{Status: StatusBlocked, Rule: e.verdict.Rule, Message: msg}
+	}
 	msg := fmt.Sprintf("[%d] was tapped but did not take the focus, so the text could press a button instead, which the rule %q ", ref, e.verdict.Rule)
 	if e.verdict.Decision == policy.Deny {
 		msg += "refuses. Nothing was typed. Look at the screen: the tap may have opened something to choose from."
@@ -1353,8 +1363,9 @@ func (e *noFocusError) result(ref int) *Result {
 // checkFocus looks at an Android screen after the tap on the field that text
 // is for. Some fields take no focus: a disabled one, or a date field that
 // opens a picker. Android then focuses an element of its choice on the first
-// key, and a space or Enter presses it, so unless a field has the focus the
-// text is judged as phone_type without ref is. cur is the screen before the
+// key, and a space or Enter presses it. Others open a page with a field of its
+// own, as a search box does. So the text is judged as phone_type without ref is:
+// by what has the focus now, a field too, since that is where it goes. cur is the screen before the
 // tap, whose verdict let the action run.
 func (g *Gateway) checkFocus(ctx context.Context, l *lease, a Action, p *prep, cur *screen.Screen) error {
 	d := l.dev
@@ -1384,7 +1395,7 @@ func (g *Gateway) checkFocus(ctx context.Context, l *lease, a Action, p *prep, c
 		}
 		// A slow app may still be giving the field the focus.
 		if try == 2 {
-			return &noFocusError{verdict: v, screen: now}
+			return &noFocusError{verdict: v, field: q.target != nil && (q.target.Role == screen.RoleInput || q.target.Has(screen.StateEditable)), screen: now}
 		}
 		if !sleepCtx(ctx, g.opt.PollInterval, nil) {
 			return ctx.Err()
