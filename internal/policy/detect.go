@@ -166,11 +166,14 @@ func cutLeadIns(core string) string {
 }
 
 // startsAction reports whether a CJK label's core starts with one of the
-// verbs, also after a lead-in ("继续安装") or a conjunction ("同意并支付",
-// "確認して購入").
+// verbs, also after a lead-in ("继续安装") or, in a label as short as a
+// button's, a conjunction ("同意并支付", "確認して購入").
 func startsAction(core string, verbs []string) bool {
 	if hasPrefixAny(core, verbs) || hasPrefixAny(cutLeadIns(core), verbs) {
 		return true
+	}
+	if len([]rune(core)) > maxCJKRunes {
+		return false // a text that mentions the verb, not a button
 	}
 	for _, v := range verbs {
 		for _, joint := range []string{"并", "並", "して", "하고", "및"} {

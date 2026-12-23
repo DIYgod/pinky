@@ -118,6 +118,24 @@ func TestInstallAndCallButtonsWithALeadIn(t *testing.T) {
 	}
 }
 
+// TestLongTextsAreNoButtons: release notes and messages that mention an
+// update or a call after "and" are text, not install or call buttons.
+func TestLongTextsAreNoButtons(t *testing.T) {
+	store := screen.App{Name: "Package installer", ID: "com.miui.packageinstaller"}
+	for _, c := range []struct {
+		app   screen.App
+		label string
+	}{
+		{store, "本次版本修复了若干已知问题，优化了启动速度，并更新了部分图标和界面文案"},
+		{dex, "请先核对订单上的收件人信息是否正确，并拨打客服热线确认送货时间"},
+		{dex, "오늘 저녁에 식당을 먼저 예약하고 통화 가능한 시간을 알려 주세요"},
+	} {
+		if v := commitsEngine(t).Evaluate(tapOn(c.app, *button(c.label))); v.Decision != Allow {
+			t.Errorf("%q: %v %q (kinds %v), want a plain tap", c.label, v.Decision, v.Rule, v.Kinds)
+		}
+	}
+}
+
 func TestCoinAmounts(t *testing.T) {
 	for _, s := range []string{"0.5 ETH", "1,200.50 USDC", "BTC 0.01", "≈ 12 USDT", "2.5 SOL", "100 USDe"} {
 		if !hasCurrency(s) {
