@@ -91,6 +91,33 @@ func TestPayButtonsWithALeadIn(t *testing.T) {
 	}
 }
 
+// TestInstallAndCallButtonsWithALeadIn: the same words before "install" or
+// "call" hide neither, and "all" before "sell" hides no payment.
+func TestInstallAndCallButtonsWithALeadIn(t *testing.T) {
+	installer := screen.App{Name: "Package installer", ID: "com.miui.packageinstaller"}
+	for _, c := range []struct {
+		app    screen.App
+		rule   string // "" for a plain tap
+		labels []string
+	}{
+		{installer, "Installs and links", []string{
+			"继续安装", "仍要安装", "仍然安装", "立即安装", "一键安装", "同意并安装", "继续更新", "全部更新", "繼續安裝", "仍要安裝",
+			"今すぐインストール", "すべてアップデート", "지금 설치", "모두 업데이트", "Agree and install", "Continue to install",
+		}},
+		{dex, "Calls", []string{"立即拨打", "继续拨打", "直接拨打电话", "立即撥打", "今すぐ電話をかける", "바로 통화", "Continue to call"}},
+		{dex, "Payments", []string{"全部卖出", "全部赎回", "全部賣出", "全部贖回"}},
+		{installer, "", []string{"取消安装", "全部应用", "立即打开", "继续浏览", "すべて表示", "모두 보기", "Agree and open"}},
+		{dex, "", []string{"立即联系", "继续通知", "全部订单", "바로가기", "Continue to calls settings"}},
+	} {
+		for _, l := range c.labels {
+			v := commitsEngine(t).Evaluate(tapOn(c.app, *button(l)))
+			if v.Rule != c.rule || (c.rule == "") != (v.Decision == Allow) {
+				t.Errorf("%s in %s: %v %q (kinds %v), want rule %q", l, c.app.Name, v.Decision, v.Rule, v.Kinds, c.rule)
+			}
+		}
+	}
+}
+
 func TestCoinAmounts(t *testing.T) {
 	for _, s := range []string{"0.5 ETH", "1,200.50 USDC", "BTC 0.01", "≈ 12 USDT", "2.5 SOL", "100 USDe"} {
 		if !hasCurrency(s) {

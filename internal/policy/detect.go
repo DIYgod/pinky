@@ -165,6 +165,36 @@ func cutLeadIns(core string) string {
 	}
 }
 
+// startsAction reports whether a CJK label's core starts with one of the
+// verbs, also after a lead-in ("继续安装") or a conjunction ("同意并支付",
+// "確認して購入").
+func startsAction(core string, verbs []string) bool {
+	if hasPrefixAny(core, verbs) || hasPrefixAny(cutLeadIns(core), verbs) {
+		return true
+	}
+	for _, v := range verbs {
+		for _, joint := range []string{"并", "並", "して", "하고", "및"} {
+			if strings.Contains(core, joint+v) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// afterAffirmative returns what follows an affirmative word and "and" or
+// "to": "pay" in "Yes, pay", "Agree and pay" and "Proceed to pay". It is
+// empty for other labels.
+func afterAffirmative(ws []string) []string {
+	if len(ws) < 2 || !affirmativeWords[ws[0]] {
+		return nil
+	}
+	if len(ws) > 2 && jointWords[ws[1]] {
+		return ws[2:]
+	}
+	return ws[1:]
+}
+
 // isCommitLabel reports whether a button label is a commit, in any
 // supported language.
 func isCommitLabel(label string) bool {
@@ -176,16 +206,8 @@ func isCommitLabel(label string) bool {
 		if core == "" || len([]rune(core)) > maxCJKRunes || containsAny(core, cjkNegatives) {
 			return false
 		}
-		if hasPrefixAny(core, cjkCommitPrefixes) || hasPrefixAny(cutLeadIns(core), cjkCommitPrefixes) {
+		if startsAction(core, cjkCommitPrefixes) {
 			return true
-		}
-		// "同意并支付", "確認して購入": a commit after a conjunction.
-		for _, p := range cjkCommitPrefixes {
-			for _, joint := range []string{"并", "並", "して", "하고", "및"} {
-				if strings.Contains(core, joint+p) {
-					return true
-				}
-			}
 		}
 		// Mixed labels such as "Send 发送" fall through to the word check.
 	}
@@ -199,12 +221,8 @@ func isCommitLabel(label string) bool {
 	if commitVerbs[ws[0]] || startsWithPhrase(ws, commitPhrases) {
 		return true
 	}
-	// "Yes, delete", "OK, send it".
-	if affirmativeWords[ws[0]] && len(ws) >= 2 && (commitVerbs[ws[1]] || startsWithPhrase(ws[1:], commitPhrases)) {
-		return true
-	}
-	// "Agree and pay", "Proceed to checkout".
-	if affirmativeWords[ws[0]] && len(ws) >= 3 && jointWords[ws[1]] && (commitVerbs[ws[2]] || startsWithPhrase(ws[2:], commitPhrases)) {
+	// "Yes, delete", "OK, send it", "Agree and pay", "Proceed to checkout".
+	if rest := afterAffirmative(ws); len(rest) > 0 && (commitVerbs[rest[0]] || startsWithPhrase(rest, commitPhrases)) {
 		return true
 	}
 	// "Slide to pay", "Swipe to confirm", "Tap to send".
@@ -307,14 +325,19 @@ func screenAsksCommit(s *screen.Screen, target *screen.Element) bool {
 
 func isInstallLabel(label string) bool {
 	if hasCJK(label) {
-		return hasPrefixAny(cjkCore(label), cjkInstallPrefixes)
+		core := cjkCore(label)
+		for _, all := range []string{"全部", "すべて", "모두"} {
+			core = strings.TrimPrefix(core, all)
+		}
+		return startsAction(core, cjkInstallPrefixes)
 	}
 	ws := labelWords(label)
 	if len(ws) == 0 {
 		// A price alone, such as "$4.99", buys an app in a store.
 		return hasCurrency(label)
 	}
-	return len(ws) <= maxCommitWords && installVerbs[ws[0]]
+	rest := afterAffirmative(ws)
+	return len(ws) <= maxCommitWords && (installVerbs[ws[0]] || len(rest) > 0 && installVerbs[rest[0]])
 }
 
 func isCallTarget(e *screen.Element) bool {
@@ -330,13 +353,15 @@ func isCallTarget(e *screen.Element) bool {
 	}
 	label := e.Label
 	if hasCJK(label) {
-		return hasPrefixAny(cjkCore(label), cjkCallPrefixes)
+		return startsAction(cjkCore(label), cjkCallPrefixes)
 	}
 	ws := labelWords(label)
 	if len(ws) == 0 || len(ws) > maxCommitWords {
 		return false
 	}
-	return callWords[ws[0]] || startsWithPhrase(ws, callPhrases)
+	rest := afterAffirmative(ws)
+	return callWords[ws[0]] || startsWithPhrase(ws, callPhrases) ||
+		len(rest) > 0 && (callWords[rest[0]] || startsWithPhrase(rest, callPhrases))
 }
 
 func isSettingLabel(label string) bool {
