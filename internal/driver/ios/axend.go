@@ -48,10 +48,6 @@ type daemonEnd struct {
 	at    time.Time // when the attempt was over
 }
 
-// before reports whether reads that ended by last asked only the axauditd
-// that e ended.
-func (e *daemonEnd) before(last time.Time) bool { return e != nil && e.ended && !last.After(e.at) }
-
 // claimEnd returns the attempt a read that began at began waits for: a new
 // one, which is the caller's to make (mine), the one under way, or one that
 // ended axauditd after the read began. It returns nil when the run had its

@@ -195,7 +195,8 @@ type stuckPace struct {
 func (s *axStuck) paced(now time.Time) (stuckPace, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.reads < stuckWarnReads || now.Sub(s.last) >= stuckRetry || now.Before(s.last) || s.end.before(s.last) {
+	if s.reads < stuckWarnReads || now.Sub(s.last) >= stuckRetry || now.Before(s.last) ||
+		s.end != nil && s.end.ended && s.after == 0 {
 		return stuckPace{}, false
 	}
 	return stuckPace{wait: stuckRetry - now.Sub(s.last), reads: s.reads, lasted: s.last.Sub(s.first),

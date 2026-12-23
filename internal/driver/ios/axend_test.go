@@ -510,3 +510,24 @@ func TestTimedOutSessionLogsItsGoodbye(t *testing.T) {
 		})
 	}
 }
+
+// A read of the new axauditd may end in the clock tick the old one was ended
+// in, as on Windows: it counts all the same, and the next read is paced.
+func TestSilentReadInTheTickOfTheEnd(t *testing.T) {
+	s, at := new(axStuck), time.Now()
+	for range stuckReads {
+		s.silent(at, errRAXTimeout)
+	}
+	e, mine := s.claimEnd(at)
+	if !mine {
+		t.Fatal("no attempt")
+	}
+	s.finish(e, true, true, false, at)
+	if _, paced := s.paced(at); paced {
+		t.Error("the first read after the end is paced")
+	}
+	s.silent(at, errRAXTimeout)
+	if _, paced := s.paced(at); !paced {
+		t.Error("a read after the new axauditd was silent too is not paced")
+	}
+}
