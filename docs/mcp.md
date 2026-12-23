@@ -323,7 +323,7 @@ A `count` of 2 or 3 is judged and approved as one tap at that place: the policy 
 
 The policy checks every element under the finger, not only the smallest: tapping a price label inside a Pay button counts as tapping Pay.
 
-A passcode keypad that the app draws where screenshots do not reach (iOS marks its keys `not_in_screenshot`; nine or more of them carry a digit) takes no taps, by `ref` or by `x`,`y`, in `phone_batch` too: every key of it, Face ID and delete included, may enter or spend a passcode attempt while the person sees blank space. Such taps are refused like typing a password (`blocked_by_policy`, rule `credentials`), and on a virtual phone go through under the same switch ([below](#phone_type)); on a phone they stay refused whatever the switches say. Call `phone_handoff`.
+A passcode keypad that the app draws where screenshots do not reach (iOS marks its keys `not_in_screenshot`; nine or more of them carry a digit) takes no taps, by `ref` or by `x`,`y`, and no swipe or drag that starts on it, in `phone_batch` too: every key of it, Face ID and delete included, may enter or spend a passcode attempt while the person sees blank space. Such touches are refused like typing a password (`blocked_by_policy`, rule `credentials`), and on a virtual phone go through under the same switch ([below](#phone_type)); on a phone they stay refused whatever the switches say. Call `phone_handoff`.
 
 ### phone_type
 
@@ -352,6 +352,8 @@ Pinky reads the field back after typing. Text that reads otherwise, or that went
 | `duration_ms` | 80–1200 | Default 300 |
 
 A swipe that starts near an edge of the screen and moves away from it is a system gesture: on an iPhone it is sent fast and, from the left, right or bottom edge, starts on the edge itself. To go home or back, `phone_key` `home` and `back` are surer than such a swipe.
+
+A swipe that hardly moves, or lets go on the button it started on, may press that button, so the rules judge it as a tap as well: on Pay it asks. To scroll, start clear of buttons or move well past them.
 
 ### phone_pinch
 
@@ -402,7 +404,7 @@ If the icons only trade places or the target moves aside, observe and aim again 
 {"ref": 12, "hold_ms": 800, "via": [{"x": 1170, "y": 1300, "pause_ms": 700}], "to": {"x": 187, "y": 702}}
 ```
 
-The rules judge a drag like a swipe, with the elements under every point it names: the press point, each `via` point (with or without a rest) and `to`, on the screen as it was before the drag. A drop target that shows only during a drag (a Remove or Uninstall area, a folder on another page) is judged by what was under that point before. The approval panel draws the whole route. History says `Dragged “Files”`, or `Dragged from x,y to x,y` when nothing labelled is under the press point.
+The rules judge a drag like a swipe (one that lets go where it pressed counts as a tap too), with the elements under every point it names: the press point, each `via` point (with or without a rest) and `to`, on the screen as it was before the drag. A drop target that shows only during a drag (a Remove or Uninstall area, a folder on another page) is judged by what was under that point before. The approval panel draws the whole route. History says `Dragged “Files”`, or `Dragged from x,y to x,y` when nothing labelled is under the press point.
 
 Android phones drag on their own screen and on the background display; iPhones drag through Device Hub and through Pinky on the iPhone (WebDriverAgent), and Simulators and emulators drag too. An iPhone below iOS 27 without the helper returns `unsupported` and does nothing.
 

@@ -101,7 +101,7 @@ func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res 
 	sa, sc := shown(a, c, p)
 	st := StepView{Text: describe(a, p), Tool: "phone_" + a.Tool, Args: sa.args(sc), Status: status, At: start,
 		Elapsed: time.Since(start), Before: before, After: after}
-	if p != nil && !(p.secret && a.Tool == "tap") { // not which key of a passcode
+	if p != nil && !(p.secret && pressesKey(a)) { // not which key of a passcode
 		if p.target != nil {
 			st.Target = p.target.Bounds
 		}
@@ -131,7 +131,8 @@ func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res 
 func (g *Gateway) recordRefusal(l *lease, c Call, a Action, p *prep, res *Result) {
 	if p == nil {
 		// Refused before the screen was read: any text may be a password.
-		p = &prep{secret: true}
+		// Where a swipe or drag went is kept: no key is known to be there.
+		p = &prep{secret: a.Tool != "swipe" && a.Tool != "drag"}
 	}
 	sa, sc := shown(a, c, p)
 	c.Intent = sc.Intent
@@ -149,7 +150,7 @@ func (g *Gateway) recordRefusal(l *lease, c Call, a Action, p *prep, res *Result
 		status = string(res.Error)
 	}
 	st := StepView{Text: text, Tool: "phone_" + a.Tool, Args: sa.args(sc), Status: status, At: time.Now()}
-	if p.target != nil && !(p.secret && a.Tool == "tap") {
+	if p.target != nil && !(p.secret && pressesKey(a)) {
 		st.Target = p.target.Bounds
 	}
 	g.mu.Lock()

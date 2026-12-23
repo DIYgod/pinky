@@ -1096,13 +1096,20 @@ func detect(in Input, cats []string) []Kind {
 		// Only a slider commits by a swipe: a swipe that starts on anything
 		// else, a list or a button in it ("删除订单" in an order list),
 		// scrolls.
-		if t == nil || !slidesAlong(t, in.Move) {
-			break
+		if t != nil && slidesAlong(t, in.Move) {
+			if commit, money := commitParts(t); commit || isCommitIcon(t) {
+				add(Commit)
+				if money || isMoneyIcon(t) || hasCurrency(label) || screenHasCurrency(in.Screen) {
+					add(Payment)
+				}
+			}
 		}
-		if commit, money := commitParts(t); commit || isCommitIcon(t) {
-			add(Commit)
-			if money || isMoneyIcon(t) || hasCurrency(label) || screenHasCurrency(in.Screen) {
-				add(Payment)
+		// The phone may take it for a tap: whatever a tap there does.
+		if in.mayTap() {
+			tap := in
+			tap.Op = OpTap
+			for _, k := range detect(tap, cats) {
+				add(k)
 			}
 		}
 	case OpType:
@@ -1152,6 +1159,44 @@ func slidesAlong(t *screen.Element, move screen.Point) bool {
 		return true
 	}
 	return !(t.Bounds.W > t.Bounds.H && 3*abs(move.X) < abs(move.Y))
+}
+
+// defaultWobble is how far, in pixels, a finger may move and still tap when
+// the size of the screen is unknown.
+const defaultWobble = 30
+
+// mayTap reports whether the phone may take a swipe or drag for a tap on
+// in.Target. Phones do so when the finger hardly moves: Android allows 8 dp
+// and iOS about 10 points, both under 3% of a phone's width. They also press
+// a button, where nothing scrolls, when the finger moves further but lets go
+// on it. Something that scrolls, or covers a sixth of the screen or more (a
+// page, a web view), is no such button: a longer move on it scrolls.
+func (in Input) mayTap() bool {
+	if in.Op != OpSwipe || in.Stroke == nil {
+		return false
+	}
+	w, h := 0, 0
+	if in.Screen != nil {
+		w, h = in.Screen.Width, in.Screen.Height
+	}
+	wobble := defaultWobble
+	if w > 0 && h > 0 {
+		wobble = max(min(w, h)*3/100, 1)
+	}
+	from, to := in.Stroke.From, in.Stroke.To
+	if abs(to.X-from.X) <= wobble && abs(to.Y-from.Y) <= wobble {
+		return true
+	}
+	t := in.Target
+	if t == nil || t.Has(screen.StateScrollable) || t.Role == screen.RoleList || (w > 0 && h > 0 && t.Bounds.W*t.Bounds.H*6 >= w*h) {
+		return false
+	}
+	b := t.Bounds
+	if t.Source == screen.SourceOCR {
+		// The box hugs the letters; the button reaches about a line further.
+		b = screen.Rect{X: b.X - b.H, Y: b.Y - b.H, W: b.W + 2*b.H, H: 3 * b.H}
+	}
+	return b.Contains(from) && b.Contains(to)
 }
 
 func abs(n int) int {
