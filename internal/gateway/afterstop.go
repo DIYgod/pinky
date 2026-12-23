@@ -44,6 +44,11 @@ type stopNote struct {
 	tasks   map[string]string     // the stopped tasks' titles by device id
 	at      time.Time             // a stamp: ordered against sessions and other Stops (clock.go)
 	phones  map[string]*stopPhone // per-device state
+
+	// inheritUntil is set when session had closed and only its leases were
+	// kept (keepLocked): newer sessions of the same local agent that start
+	// before then inherit the Stop, as they would have continued the task.
+	inheritUntil time.Time
 }
 
 type stopPhone struct {
@@ -99,8 +104,8 @@ func (g *Gateway) ownerInUseLocked(owner *Session) bool {
 }
 
 // countsFor includes the tasks an MCP session handed over, and newer MCP
-// sessions of the same resuming agent. A task the person continued is held
-// only by the Stops since.
+// sessions of the same agent that inherit the Stop (sharedWith). A task the
+// person continued is held only by the Stops since.
 func (n *stopNote) countsFor(s *Session) bool {
 	if s.agent.PersonContinued && !n.at.After(s.started) {
 		return false
@@ -121,13 +126,34 @@ func (n *stopNote) heldBy(s *Session) bool {
 // includes older MCP sessions.
 func (n *stopNote) sharedWith(s *Session) bool {
 	o, p := n.session.owner(), s.owner()
-	return o == p || (p.agent.Resume && o.agent.Resume && o.agent.Name == p.agent.Name)
+	if o == p {
+		return true
+	}
+	if o.agent.Name != p.agent.Name {
+		return false
+	}
+	return (o.agent.Resume && p.agent.Resume) ||
+		(p.agent.Reconnect && p.started.Before(n.inheritUntil))
+}
+
+// inUse reports whether the Stop still holds for a session, or may for one
+// yet to come. The caller holds g.mu.
+func (n *stopNote) inUse() bool {
+	if n.session.owner().agent.Resume || time.Now().Before(n.inheritUntil) {
+		return true
+	}
+	for _, s := range n.session.g.sessions {
+		if n.sharedWith(s) {
+			return true
+		}
+	}
+	return false
 }
 
 // A later Stop all can replace an earlier one only if it covers every
 // affected MCP session and no task or cooldown would be lost.
 func (n *stopNote) supersededBy(next *stopNote) bool {
-	if o := n.session.owner(); !o.agent.Resume && !o.g.ownerInUseLocked(o) {
+	if !n.inUse() {
 		return true
 	}
 	if n.device != "" {
@@ -154,6 +180,9 @@ func (g *Gateway) noteStopLocked(s *Session, device, task string) {
 }
 
 func (g *Gateway) addStopLocked(n *stopNote) {
+	if s := n.session; s.closed && s.agent.Reconnect {
+		n.inheritUntil = n.at.Add(g.opt.LocalResumeGrace)
+	}
 	kept := g.stops[:0]
 	for _, x := range g.stops {
 		if !x.supersededBy(n) {
