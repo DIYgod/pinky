@@ -24,7 +24,8 @@ import (
 //
 // The person's Stop holds for the agent's newer sessions too: a client
 // that opens a session for every call cannot simply connect again without
-// the person's yes (afterstop.go).
+// the person's yes (afterstop.go). So does a Stop of a local agent's task
+// that waits for its next session.
 //
 // Agents on this computer (AgentInfo.Reconnect) resume more narrowly. Their
 // MCP session lasts as long as the agent's: the stdio shim keeps it across

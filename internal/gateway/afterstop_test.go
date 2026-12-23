@@ -363,6 +363,96 @@ func TestAfterStopResume(t *testing.T) {
 	mustStatus(t, next.Connect(ctx, ConnectRequest{Task: "After hold"}), StatusSettled)
 }
 
+// An agent on this computer whose client dropped its MCP session left its
+// task for the next one (resume.go). A Stop then holds for the sessions that
+// could have continued it.
+func TestAfterStopKeptLocalTask(t *testing.T) {
+	ctx := context.Background()
+	local := AgentInfo{Name: "Claude", Reconnect: true}
+	stops := map[string]func(*Gateway) error{
+		"Stop":     func(g *Gateway) error { return g.Stop("pixel") },
+		"Stop all": func(g *Gateway) error { return g.StopAll() },
+	}
+	for name, stop := range stops {
+		t.Run(name, func(t *testing.T) {
+			g, _ := newTestGateway(t)
+			first := call(t, g, local)
+			mustStatus(t, first.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+			first.Close()
+			if err := stop(g); err != nil {
+				t.Fatal(err)
+			}
+			next := call(t, g, local)
+			if res := next.Observe(ctx, ObserveRequest{}); res.Status != StatusStopped || !strings.Contains(res.Message, "“Lunch”") {
+				t.Errorf("observe from the next session = %+v, want stopped with the task's name", res)
+			}
+			cards := answerAfterStop(t, g, Deny)
+			mustStatus(t, next.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusDenied)
+			if n := <-cards; !strings.HasPrefix(n.Detail, "You stopped “Lunch” at ") {
+				t.Errorf("the card: %q", n.Detail)
+			}
+			// Opening yet another session does not go around the no.
+			next.Close()
+			last := call(t, g, local)
+			mustStatus(t, last.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusStopped)
+			// A Stop of another agent's task does not replace this one.
+			codex := call(t, g, AgentInfo{Name: "Codex", Reconnect: true})
+			mustStatus(t, codex.Connect(ctx, ConnectRequest{Task: "Other"}), StatusSettled)
+			if err := g.Stop("pixel"); err != nil {
+				t.Fatal(err)
+			}
+			mustStatus(t, last.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusStopped)
+			ageStops(g, stopHold+time.Minute)
+			answerAfterStop(t, g, AllowOnce)
+			mustStatus(t, last.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+			mustStatus(t, last.Release(ctx, ReleaseRequest{}), StatusSettled)
+			mustStatus(t, call(t, g, local).Connect(ctx, ConnectRequest{Task: "Dinner"}), StatusSettled)
+			if afterStopCards(g) != 0 {
+				t.Error("a card after the person let the agent in")
+			}
+		})
+	}
+
+	// The client may open the new session before the Stop. An older session
+	// could not have continued the task, nor could one that starts later
+	// than the task would have waited.
+	t.Run("which sessions", func(t *testing.T) {
+		const grace = 300 * time.Millisecond
+		g, _ := newTestGateway(t, func(o *Options) { o.LocalResumeGrace = grace })
+		older := call(t, g, local)
+		first := call(t, g, local)
+		mustStatus(t, first.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+		newer := call(t, g, local)
+		first.Close()
+		if err := g.Stop("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		if older.Stopped("pixel") || !newer.Stopped("pixel") {
+			t.Errorf("stopped: older session %t, newer %t; want only the newer", older.Stopped("pixel"), newer.Stopped("pixel"))
+		}
+		if task := call(t, g, AgentInfo{Name: "Pinky", Owner: newer}); !task.Stopped("pixel") {
+			t.Error("a task the newer session hands over goes around the Stop")
+		}
+		time.Sleep(grace + 50*time.Millisecond)
+		if later := call(t, g, local); later.Stopped("pixel") || !newer.Stopped("pixel") {
+			t.Errorf("stopped after the grace: a later session %t, the newer %t; want only the newer", later.Stopped("pixel"), newer.Stopped("pixel"))
+		}
+	})
+
+	// A session that was open at the Stop holds it by itself: the agent's
+	// other sessions, and later ones, are not affected.
+	t.Run("open session", func(t *testing.T) {
+		g, _ := newTestGateway(t)
+		first := call(t, g, local)
+		mustStatus(t, first.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+		if err := g.Stop("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		first.Close()
+		mustStatus(t, call(t, g, local).Connect(ctx, ConnectRequest{Task: "Dinner"}), StatusSettled)
+	})
+}
+
 // Removing the agent takes back its Stops and the person's no.
 func TestAfterStopRemovedAgent(t *testing.T) {
 	ctx := context.Background()
