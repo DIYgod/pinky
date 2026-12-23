@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1223.5 (2026-12-23)
 
 - 在 Android 上，如果一个界面里既有网页又有应用自己的按钮，即使之前选中过网页里的内容，智能体用回车按下应用的付款按钮前，Pinky 现在也会先问你。感谢 @pseudoyu。
 
