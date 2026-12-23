@@ -1012,6 +1012,24 @@ func isIDCodeWord(w string) bool {
 	return false
 }
 
+// keyPress returns the tap that a key or typed text comes to when a button
+// has the focus instead of a text field: Android presses the focused button
+// on Enter and on a space, which typing without a field sends as keys. It
+// reports false for anything else.
+func (in Input) keyPress() (Input, bool) {
+	if in.Target == nil || isInput(in.Target) {
+		return in, false
+	}
+	switch {
+	case in.Op == OpKey && in.Key == "enter":
+	case in.Op == OpType && (in.Submit || strings.ContainsAny(in.Text, " \n\r")):
+	default:
+		return in, false
+	}
+	in.Op = OpTap
+	return in, true
+}
+
 func isInput(e *screen.Element) bool {
 	return e != nil && (e.Role == screen.RoleInput || e.Has(screen.StateEditable))
 }

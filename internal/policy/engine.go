@@ -192,6 +192,14 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	}
 	cats := e.apps.Categories(app)
 	kinds := detect(in, cats)
+	press, presses := in.keyPress()
+	if presses {
+		for _, k := range detect(press, cats) {
+			if !hasKind(kinds, k) {
+				kinds = append(kinds, k)
+			}
+		}
+	}
 	system := contains(cats, CatSystem)
 
 	credAsk := false
@@ -238,7 +246,7 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	var asks []string
 	lift := in.AllowBlocked && !contains(cats, CatPasswords)
 	for _, r := range e.rulesLocked() {
-		if !r.matches(app, cats, kinds, in) {
+		if !r.matches(app, cats, kinds, in) && !(presses && r.matches(app, cats, kinds, press)) {
 			continue
 		}
 		if lift && r.Decision == Deny && r.Match.appLevel() {
