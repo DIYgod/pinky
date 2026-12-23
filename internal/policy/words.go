@@ -255,6 +255,8 @@ var codeNouns = words(
 // cjkCodeKeywords are matched anywhere in CJK text.
 var cjkCodeKeywords = []string{
 	"验证码", "校验码", "动态码", "驗證碼", "認證碼", "確認碼", "确认码", "认证码", "コード", "認証", "인증",
+	"动态密码", "動態密碼", "动态口令", "動態口令", "一次性密码", "一次性密碼", "短信码", "校驗碼", "動態碼",
+	"ワンタイム", "보안코드", "보안 코드",
 }
 
 // notCodePhrases name codes that are not one-time codes; their code words
