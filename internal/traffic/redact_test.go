@@ -97,3 +97,54 @@ func TestRedactBody(t *testing.T) {
 		t.Error("bytes are not binary")
 	}
 }
+
+// Secrets are found inside other text too: in a link that is not a whole
+// URL of its own, and in JSON held in a string, a form field or a stream.
+func TestRedactInside(t *testing.T) {
+	headers := map[string]string{
+		"/cb?access_token=s3cr3t&state=1":                        "/cb?access_token=[redacted]&state=1",
+		"com.example.app:/oauth2redirect?code=s3cr3t&state=1":    "com.example.app:/oauth2redirect?code=[redacted]&state=1",
+		"myapp:///cb#access_token=s3cr3t":                        "myapp:///cb#access_token=[redacted]",
+		`<https://a.example/v1?page=2&sig=s3cr3t>; rel="next"`:   `<https://a.example/v1?page=2&sig=[redacted]>; rel="next"`,
+		"https://a.example/go?to=%2Fcb%3Ftoken%3Ds3cr3t%26x%3D1": "https://a.example/go?to=%2Fcb%3Ftoken%3D[redacted]%26x%3D1",
+		"https://a.example/go?to=%2Fcb%3Fpage%3D2&q=a%20b":       "https://a.example/go?to=%2Fcb%3Fpage%3D2&q=a%20b",
+		"/items?page=2&keyword=code":                             "/items?page=2&keyword=code",
+		`text/html; charset=utf-8`:                               `text/html; charset=utf-8`,
+		`W/"abc?=1&=2"`:                                          `W/"abc?=1&=2"`,
+		"/x?user%5Bpassword%5D=s3cr3t&user[token]=s3cr3t":        "/x?user%5Bpassword%5D=[redacted]&user[token]=[redacted]",
+	}
+	for in, want := range headers {
+		if got := RedactHeaders([]Header{{"Location", in}})[0].Value; got != want {
+			t.Errorf("header %s\n got %s\nwant %s", in, got, want)
+		}
+	}
+	bodies := []struct{ name, ct, in, want string }{
+		{"link in JSON", "application/json", `{"url":"https://a.example/f?X-Amz-Signature=s3cr3t&x=1"}`,
+			`{"url":"https://a.example/f?X-Amz-Signature=[redacted]&x=1"}`},
+		{"link in cut JSON", "application/json", `{"url":"https://a.example/f?x=1\u0026token=s3cr3t","y":`,
+			`{"url":"https://a.example/f?x=1&token=[redacted]","y":`},
+		{"links in a cut list", "application/json", `["https://a.example/f?x=1\u0026token=s3cr3t","https://a.ex`,
+			`["https://a.example/f?x=1\u0026token=[redacted]","https://a.ex`},
+		{"JSON in JSON", "application/json", `{"data":"{\"user\":\"amy\",\"token\":\"s3cr3t\",\"id\":1}"}`,
+			`{"data":"{\"user\":\"amy\",\"token\":\"[redacted]\",\"id\":1}"}`},
+		{"JSON in JSON in JSON", "application/json", `{"a":"{\"b\":\"{\\\"token\\\":\\\"s3cr3t\\\"}\"}"}`,
+			`{"a":"{\"b\":\"{\\\"token\\\":\\\"[redacted]\\\"}\"}"}`},
+		{"JSON in cut JSON", "application/json", `{"data":"{\"token\":\"s3cr3t\",\"id\":1}","x":`,
+			`{"data":"{\"token\":\"[redacted]\",\"id\":1}","x":`},
+		{"JSON cut inside a string", "application/json", `{"data":"{\"token\":\"s3cr3t\",\"id\":\`,
+			`{"data":"{\"token\":\"[redacted]\",\"id\":"`},
+		{"JSON in a form", "application/x-www-form-urlencoded", `v=1&data=%7B%22password%22%3A%22s3cr3t%22%7D`,
+			`v=1&data=%7B%22password%22%3A%22[redacted]%22%7D`},
+		{"event stream", "text/event-stream", "event: a\ndata: {\"id\":1,\"token\":\"s3cr3t\"}\n\n",
+			"event: a\ndata: {\"id\":1,\"token\":\"[redacted]\"}\n\n"},
+		{"JSONP", "application/javascript", `cb({"token":"s3cr3t","id":1})`, `cb({"token":"[redacted]","id":1})`},
+		{"HTML", "text/html", `<a href="/x?a=1&amp;token=s3cr3t">x</a>`, `<a href="/x?a=1&amp;token=[redacted]">x</a>`},
+		{"nothing secret", "application/json", `{"data":"{\"b\":1, \"a\":\"x\"}","q":"is a=b? yes & c=d","url":"/x?page=2"}`,
+			`{"data":"{\"b\":1, \"a\":\"x\"}","q":"is a=b? yes & c=d","url":"/x?page=2"}`},
+	}
+	for _, c := range bodies {
+		if got, _ := RedactBody(c.ct, []byte(c.in)); got != c.want {
+			t.Errorf("%s\n got %s\nwant %s", c.name, got, c.want)
+		}
+	}
+}

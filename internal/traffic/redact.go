@@ -70,12 +70,31 @@ var (
 	// reJWT finds a JSON Web Token: three base64url parts, the first a
 	// JSON header ("eyJ").
 	reJWT = regexp.MustCompile(`eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*`)
+	// reLinkParam finds a query or fragment parameter of a link in free
+	// text: what comes before its name ("&" also as HTML and JSON escape
+	// it), its name and its value.
+	reLinkParam = regexp.MustCompile(`(\?|#|&amp;|&|\\u0026)([\w.~%\[\]+-]{1,100})=([^\s&#"'<>\\]+)`)
 )
 
-// RedactText replaces bearer credentials and JWTs in free text.
+// RedactText replaces bearer credentials, JWTs and the secret parameters
+// of links in free text.
 func RedactText(s string) string {
 	s = reBearer.ReplaceAllString(s, "${1} "+Redacted)
-	return reJWT.ReplaceAllString(s, Redacted)
+	s = reJWT.ReplaceAllString(s, Redacted)
+	return reLinkParam.ReplaceAllStringFunc(s, func(p string) string {
+		m := reLinkParam.FindStringSubmatch(p)
+		if n, err := url.QueryUnescape(m[2]); err != nil || !SecretName(n) {
+			return p
+		}
+		return m[1] + m[2] + "=" + Redacted
+	})
+}
+
+// redactInside redacts text held in something else, a string, a parameter
+// or a stream: the secret fields of any JSON in it, and what RedactText
+// finds.
+func redactInside(s string) string {
+	return RedactText(redactJSONText(s))
 }
 
 // RedactHeaders returns the headers with secret values replaced; a value
@@ -90,7 +109,7 @@ func RedactHeaders(hs []Header) []Header {
 		case absoluteURL(v):
 			v = RedactURL(v)
 		default:
-			v = RedactText(v)
+			v = redactInside(v)
 		}
 		out[i] = Header{Name: h.Name, Value: v}
 	}
@@ -150,27 +169,35 @@ func redactFragment(frag string) string {
 }
 
 // redactQuery redacts a query or a form body, keeping the order of its
-// parameters.
+// parameters. A parameter that holds a link or JSON has the secrets in it
+// redacted.
 func redactQuery(q string) string {
 	parts := strings.Split(q, "&")
 	for i, p := range parts {
-		name, _, ok := strings.Cut(p, "=")
+		name, value, ok := strings.Cut(p, "=")
 		if !ok {
 			continue
 		}
 		if n, err := url.QueryUnescape(name); err == nil && SecretName(n) {
 			parts[i] = name + "=" + Redacted
+			continue
+		}
+		if v, err := url.QueryUnescape(value); err == nil {
+			if red := redactInside(v); red != v {
+				parts[i] = name + "=" + strings.ReplaceAll(url.QueryEscape(red), url.QueryEscape(Redacted), Redacted)
+			}
 		}
 	}
 	return strings.Join(parts, "&")
 }
 
 // RedactBody redacts a body by its content type: JSON fields and form
-// parameters with secret names, and tokens in any text. A body that
-// starts like JSON is read as JSON whatever its type; one that does not
-// parse (cut at BodyMax) has its secret fields found in the text. A body
-// that is not text is left out entirely: the result says its type and
-// size instead (binary is true).
+// parameters with secret names, and in any text tokens, the secret
+// parameters of links and the secret fields of JSON. A body that starts
+// like JSON is read as JSON whatever its type; one that does not parse
+// (cut at BodyMax) has its secret fields found in the text. A body that
+// is not text is left out entirely: the result says its type and size
+// instead (binary is true).
 func RedactBody(contentType string, body []byte) (text string, binary bool) {
 	mt, _, _ := mime.ParseMediaType(contentType)
 	trimmed := bytes.TrimSpace(body)
@@ -191,7 +218,7 @@ func RedactBody(contentType string, body []byte) (text string, binary bool) {
 	case mt == "application/x-www-form-urlencoded":
 		return RedactText(redactQuery(string(body))), false
 	case textual(mt, body):
-		return RedactText(string(body)), false
+		return redactInside(string(body)), false
 	}
 	return "", true
 }
@@ -216,7 +243,8 @@ func textual(mt string, body []byte) bool {
 
 // redactJSON replaces the values of secret fields, at any depth: a
 // string, an object or a list whole, or a number (but a "code" number,
-// which is mostly a status). Other fields are searched.
+// which is mostly a status). Other fields are searched, and so is what a
+// string holds.
 func redactJSON(v any) any {
 	switch t := v.(type) {
 	case map[string]any:
@@ -241,6 +269,8 @@ func redactJSON(v any) any {
 			t[i] = redactJSON(x)
 		}
 		return t
+	case string:
+		return redactInside(t)
 	}
 	return v
 }
@@ -251,7 +281,7 @@ var reJSONKey = regexp.MustCompile(`"((?:[^"\\]|\\.){1,200})"\s*:\s*`)
 // redactJSONText redacts the secret fields of JSON that does not parse,
 // as a body cut short: each value of a field with a secret name, a
 // string, a number or a whole object or list, up to where it ends or the
-// text does.
+// text does. JSON held in the string of another field is redacted too.
 func redactJSONText(s string) string {
 	var b strings.Builder
 	last := 0
@@ -260,11 +290,24 @@ func redactJSONText(s string) string {
 			continue // inside a value already redacted
 		}
 		name := s[m[2]:m[3]]
-		if !SecretName(name) {
+		secret := SecretName(name)
+		if !secret && !strings.HasPrefix(s[m[1]:], `"`) {
 			continue
 		}
 		end := jsonValueEnd(s, m[1])
 		if end == m[1] {
+			continue
+		}
+		if !secret {
+			if held, ok := unquoteJSON(s[m[1]:end]); ok {
+				if red := redactInside(held); red != held {
+					if out, err := marshalJSON(red); err == nil {
+						b.WriteString(s[last:m[1]])
+						b.Write(out)
+						last = end
+					}
+				}
+			}
 			continue
 		}
 		if strings.EqualFold(name, "code") && end > m[1] && s[m[1]] != '"' && s[m[1]] != '{' && s[m[1]] != '[' {
@@ -276,6 +319,21 @@ func redactJSONText(s string) string {
 	}
 	b.WriteString(s[last:])
 	return b.String()
+}
+
+// unquoteJSON reads a JSON string that may be cut short, in the middle of
+// an escape too; ok is false when it is not one.
+func unquoteJSON(s string) (text string, ok bool) {
+	if json.Unmarshal([]byte(s), &text) == nil {
+		return text, true
+	}
+	// The longest escape, \u0026, leaves at most five bytes when cut.
+	for cut := 0; cut <= 5 && cut < len(s); cut++ {
+		if json.Unmarshal([]byte(s[:len(s)-cut]+`"`), &text) == nil {
+			return text, true
+		}
+	}
+	return "", false
 }
 
 // jsonValueEnd returns where the JSON value starting at i ends: after a
