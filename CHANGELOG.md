@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- On Android screens that mix a web page with the app's own buttons, Pinky now asks before an agent presses the app's pay button with Enter, also when something on the page was focused before. Thanks to @pseudoyu.
+
 ## 2026.1223.4 (2026-12-23)
 
 - On Android, Pinky now also asks when an agent presses a focused pay button with Enter or by typing a space, instead of tapping it; before, that went through without asking. Thanks to @pseudoyu.
