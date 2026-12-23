@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- iPhone 没有画面、点按也没有反应时，Pinky 现在会提示：可能是 iPhone 上的 VPN 或代理应用造成的，请在手机上关掉。感谢 @guoronz 找到原因。
+
 ## 2026.1223.8 (2026-12-23)
 
 - iPhone 或 iPad 的辅助功能服务约两分钟没有响应时，Pinky 现在会先自动重启一次这项服务，仍然没有响应才会请你重启手机。我们还没能在处于这种状态的手机上试过。感谢 @rayyyyw 提供的详细日志。

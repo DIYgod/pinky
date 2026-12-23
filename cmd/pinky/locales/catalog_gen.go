@@ -8597,7 +8597,7 @@ func (msgs Messages) CheckScreenFail() string {
 	return Catalog.Format(msgs.locale, "checkScreenFail", nil)
 }
 
-// CheckScreenNoLivePicture says "The phone sends no live picture, so Pinky can't connect to it. Restart the phone, then check again. If that doesn't h…"
+// CheckScreenNoLivePicture says "The phone sends no live picture, so Pinky can't connect to it. If a VPN or proxy app is on on the iPhone, turn it off…"
 // in the language the app shows.
 //
 // The checkup, seeing the screen, of an iPhone that Pinky could not open
@@ -8605,7 +8605,7 @@ func (msgs Messages) CheckScreenFail() string {
 // details (in English) follow. "Send feedback" is feedbackTitle.
 func CheckScreenNoLivePicture() string { return In(i18n.Locale()).CheckScreenNoLivePicture() }
 
-// CheckScreenNoLivePicture says "The phone sends no live picture, so Pinky can't connect to it. Restart the phone, then check again. If that doesn't h…"
+// CheckScreenNoLivePicture says "The phone sends no live picture, so Pinky can't connect to it. If a VPN or proxy app is on on the iPhone, turn it off…"
 // in the language of msgs.
 //
 // The checkup, seeing the screen, of an iPhone that Pinky could not open

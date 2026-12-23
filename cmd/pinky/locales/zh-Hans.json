@@ -451,7 +451,7 @@
   "checkReadingTitle": "读取屏幕",
   "checkRejected": "服务拒绝了这个请求。",
   "checkScreenFail": "手机没有返回截图，智能体看不到屏幕。请重启手机后重新检查。",
-  "checkScreenNoLivePicture": "手机没有发来实时画面，Pinky 无法连接它。请重启手机后重新检查。如果还不行，请「发送反馈」，诊断信息会附上下面的详情。",
+  "checkScreenNoLivePicture": "手机没有发来实时画面，Pinky 无法连接它。如果 iPhone 上开着 VPN 或代理应用，请先在手机上关掉，它可能会拦住画面。没有开的话，请重启手机后重新检查。如果还不行，请「发送反馈」，诊断信息会附上下面的详情。",
   "checkScreenNoVideo": "手机的视频编码器与 Pinky 不兼容，所以镜像只显示静态画面。智能体仍然能看到屏幕。",
   "checkScreenPass": "Pinky 能看到屏幕。",
   "checkScreenTitle": "查看屏幕",
