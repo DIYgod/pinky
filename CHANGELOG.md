@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1223.1 (2026-12-23)
 
 - Stopping a task while its agent on this computer is reconnecting now holds: the agent needs your Allow before it can use the phone again. Thanks to @pseudoyu.
 - **Hide codes from agents** now also hides codes written in parentheses, and codes that a message calls 动态密码, 短信码, ワンタイムパスワード or 보안코드. Thanks to @pseudoyu.
