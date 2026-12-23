@@ -4,6 +4,7 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 ## Unreleased
 
+- Pinky now also asks when an agent swipes or drags on a pay button without really leaving it, since the phone may take that for a tap; before, only taps asked. Swipes and drags on an app's passcode keypad that you can't see in Pinky are refused, as taps are. Thanks to @pseudoyu.
 - With **Ask before payments, messages and deletions**, Pinky now also asks before buttons such as 继续安装, 仍要安装, 立即拨打 and "Agree and install". Selling or redeeming everything (全部卖出, 全部赎回) now always counts as a payment. Thanks to @pseudoyu.
 - Checking for updates no longer fails when GitHub's download link hangs: after 20 seconds, Pinky gets the release through GitHub's API instead. Thanks to @pseudoyu.
 
