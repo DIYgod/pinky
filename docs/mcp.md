@@ -414,7 +414,7 @@ Android phones drag on their own screen and on the background display; iPhones d
 | --- | --- | --- |
 | `key` | `back` `home` `recents` `enter` `tab` `delete` `forward_delete` `escape` `dpad_up` `dpad_down` `dpad_left` `dpad_right` `page_up` `page_down` | Keys the phone lacks return `unsupported` |
 
-When a button has the focus (`focused`), `enter` presses it on Android, and so does `phone_type` with a space in the text or with `submit`. The rules judge that as a tap on the button: on Pay it asks. When nothing on an Android screen has the focus, as in a dialog that just opened, Android focuses an element of its choice on the first key, so `phone_type` without `ref` is then judged as a tap on every button there. Pass `ref` to type into a field.
+When a button has the focus (`focused`), `enter` presses it on Android, and so does `phone_type` with a space in the text or with `submit`. The rules judge that as a tap on the button: on Pay it asks. When nothing on an Android screen has the focus, as in a dialog that just opened, Android focuses an element of its choice on the first key, so `phone_type` without `ref` is then judged as a tap on every button there. Pass `ref` to type into a field. A field may not take the focus when it is tapped: a disabled one, or a date field that opens a picker. Text with a space or a line break, or with `submit`, that could then press a button the rules ask about or refuse is not typed: the result is `blocked_by_policy` with the screen as it is after the tap, and `phone_type` without `ref` asks the person.
 
 `home` always works, even in a blocked app, except on an iPhone below iOS 27 without Pinky on the iPhone, WebDriverAgent (see Limits).
 
