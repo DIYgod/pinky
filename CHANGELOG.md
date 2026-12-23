@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- With **Ask before payments, messages and deletions**, Pinky now also asks before buttons such as 继续安装, 仍要安装, 立即拨打 and "Agree and install". Selling or redeeming everything (全部卖出, 全部赎回) now always counts as a payment. Thanks to @pseudoyu.
+- Checking for updates no longer fails when GitHub's download link hangs: after 20 seconds, Pinky gets the release through GitHub's API instead. Thanks to @pseudoyu.
+
 ## 2026.1223.2 (2026-12-23)
 
 - Pinky now also asks before pay buttons such as "Agree and pay", "Proceed to checkout", 极速支付, 免密支付 and 今すぐ購入, which agents could tap without asking. Thanks to @pseudoyu.
