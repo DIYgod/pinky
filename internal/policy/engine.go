@@ -378,7 +378,7 @@ func (r Rule) matches(app screen.App, cats []string, kinds []Kind, in Input) boo
 	if len(m.Action) > 0 {
 		ok := false
 		for _, a := range m.Action {
-			if Op(a) == in.Op || hasKind(kinds, Kind(a)) {
+			if Op(a) == in.Op || (Op(a) == OpTap && in.mayTap()) || hasKind(kinds, Kind(a)) {
 				ok = true
 				break
 			}

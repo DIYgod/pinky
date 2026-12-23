@@ -295,6 +295,8 @@ Policy actions are tool calls in context:
 | `open_url` | A tap on a link element that leaves the current app |
 | `call` | A tap on a call button, also after the words `commit` skips (立即拨打), or a dialer showing a number |
 
+A swipe or drag that the phone may take for a tap counts as one too, for these actions and for rules about `tap`: one that ends within 3% of the screen's shorter side of where it began, or that lets go on the element it pressed, unless that element scrolls or covers a sixth of the screen or more. Any other swipe commits only on a slider ("Slide to pay").
+
 App categories (finance, messaging, stores) come from a bundled, editable list of package names and bundle ids; an app the list does not know whose name says bank, wallet, securities, remittance or pay (in Latin script, Chinese, Japanese or Korean) counts as finance. `apps.yaml` can exclude an id or a name, which then beats a prefix entry and the name (Settings › Safety unblocks one app that way). The rules file is the only source of truth, and Settings › Safety edits it:
 
 ```yaml

@@ -1071,15 +1071,8 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			p.target = hitTest(cur, p.point)
 		}
 		p.hasPt = true
-		pad, onPad := policy.HiddenKeypad(cur)
-		onPad = onPad && pad.Contains(p.point)
-		p.secret = onPad
-		if onPad && !g.policy.CredentialTypingAllowed(virtual) {
-			// The app's own passcode keypad, which the person watching
-			// cannot see: a tap on it enters their passcode.
-			p.input.Target = p.target
-			p.desc = describe(a, p)
-			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials, Message: hiddenKeypadRefusal}
+		if res := g.onHiddenKeypad(a, p, cur, p.point, virtual); res != nil {
+			return p, res
 		}
 	case "type":
 		p.input.Op = policy.OpType
@@ -1148,6 +1141,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			}
 		}
 		p.input.Move = screen.Point{X: p.to.X - p.from.X, Y: p.to.Y - p.from.Y}
+		p.input.Stroke = &policy.Stroke{From: p.from, To: p.to}
+		if res := g.onHiddenKeypad(a, p, cur, p.from, virtual); res != nil {
+			return p, res
+		}
 	case "pinch":
 		p.input.Op = policy.OpSwipe
 		if dev, _ := g.screenOf(d); dev != nil {
@@ -1166,6 +1163,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			}
 		}
 		if res := p.prepareDrag(a, cur, prov.Platform(), byRef, inBounds); res != nil {
+			return p, res
+		}
+		p.input.Stroke = &policy.Stroke{From: p.from, To: p.to}
+		if res := g.onHiddenKeypad(a, p, cur, p.from, virtual); res != nil {
 			return p, res
 		}
 	case "key":
@@ -1228,9 +1229,25 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	return p, nil
 }
 
-// hiddenKeypadRefusal answers a tap on an app's passcode keypad that the
+// onHiddenKeypad marks p secret when its finger presses at on the app's own
+// passcode keypad, which the person watching cannot see, and refuses it
+// unless the person allows typing credentials: a tap there enters their
+// passcode, and so may a swipe or drag that starts there, as a key may act
+// as soon as it is touched.
+func (g *Gateway) onHiddenKeypad(a Action, p *prep, cur *screen.Screen, at screen.Point, virtual bool) *Result {
+	pad, ok := policy.HiddenKeypad(cur)
+	p.secret = ok && pad.Contains(at)
+	if !p.secret || g.policy.CredentialTypingAllowed(virtual) {
+		return nil
+	}
+	p.input.Target = p.target
+	p.desc = describe(a, p)
+	return &Result{Status: StatusBlocked, Rule: policy.RuleCredentials, Message: hiddenKeypadRefusal}
+}
+
+// hiddenKeypadRefusal answers a touch on an app's passcode keypad that the
 // screenshot does not show (policy.HiddenKeypad).
-const hiddenKeypadRefusal = "This tap is on the app's passcode keypad, which it draws where screenshots do not reach, so the person watching sees blank space there. " +
+const hiddenKeypadRefusal = "This touch is on the app's passcode keypad, which it draws where screenshots do not reach, so the person watching sees blank space there. " +
 	"Pinky treats its keys like a password field: every key, Face ID and delete included, may count as a passcode attempt. Nothing was done. " +
 	"Call phone_handoff so the person can enter the passcode."
 
@@ -1554,10 +1571,10 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	case p.hasPt:
 		point = p.point
 	}
-	if p.secret && a.Tool == "tap" {
+	if p.secret && pressesKey(a) {
 		// A key of the app's hidden passcode keypad: the card shows neither
 		// which nor where, as its step does not (secret.go).
-		target, point = screen.Rect{}, screen.Point{}
+		target, point, to, path = screen.Rect{}, screen.Point{}, screen.Point{}, nil
 	}
 	// What the card and history show: the text typed into a password
 	// field hidden (secret.go). The binding keeps the action itself.
@@ -1582,7 +1599,7 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	}
 	before := g.shotID(g.keepImage(l.dev, cur, shot, false))
 	point = p.point
-	if p.secret && a.Tool == "tap" {
+	if p.secret && pressesKey(a) {
 		target, point = screen.Rect{}, screen.Point{} // which key of the passcode
 	}
 	g.openStep(l, info, "phone_"+a.Tool, sa.args(sc), "Waiting for you: "+p.desc, target, point, before)
@@ -1635,7 +1652,7 @@ func approvalTitle(a Action, p *prep, v policy.Verdict) string {
 	case p.target != nil:
 		label = shownLabel(p.target)
 	}
-	if p.secret && a.Tool == "tap" && label != "" {
+	if p.secret && pressesKey(a) && label != "" {
 		label = secretKey // a key of the passcode keypad
 	}
 	switch {
@@ -3309,7 +3326,10 @@ func sayAction(a Action, p *prep, ask bool) string {
 	}
 	if p != nil && p.secret {
 		a = hideSecret(a)
-		if a.Tool == "tap" && label != "" {
+		switch {
+		case a.Tool == "swipe", a.Tool == "drag":
+			a, label = Action{Tool: "tap"}, "“"+secretKey+"”" // what it is to the keypad
+		case a.Tool == "tap" && label != "":
 			label = "“" + secretKey + "”" // a key of the passcode keypad
 		}
 	}
