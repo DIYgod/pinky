@@ -294,21 +294,27 @@ func TestWaitQuiet(t *testing.T) {
 	}
 }
 
-func testLive(vw, vh int, screenSize func(int, int) (int, int)) *live {
+func testLive(vw, vh int, screenSize func(context.Context, int, int) (int, int, error)) *live {
 	l := &live{cfg: &Config{}, video: true, sized: make(chan struct{}), done: make(chan struct{}), screenSize: screenSize, vw: vw, vh: vh}
 	close(l.sized)
 	return l
 }
 
+// phoneScreen is live.screenSize for a 1080x2340 phone.
+func phoneScreen(_ context.Context, vw, vh int) (int, int, error) {
+	w, h := orient(1080, 2340, vw, vh)
+	return w, h, nil
+}
+
 func TestPosition(t *testing.T) {
 	ctx := context.Background()
-	native := testLive(1080, 2340, func(vw, vh int) (int, int) { return orient(1080, 2340, vw, vh) })
+	native := testLive(1080, 2340, phoneScreen)
 	p, err := native.position(ctx, screen.Point{X: 540, Y: 1170})
 	if err != nil || p != (scrcpy.Position{X: 540, Y: 1170, Width: 1080, Height: 2340}) {
 		t.Errorf("native = %+v, %v", p, err)
 	}
 	// A scaled stream maps screen pixels onto the video frame.
-	scaled := testLive(512, 1104, func(vw, vh int) (int, int) { return orient(1080, 2340, vw, vh) })
+	scaled := testLive(512, 1104, phoneScreen)
 	p, _ = scaled.position(ctx, screen.Point{X: 1080, Y: 2340})
 	if p != (scrcpy.Position{X: 511, Y: 1103, Width: 512, Height: 1104}) {
 		t.Errorf("scaled corner = %+v", p)
@@ -332,7 +338,7 @@ func TestPosition(t *testing.T) {
 		t.Errorf("without video = %+v", p)
 	}
 	// Landscape: the video is wide, so the screen is too.
-	land := testLive(2340, 1080, func(vw, vh int) (int, int) { return orient(1080, 2340, vw, vh) })
+	land := testLive(2340, 1080, phoneScreen)
 	p, _ = land.position(ctx, screen.Point{X: 2000, Y: 100})
 	if p.X != 2000 || p.Y != 100 || p.Width != 2340 {
 		t.Errorf("landscape = %+v", p)
@@ -346,7 +352,7 @@ func TestPosition(t *testing.T) {
 // shrink them again and every touch would land toward the top left.
 func TestPicturePosition(t *testing.T) {
 	ctx := context.Background()
-	small := testLive(720, 1560, func(vw, vh int) (int, int) { return orient(1080, 2340, vw, vh) })
+	small := testLive(720, 1560, phoneScreen)
 	p, err := small.picturePosition(ctx, screen.Point{X: 600, Y: 1500})
 	if err != nil || p != (scrcpy.Position{X: 600, Y: 1500, Width: 720, Height: 1560}) {
 		t.Errorf("small video = %+v, %v", p, err)

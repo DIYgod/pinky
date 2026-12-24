@@ -56,9 +56,6 @@ type Device struct {
 	capDisp capDisplay // the physical display screencap captures (capture.go)
 
 	stateMu   sync.Mutex
-	natW      int // display size in the natural orientation, from `wm size`
-	natH      int
-	sizeAt    time.Time
 	curW      int // current display size, for sessions without video
 	curH      int
 	curAt     time.Time
@@ -429,13 +426,7 @@ func encoderFailure(err error) string {
 
 // startMain starts a session on the main display.
 func (d *Device) startMain(ctx context.Context, opt scrcpy.Options) (*live, error) {
-	natW, natH, err := d.naturalSize(ctx)
-	if err != nil {
-		return nil, err
-	}
-	l, err := startLive(ctx, &d.cfg, d.client, d.info.ID, opt, func(vw, vh int) (int, int) {
-		return orient(natW, natH, vw, vh)
-	}, d.displaySize)
+	l, err := startLive(ctx, &d.cfg, d.client, d.info.ID, opt, d.screenSizer(), d.displaySize)
 	if err != nil {
 		return nil, wrapErr(err)
 	}
@@ -499,16 +490,38 @@ func sameVideo(a, b scrcpy.Options) bool {
 		a.VideoCodec == b.VideoCodec
 }
 
-// naturalSize returns the display size in the natural orientation,
-// cached for a minute.
-func (d *Device) naturalSize(ctx context.Context) (int, int, error) {
-	d.stateMu.Lock()
-	if d.natW > 0 && time.Since(d.sizeAt) < time.Minute {
-		w, h := d.natW, d.natH
-		d.stateMu.Unlock()
-		return w, h, nil
+// screenSizer returns live.screenSize for a session on the main display. It
+// is asked before every touch, so it reads the size only when the video's has
+// changed otherwise than by turning: the phone was folded or unfolded, which
+// gives the display another panel, or its resolution was changed.
+func (d *Device) screenSizer() func(ctx context.Context, vw, vh int) (int, int, error) {
+	var mu sync.Mutex
+	var w, h int
+	var known [2]int // the longer and shorter side of the video w x h goes with
+	return func(ctx context.Context, vw, vh int) (int, int, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		video := [2]int{max(vw, vh), min(vw, vh)}
+		if video != known {
+			nw, nh, err := d.naturalSize(ctx)
+			if err != nil {
+				return 0, 0, err
+			}
+			w, h, known = nw, nh, [2]int{}
+			// A size of another shape than the video's may be the one from
+			// before the fold: ask again before the next touch.
+			if a, b := max(w, h)*video[1], min(w, h)*video[0]; max(a, b)-min(a, b) <= a/20 {
+				known = video
+			}
+		}
+		sw, sh := orient(w, h, vw, vh)
+		return sw, sh, nil
 	}
-	d.stateMu.Unlock()
+}
+
+// naturalSize reads the display size in the natural orientation. It is not
+// kept: folding or unfolding a phone changes it.
+func (d *Device) naturalSize(ctx context.Context) (int, int, error) {
 	out, err := d.client.Shell(ctx, d.info.ID, "wm size")
 	if err != nil {
 		return 0, 0, wrapErr(err)
@@ -517,9 +530,6 @@ func (d *Device) naturalSize(ctx context.Context) (int, int, error) {
 	if !ok {
 		return 0, 0, fmt.Errorf("android: cannot read the display size from %q", out)
 	}
-	d.stateMu.Lock()
-	d.natW, d.natH, d.sizeAt = w, h, time.Now()
-	d.stateMu.Unlock()
 	return w, h, nil
 }
 
@@ -534,7 +544,7 @@ type live struct {
 	video  bool // the session carries video; without it, settle has no frames
 	// screenSize maps the video size to the size of the screen that
 	// agents' coordinates use.
-	screenSize func(vw, vh int) (int, int)
+	screenSize func(ctx context.Context, vw, vh int) (int, int, error)
 	// displaySize returns the display size for sessions without video.
 	displaySize func(ctx context.Context) (int, int, error)
 
@@ -600,7 +610,7 @@ func (l *live) replace(why error) {
 }
 
 func startLive(ctx context.Context, cfg *Config, c *adb.Client, serial string, opt scrcpy.Options,
-	screenSize func(vw, vh int) (int, int), displaySize func(ctx context.Context) (int, int, error)) (*live, error) {
+	screenSize func(ctx context.Context, vw, vh int) (int, int, error), displaySize func(ctx context.Context) (int, int, error)) (*live, error) {
 	start := time.Now()
 	s, err := scrcpy.Start(ctx, c, serial, opt)
 	if err != nil {
@@ -783,7 +793,9 @@ func (l *live) position(ctx context.Context, p screen.Point) (scrcpy.Position, e
 	}
 	sw, sh := vw, vh
 	if l.video {
-		sw, sh = l.screenSize(vw, vh)
+		if sw, sh, err = l.screenSize(ctx, vw, vh); err != nil {
+			return scrcpy.Position{}, err
+		}
 	}
 	x, y := p.X, p.Y
 	if sw > 0 && sh > 0 && (sw != vw || sh != vh) {

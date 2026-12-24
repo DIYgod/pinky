@@ -764,6 +764,19 @@ On a vivo X Fold 6 over USB, Checkup's "Seeing the screen" failed while taps and
 
 Tests (fake adb server, captured-style fixtures): `TestCutPNG`, `TestScreenDisplay` (vivo folded and unfolded, a Pixel Fold, the Android 10 layout, viewports only), `TestBlankPNG`, `TestScreencapOneDisplay`, `TestScreencapFoldable` (the warning, the lookup, then folding), `TestScreencapUnknownDisplay`. The dumpsys samples are written from AOSP's formats and the issue, not captured from a foldable: no foldable was at hand and no real phone was used.
 
+## Folding a phone while it is connected (2026-12-24)
+
+Folding or unfolding gives display 0 another panel, so its size changes under a running session. scrcpy follows: the video starts over with a new session header in the new size, and the server takes touches in that size. The mirror's touches are in the picture's pixels (`picturePosition`) and were right all along.
+
+An agent's touches are in the screen's pixels and `position` scales them to the video. It did so from the size read when the session started, so on a phone unfolded since then every tap, swipe, drag and pinch landed elsewhere until the session was started again. Reads without the companion took `wm size` from a cache of a minute, and said the old size for that long.
+
+- `naturalSize` is not cached any more. The reads that use it run it beside a uiautomator dump, which takes far longer.
+- `screenSizer` reads the size for `position` when the video's size has changed otherwise than by turning, once per session and size. A size of another shape than the video's (more than 5% apart) is used but not kept, in case the phone still says the one from before.
+
+For up to about half a second after the video has changed, Android still places injected touches by the old display, the mirror's as well as the agent's. Pinky does not wait for that: an agent can hardly have read the new screen and answered by then.
+
+Measured on an Android 15 emulator without the companion, with `wm size 1840x2208` and `wm size reset` under a running session and the landing places from `dumpsys input`. Before, all four taps on the larger screen landed 134 to 653 px off and the read said 1080x2400; now all are in place and the read is right. Tests: `TestObserveAfterFold`, `TestPositionAfterFold`. No foldable was at hand.
+
 ## What the app draws over its own lists (GitHub issue #267, 2026-12-04)
 
 **What happened.** In rednote's note editor on an iPhone, the last row of the note lay half under the app's own bar with the Post button. Pinky listed the row whole, the agent tapped it, the tap landed in the row's middle, on Post, and the note went out before it was done. iOS was fixed in 2026.1204.1 ("Scroll areas cut their elements" in [ios.md](ios.md)). Android had the same gap.
