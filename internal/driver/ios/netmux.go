@@ -101,6 +101,9 @@ type muxState struct {
 	dir        string              // where the socket goes instead of a new folder
 	pairs      string              // where the pair records are instead of netmux.LockdownDir
 	upstream   string              // the system's usbmuxd instead of go-ios's default
+	vphoneFn   func() []string     // the vphone machines' usbmuxd sockets (vphone.go)
+
+	vphoneSkipped bool // said once that vphone machines are found but there is no usbmuxd of its own
 }
 
 // everywhere reports whether the provider looks for every phone on Wi-Fi
@@ -417,7 +420,7 @@ func (p *Provider) serveMuxLocked(upstream string, l net.Listener, addr string) 
 	// (netmux/heartbeat.go). Not in tests, which list made-up phones.
 	m.mux.Heartbeat = m.dir == ""
 	if m.hotspotOnly() {
-		p.logger().Info("iphone: running a usbmuxd of its own for phones whose Personal Hotspot this Mac is on; it hands everything else to the system's usbmuxd", "usbmuxd", upstream, "socket", addr)
+		p.logger().Info("iphone: running a usbmuxd of its own for phones the system's does not reach (on their own Personal Hotspot, or vphone 3.x virtual iPhones); it hands everything else to the system's usbmuxd", "usbmuxd", upstream, "socket", addr)
 		return
 	}
 	p.logger().Info("iphone: looking for iPhones and iPads on Wi-Fi itself; this computer's usbmuxd does not list them there by itself", "usbmuxd", upstream)

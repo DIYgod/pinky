@@ -1986,3 +1986,19 @@ That cannot go through `universalhidservice`. Read off the developer disk image 
 Text that must not touch the pasteboard can already go in through Pinky on the iPhone, where XCTest types it ("Typing through the helper", above).
 
 To look again: attach the cryptex image in `/Library/Developer/DeveloperDiskImages/iOS_DDI/Restore` (the `.dmg` with a `.cryptex_info` in `Firmware`) read-only, with `hdiutil attach -readonly -nobrowse -mountpoint <an empty folder> <image>`. The daemon is `usr/libexec/dtuhidd`, its man page `usr/share/man/man1/dtuhidd.1`; `nm -u` lists its imports and `codesign -d --entitlements -` its entitlements. Detach the image afterwards.
+
+## vphone 3.x virtual iPhones (2026-12-24)
+
+vphone 2.x ran its guests on Virtualization.framework, which put them on Apple's usbmuxd: Pinky lists them as phones on a cable and needs nothing else. vphone 3.0 moved to vphone-hv, whose emulated USB never reaches the Mac's kernel: each running machine serves a usbmuxd of its own at `<machine folder>/vphone-usbmuxd.sock`, and Apple's usbmuxd does not list the guest. go-ios talks to one usbmuxd only (`USBMUXD_SOCKET_ADDRESS`), so pointing it at a machine's socket would hide every real iPhone.
+
+What Pinky does (`vphone.go`, `netmux/machine.go`):
+
+- **Finding the machines.** Each `List` globs `*/vphone-usbmuxd.sock` in vphone's libraries: `VPHONE_LIBRARY_ROOT`, `~/.vphone/machines` and the library vphone-launchpad last used (`VPhoneLaunchpadLastLibraryRoot` in `~/Library/Preferences/com.vphone.launchpad.plist`). macOS only, and only the app's provider (`WiFiMux`). A stopped machine's leftover socket refuses at once and is skipped.
+- **One list.** Once a socket is found, the provider starts its usbmuxd of its own (the one it runs for a phone's own Personal Hotspot, `netmux.go`) in front of Apple's and hands it the sockets (`Mux.SetMachines`). `ListDevices` adds each machine's iPhone as a phone on a cable with a DeviceID from `firstMachineID` (1<<27) on; `Connect` goes to that machine's usbmuxd with the DeviceID it gave. `USBMUXD_SOCKET_ADDRESS` set by the person still wins, and Pinky then starts nothing.
+- **One UDID.** A machine lists its iPhone by its USB serial number, 24 hex digits; Apple's usbmuxd writes a hyphen after the first eight, and so does the Mux (`dashedUDID`). Since vphone 3.3.0 a running guest can move to Apple's usbmuxd over USB/IP (`vphone-cli vm usbip`), where Xcode sees it, and its machine's then lists nothing: it stays the same phone in Pinky.
+- **Pairing.** A machine's usbmuxd never asks the guest to trust the Mac, so `askTrust` pairs with such a phone on macOS too, as it does on Windows (`preparer.pairsHere`). It keeps no pair records either: `SavePairRecord` is BADCOMMAND there and `ReadPairRecord` always "no record". The records go to Apple's usbmuxd, which takes one for a guest that is not attached to it. One record on both sides matters: with one of Pinky's own beside Apple's, the guest asked to trust the Mac again at every move.
+- **Not lost on Wi-Fi.** The search for phones lost on Wi-Fi leaves these guests out (`vphoneUDID`, by the chip id 0xFE01 their UDIDs begin with): their `WiFiMACAddress` is the text `macaddr/wifiaddr,syscfg/WMac/6` for all of them, and one just disconnected was listed as Lost on Wi-Fi.
+
+The developer disk image needs vphone 3.2.2 or later on an iPhone guest; before that the guest unmounts it and Pinky shows Setup `disk_image`.
+
+Not tried: a vphone 2.x guest at the same time as a 3.x guest (the merge is covered by `TestMuxMachines`). Listen does not announce a machine's iPhone (Pinky polls `ListDevices`).

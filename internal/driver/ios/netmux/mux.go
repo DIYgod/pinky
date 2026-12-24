@@ -54,6 +54,12 @@ type Mux struct {
 	upDown bool            // the upstream did not answer the last ListDevices
 	upNet  map[string]bool // UDIDs the upstream listed on the network last
 
+	// Virtual iPhones' machines with a usbmuxd of their own (machine.go).
+	machines    []string                    // their sockets
+	mphones     map[machineKey]machinePhone // the phones on them, as of the last ListDevices
+	mudid       map[string]machinePhone     // the same, by UDID
+	nextMachine int
+
 	// DialTimeout bounds connecting to a phone on the network.
 	DialTimeout time.Duration
 
@@ -101,7 +107,7 @@ func New(upstream string, log *slog.Logger) *Mux {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &Mux{upstream: upstream, log: log, phones: map[string]netPhone{}, nextID: firstNetworkID, DialTimeout: 5 * time.Second,
+	return &Mux{upstream: upstream, log: log, phones: map[string]netPhone{}, nextID: firstNetworkID, nextMachine: firstMachineID, DialTimeout: 5 * time.Second,
 		PairDir: LockdownDir, ServePairDir: runtime.GOOS != "windows" && runtime.GOOS != "darwin"}
 }
 
@@ -290,6 +296,10 @@ func (m *Mux) serve(c net.Conn) {
 				m.connectNetwork(c, h.Tag, p, bits.ReverseBytes16(req.PortNumber))
 				return
 			}
+			if p, ok := m.machineByID(req.DeviceID); ok {
+				m.connectMachine(c, h.Tag, p, req.PortNumber)
+				return
+			}
 			_, rbody, err := relay(h, body)
 			if err != nil {
 				return
@@ -343,6 +353,15 @@ func (m *Mux) listDevices(c net.Conn, h header, body []byte) error {
 		DeviceList []map[string]any
 	}
 	rh, err := m.upstreamList(h, body, &list)
+	listed := map[string]bool{}
+	for _, d := range list.DeviceList {
+		if props, ok := d["Properties"].(map[string]any); ok {
+			if id, ok := props["SerialNumber"].(string); ok {
+				listed[id] = true
+			}
+		}
+	}
+	machine := m.machineList(listed)
 	m.mu.Lock()
 	changed := m.upDown != (err != nil)
 	m.upDown = err != nil
@@ -352,7 +371,7 @@ func (m *Mux) listDevices(c net.Conn, h header, body []byte) error {
 		m.log.Debug("netmux: the system's usbmuxd answers", "ok", err == nil, "err", err)
 	}
 	if err != nil {
-		if len(m.Phones()) == 0 {
+		if len(m.Phones()) == 0 && len(machine) == 0 {
 			return err
 		}
 		rh, list.DeviceList = header{Version: 1, Request: 8, Tag: h.Tag}, nil
@@ -377,6 +396,9 @@ func (m *Mux) listDevices(c net.Conn, h header, body []byte) error {
 	}
 	m.mu.Unlock()
 	sort.Slice(phones, func(i, j int) bool { return phones[i].id < phones[j].id })
+	for _, p := range machine {
+		list.DeviceList = append(list.DeviceList, machineEntry(p))
+	}
 	for _, p := range phones {
 		list.DeviceList = append(list.DeviceList, map[string]any{
 			"DeviceID":    p.id,

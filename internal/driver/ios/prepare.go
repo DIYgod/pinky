@@ -105,6 +105,11 @@ type preparer struct {
 	pairFn   func(e goios.DeviceEntry) error
 	recordFn func(udid string) (goios.PairRecord, error)
 	now      func() time.Time
+
+	// pairsHere reports whether Pinky itself asks the phone to trust this
+	// computer, on any system: one on a vphone machine's usbmuxd, which
+	// does not (vphone.go). nil for none.
+	pairsHere func(udid string) bool
 }
 
 // mountJob is one phone's mount, running or done.
@@ -484,10 +489,12 @@ func revealDevMode(e goios.DeviceEntry) error {
 }
 
 // askTrust makes a phone that has never trusted this computer show "Trust
-// This Computer?", on Windows only: macOS and Linux's usbmuxd ask by
-// themselves when a phone is plugged in, and a second pairing there could
-// race theirs. At most every 4 s while the phone waits; a pairing that the
-// person accepted saves its record through usbmuxd, as Apple's tools do.
+// This Computer?", on Windows, and on any system for a phone on a vphone
+// machine's usbmuxd (pairsHere), which never asks: macOS and Linux's
+// usbmuxd ask by themselves when a phone is plugged in, and a second
+// pairing there could race theirs. At most every 4 s while the phone waits;
+// a pairing that the person accepted saves its record through usbmuxd, as
+// Apple's tools do.
 //
 // lockErr is why lockdown refused the phone. A phone whose answer shows that
 // it does not take the record this computer sends it (staleRecord) is asked
@@ -502,13 +509,13 @@ func revealDevMode(e goios.DeviceEntry) error {
 // recordStuckError while the record here cannot take a pairing.
 func (pr *preparer) askTrust(e goios.DeviceEntry, lockErr error, log *slog.Logger) error {
 	pair, record := pr.pairFn, pr.recordFn
+	id, attach := e.Properties.SerialNumber, keyOf(e)
 	if pair == nil {
-		if runtime.GOOS != "windows" {
+		if runtime.GOOS != "windows" && (pr.pairsHere == nil || !pr.pairsHere(id)) {
 			return lockErr
 		}
 		pair, record = goios.Pair, goios.ReadPairRecord
 	}
-	id, attach := e.Properties.SerialNumber, keyOf(e)
 	pr.mu.Lock()
 	if pr.stuck == nil {
 		pr.stuck = map[string]recordStuck{}

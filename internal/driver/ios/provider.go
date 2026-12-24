@@ -174,7 +174,9 @@ type ddiCheck struct {
 
 // NewProvider returns an iOS provider.
 func NewProvider() *Provider {
-	return &Provider{ddi: map[string]ddiCheck{}, known: map[string]known{}, setup: probeServices, legacySetup: probeLegacyServices}
+	p := &Provider{ddi: map[string]ddiCheck{}, known: map[string]known{}, setup: probeServices, legacySetup: probeLegacyServices}
+	p.prep.pairsHere = p.onVphone
+	return p
 }
 
 // Platform implements driver.Provider.
@@ -187,6 +189,8 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 	// The search for phones on their own Personal Hotspot ends once this
 	// Mac has left it (netmux.go).
 	p.leaveHotspot()
+	// vphone 3.x machines, whose usbmuxd is their own (vphone.go).
+	p.vphoneMux()
 	list, ok, err := p.listUsbmuxd()
 	if !ok {
 		return nil, err // nil without usbmuxd: CheckHost says what to install
