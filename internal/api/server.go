@@ -64,7 +64,11 @@ func (e *RunningError) Error() string {
 // Listener is the gateway's socket, held together with its lock.
 type Listener struct {
 	net.Listener
-	data    net.Listener // the socket in the data folder, or nil
+	data net.Listener // the socket in the data folder, or nil
+	// DataErr is why the data folder holds no second socket, nil when it
+	// does or needs none: clients with another runtime folder then do not
+	// reach the gateway, which runs all the same.
+	DataErr error
 	lock    *os.File
 	cleanup func()
 	once    sync.Once
@@ -92,7 +96,8 @@ func Listen(d Dirs) (*Listener, error) {
 		lk.Close()
 		return nil, err
 	}
-	return &Listener{Listener: ln, data: listenDataSocket(d), lock: lk, cleanup: cleanup}, nil
+	data, err := listenDataSocket(d)
+	return &Listener{Listener: ln, data: data, DataErr: err, lock: lk, cleanup: cleanup}, nil
 }
 
 // Close stops listening, removes the socket and releases the lock.

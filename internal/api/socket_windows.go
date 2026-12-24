@@ -45,7 +45,7 @@ func listenSocket(d Dirs) (net.Listener, func(), error) {
 
 // listenDataSocket: the pipe needs no second one, as the runtime folder on
 // Windows is always the same.
-func listenDataSocket(Dirs) net.Listener { return nil }
+func listenDataSocket(Dirs) (net.Listener, error) { return nil, nil }
 
 // dialSocket connects to the named pipe, and, when no gateway listens
 // there, to the Unix socket an older Pinky listens on, so that clients of

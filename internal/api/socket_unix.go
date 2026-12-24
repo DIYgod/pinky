@@ -19,18 +19,15 @@ func listenSocket(d Dirs) (net.Listener, func(), error) {
 	return ln, func() { os.Remove(path) }, nil
 }
 
-// listenDataSocket listens on the socket in the data folder too, or returns
-// nil: when the runtime folder is the same one, and when the data folder
-// cannot hold a socket, where clients have the runtime folder's alone.
-func listenDataSocket(d Dirs) net.Listener {
+// listenDataSocket listens on the socket in the data folder too. It
+// returns nil when the runtime folder is the same one, and an error when
+// the data folder cannot hold a socket, where clients have the runtime
+// folder's alone.
+func listenDataSocket(d Dirs) (net.Listener, error) {
 	if d.dataSocket() == d.Socket() {
-		return nil
+		return nil, nil
 	}
-	ln, err := listenUnix(d.dataSocket())
-	if err != nil {
-		return nil
-	}
-	return ln
+	return listenUnix(d.dataSocket())
 }
 
 func listenUnix(path string) (net.Listener, error) {

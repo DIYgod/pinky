@@ -115,6 +115,9 @@ func TestReachFromAnotherRuntimeFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	reach("after its runtime folder went", service)
+	if ln.DataErr != nil {
+		t.Errorf("the second socket: %v", ln.DataErr)
+	}
 	if fi, err := os.Stat(service.dataSocket()); err != nil || fi.Mode().Perm() != 0o600 {
 		t.Fatalf("the socket in the data folder: %v, %v", fi, err)
 	}
@@ -136,6 +139,9 @@ func TestDataFolderWithoutSocket(t *testing.T) {
 	ln, err := Listen(d)
 	if err != nil {
 		t.Fatalf("in a data folder with a long path: %v", err)
+	}
+	if ln.DataErr == nil || ln.data != nil {
+		t.Errorf("the missing second socket goes unsaid: %v", ln.DataErr)
 	}
 	ln.Close()
 
