@@ -81,6 +81,7 @@ class AskActivity : Activity() {
     private lateinit var pictures: LinearLayout
 
     private var shared = "" // text or a link shared with the task
+    private var sharedCut = false // it was longer than MAX_SHARED
     private val images = mutableListOf<Pair<String, ByteArray>>() // MIME and bytes, ready for the model
     private var reading = false // shared pictures are being read
     private var state: JSONObject? = null
@@ -287,6 +288,8 @@ class AskActivity : Activity() {
         val text = listOfNotNull(i.getStringExtra(Intent.EXTRA_SUBJECT), i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
         shared = text.take(MAX_SHARED)
+        sharedCut = text.length > MAX_SHARED
+        if (sharedCut) note.say(getString(R.string.phone_ask_first_characters, MAX_SHARED))
         if (shared.isNotEmpty()) {
             pictures.addView(look.text(shared, Look.SMALL, look.ink2).apply {
                 maxLines = 4
@@ -415,6 +418,7 @@ class AskActivity : Activity() {
             val req = settings.startRequest(task, key.orEmpty(), id)
             if (mode == Mode.SCREEN) req.put("screen", true)
             if (sharedNow.isNotEmpty()) req.put("shared", sharedNow)
+            if (sharedCut) req.put("shared_cut", true)
             if (imagesNow.isNotEmpty()) {
                 val arr = JSONArray()
                 for ((mime, bytes) in imagesNow) {
