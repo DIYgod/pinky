@@ -231,7 +231,7 @@ ocr "Delivery in 25–35 min" @200,300
 | `user_took_over` | The person used the phone; returned at once with the current screen | Call `phone_handoff` to wait for control and the note |
 | `paused` | The person paused the agent | Wait with `phone_handoff` |
 | `stopped` | Stop released the phone | Resume the stopped task only at the user’s request |
-| `device_locked` | The screen is locked; the person can unlock from the computer or the phone. While the person lets Pinky unlock the phone without asking, Pinky enters the PIN itself and the agent gets this only when that unlock failed | Call `phone_handoff` |
+| `device_locked` | The screen is locked; the person can unlock from the computer or the phone. Pinky itself opens a lock screen that asks for nothing (Android's Swipe). While the person lets Pinky unlock the phone without asking, Pinky enters the PIN itself and the agent gets this only when that unlock failed | Call `phone_handoff` |
 | `device_needs_setup` | The phone is connected but waits for a step before Pinky can use it (trust this computer, allow USB debugging, Developer Mode, the passcode iOS asks for before automation); the result names the step | Call `phone_handoff`; it ends once the phone is ready |
 
 Errors: `device_offline`, `device_paused` (the person paused Pinky's connection to the phone in Pinky), `device_busy` (Pinky for Android runs a task of its own on the phone), `lease_held`, `scope_denied` (an app outside the agent's scope or the task's allow-list), `not_found` (the ref is gone), `unsupported` (the backend cannot do this, such as `recents` on iPhone).

@@ -39,6 +39,32 @@ func TestParseKeyguard(t *testing.T) {
 	}
 }
 
+// The lock screen Swipe asks for nothing: `dumpsys window policy` says
+// secure=false. Without that line a lock may need a PIN.
+func TestParseKeyguardOpen(t *testing.T) {
+	const swipe = "    KeyguardServiceDelegate\n      showing=true\n      inputRestricted=false\n      occluded=false\n      secure=false\n      dreaming=false\n" +
+		"      KeyguardStateMonitor\n        mIsShowing=true\n        mSimSecure=false\n"
+	for name, c := range map[string]struct {
+		out  string
+		open bool
+	}{
+		"swipe":             {swipe, true},
+		"swipe, unlocked":   {strings.ReplaceAll(swipe, "howing=true", "howing=false"), true},
+		"PIN":               {strings.Replace(swipe, " secure=false", " secure=true", 1), false},
+		"no secure line":    {strings.Replace(swipe, "      secure=false\n", "", 1), false},
+		"only the SIM's":    {"      showing=true\n      simSecure=false\n", false},
+		"two that disagree": {swipe + "      secure=true\n", false},
+		"nothing":           {"", false},
+	} {
+		if open := parseKeyguardOpen(c.out); open != c.open {
+			t.Errorf("%s: open=%v", name, open)
+		}
+	}
+	if showing, ok := parseKeyguard(swipe); !showing || !ok {
+		t.Errorf("a Swipe lock screen: showing=%v ok=%v", showing, ok)
+	}
+}
+
 func TestParseMisc(t *testing.T) {
 	if pkg := parseFocusedApp("  mFocusedApp=ActivityRecord{250279450 u0 app.lawnchair.play/app.lawnchair.LawnchairLauncher t348}"); pkg != "app.lawnchair.play" {
 		t.Errorf("focused app = %q", pkg)
