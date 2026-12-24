@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -237,6 +238,90 @@ func TestSilentMachines(t *testing.T) {
 	if took := time.Since(start); took > 3*machineListTimeout {
 		t.Errorf("four silent machines held up the list for %v", took)
 	}
+}
+
+// TestMachineSilentForAWhile: a machine that listed its phone and then does
+// not answer in time, as on a busy Mac, keeps the phone, with its DeviceID,
+// for machineKeep. One whose socket refuses has stopped, and one that
+// answers without the phone no longer has it.
+func TestMachineSilentForAWhile(t *testing.T) {
+	keep := machineKeep
+	t.Cleanup(func() { machineKeep = keep })
+	machineKeep = time.Minute
+	dir := shortDir(t)
+	path := filepath.Join(dir, "vm.sock")
+	l, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.(*net.UnixListener).SetUnlinkOnClose(false)
+	t.Cleanup(func() { l.Close() })
+	var silent, empty atomic.Bool
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				h, _, err := readMsg(c)
+				if err != nil {
+					return
+				}
+				if silent.Load() {
+					_, _ = c.Read(make([]byte, 1)) // until the client gives up
+					return
+				}
+				list := []map[string]any{}
+				if !empty.Load() {
+					list = append(list, map[string]any{"DeviceID": 1, "MessageType": "Attached",
+						"Properties": map[string]any{"ConnectionType": "USB", "DeviceID": 1, "SerialNumber": "VM-ONE"}})
+				}
+				_ = writePlist(c, h.Tag, map[string]any{"DeviceList": list})
+			}()
+		}
+	}()
+	m := New("unix://"+filepath.Join(dir, "none.sock"), nil)
+	m.SetMachines([]string{path})
+	first := m.machineList(nil)
+	if len(first) != 1 {
+		t.Fatalf("listed %+v", first)
+	}
+	same := func(what string) {
+		t.Helper()
+		if got := m.machineList(nil); len(got) != 1 || got[0].id != first[0].id || !m.OnMachine("VM-ONE") {
+			t.Errorf("%s: listed %+v, want DeviceID %d", what, got, first[0].id)
+		}
+	}
+	gone := func(what string) {
+		t.Helper()
+		if got := m.machineList(nil); len(got) != 0 || m.OnMachine("VM-ONE") {
+			t.Errorf("%s: still listed: %+v", what, got)
+		}
+	}
+	silent.Store(true)
+	same("silent")
+	same("silent again")
+	if got := m.machineList(map[string]bool{"VM-ONE": true}); len(got) != 0 {
+		t.Errorf("moved to the upstream while its machine is silent: %+v", got)
+	}
+	silent.Store(false)
+	first = m.machineList(nil)
+	same("answering")
+	empty.Store(true)
+	gone("answers without it")
+	empty.Store(false)
+	first = m.machineList(nil)
+	silent.Store(true)
+	machineKeep = 0
+	gone("silent for too long")
+	machineKeep = time.Minute
+	silent.Store(false)
+	first = m.machineList(nil)
+	same("back")
+	l.Close()
+	gone("stopped")
 }
 
 // TestMachineListedByBoth: a phone the upstream lists with the hyphen is

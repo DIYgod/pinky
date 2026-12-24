@@ -1,7 +1,9 @@
 package netmux
 
 import (
+	"errors"
 	"net"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -43,6 +45,11 @@ const firstMachineID = 1 << 27
 // ListDevices, real iPhones' too, for this long.
 const machineListTimeout = 500 * time.Millisecond
 
+// machineKeep is how long a machine that does not answer in time keeps the
+// phones it listed last. A missing answer says nothing about them, as on a
+// busy Mac, and Pinky ends the session of a phone that one list lacks.
+var machineKeep = 15 * time.Second
+
 // machinePhone is a phone a machine's usbmuxd lists.
 type machinePhone struct {
 	socket string // the machine's usbmuxd
@@ -50,6 +57,7 @@ type machinePhone struct {
 	udid   string
 	id     int            // the DeviceID the Mux gives it
 	props  map[string]any // its Properties, as that usbmuxd lists them
+	seen   time.Time      // when that usbmuxd last listed it
 }
 
 // machineKey identifies a phone's attach on a machine's usbmuxd.
@@ -86,8 +94,9 @@ func (m *Mux) OnMachine(udid string) bool {
 }
 
 // machineList asks the machines' usbmuxds for their lists, all at once, and
-// returns the phones on them, the ones the upstream lists (upstream) left out. A
-// phone keeps its DeviceID while it stays attached to its machine.
+// returns the phones on them, the ones the upstream lists (upstream) left
+// out. A phone keeps its DeviceID while it stays attached to its machine,
+// also while the machine does not answer in time (machineKeep).
 func (m *Mux) machineList(upstream map[string]bool) []machinePhone {
 	sockets := m.Machines()
 	type found struct {
@@ -95,11 +104,15 @@ func (m *Mux) machineList(upstream map[string]bool) []machinePhone {
 		props map[string]any
 	}
 	lists := make([][]map[string]any, len(sockets))
+	late := make([]bool, len(sockets))
 	var wg sync.WaitGroup
 	for i, s := range sockets {
 		wg.Go(func() {
-			// None from a machine that stopped, is starting or hangs.
-			lists[i], _ = listAt(s)
+			// None from a machine that stopped or is starting.
+			var err error
+			lists[i], err = listAt(s)
+			var ne net.Error
+			late[i] = errors.As(err, &ne) && ne.Timeout()
 		})
 	}
 	wg.Wait()
@@ -117,6 +130,7 @@ func (m *Mux) machineList(upstream map[string]bool) []machinePhone {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	now := time.Now()
 	next := map[machineKey]machinePhone{}
 	byUDID := map[string]machinePhone{}
 	for _, f := range all {
@@ -128,9 +142,17 @@ func (m *Mux) machineList(upstream map[string]bool) []machinePhone {
 			p = machinePhone{socket: f.key.socket, upID: f.key.upID, udid: f.key.udid, id: m.nextMachine}
 			m.nextMachine++
 		}
-		p.props = f.props
+		p.props, p.seen = f.props, now
 		next[f.key] = p
 		byUDID[f.key.udid] = p
+	}
+	for key, p := range m.mphones {
+		i := slices.Index(sockets, key.socket)
+		if _, listed := byUDID[key.udid]; listed || upstream[key.udid] || i < 0 || !late[i] || now.Sub(p.seen) >= machineKeep {
+			continue
+		}
+		next[key] = p
+		byUDID[key.udid] = p
 	}
 	m.mphones, m.mudid = next, byUDID
 	out := make([]machinePhone, 0, len(next))
