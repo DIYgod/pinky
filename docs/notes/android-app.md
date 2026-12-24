@@ -44,7 +44,7 @@ So on-phone mode stayed hidden in releases until 2026-11-13. A release build ask
 On-phone mode is a flag the service keeps in its own preferences (`mode`, `on_phone`):
 
 - Only the app itself turns it on or off, with the `on_phone` command over the companion socket. A connection from another uid (adb, desktop Pinky) gets `forbidden`. Opening the task screen turns it on: the screen finds the core down and asks the service to start it. It turns the mode on again each time the core has the phone again, for a core that outlived the service (below).
-- While it is on, the service keeps itself on (the idle watchdog's limit is 0), runs the Go core and draws Pinky's pill and approval card (`Overlays`).
+- While it is on, the service keeps itself on (the idle watchdog's limit is 0), runs the Go core and draws Pinky's pill and approval card (`Overlays`). The card comes up over the app the person is touching, so its buttons drop a finger put down within half a second of it, or of another approval taking its place (`TouchGuard`), as on the desktop. Not tried on a phone or an emulator yet.
 - It survives a restart of the process or the phone. Turning the service off, in Android's settings or by desktop Pinky, turns it off too, as it clears the service's config.
 - `ping` reports it (`on_phone`), so desktop Pinky can tell a phone that runs its own tasks.
 - The idle watchdog counts only connections from other uids. The core's own connection and Pinky's screens never keep the service on in desktop mode; in on-phone mode it stays on anyway.
