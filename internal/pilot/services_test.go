@@ -156,6 +156,16 @@ func TestServicePrices(t *testing.T) {
 	if got := cost(Config{Service: "glm-intl", Provider: OpenAI, Model: "glm-5.3-flash"}, wed); math.Abs(got-0.15) > 1e-9 {
 		t.Errorf("GLM-5.3-Flash: %v", got)
 	}
+	// OpenAI charges a quarter more than the input price for cache writes.
+	for model, p := range servicePrices[OpenAI] {
+		if math.Abs(p.cacheWrite-1.25*p.input) > 1e-9 {
+			t.Errorf("%s: a cache write costs %v, input %v", model, p.cacheWrite, p.input)
+		}
+	}
+	// Elsewhere a cache write without a price of its own is input.
+	if p, _ := priceOf(gc); p.cost(usage{cacheWrite: 1_000_000}) != p.input {
+		t.Errorf("Gemini 4 Carbon: a cache write costs %v, input %v", p.cost(usage{cacheWrite: 1_000_000}), p.input)
+	}
 	for _, cfg := range []Config{
 		{Service: CustomOpenAI, Provider: OpenAI, Model: "gpt-5.6-terra"},
 		{Service: "kimi-intl", Provider: OpenAI, Model: "kimi-k3"},

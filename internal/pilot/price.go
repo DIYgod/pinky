@@ -8,8 +8,9 @@ import (
 )
 
 // price is what a model costs, in US dollars a million tokens. Cache
-// writes are those of the 5-minute cache, the one Pinky uses; a service
-// that charges nothing for them, or has none, leaves them zero.
+// writes are those of the shortest cache, the one Pinky uses (5 minutes
+// at Anthropic, 30 at OpenAI); without a price of their own they cost
+// what other input does.
 type price struct {
 	input, output, cacheRead, cacheWrite float64
 	// Above longPrompt tokens a request costs long instead (Haiku 5.5).
@@ -47,11 +48,12 @@ var prices = map[string]price{
 var servicePrices = map[string]map[string]price{
 	OpenAI: {
 		// Prompts over 272K tokens cost more; Pinky's stay far below.
-		"gpt-6-astra":   {input: 10, output: 50, cacheRead: 1},
-		"gpt-6.1-sol":   {input: 2, output: 10, cacheRead: 0.10},
-		"gpt-6.1-terra": {input: 1, output: 5, cacheRead: 0.05},
-		"gpt-6-luna":    {input: 0.10, output: 0.50, cacheRead: 0.01},
-		"gpt-5.6-terra": {input: 2, output: 12, cacheRead: 0.20},
+		// These models write their cache without being asked to.
+		"gpt-6-astra":   {input: 10, output: 50, cacheRead: 1, cacheWrite: 12.50},
+		"gpt-6.1-sol":   {input: 2, output: 10, cacheRead: 0.10, cacheWrite: 2.50},
+		"gpt-6.1-terra": {input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1.25},
+		"gpt-6-luna":    {input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125},
+		"gpt-5.6-terra": {input: 2, output: 12, cacheRead: 0.20, cacheWrite: 2.50},
 	},
 	"deepseek": {
 		"deepseek-flash": {input: 0.30, output: 1.20, cacheRead: 0.006,
@@ -156,6 +158,9 @@ func (p price) at(t time.Time) price {
 func (p price) cost(u usage) float64 {
 	if p.long != nil && u.input+u.cacheRead+u.cacheWrite > p.longPrompt {
 		p = *p.long
+	}
+	if p.cacheWrite == 0 {
+		p.cacheWrite = p.input
 	}
 	return (float64(u.input)*p.input + float64(u.output)*p.output +
 		float64(u.cacheRead)*p.cacheRead + float64(u.cacheWrite)*p.cacheWrite) / 1e6
