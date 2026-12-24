@@ -504,6 +504,39 @@ func TestMoreMenuInSmallWindow(t *testing.T) {
 	}
 }
 
+// On a canvas too, a hidden screen is a card with Show once, which lasts
+// until the person leaves the canvas; no stream opens for it, its keys are
+// off, and shown small it is the card without the button.
+func TestHideScreenCanvas(t *testing.T) {
+	h := newHideTest(t, true)
+	h.addToCanvas(h.newCanvas(), hidePhone, nil)
+	id := h.cv.id
+	h.want(t, "on the canvas", h.tt, false)
+	if n := h.api.own.Load(); n != 0 || h.mirrors[hidePhone] != nil {
+		t.Errorf("%d streams for a hidden screen, mirror %v", n, h.mirrors[hidePhone])
+	}
+	if k, ok := h.tt.Access(locales.PhoneKeyHome()); !ok || !k.Disabled {
+		t.Errorf("Home on the hidden screen: %+v", k)
+	}
+	h.showOnce(t, h.tt)
+	h.want(t, "shown once", h.tt, true)
+	h.page = pageSettings
+	h.frames()
+	h.openCanvas(id)
+	h.want(t, "back on the canvas", h.tt, false)
+
+	h.canvas(id).Zoom = 0.3
+	h.frames()
+	if _, ok := h.tt.Find(locales.PhoneHiddenShowLabel("Pixel 9")); ok || !hasText(h.tt, locales.PhoneHiddenTitle()) {
+		t.Errorf("small: %q", h.tt.Texts())
+	}
+	h.setHideScreen(hidePhone, false)
+	h.frames()
+	if _, ok := h.tt.Find(locales.MirrorScreenLabel("Pixel 9")); !ok {
+		t.Errorf("the switch off: %q", h.tt.Texts())
+	}
+}
+
 // Removing the phone forgets the choice.
 func TestHideScreenForgotten(t *testing.T) {
 	h := newHideTest(t, true)

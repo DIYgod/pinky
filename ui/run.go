@@ -277,6 +277,11 @@ type Settings struct {
 	// PilotNoMemory keeps tasks from reading and suggesting the person's
 	// notes (Settings › Agents › Ask Pinky › Memory); the notes stay.
 	PilotNoMemory bool
+	// Canvases are the person's canvases, in the sidebar's order, and
+	// CanvasPanelHidden folds away Needs you and Tasks beside them
+	// (canvas.go).
+	Canvases          []Canvas `json:",omitempty"`
+	CanvasPanelHidden bool
 }
 
 // AndroidHandBackDelay returns zero for manual hand-back. Old settings
@@ -418,6 +423,7 @@ const (
 	pageActivity
 	pageSettings
 	pageAddPhone
+	pageCanvas // one of the canvases (canvasState.id)
 )
 
 // allPhones is the sidebar row that shows every phone.
@@ -510,6 +516,8 @@ type app struct {
 	// phones whose window stays on top of other apps' (phonewindow.go).
 	phoneWins map[string]*phoneWin
 	winTop    map[string]bool
+
+	cv canvasState // the canvas that is open (canvas.go)
 
 	quitting  bool
 	focused   bool // the main window has the keyboard
@@ -606,6 +614,7 @@ func Run(api gateway.API, opt Options) error {
 	}
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		a.quitting = true
+		a.saveCanvases()
 		a.takeNoticesBack(nil)
 	})
 	mygo.App.OnWindowAllClosed(func() {}) // closing the window keeps the gateway in the menu bar
@@ -642,6 +651,7 @@ func newApp(api gateway.API, opt Options) *app {
 	a.phoneWins, a.winTop = map[string]*phoneWin{}, map[string]bool{}
 	if opt.Settings != nil {
 		a.settings = opt.Settings.clone()
+		checkCanvases(a.settings.Canvases)
 	} else {
 		a.settings = DefaultSettings()
 	}
@@ -1193,14 +1203,14 @@ func (a *app) decide(n gateway.NeedView, d gateway.Decision, note string) {
 		return err
 	})
 	if d == gateway.TakeOver {
-		a.selectPhone(n.DeviceID)
+		a.showPhone(n.DeviceID)
 		a.showMain()
 	}
 }
 
 func (a *app) takeOver(id string) {
 	a.call(id, locales.CallTakeOver(), func() error { return a.api.TakeOver(id) })
-	a.selectPhone(id)
+	a.showPhone(id)
 }
 
 func (a *app) handBack(id string) {
@@ -1285,7 +1295,7 @@ func (a *app) openNeed(id string) {
 	}
 	for _, n := range a.needs {
 		if n.ID == id {
-			a.selectPhone(n.DeviceID)
+			a.showPhone(n.DeviceID)
 		}
 	}
 	a.showMain()
@@ -1398,6 +1408,10 @@ func (a *app) setMenu() {
 			{Label: locales.MenuActivity(), Accelerator: "CmdOrCtrl+1", Click: func(*mygo.MenuItem, *mygo.Window) { a.goPage(pageActivity) }},
 			{Label: locales.MenuSettings(), Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) { a.goPage(pageSettings) }},
 			{Label: locales.MenuAddPhone(), Accelerator: "CmdOrCtrl+N", Click: func(*mygo.MenuItem, *mygo.Window) { a.goPage(pageAddPhone) }},
+			{Label: locales.MenuNewCanvas(), Click: func(*mygo.MenuItem, *mygo.Window) {
+				a.openCanvas(a.newCanvas())
+				a.goPage(a.page)
+			}},
 			mygo.Separator(),
 			{Label: locales.MenuStopAll(), Click: func(*mygo.MenuItem, *mygo.Window) { a.stopAll() }},
 		}},

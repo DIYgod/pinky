@@ -115,17 +115,13 @@ func (a *app) agentMirrorFor(id, task string) *mirror {
 	return m
 }
 
-// screenFor picks the mirror a phone's page or tile shows: the agent's
-// display while it works in the background, unless the person chose the
-// phone's own screen for this task, holds the phone (took over, or the
-// agent handed it to them, which the person does on the phone's screen),
+// screenFor picks the mirror a phone shows on its page, its tile or a canvas:
+// the agent's display while it works in the background, unless the person
+// chose the phone's own screen for this task, holds the phone (took over, or
+// the agent handed it to them, which the person does on the phone's screen),
 // or the gateway has no such display open. m is nil where the phone's own
 // screen would show and the person has it hidden (screenHidden).
-func (a *app) screenFor(d gateway.DeviceView, t *gateway.TaskView, tile bool) (m *mirror, bg bool) {
-	where := onPage
-	if tile {
-		where = onTile
-	}
+func (a *app) screenFor(d gateway.DeviceView, t *gateway.TaskView, where surface) (m *mirror, bg bool) {
 	own := func() *mirror {
 		if a.screenHidden(d, t, where) {
 			return nil
@@ -137,7 +133,7 @@ func (a *app) screenFor(d gateway.DeviceView, t *gateway.TaskView, tile bool) (m
 	}
 	_, handoff := a.handoffFor(d.Info.ID)
 	holds := d.Status == gateway.DeviceInControl || handoff || t.State == gateway.TaskPaused
-	if !holds && (!a.phoneChosen(d.Info.ID, t) || tile) {
+	if !holds && (!a.phoneChosen(d.Info.ID, t) || where == onTile) {
 		if am := a.agentMirrorFor(d.Info.ID, t.ID); !am.missing() {
 			delete(a.bg.once, screenAt{d.Info.ID, where}) // the task shows
 			return am, true

@@ -8,14 +8,14 @@ import (
 )
 
 // Hide the phone's own screen (#467): with work in the background on, the
-// person uses the phone themself, and may not want this computer to show
-// its screen whenever no agent works. Per phone and off by default, kept in
-// Settings.HidePhoneScreen. While it is on, the phone's page, its tile in
-// All phones and its own window show a card in place of the phone's own
-// screen, and no stream of that screen opens for them. Show once on the
-// card shows it there until the person leaves the page or window, or a
-// task starts. The screen shows as ever when the person has to act on the
-// phone, and while a task works on it.
+// person uses the phone themself, and may not want this computer to show its
+// screen whenever no agent works. Per phone and off by default, kept in
+// Settings.HidePhoneScreen. While it is on, the phone's page, its tile in All
+// phones, its place on a canvas and its own window show a card in place of
+// the phone's own screen, and no stream of that screen opens for them. Show
+// once on the card shows it there until the person leaves the page or window,
+// or a task starts. The screen shows as ever when the person has to act on
+// the phone, and while a task works on it.
 
 // screenAt is a phone's screen on one of the surfaces.
 type screenAt struct {
@@ -60,7 +60,7 @@ func (a *app) screenHidden(d gateway.DeviceView, t *gateway.TaskView, where surf
 		if t.State == gateway.TaskPaused || d.OwnScreen || !a.backgroundTask(d, t) {
 			return false
 		}
-		if where == onPage && a.phoneChosen(id, t) {
+		if (where == onPage || where == onCanvas) && a.phoneChosen(id, t) {
 			return false
 		}
 	}
@@ -89,14 +89,13 @@ func taskID(t *gateway.TaskView) string {
 // mainShows reports whether the main window's page has the phone on the
 // surface.
 func (a *app) mainShows(id string, where surface) bool {
-	if a.page != pagePhones {
-		return false
-	}
 	switch where {
 	case onPage:
-		return a.sel == id
+		return a.page == pagePhones && a.sel == id
 	case onTile:
-		return a.sel == allPhones
+		return a.page == pagePhones && a.sel == allPhones
+	case onCanvas:
+		return a.onOpenCanvas(id)
 	}
 	return false
 }
@@ -111,7 +110,7 @@ func (a *app) leaveHiddenScreens(hid bool) {
 		}
 	}
 	for id := range a.bg.phone {
-		if d := a.device(id); d != nil && a.hidesScreen(*d) && (hid || !a.mainShows(id, onPage)) {
+		if d := a.device(id); d != nil && a.hidesScreen(*d) && (hid || !a.mainShows(id, onPage) && !a.mainShows(id, onCanvas)) {
 			delete(a.bg.phone, id)
 		}
 	}
@@ -129,7 +128,7 @@ func (a *app) dropHiddenScreens() {
 		}
 		t := a.taskOf(m.id)
 		shows := false
-		for _, where := range []surface{onPage, onTile} {
+		for _, where := range []surface{onPage, onTile, onCanvas} {
 			shows = shows || a.mainShows(m.id, where) && !a.screenHidden(*d, t, where)
 		}
 		if pw := a.phoneWins[m.id]; pw != nil {
@@ -161,7 +160,7 @@ func (a *app) setHideScreen(id string, on bool) {
 		hide[id] = true
 	}
 	a.settings.HidePhoneScreen = hide
-	for _, where := range []surface{onPage, onTile, onWindow} {
+	for _, where := range []surface{onPage, onTile, onWindow, onCanvas} {
 		delete(a.bg.once, screenAt{id, where})
 	}
 	a.changed()

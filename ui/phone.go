@@ -270,7 +270,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	if a.pageStill(d, t) {
 		m = a.stillFor(d.Info.ID)
 	} else {
-		m, bgTask = a.screenFor(d, t, false)
+		m, bgTask = a.screenFor(d, t, onPage)
 	}
 
 	// The banner has its own room above the mirror, which shrinks for it:
@@ -707,7 +707,7 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 						if a.tileStill(d, t) {
 							m = a.stillFor(d.Info.ID)
 						} else {
-							m, bgTask = a.screenFor(d, t, true)
+							m, bgTask = a.screenFor(d, t, onTile)
 						}
 						hidden = m == nil
 						aspect := kind.defaultAspect()
@@ -819,14 +819,24 @@ const pageLookFor = 10 * time.Second
 // live after they were last used (mirror.usedAt).
 const pageRestAfter = time.Minute
 
-// pageStill reports whether the phone's page and its own window, which
-// share its mirror, show its last picture instead of a live stream: those of
-// an idle iPhone (idleIPhone) with no unlock under way that nobody uses. A
-// locked one's, once the pointer is off its screen for pageLookFor, so that
-// a woken lock screen turns off instead of staying lit; an unlocked one's,
-// restAfter after they were last used, so that its camera and microphone
-// work again and it can lock (GitHub issue #478). Otherwise it has the
-// mirror looked at again once that time is up.
+// restTime is how long after its last use the unlocked iPhone's picture
+// stays live: restAfter, and half of that on a canvas for a phone that is
+// not the selected one, as there may be many of them.
+func (a *app) restTime(m *mirror) time.Duration {
+	if a.mainShows(m.id, onCanvas) && a.sel != m.id && !a.inWindow(m) {
+		return a.restAfter / 2
+	}
+	return a.restAfter
+}
+
+// pageStill reports whether the phone's page, or the phone on a canvas, and
+// its own window, which share its mirror, show its last picture instead of a
+// live stream: those of an idle iPhone (idleIPhone) with no unlock under way
+// that nobody uses. A locked one's, once the pointer is off its screen for
+// pageLookFor, so that a woken lock screen turns off instead of staying lit;
+// an unlocked one's, restTime after they were last used, so that its camera
+// and microphone work again and it can lock (GitHub issue #478). Otherwise it
+// has the mirror looked at again once that time is up.
 func (a *app) pageStill(d gateway.DeviceView, t *gateway.TaskView) bool {
 	id := d.Info.ID
 	if d.Info.Platform != driver.IOS {
@@ -875,7 +885,7 @@ func (a *app) pageStill(d gateway.DeviceView, t *gateway.TaskView) bool {
 		if m.bitmap == nil && m.state != "still" && m.openedAt.After(since) {
 			since = m.openedAt // no picture to hold yet
 		}
-		wait = a.restAfter - time.Since(since)
+		wait = a.restTime(m) - time.Since(since)
 	}
 	if wait <= 0 {
 		return true
@@ -902,14 +912,14 @@ func (a *app) lookLater(m *mirror, wait time.Duration) {
 	})
 }
 
-// restMirrors holds the pictures of the iPhones whose page or own window
-// nobody uses any more (pageStill). It does not wait for a build of the
-// windows: one that is covered may build nothing, and its stream would stay
-// open.
+// restMirrors holds the pictures of the iPhones whose page, place on a canvas
+// or own window nobody uses any more (pageStill). It does not wait for a
+// build of the windows: one that is covered may build nothing, and its stream
+// would stay open.
 func (a *app) restMirrors() {
 	for _, m := range a.mirrors {
 		d := a.device(m.id)
-		if m.agent || d == nil || m.state == "still" || !a.mainShows(m.id, onPage) && !a.inWindow(m) {
+		if m.agent || d == nil || m.state == "still" || !a.mainShows(m.id, onPage) && !a.mainShows(m.id, onCanvas) && !a.inWindow(m) {
 			continue
 		}
 		if !a.pageStill(*d, a.taskOf(m.id)) {
@@ -930,8 +940,9 @@ func (a *app) restMirrors() {
 	}
 }
 
-// pageOpened counts the phone's page as used when this build shows it and
-// the last one did not: another page did, or nothing of the window showed.
+// pageOpened counts the phone's page, or the phone on a canvas, as used when
+// this build shows it and the last one did not: another page did, it was out
+// of the canvas's stage, or nothing of the window showed.
 func (a *app) pageOpened(id string) {
 	m := a.mirrors[id]
 	if m == nil || a.unseen {
