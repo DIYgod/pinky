@@ -30,8 +30,10 @@ type price struct {
 // count for every service that speaks the Messages API without a table
 // of its own: Anthropic, and an address the person typed.
 var prices = map[string]price{
+	"claude-opus-5-6":   {input: 4, output: 20, cacheRead: 0.20, cacheWrite: 5},
 	"claude-opus-5-5":   {input: 4, output: 20, cacheRead: 0.20, cacheWrite: 5},
 	"claude-opus-5":     {input: 5, output: 25, cacheRead: 0.50, cacheWrite: 6.25},
+	"claude-sonnet-5-6": {input: 2, output: 10, cacheRead: 0.10, cacheWrite: 2.50},
 	"claude-sonnet-5-5": {input: 2, output: 10, cacheRead: 0.10, cacheWrite: 2.50},
 	"claude-sonnet-5":   {input: 2, output: 10, cacheRead: 0.20, cacheWrite: 2.50},
 	"claude-fable-5-2":  {input: 8, output: 40, cacheRead: 0.20, cacheWrite: 10},

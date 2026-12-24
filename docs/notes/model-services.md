@@ -25,7 +25,7 @@ Settings saved before there were services map to one (`ServiceFor`): Anthropic o
 
 | ID | API | Address | Suggested models | Prices |
 |---|---|---|---|---|
-| `anthropic` | Messages | `https://api.anthropic.com` (the default) | `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` | USD |
+| `anthropic` | Messages | `https://api.anthropic.com` (the default) | `claude-opus-5-5`, `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-sonnet-5-5`, `claude-haiku-5-5` | USD |
 | `openai` | Chat; Responses for `gpt-6*` | `https://api.openai.com/v1` | `gpt-5.6-terra`, `gpt-6.1-terra`, `gpt-6.1-sol` | USD |
 | `deepseek` | Chat | `https://api.deepseek.com` | `deepseek-flash` | USD, peak and off-peak |
 | `gemini` | Chat | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-4-hydrogen`, `gemini-4-carbon` | USD, Carbon doubles on 2026-12-01 |
@@ -46,8 +46,9 @@ Pinky speaks Chat Completions to every service that has it, even those with an A
 ### Anthropic
 
 - Address and Messages API: standard. Models and prices: https://platform.claude.com/docs/en/about-claude/models/overview, https://platform.claude.com/docs/en/about-claude/pricing.
-- Opus 5.5 $4 / $0.20 cache read / $20, 5-minute cache write $5; Sonnet 5.5 $2 / $0.10 / $10, write $2.50; Haiku 5.5 $0.10 / $0.01 / $0.50 up to 100K-token prompts, $0.50 / $0.05 / $2.50 above; Fable 5.2 $8 / $0.20 / $40.
+- Opus 5.6 and 5.5 $4 / $0.20 cache read / $20, 5-minute cache write $5; Sonnet 5.6 and 5.5 $2 / $0.10 / $10, write $2.50; Haiku 5.5 $0.10 / $0.01 / $0.50 up to 100K-token prompts, $0.50 / $0.05 / $2.50 above; Fable 5.2 $8 / $0.20 / $40.
 - Its OpenAI compatibility layer is "not considered a long-term or production-ready solution" and refuses forced tool use for current models (https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), so Pinky uses the Messages API.
+- Opus 5.6 and Sonnet 5.6 (checked 2026-12-25) are suggested after Opus 5.5, which stays the default: the 5.6 models need 30-day data retention (https://platform.claude.com/docs/en/manage-claude/api-and-data-retention), which not every organization allows, and a person who never chose a model keeps the one they have.
 
 ### OpenAI
 
