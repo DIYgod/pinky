@@ -469,14 +469,7 @@ func menuPanel(c *mg.Context, panel mg.Element) mg.Element {
 // menuItem is the prototype's .mi row.
 func menuItem(c *mg.Context, ic *mg.SVG, text string, col mg.Color) mg.Element {
 	p := pal(c)
-	b := mg.ButtonBase(c).Label(text).MinHeight(32).Padding(6, 10).Radius(rSmall).Gap(menuGap).AlignItems(mg.Center).Justify(mg.Start)
-	switch {
-	case b.Pressed():
-		b.Background(p.sel)
-	case b.Hovered() || b.Focused():
-		b.Background(p.bg3)
-	}
-	fillFade(b)
+	b := menuItemBase(c, text)
 	if col == (mg.Color{}) {
 		col = p.ink
 	}
@@ -485,6 +478,19 @@ func menuItem(c *mg.Context, ic *mg.SVG, text string, col mg.Color) mg.Element {
 		mg.Text(c, text).FontSize(fsBody)
 	})
 	return b
+}
+
+// menuItemBase is the row of a menuItem without its content.
+func menuItemBase(c *mg.Context, label string) mg.Element {
+	p := pal(c)
+	b := mg.ButtonBase(c).Label(label).MinHeight(32).Padding(6, 10).Radius(rSmall).Gap(menuGap).AlignItems(mg.Center).Justify(mg.Start)
+	switch {
+	case b.Pressed():
+		b.Background(p.sel)
+	case b.Hovered() || b.Focused():
+		b.Background(p.bg3)
+	}
+	return fillFade(b)
 }
 
 // menuGap is the room between a menu row's icon and its words, and

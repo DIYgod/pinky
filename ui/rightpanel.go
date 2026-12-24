@@ -152,7 +152,7 @@ func (a *app) needCard(c *mg.Context, n gateway.NeedView, floating bool) {
 			// Done on the phone, or for a phone the device service lost
 			// with the restart, unless the page beside shows that phone
 			// with its own; the card goes once the phone is ready.
-			if d := a.device(n.DeviceID); lostSetup(n) && d != nil && lostOnWiFi(*d) && a.sel != n.DeviceID {
+			if d := a.device(n.DeviceID); lostSetup(n) && d != nil && lostOnWiFi(*d) && (a.sel != n.DeviceID || a.page == pageCanvas) {
 				mg.Box(c).Height(8)
 				a.restartButton(c, *d)
 				a.restartDialog(c, *d)
@@ -176,13 +176,14 @@ func (a *app) needCard(c *mg.Context, n gateway.NeedView, floating bool) {
 
 // cardShot reports whether a Needs you card shows its approval's
 // screenshot: where the middle of the window does not show that phone's
-// screen with the target marked, as for another phone, All phones, or a
-// locked phone or one without video.
+// screen with the target marked, as for another phone, All phones, a
+// locked phone or one without video, or on a canvas, which may show the
+// phone small or out of view.
 func (a *app) cardShot(n gateway.NeedView) bool {
 	if n.Screenshot == nil || n.Kind != gateway.NeedApproval || newAgentNeed(n) || a.noting[n.ID] {
 		return false
 	}
-	if a.sel != n.DeviceID {
+	if a.sel != n.DeviceID || a.page == pageCanvas {
 		return true
 	}
 	if d := a.device(n.DeviceID); d != nil && a.isLocked(*d) {
@@ -665,7 +666,7 @@ func (a *app) taskRow(c *mg.Context, t gateway.TaskView, d gateway.DeviceView) {
 		row.Background(p.bg3)
 	}
 	if row.Clicked() {
-		a.selectPhone(d.Info.ID)
+		a.showPhone(d.Info.ID)
 	}
 	row.Children(func() {
 		statusDot(c, d)

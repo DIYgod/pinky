@@ -1,5 +1,139 @@
 {
   "@@locale": "en",
+  "canvasActualSize": "Actual size",
+  "@canvasActualSize": {
+    "description": "The tooltip of the button that shows a canvas's zoom, which sets it to 100%."
+  },
+  "canvasAdd": "Add to canvas",
+  "@canvasAdd": {
+    "description": "The button on a canvas that opens the list of phones to put on it, and the submenu of a phone's right-click menu that lists the canvases."
+  },
+  "canvasAllAdded": "All your phones are on this canvas.",
+  "@canvasAllAdded": {
+    "description": "In the menu of canvasAdd, when no phone is left to add."
+  },
+  "canvasArrange": "Arrange",
+  "@canvasArrange": {
+    "description": "The tooltip of the button that puts a canvas's phones in even rows."
+  },
+  "canvasDelete": "Delete canvas…",
+  "@canvasDelete": {
+    "description": "The item of a canvas's right-click menu that deletes it."
+  },
+  "canvasDeleteConfirm": "Delete",
+  "@canvasDeleteConfirm": {
+    "description": "The button of the dialog that deletes a canvas."
+  },
+  "canvasDeleteDetail": "Only this layout is deleted. The phones on it stay in Pinky.",
+  "@canvasDeleteDetail": {
+    "description": "Under canvasDeleteTitle."
+  },
+  "canvasDeleteTitle": "Delete “{name}”?",
+  "@canvasDeleteTitle": {
+    "description": "The title of the dialog that asks before a canvas is deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Canvas"
+      }
+    }
+  },
+  "canvasEmptyDetail": "Add phones to see their screens live and use each of them right here.",
+  "@canvasEmptyDetail": {
+    "description": "Under canvasEmptyTitle."
+  },
+  "canvasEmptyTitle": "Use several phones side by side",
+  "@canvasEmptyTitle": {
+    "description": "The title on a canvas without phones."
+  },
+  "canvasFit": "Zoom to fit",
+  "@canvasFit": {
+    "description": "The tooltip of the button that zooms a canvas so that all its phones show."
+  },
+  "canvasMovePhone": "Select or move {phone}",
+  "@canvasMovePhone": {
+    "description": "The accessibility label of a phone's name above it on a canvas, which selects the phone and moves it when dragged.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "canvasName": "Canvas",
+  "@canvasName": {
+    "description": "The name a new canvas gets."
+  },
+  "canvasNameField": "Canvas name",
+  "@canvasNameField": {
+    "description": "The label of the name field in the dialog that renames a canvas."
+  },
+  "canvasNameNumber": "Canvas {number}",
+  "@canvasNameNumber": {
+    "description": "The name a new canvas gets while the plain name, canvasName, is taken.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "canvasOpenPage": "Open phone page",
+  "@canvasOpenPage": {
+    "description": "The button on a canvas that shows the phone's own page."
+  },
+  "canvasPanelHide": "Hide Needs you and Tasks",
+  "@canvasPanelHide": {
+    "description": "The tooltip of the button that folds away the column of Needs you and Tasks beside a canvas."
+  },
+  "canvasPanelShow": "Show Needs you and Tasks",
+  "@canvasPanelShow": {
+    "description": "The tooltip of the button that shows the column of Needs you and Tasks beside a canvas again."
+  },
+  "canvasPhones": "{count, plural, =0 {No phones} one {# phone} other {# phones}}",
+  "@canvasPhones": {
+    "description": "How many phones a canvas has, under its name in the sidebar and in its header.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "canvasRemove": "Remove from canvas",
+  "@canvasRemove": {
+    "description": "The button and menu item that takes a phone off a canvas; the phone stays in Pinky."
+  },
+  "canvasRename": "Rename…",
+  "@canvasRename": {
+    "description": "The item of a canvas's right-click menu that renames it."
+  },
+  "canvasRenameTitle": "Rename canvas",
+  "@canvasRenameTitle": {
+    "description": "The title of the dialog that renames a canvas."
+  },
+  "canvasResizePhone": "Resize {phone}",
+  "@canvasResizePhone": {
+    "description": "The accessibility label of the handle at a phone's corner on a canvas, which resizes it.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "canvasZoomIn": "Zoom in",
+  "@canvasZoomIn": {
+    "description": "The tooltip of the canvas's zoom in button."
+  },
+  "canvasZoomOut": "Zoom out",
+  "@canvasZoomOut": {
+    "description": "The tooltip of the canvas's zoom out button."
+  },
+  "menuNewCanvas": "New Canvas",
+  "@menuNewCanvas": {
+    "description": "The Phones menu's item that makes a canvas (sidebarCanvases) and opens it."
+  },
   "schedButton": "Schedule…",
   "@schedButton": {
     "description": "Ask Pinky: the button beside Start that opens the dialog to run the typed task at set times instead of now."
@@ -2071,6 +2205,14 @@
         "example": "Pixel 9"
       }
     }
+  },
+  "sidebarCanvases": "Canvases",
+  "@sidebarCanvases": {
+    "description": "The sidebar's heading above the list of canvases: pages that show several phones side by side, live."
+  },
+  "sidebarNewCanvas": "New canvas",
+  "@sidebarNewCanvas": {
+    "description": "The sidebar's button that makes a canvas, also in the menu Add to canvas."
   },
   "trafficTitle": "Read network traffic",
   "@trafficTitle": {
