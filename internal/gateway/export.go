@@ -93,7 +93,7 @@ func (g *Gateway) ExportHistory(ctx context.Context, taskIDs []string, dir strin
 	}
 	g.Flush()
 	now := time.Now()
-	out, err := g.exportTo(ctx, taskIDs, dir, uniqueBase(dir, "pinky-history-"+now.Format("2006-01-02-150405")), now, true)
+	out, err := g.exportTo(ctx, taskIDs, dir, uniqueBase(dir, "pinky-history-"+now.Format("2006-01-02-150405")), now, true, false)
 	if err != nil {
 		return "", err
 	}
@@ -109,8 +109,9 @@ type exported struct {
 
 // exportTo writes the report and JSON file of the tasks into dir, named
 // base.html and base.json, and with videos each task's recording next to
-// them. Callers flush first.
-func (g *Gateway) exportTo(ctx context.Context, taskIDs []string, dir, base string, now time.Time, videos bool) (exported, error) {
+// them. For an agent it leaves out what the person quoted (withoutQuotes).
+// Callers flush first.
+func (g *Gateway) exportTo(ctx context.Context, taskIDs []string, dir, base string, now time.Time, videos, forAgent bool) (exported, error) {
 	var out exported
 	tasks, err := g.exportTasks(ctx, taskIDs)
 	if err != nil {
@@ -119,6 +120,11 @@ func (g *Gateway) exportTo(ctx context.Context, taskIDs []string, dir, base stri
 	shots := map[string]string{} // media id -> data URL
 	for i := range tasks {
 		t := &tasks[i]
+		if forAgent {
+			for j := range t.Steps {
+				t.Steps[j].Args = withoutQuotes(t.Steps[j].Tool, t.Steps[j].Args)
+			}
+		}
 		for _, st := range t.Steps {
 			for _, id := range []string{st.Before, st.After} {
 				if id == "" || shots[id] != "" || g.store == nil {
@@ -165,6 +171,10 @@ func (g *Gateway) exportTo(ctx context.Context, taskIDs []string, dir, base stri
 	return out, err
 }
 
+// errNotInHistory: the history has no task to export; the person deleted
+// it, or its time was over (retention).
+var errNotInHistory = errors.New("export: no task")
+
 // exportTasks gathers the tasks to export, oldest first.
 func (g *Gateway) exportTasks(ctx context.Context, ids []string) ([]exportTask, error) {
 	if g.store == nil {
@@ -206,7 +216,7 @@ func (g *Gateway) exportTasks(ctx context.Context, ids []string) ([]exportTask, 
 				return nil, err
 			}
 			if !ok {
-				return nil, fmt.Errorf("export: no task %s", id)
+				return nil, fmt.Errorf("%w %s", errNotInHistory, id)
 			}
 			recs = append(recs, t)
 		}
@@ -265,6 +275,21 @@ func rawArgs(s string) json.RawMessage {
 		return nil
 	}
 	return json.RawMessage(s)
+}
+
+// withoutQuotes are a step's args without the passages of Pinky's reply
+// that the person quoted in a message (PersonSaidQuoting): an agent learns
+// that they quoted, not what.
+func withoutQuotes(tool string, args json.RawMessage) json.RawMessage {
+	if quotesOf(tool, string(args)) == nil {
+		return args
+	}
+	var m map[string]any
+	if json.Unmarshal(args, &m) != nil {
+		return nil
+	}
+	delete(m, "quotes")
+	return rawArgs(argsJSON(m))
 }
 
 func contains(list []string, s string) bool {

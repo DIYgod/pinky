@@ -151,6 +151,7 @@ For a simple task where only the outcome matters (set an alarm, look something u
 - Call `phone_task_wait` again while it returns `running`. `waiting_for_person` means it waits for an approval or a handoff that only the person can answer: wait, or tell them. You cannot approve anything for it.
 - The task works as you: your first connection asks the person, and your access and their rules apply. `stopped` means the person stopped it; do not start it again unless they ask. `phone_task_cancel` ends it.
 - To correct it or ask for more, `phone_task_steer { task_id, message }`: a running task reads it before its next step, an ended one carries on with it. Not after the person stopped it.
+- `phone_task_export { task_id }` saves the report of a task that ended, also a failed or stopped one: an HTML page of its steps with screenshots, and the same as JSON, without the screen recording. Do it within a day; after Pinky restarts it is gone.
 - Release a phone you hold before you hand Pinky a task there. `phone_task_list` lists your tasks from the last day; you see only your own.
 - It works only while Pinky's window is open and Ask Pinky is on with a model and key; otherwise the call returns `unsupported` and you drive the phone with the tools above.
 
