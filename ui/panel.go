@@ -135,6 +135,19 @@ func (a *app) newPanel() {
 			a.panel.Hide()
 		}
 	})
+	a.panel.OnBlur(func() {
+		a.leavePanel()
+		a.panel.Invalidate()
+	})
+}
+
+// leavePanel has the keys answer nothing in the panel until the person
+// comes to it, with a click, Tab or showPanel. A desktop may give it the
+// keyboard while they type in another app, as GNOME on Wayland does with a
+// panel that shows by itself: no Return and Esc then, and no button keeps
+// the focus of an earlier click, which Return and Space would press.
+func (a *app) leavePanel() {
+	a.panelKeys, a.panelLeft = false, true
 }
 
 // syncPanel shows the panel while approvals wait and the person cannot see
@@ -151,6 +164,7 @@ func (a *app) syncPanel() {
 	case want && !a.panel.IsVisible():
 		a.placePanel()
 		a.fitPanel()
+		a.leavePanel()
 		a.panel.ShowInactive()
 	case !want && a.panel.IsVisible():
 		a.panel.Hide()
@@ -179,6 +193,7 @@ func (a *app) showPanel(focus bool) {
 		a.fitPanel()
 	}
 	if focus {
+		a.panelKeys = true
 		a.panel.Show()
 	} else {
 		a.panel.ShowInactive()
@@ -214,8 +229,18 @@ func (a *app) panelView(c *mg.Context) {
 		a.panelIdx = max(0, len(asks)-1)
 	}
 	a.fitPanel()
-	card := mg.Column(c).Fill().Radius(14).Background(p.amberTint).Border(1, p.amberLine).Clip()
+	card := mg.Column(c).Fill().Radius(14).Background(p.amberTint).Border(1, p.amberLine).Clip().
+		TabStop(false).FocusRing(false).ObserveInput(func(ev mg.InputEvent) {
+		if ev.Kind == mg.InputPointerDown {
+			a.panelKeys = true
+		}
+	})
 	n, x, _ := a.panelShows()
+	noting := a.noting[n.ID]
+	if !a.panelKeys && !noting {
+		// Taken and dropped: an Esc that nothing takes closes the panel.
+		c.Shortcut(0, mg.KeyEscape)
+	}
 	if x != nil {
 		card.Children(func() { a.panelAnswered(c, *x) })
 		return
@@ -233,16 +258,19 @@ func (a *app) panelView(c *mg.Context) {
 			}
 		})
 	}
-	noting := a.noting[n.ID]
+	if a.panelLeft && !noting {
+		card.Focus()
+		a.panelLeft = false
+	}
 	plain := n.Kind == gateway.NeedApproval && !newAgentNeed(n)
 	if !plain {
 		// Handoffs and agent requests have no Return and Esc: their
 		// buttons are not Allow and Deny.
 	} else if !noting {
-		if c.Shortcut(0, mg.KeyEnter) {
+		if a.panelKeys && c.Shortcut(0, mg.KeyEnter) {
 			a.decide(n, gateway.AllowOnce, "")
 		}
-		if c.Shortcut(0, mg.KeyEscape) {
+		if a.panelKeys && c.Shortcut(0, mg.KeyEscape) {
 			a.decide(n, gateway.Deny, "")
 		}
 	} else if c.Shortcut(0, mg.KeyEscape) {
