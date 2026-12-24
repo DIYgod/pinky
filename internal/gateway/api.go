@@ -176,6 +176,10 @@ type StepView struct {
 	// Both are zero for steps without a position.
 	Target screen.Rect
 	Point  screen.Point
+	// Screen is the size of the screen they are on, as it was turned then:
+	// a picture of it, live or recorded, may be smaller. Zero when unknown,
+	// as for steps recorded before it was kept.
+	Screen screen.Size `json:",omitzero"`
 	// Quotes are, on the step of a message from the person (PersonStep),
 	// the passages of Pinky's reply they quoted with it, in order
 	// (Gateway.PersonSaidQuoting); nil on every other step. The client
