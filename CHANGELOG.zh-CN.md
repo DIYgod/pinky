@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 没有安装手机上的 Pinky 的 Android 手机，在 Pinky 读取屏幕期间设置或恢复的屏幕方向现在不会再变回去；手机转屏稍慢时，也不再误报失败。感谢 @pseudoyu。
+
 ## 2026.1224.3 (2026-12-24)
 
 - 在显示价格的页面上点「退出登录」，Pinky 不会再当成付款来问你。感谢 @SamuelZ12。

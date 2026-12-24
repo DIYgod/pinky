@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- On Android phones without Pinky on the phone, a rotation set or put back while Pinky reads the screen now stays, and a screen that turns a little late is no longer reported as failed. Thanks to @pseudoyu.
+
 ## 2026.1224.3 (2026-12-24)
 
 - Tapping "Sign out" or "Log out" on a page that shows a price no longer asks you to approve a payment. Thanks to @SamuelZ12.

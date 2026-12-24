@@ -3,6 +3,7 @@ package android
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -61,6 +62,75 @@ func TestSetRotationDuringDump(t *testing.T) {
 	}
 	if got, err := d.Switch(ctx, driver.SwitchRotation); err != nil || got != driver.RotationLandscape {
 		t.Fatalf("rotation %q after the screen was read, want landscape (%v)", got, err)
+	}
+}
+
+// A read that is cancelled, as when the person stops the task, returns at
+// once, but uiautomator may still run on the phone and put the rotation back
+// when it ends: a rotation set after it waits for that too.
+func TestSetRotationAfterCancelledDump(t *testing.T) {
+	f := startFakeADB(t)
+	f.props = map[string]string{"pixel": pixelProps}
+	var mu sync.Mutex
+	rotation := "free"
+	reading, end := make(chan struct{}), make(chan struct{})
+	f.run = func(_, service string) (string, bool) {
+		if strings.HasPrefix(service, "exec:uiautomator dump") {
+			mu.Lock()
+			was := rotation
+			mu.Unlock()
+			close(reading)
+			<-end
+			mu.Lock()
+			rotation = was
+			mu.Unlock()
+			return `<hierarchy rotation="0"><node package="com.android.settings" bounds="[0,0][1080,2400]" /></hierarchy>`, true
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		out := ""
+		switch cmd := strings.TrimPrefix(service, "shell,v2,raw:cmd window user-rotation"); cmd {
+		case "":
+			out = rotation + "\n"
+		default:
+			rotation = strings.TrimSpace(cmd)
+		}
+		return shellReply(out), true
+	}
+	d := &Device{client: f.config().Client}
+	d.info.ID = "pixel"
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	read := make(chan error, 1)
+	go func() {
+		_, err := d.dumpUI(ctx)
+		read <- err
+	}()
+	<-reading
+	cancel()
+	select {
+	case err := <-read:
+		if !errors.Is(err, context.Canceled) {
+			t.Errorf("the cancelled read: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("the cancelled read waits for the phone")
+	}
+	set := make(chan error, 1)
+	go func() { set <- d.SetSwitch(context.Background(), driver.SwitchRotation, driver.RotationLandscape) }()
+	select {
+	case err := <-set:
+		t.Errorf("the rotation was set while uiautomator ran (%v)", err)
+		set <- err
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(end)
+	if err := <-set; err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if got, err := d.Switch(context.Background(), driver.SwitchRotation); err != nil || got != driver.RotationLandscape {
+		t.Fatalf("rotation %q after the cancelled read, want landscape (%v)", got, err)
 	}
 }
 

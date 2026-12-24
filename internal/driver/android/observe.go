@@ -310,9 +310,43 @@ func (d *Device) observeDump(ctx context.Context) (*screen.Screen, textScan, err
 
 // dumpUI runs `uiautomator dump`, writing to /dev/tty so the XML comes back
 // on stdout, or to a temporary file on phones where that does not work.
+//
+// When ctx ends it returns at once, but the dump is seen through behind it,
+// with dumpMu held: uiautomator may run on without its connection, and puts
+// the screen's rotation back when it ends (setRotation).
 func (d *Device) dumpUI(ctx context.Context) (*uiTree, error) {
-	d.dumpMu.Lock()
-	defer d.dumpMu.Unlock()
+	type result struct {
+		tree *uiTree
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		d.dumpMu.Lock()
+		defer d.dumpMu.Unlock()
+		if err := ctx.Err(); err != nil { // cancelled before its turn came
+			done <- result{nil, err}
+			return
+		}
+		dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), dumpTimeout)
+		defer cancel()
+		t, err := d.dumpLocked(dctx)
+		done <- result{t, err}
+	}()
+	select {
+	case r := <-done:
+		return r.tree, r.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// dumpTimeout bounds one dump: uiautomator gives up on a screen that never
+// stops changing after about 10 s. It is shorter than the time the gateway
+// gives to putting a task's changes back, which may wait for a dump.
+const dumpTimeout = 20 * time.Second
+
+// dumpLocked is dumpUI's dump. Callers hold d.dumpMu.
+func (d *Device) dumpLocked(ctx context.Context) (*uiTree, error) {
 	if !d.dumpFile {
 		out, err := d.client.Exec(ctx, d.info.ID, "uiautomator dump /dev/tty")
 		if err != nil {
