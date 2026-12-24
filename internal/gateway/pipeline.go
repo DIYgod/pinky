@@ -484,7 +484,11 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 		switch r := g.windowUnlock(l, approvalID, use != windowTake); {
 		case r.unlocked() && use == windowStale:
 			// The action was aimed at a screen read before the lock.
-			return g.withCurrentScreen(l, statusResult(StatusStale, "%s", windowStaleMessage))
+			why := windowStaleMessage
+			if r == windowOpened {
+				why = openedStaleMessage
+			}
+			return g.withCurrentScreen(l, statusResult(StatusStale, "%s", why))
 		case r.unlocked():
 			// Everything above may have changed meanwhile.
 			return g.gateOnce(l, approvalID, action, false, windowNone)
