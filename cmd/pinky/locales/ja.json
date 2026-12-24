@@ -1848,7 +1848,7 @@
   "settingsSafetyHideCodes": "エージェントからコードを隠す",
   "settingsSafetyHideCodesDesc": "画面上と通知内のワンタイムコードは、エージェントが読む前に伏せ字にし、スクリーンショットでも隠します。録画ではそのまま見えるため、エージェントに渡すのはあなたが許可したときだけです。",
   "settingsSafetyVirtualCredentials": "仮想スマホでのパスワード入力を許可",
-  "settingsSafetyVirtualCredentialsDesc": "このパソコン上のエミュレーターとシミュレーターでは、テスト用アカウントでのログインを試せるよう、エージェントがパスワードとワンタイムコードを入力できます。",
+  "settingsSafetyVirtualCredentialsDesc": "このパソコン上のエミュレーター、シミュレーター、vphone の仮想 iPhone では、テスト用アカウントでのログインを試せるよう、エージェントがパスワードとワンタイムコードを入力できます。",
   "settingsSafetyPhoneCredentials": "スマホでのパスワード入力を許可",
   "settingsSafetyPhoneCredentialsDesc": "テスト用アカウントでログインできるよう、タスクで渡されたパスワードとワンタイムコードをエージェントがスマホで入力できます。そのアプリで「常に許可」を選ばない限り、毎回確認します。スマホ自体のパスコードは入力しません。",
   "settingsSafetyIntro": "Pinky は操作がスマホに届く前に確認を行います。エージェントはこれらの設定を変更できません。",

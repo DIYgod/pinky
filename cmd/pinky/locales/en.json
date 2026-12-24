@@ -11302,9 +11302,9 @@
   },
   "settingsSafetyVirtualCredentials": "Allow passwords on virtual phones",
   "@settingsSafetyVirtualCredentials": {
-    "description": "Settings › Safety: the switch that lets agents type passwords and one-time codes on virtual phones (emulators and Simulators on this computer). Off by default."
+    "description": "Settings › Safety: the switch that lets agents type passwords and one-time codes on virtual phones (emulators, Simulators and vphone's virtual iPhones on this computer). Off by default."
   },
-  "settingsSafetyVirtualCredentialsDesc": "Agents may type passwords and one-time codes on emulators and Simulators on this computer, to test sign-ins with test accounts.",
+  "settingsSafetyVirtualCredentialsDesc": "Agents may type passwords and one-time codes on emulators, Simulators and vphone's virtual iPhones on this computer, to test sign-ins with test accounts.",
   "@settingsSafetyVirtualCredentialsDesc": {
     "description": "Settings › Safety: the line under Allow passwords on virtual phones."
   },
