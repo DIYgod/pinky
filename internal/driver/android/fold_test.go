@@ -28,12 +28,13 @@ func TestObserveAfterFold(t *testing.T) {
 // TestPositionAfterFold: once the phone is unfolded under a running
 // session, touches map from the size of the screen in use now. The phone is
 // asked for it once a screen, not before every touch, nor when it turns, and
-// again when it still says the size from before.
+// again a while later when it still says the size from before.
 func TestPositionAfterFold(t *testing.T) {
 	ctx := context.Background()
 	p := &restlessPhone{w: 1080, h: 2340}
 	d := restlessDevice(t, p)
-	l := testLive(1080, 2340, d.screenSizer())
+	z := &screenSizer{d: d}
+	l := testLive(1080, 2340, z.size)
 	touch := func(what string, vw, vh int, at screen.Point, want scrcpy.Position, sizes int) {
 		t.Helper()
 		l.vw, l.vh = vw, vh
@@ -48,10 +49,13 @@ func TestPositionAfterFold(t *testing.T) {
 	}
 	touch("folded", 1080, 2340, screen.Point{X: 540, Y: 1170}, scrcpy.Position{X: 540, Y: 1170, Width: 1080, Height: 2340}, 1)
 	touch("turned", 2340, 1080, screen.Point{X: 2000, Y: 100}, scrcpy.Position{X: 2000, Y: 100, Width: 2340, Height: 1080}, 1)
-	l.vw, l.vh = 2076, 2152
-	if _, err := l.position(ctx, screen.Point{X: 1900, Y: 2000}); err != nil { // the video is ahead of wm size
-		t.Error(err)
+	// The video is ahead of wm size: the size is used for now, for every step
+	// of a drag, and read again a while later.
+	touch("the old size", 2076, 2152, screen.Point{X: 540, Y: 1170}, scrcpy.Position{X: 1038, Y: 1076, Width: 2076, Height: 2152}, 2)
+	if z.again.IsZero() {
+		t.Fatal("a size of another shape than the video's is kept")
 	}
+	z.again = z.again.Add(-sizeRecheck)
 	p.set(func(p *restlessPhone) { p.w, p.h = 2076, 2152 })
 	touch("unfolded", 2076, 2152, screen.Point{X: 1900, Y: 2000}, scrcpy.Position{X: 1900, Y: 2000, Width: 2076, Height: 2152}, 3)
 	// A video the encoder takes only at half size.
