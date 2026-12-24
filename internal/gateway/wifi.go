@@ -338,6 +338,20 @@ func (g *Gateway) waitBack(ctx context.Context, l *lease) bool {
 	return d.online && !l.ended
 }
 
+// WaitBack waits, for Pinky's own agent, while the phone of its task is
+// offline, as waitBack does: its model has no way to wait by itself. It
+// reports whether the phone is back; false at once when the agent runs no
+// task on it.
+func (g *Gateway) WaitBack(ctx context.Context, deviceID string) bool {
+	g.mu.Lock()
+	var l *lease
+	if d := g.devices[deviceID]; d != nil && d.lease != nil && (d.lease.session.agent.Trusted || d.lease.session.agent.Pilot) {
+		l = d.lease
+	}
+	g.mu.Unlock()
+	return l != nil && g.waitBack(ctx, l)
+}
+
 // RestartDeviceService restarts the computer's service a phone goes through,
 // when its provider can (driver.DeviceServiceRestarter: usbmuxd, which can
 // lose an iPhone on Wi-Fi), as the person asked on the phone's page. The
