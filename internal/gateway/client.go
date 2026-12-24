@@ -343,7 +343,7 @@ func (g *Gateway) History(ctx context.Context, q HistoryQuery) ([]TaskView, erro
 			State: TaskState(t.State), Started: t.Started, Ended: t.Ended}
 		for _, st := range steps {
 			v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
-				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,
+				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point, Screen: st.Screen,
 				Quotes: quotesOf(st.Tool, st.Args)})
 		}
 		out = append(out, v)
