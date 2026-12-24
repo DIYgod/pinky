@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When you watch a task's recording, the outline is around what the agent acted on again; at the default recording size it was too far down and to the right. Smaller recordings made before this update show no outline. Thanks to @pseudoyu.
+
 ## 2026.1224.7 (2026-12-24)
 
 - Clicks on the mirror now land where you make them on Android phones that send a smaller picture than their screen without saying so, such as the OPPO R15. Thanks to @pseudoyu, and to @rebornto for the measurements.
