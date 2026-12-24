@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 智能体把任务交给 Pinky 后，现在可以在任务结束后一天内自己保存任务报告，里面有步骤和截图。智能体保存的报告不包含你引用的 Pinky 回复原文。感谢 @pseudoyu，也感谢 @yingfei-m 的建议。
+
 ## 2026.1224.4 (2026-12-24)
 
 - 没有安装手机上的 Pinky 的 Android 手机，在 Pinky 读取屏幕期间设置或恢复的屏幕方向现在不会再变回去；手机转屏稍慢时，也不再误报失败。感谢 @pseudoyu。
