@@ -426,7 +426,7 @@ func encoderFailure(err error) string {
 
 // startMain starts a session on the main display.
 func (d *Device) startMain(ctx context.Context, opt scrcpy.Options) (*live, error) {
-	l, err := startLive(ctx, &d.cfg, d.client, d.info.ID, opt, d.screenSizer(), d.displaySize)
+	l, err := startLive(ctx, &d.cfg, d.client, d.info.ID, opt, (&screenSizer{d: d}).size, d.displaySize)
 	if err != nil {
 		return nil, wrapErr(err)
 	}
@@ -490,33 +490,42 @@ func sameVideo(a, b scrcpy.Options) bool {
 		a.VideoCodec == b.VideoCodec
 }
 
-// screenSizer returns live.screenSize for a session on the main display. It
-// is asked before every touch, so it reads the size only when the video's has
-// changed otherwise than by turning: the phone was folded or unfolded, which
-// gives the display another panel, or its resolution was changed.
-func (d *Device) screenSizer() func(ctx context.Context, vw, vh int) (int, int, error) {
-	var mu sync.Mutex
-	var w, h int
-	var known [2]int // the longer and shorter side of the video w x h goes with
-	return func(ctx context.Context, vw, vh int) (int, int, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		video := [2]int{max(vw, vh), min(vw, vh)}
-		if video != known {
-			nw, nh, err := d.naturalSize(ctx)
-			if err != nil {
-				return 0, 0, err
-			}
-			w, h, known = nw, nh, [2]int{}
-			// A size of another shape than the video's may be the one from
-			// before the fold: ask again before the next touch.
-			if a, b := max(w, h)*video[1], min(w, h)*video[0]; max(a, b)-min(a, b) <= a/20 {
-				known = video
-			}
+// screenSizer is live.screenSize for a session on the main display. It is
+// asked before every touch, and at every step of a drag or a pinch, so it
+// reads the size only when the video's has changed otherwise than by turning:
+// the phone was folded or unfolded, which gives the display another panel, or
+// its resolution was changed.
+type screenSizer struct {
+	d  *Device
+	mu sync.Mutex
+
+	w, h  int
+	video [2]int    // the longer and shorter side of the video w x h was read for
+	again time.Time // when to read it again; zero: not until the video changes
+}
+
+// sizeRecheck is how long a size of another shape than the video's is used
+// before it is read again.
+const sizeRecheck = time.Second
+
+func (z *screenSizer) size(ctx context.Context, vw, vh int) (int, int, error) {
+	z.mu.Lock()
+	defer z.mu.Unlock()
+	video := [2]int{max(vw, vh), min(vw, vh)}
+	if video != z.video || !z.again.IsZero() && !time.Now().Before(z.again) {
+		w, h, err := z.d.naturalSize(ctx)
+		if err != nil {
+			return 0, 0, err
 		}
-		sw, sh := orient(w, h, vw, vh)
-		return sw, sh, nil
+		z.w, z.h, z.video, z.again = w, h, video, time.Time{}
+		// A size of another shape than the video's (more than 5% off) may be
+		// the one from before the fold.
+		if a, b := max(w, h)*video[1], min(w, h)*video[0]; max(a, b)-min(a, b) > a/20 {
+			z.again = time.Now().Add(sizeRecheck)
+		}
 	}
+	w, h := orient(z.w, z.h, vw, vh)
+	return w, h, nil
 }
 
 // naturalSize reads the display size in the natural orientation. It is not

@@ -771,11 +771,11 @@ Folding or unfolding gives display 0 another panel, so its size changes under a 
 An agent's touches are in the screen's pixels and `position` scales them to the video. It did so from the size read when the session started, so on a phone unfolded since then every tap, swipe, drag and pinch landed elsewhere until the session was started again. Reads without the companion took `wm size` from a cache of a minute, and said the old size for that long.
 
 - `naturalSize` is not cached any more. The reads that use it run it beside a uiautomator dump, which takes far longer.
-- `screenSizer` reads the size for `position` when the video's size has changed otherwise than by turning, once per session and size. A size of another shape than the video's (more than 5% apart) is used but not kept, in case the phone still says the one from before.
+- `screenSizer` reads the size for `position` when the video's size has changed otherwise than by turning, once per session and size. A size of another shape than the video's (more than 5% apart) may be the one from before, so it is read again a second later (`sizeRecheck`). Not sooner: a drag and a pinch place a finger every 8 ms, and a phone whose video never has the shape of `wm size` would be asked at every step (63 times in a 500 ms drag, which then took 666 ms on an emulator, where an answer takes a few milliseconds). No such phone is known.
 
 For up to about half a second after the video has changed, Android still places injected touches by the old display, the mirror's as well as the agent's. Pinky does not wait for that: an agent can hardly have read the new screen and answered by then.
 
-Measured on an Android 15 emulator without the companion, with `wm size 1840x2208` and `wm size reset` under a running session and the landing places from `dumpsys input`. Before, all four taps on the larger screen landed 134 to 653 px off and the read said 1080x2400; now all are in place and the read is right. Tests: `TestObserveAfterFold`, `TestPositionAfterFold`. No foldable was at hand.
+Measured on an Android 15 emulator without the companion, with `wm size 1840x2208` and `wm size reset` under a running session and the landing places from `dumpsys input`. Before, all four taps on the larger screen landed 134 to 653 px off and the read said 1080x2400; now all are in place and the read is right. Swipes, drags and pinches were checked the same way with an app that logs where each finger goes down and lifts, also with the larger screen turned: up to 743 px off before, at most 1 px now. Tests: `TestObserveAfterFold`, `TestPositionAfterFold`. No foldable was at hand.
 
 ## What the app draws over its own lists (GitHub issue #267, 2026-12-04)
 
