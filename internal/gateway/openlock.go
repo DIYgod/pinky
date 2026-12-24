@@ -20,7 +20,8 @@ import (
 // Pinky enters nothing there. When the phone asks for a PIN after all, one
 // set since it last told, the agent gets device_locked and the unlock card
 // shows, as for any lock, and Pinky does not try again until the phone was
-// unlocked. A run nobody started leaves this lock alone too: scheduled
+// unlocked. When opening fails for another reason, such as a timeout, the
+// card shows too, but later steps try again. A run nobody started leaves this lock alone too: scheduled
 // tasks skip a phone whose lock screen shows (docs/notes/schedules.md).
 
 // The steps about opening such a lock screen.
@@ -62,6 +63,12 @@ func (g *Gateway) openLock(l *lease, approvalID string, held bool) windowResult 
 	r, err := g.unlockFor(l, held, "open the lock screen", func() (string, bool) { return "", may() },
 		func(start time.Time, err error) { g.recordOpenLock(l, start, err) })
 	g.lockAsked(d, err)
+	if err != nil && l.ctx.Err() == nil {
+		g.mu.Lock()
+		d.openFailed = d.locked
+		g.mu.Unlock()
+		g.emit(Event{Kind: EventNeeds, DeviceID: d.id})
+	}
 	if r == windowUnlocked {
 		return windowOpened
 	}

@@ -1089,7 +1089,7 @@ func (g *Gateway) setLockedLocked(d *device, locked bool) {
 		// started (unlockwindow.go). A lock that asked for a PIN after all
 		// may be tried again (openlock.go).
 		delete(g.pinRefused, d.id)
-		d.firstUnlock, d.lockAsks = false, false
+		d.firstUnlock, d.lockAsks, d.openFailed = false, false, false
 	}
 	if d.locked == locked {
 		g.mu.Unlock()

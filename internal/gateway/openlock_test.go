@@ -18,7 +18,8 @@ import (
 // PIN pad after all, as a phone that got a PIN since it last told.
 type swipeDev struct {
 	*extraDev
-	asks, secure bool // guarded by extraDev.mu
+	asks, secure bool  // guarded by extraDev.mu
+	fail         error // Unlock fails with it before it does anything
 }
 
 func (x *swipeDev) set(fn func(x *swipeDev)) {
@@ -41,6 +42,10 @@ func (x *swipeDev) LockState(ctx context.Context) (locked, open bool, err error)
 
 func (x *swipeDev) Unlock(ctx context.Context, pin string) error {
 	x.mu.Lock()
+	if err := x.fail; err != nil {
+		x.mu.Unlock()
+		return err
+	}
 	needs := x.asks || x.secure
 	if !needs || pin == "" {
 		x.entered = append(x.entered, pin)
@@ -198,6 +203,30 @@ func TestOpenLockAsksAfterAll(t *testing.T) {
 			t.Errorf("tried %q", got)
 		}
 	})
+}
+
+// When opening the lock fails for another reason, such as a timeout, the
+// unlock card shows, so the person can help. The lock still counts as one
+// that asks for nothing: the next step tries again.
+func TestOpenLockFails(t *testing.T) {
+	ctx := context.Background()
+	g, x := swipeGateway(t)
+	s, _ := connect(t, g, "Lunch")
+	x.set(func(x *swipeDev) { x.fail = context.DeadlineExceeded })
+	lockPhone(t, g, x.extraDev)
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusLocked)
+	if !hasNeed(g, NeedUnlock) {
+		t.Error("no unlock card after the unlock failed")
+	}
+	if !g.Devices()[0].LockOpen {
+		t.Error("the phone no longer shows that its lock asks for nothing")
+	}
+	x.set(func(x *swipeDev) { x.fail = nil })
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+	lockPhone(t, g, x.extraDev)
+	if hasNeed(g, NeedUnlock) {
+		t.Error("the unlock card shows again once the lock opened")
+	}
 }
 
 // Where an unlock window is not used, a Swipe lock stays closed too: while
