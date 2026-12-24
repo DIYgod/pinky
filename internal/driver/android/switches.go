@@ -168,6 +168,10 @@ func (d *Device) setRotation(ctx context.Context, value string) error {
 	if n < 0 && value != driver.RotationAuto {
 		return fmt.Errorf("android: rotation %q: %w", value, driver.ErrUnsupported)
 	}
+	// uiautomator puts the rotation back to what it was when its dump
+	// began, so a dump under way ends first, and none starts meanwhile.
+	d.dumpMu.Lock()
+	defer d.dumpMu.Unlock()
 	cmd := "cmd window user-rotation free"
 	if n >= 0 {
 		cmd = fmt.Sprintf("cmd window user-rotation lock %d", n)
@@ -178,7 +182,8 @@ func (d *Device) setRotation(ctx context.Context, value string) error {
 	if got, err := d.rotation(ctx); err == nil && got == value {
 		return nil
 	}
-	// Before Android 11 the window command has no user-rotation.
+	// Before Android 11 the window command has no user-rotation. Later ones
+	// now and then lose what it set, so this is not left to waiting.
 	cmd = "settings put system accelerometer_rotation 1"
 	if n >= 0 {
 		cmd = fmt.Sprintf("settings put system accelerometer_rotation 0; settings put system user_rotation %d", n)
@@ -186,10 +191,32 @@ func (d *Device) setRotation(ctx context.Context, value string) error {
 	if _, err := d.sh(ctx, cmd); err != nil {
 		return err
 	}
-	if got, err := d.rotation(ctx); err != nil || got != value {
+	if !d.turned(ctx, value) {
 		return fmt.Errorf("android: the screen did not turn to %s", value)
 	}
 	return nil
+}
+
+// rotationWait is how long a rotation just set may take to read back.
+const rotationWait = 4 * time.Second
+
+// turned waits for the rotation to read value. The window manager writes a
+// rotation to two settings, the lock and the angle, and takes them up from
+// there a moment later, so what reads until then is the old rotation, or the
+// lock at an older angle.
+func (d *Device) turned(ctx context.Context, value string) bool {
+	ctx, cancel := context.WithTimeout(ctx, rotationWait)
+	defer cancel()
+	for {
+		if got, err := d.rotation(ctx); err != nil || got == value {
+			return err == nil
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(30 * time.Millisecond):
+		}
+	}
 }
 
 // parseNightMode reads `cmd uimode night`: "Night mode: no". Set times
