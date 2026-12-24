@@ -362,6 +362,9 @@ func (b *Background) LaunchLocale(ctx context.Context, app string, loc driver.Lo
 	return restore, nil
 }
 
+// setLocaleTimeout bounds the wait for a phone to give an app its language.
+const setLocaleTimeout = 30 * time.Second
+
 // setAppLocale gives an app its own language and returns how to put back
 // the one it had.
 func (d *Device) setAppLocale(ctx context.Context, t launchTarget, loc driver.Locale) (func(context.Context) error, error) {
@@ -380,8 +383,16 @@ func (d *Device) setAppLocale(ctx context.Context, t launchTarget, loc driver.Lo
 	if err != nil {
 		return nil, err
 	}
-	if err := d.setAppLocales(ctx, t.pkg, user, tag); err != nil {
+	// Once the command is out the app gets the language, also when ctx ends:
+	// wait for the answer, so that the language goes back.
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setLocaleTimeout)
+	defer cancel()
+	if err := d.setAppLocales(sctx, t.pkg, user, tag); err != nil {
 		return nil, err
+	}
+	// Android may write it another way: "iw" is kept as "he".
+	if got, err := d.appLocales(sctx, t.pkg, user); err == nil && got != "" {
+		tag = got
 	}
 	return func(ctx context.Context) error {
 		now, err := d.appLocales(ctx, t.pkg, user)

@@ -35,6 +35,9 @@ const changeLanguage = "language"
 // putBackTimeout bounds putting back what a task changed.
 const putBackTimeout = 30 * time.Second
 
+// setSwitchTimeout bounds the wait for a phone to set one switch.
+const setSwitchTimeout = 30 * time.Second
+
 // DeviceRequest is phone_device. With nothing to set or reset it reads the
 // switches.
 type DeviceRequest struct {
@@ -284,8 +287,13 @@ func (g *Gateway) setSwitches(ctx context.Context, l *lease, req DeviceRequest, 
 	var done []string
 	changedScreen := false
 	for _, w := range sets {
-		if err := sw.SetSwitch(ctx, w.name, w.value); err != nil {
-			g.noteMaybeChanged(ctx, l, sw, w, err)
+		err := ctx.Err() // cancelled before this one went out
+		if err == nil {
+			if err = setSwitch(ctx, sw, w); err != nil {
+				g.noteMaybeChanged(ctx, l, sw, w, err)
+			}
+		}
+		if err != nil {
 			res := g.switchError(l, err)
 			if len(done) > 0 {
 				res.Message = fmt.Sprintf("%s Already done: %s.", res.Message, lower(joinSteps(done)))
@@ -340,6 +348,15 @@ func (g *Gateway) setSwitches(ctx context.Context, l *lease, req DeviceRequest, 
 		return res
 	}
 	return g.attachScreen(l, res, cur)
+}
+
+// setSwitch sets one switch. Once the change is on its way to the phone it
+// waits for the answer, also when the task or the call ends meanwhile: the
+// phone changes all the same, and the change log must know.
+func setSwitch(ctx context.Context, sw driver.Switcher, w switchSet) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setSwitchTimeout)
+	defer cancel()
+	return sw.SetSwitch(ctx, w.name, w.value)
 }
 
 // rotates reports whether the call turns the screen.
@@ -590,25 +607,25 @@ func (g *Gateway) noteLanguageLocked(l *lease, app driver.App, undo func(context
 
 // putBackLocked puts back what the lease's task changed, newest first,
 // once the lease ended: after the agent's last call, under the device's
-// action lock, so the next task starts from the phone as it was. Callers
-// hold g.mu.
+// action lock, so the next task starts from the phone as it was. It reads
+// the change log only then, since that call may have been changing a
+// switch when the lease ended. Callers hold g.mu.
 func (g *Gateway) putBackLocked(l *lease) {
-	changes := l.changes
-	l.changes = nil
-	if len(changes) == 0 {
-		return
-	}
 	d, t := l.dev, l.task
 	g.shots.add()
 	go func() {
 		defer g.shots.done()
 		d.act.Lock()
 		defer d.act.Unlock()
+		g.mu.Lock()
+		dev, changes := d.dev, l.changes
+		l.changes = nil
+		g.mu.Unlock()
+		if len(changes) == 0 {
+			return
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), putBackTimeout)
 		defer cancel()
-		g.mu.Lock()
-		dev := d.dev
-		g.mu.Unlock()
 		sw := switcherOf(dev)
 		for i := len(changes) - 1; i >= 0; i-- {
 			c := changes[i]
