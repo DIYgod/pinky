@@ -287,9 +287,11 @@ class AskActivity : Activity() {
         val i = intent
         val text = listOfNotNull(i.getStringExtra(Intent.EXTRA_SUBJECT), i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
-        shared = text.take(MAX_SHARED)
-        sharedCut = text.length > MAX_SHARED
-        if (sharedCut) note.say(getString(R.string.phone_ask_first_characters, MAX_SHARED))
+        val cut = SharedText.cut(text, MAX_SHARED)
+        shared = cut ?: text
+        sharedCut = cut != null
+        val cutNote = if (sharedCut) getString(R.string.phone_ask_first_characters, MAX_SHARED) else null
+        note.say(cutNote)
         if (shared.isNotEmpty()) {
             pictures.addView(look.text(shared, Look.SMALL, look.ink2).apply {
                 maxLines = 4
@@ -311,7 +313,7 @@ class AskActivity : Activity() {
         // tells then. A stream that is no picture fails to decode.
         val wanted = uris.filter { (contentResolver.getType(it) ?: i.type)?.startsWith("image/") == true }
         if (wanted.size > MAX_IMAGES) {
-            note.say(getString(R.string.phone_ask_first_pictures, MAX_IMAGES))
+            note.say(listOfNotNull(cutNote, getString(R.string.phone_ask_first_pictures, MAX_IMAGES)).joinToString("\n"))
         }
         if (wanted.isEmpty()) {
             if (shared.isEmpty()) {
@@ -343,7 +345,7 @@ class AskActivity : Activity() {
                     }, LinearLayout.LayoutParams(look.dp(72), look.dp(72)).apply { marginStart = look.dp(if (pictures.childCount > 0) 8 else 0) })
                 }
                 if (failed) {
-                        note.say(getString(R.string.phone_ask_picture_failed))
+                    note.say(listOfNotNull(cutNote, getString(R.string.phone_ask_picture_failed)).joinToString("\n"))
                 }
                 render()
             }
