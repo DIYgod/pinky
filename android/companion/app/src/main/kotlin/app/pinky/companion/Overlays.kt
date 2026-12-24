@@ -69,6 +69,7 @@ class Overlays(
     private var pill: Window? = null
     private var card: Window? = null
     private var cardNeed: String? = null
+    private val cardTouches = CardTouches()
     private var ended: String? = null // the task that ended and whose pill was closed
     private var endTimer: Runnable? = null
     private val collapseLater = Runnable { pill?.let { if (collapsible(it)) setCollapsed(it, true) } }
@@ -640,6 +641,7 @@ class Overlays(
         }
         if (cardNeed == id) return
         cardNeed = id
+        cardTouches.cameUp(SystemClock.uptimeMillis())
         w.buttons.removeAllViews()
         val decide = { decision: String ->
             { _: TextView ->
@@ -705,7 +707,10 @@ class Overlays(
     }
 
     private fun newCard(): Window {
-        val root = LinearLayout(service).apply {
+        val root = object : LinearLayout(service) {
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean =
+                cardTouches.ignores(ev.actionMasked == MotionEvent.ACTION_DOWN, ev.eventTime) || super.dispatchTouchEvent(ev)
+        }.apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(SURFACE, 20f)
             setPadding(px(18), px(16), px(18), px(12))
