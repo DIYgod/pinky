@@ -697,8 +697,9 @@ func (a *app) exportHistory(ids []string, name string) {
 		}
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
-		defer cancel()
+		// No time limit: all of a long history, with its recordings on a
+		// slow disk, can take many minutes.
+		ctx := a.ctx
 		base, err := a.exportTo()
 		var dir, path string
 		if err == nil {
