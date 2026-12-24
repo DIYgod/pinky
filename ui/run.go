@@ -443,6 +443,9 @@ type app struct {
 	shotOpen string
 	panelMax int // the floating panel's height at most, on its display
 
+	panelKeys bool // Return and Esc answer in the floating panel (leavePanel)
+	panelLeft bool // its next frame takes the focus off its buttons
+
 	noting   map[string]bool   // needs whose Deny with a note is open
 	notes    map[string]string // the notes
 	details  map[string]bool   // tasks whose technical details show
