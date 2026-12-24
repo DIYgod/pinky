@@ -9,6 +9,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/DIYgod/pinky/cmd/pinky/locales"
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
 	"github.com/DIYgod/pinky/internal/screen"
@@ -416,6 +417,58 @@ func TestApprovalPanelForgetsTheFocus(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestApprovalPanelKeysAreForOneApproval checks that the click on one
+// approval lets the keys answer that one alone: when another takes its place
+// in the open panel, Return, Space and Esc answer nothing until the person
+// comes to it. Moving to another with the arrows is coming to it.
+func TestApprovalPanelKeysAreForOneApproval(t *testing.T) {
+	open := func(t *testing.T) (*testApp, *mg.Tester) {
+		ta := newTestApp(t, fakeapi.ThreePhones)
+		ta.waitFor(t, "two approvals", func() bool { return len(ta.approvals()) == 2 })
+		w, h := ta.panelSize()
+		tt := mg.NewTester(ta.panelView, w, h)
+		tt.Frame()
+		return ta, tt
+	}
+	for name, key := range map[string]mg.Key{"Return": mg.KeyEnter, "Space": mg.KeySpace, "Esc": mg.KeyEscape} {
+		t.Run(name, func(t *testing.T) {
+			ta, tt := open(t)
+			if err := tt.Click("Allow"); err != nil {
+				t.Fatal(err)
+			}
+			ta.waitFor(t, "the answer", func() bool { return len(ta.approvals()) == 1 })
+			tt.Frame()
+			ta.answered = nil // the confirmation's time is over
+			tt.Key(0, key)
+			tt.Frame()
+			if len(ta.answered) != 0 || !hasText(tt, "Delete a group?") {
+				t.Fatalf("%s answered the next approval: %q", name, tt.Texts())
+			}
+			if key == mg.KeySpace {
+				return
+			}
+			if err := tt.Click("Delete a group?"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Key(0, key)
+			tt.Frame()
+			if len(ta.answered) != 1 {
+				t.Errorf("%s after a click on it: %q", name, tt.Texts())
+			}
+		})
+	}
+	t.Run("the arrows", func(t *testing.T) {
+		ta, tt := open(t)
+		if err := tt.Click(locales.PanelNext()); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !ta.panelKeys || !hasText(tt, "Delete a group?") {
+			t.Errorf("keys %v after moving to the next approval: %q", ta.panelKeys, tt.Texts())
+		}
+	})
 }
 
 func TestFlyout(t *testing.T) {

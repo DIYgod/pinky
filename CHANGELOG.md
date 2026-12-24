@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- On Linux with GNOME, an approval that appears while you type in another app is no longer answered by the Return, Space or Esc you press: click it first, or use Tab. Thanks to @pseudoyu.
+- When one approval takes the place of another in the floating approval window, Return, Space and Esc wait until you click the new one, so you can't answer it before you have read it.
+
 ## 2026.1224.16 (2026-12-24)
 
 - On Linux, you can now quit Pinky from its window with Ctrl+Q or File › Quit, also on desktops that show no tray icon. Thanks to @pseudoyu.

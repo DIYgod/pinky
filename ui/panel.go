@@ -145,7 +145,9 @@ func (a *app) newPanel() {
 // comes to it, with a click, Tab or showPanel. A desktop may give it the
 // keyboard while they type in another app, as GNOME on Wayland does with a
 // panel that shows by itself: no Return and Esc then, and no button keeps
-// the focus of an earlier click, which Return and Space would press.
+// the focus of an earlier click, which Return and Space would press. The same
+// goes for an approval that takes the place of another in the open panel,
+// which the person may not have read.
 func (a *app) leavePanel() {
 	a.panelKeys, a.panelLeft = false, true
 }
@@ -193,7 +195,8 @@ func (a *app) showPanel(focus bool) {
 		a.fitPanel()
 	}
 	if focus {
-		a.panelKeys = true
+		asks := a.approvals()
+		a.panelKeys, a.panelNeed = true, asks[min(max(a.panelIdx, 0), len(asks)-1)].ID
 		a.panel.Show()
 	} else {
 		a.panel.ShowInactive()
@@ -236,6 +239,10 @@ func (a *app) panelView(c *mg.Context) {
 		}
 	})
 	n, x, _ := a.panelShows()
+	if x == nil && n.ID != a.panelNeed {
+		a.panelNeed = n.ID
+		a.leavePanel()
+	}
 	noting := a.noting[n.ID]
 	if !a.panelKeys && !noting {
 		// Taken and dropped: an Esc that nothing takes closes the panel.
@@ -296,10 +303,12 @@ func (a *app) panelView(c *mg.Context) {
 					mg.Row(c).Gap(2).AlignItems(mg.Center).Role(mg.RoleGroup).Label(locales.PanelWaitingApprovals()).Children(func() {
 						if arrowButton(c, icChevL, locales.PanelPrevious(), a.panelIdx == 0).Clicked() {
 							a.panelIdx--
+							a.panelNeed = asks[a.panelIdx].ID
 						}
 						mg.Text(c, locales.PanelPosition(a.panelIdx+1, len(asks))).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink2)
 						if arrowButton(c, icChevR, locales.PanelNext(), a.panelIdx >= len(asks)-1).Clicked() {
 							a.panelIdx++
+							a.panelNeed = asks[a.panelIdx].ID
 						}
 					})
 				}
@@ -370,7 +379,9 @@ func (a *app) panelView(c *mg.Context) {
 				})
 				return
 			}
-			mg.Grid(c).Columns(2).Gap(8).Margin(12, 0, 0, 0).Children(func() {
+			// Keyed, so that a press on one approval's buttons is never
+			// taken for the next one's.
+			mg.Grid(c.Key("answer-"+n.ID)).Columns(2).Gap(8).Margin(12, 0, 0, 0).Children(func() {
 				if button(c, locales.NeedsDeny(), btnOpt{}).Clicked() {
 					a.decide(n, gateway.Deny, "")
 				}
