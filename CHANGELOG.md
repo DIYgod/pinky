@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1224.6 (2026-12-24)
 
 - An Android phone whose screen lock is Swipe no longer needs a PIN in Pinky: tasks you or an agent start open its lock screen by themselves, and you can unlock it from the computer with one click. Scheduled tasks still leave a locked phone alone. Thanks to @pseudoyu.
 
