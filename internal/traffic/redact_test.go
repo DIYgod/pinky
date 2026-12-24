@@ -1,6 +1,11 @@
 package traffic
 
-import "testing"
+import (
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+)
 
 func TestSecretName(t *testing.T) {
 	for _, n := range []string{"Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie", "X-Api-Key", "api_key",
@@ -146,5 +151,47 @@ func TestRedactInside(t *testing.T) {
 		if got, _ := RedactBody(c.ct, []byte(c.in)); got != c.want {
 			t.Errorf("%s\n got %s\nwant %s", c.name, got, c.want)
 		}
+	}
+}
+
+// A link held in a parameter whose own name is no secret is looked into,
+// written out or escaped, in a header, a request's URL and body text.
+func TestRedactNestedLink(t *testing.T) {
+	for in, want := range map[string]string{
+		"/login?next=/cb?token=s3cr3t":                            "/login?next=/cb?token=[redacted]",
+		"/login?next=/cb?page=2&x=1":                              "/login?next=/cb?page=2&x=1",
+		"/login?next=%2Fcb%3Ftoken%3Ds3cr3t&x=1":                  "/login?next=%2Fcb%3Ftoken%3D[redacted]&x=1",
+		"/login?next=%2Fcb%3Fpage%3D2%26q%3Da%20b":                "/login?next=%2Fcb%3Fpage%3D2%26q%3Da%20b",
+		"/a?to=%2Fb%3Fto%3D%252Fc%253Ftoken%253Ds3cr3t":           "/a?to=%2Fb%3Fto%3D%252Fc%253Ftoken%253D[redacted]",
+		"/login?next=%2Fcb%3Ftoken%3Ds3cr3t%2":                    "/login?next=%2Fcb%3Ftoken%3D[redacted]",
+		"https://a.example/login?next=/cb?token=s3cr3t":           "https://a.example/login?next=/cb?token=[redacted]",
+		"https://a.example/login?next=%2Fcb%3Ftoken%3Ds3cr3t%zz1": "https://a.example/login?next=%2Fcb%3Ftoken%3D[redacted]",
+	} {
+		if got := RedactHeaders([]Header{{"Location", in}})[0].Value; got != want {
+			t.Errorf("header %s\n got %s\nwant %s", in, got, want)
+		}
+		got, _ := RedactBody("text/html", []byte(`<a href="`+in+`">x</a>`))
+		if want := `<a href="` + want + `">x</a>`; got != want {
+			t.Errorf("body %s\n got %s\nwant %s", in, got, want)
+		}
+	}
+}
+
+// Links nested deeper than Pinky looks are hidden, and take no long time.
+func TestRedactDeepLinks(t *testing.T) {
+	deep, js := "/cb?token=s3cr3t", `{"token":"s3cr3t"}`
+	for range 12 {
+		deep = "/cb?to=" + url.QueryEscape(deep)
+		js = `{"a":"/cb?to=` + url.QueryEscape(js) + `"}`
+	}
+	start := time.Now()
+	for _, in := range []string{deep, js, strings.Repeat("?a=", 5400) + "?token=s3cr3t"} {
+		got, _ := RedactBody("text/plain", []byte(in))
+		if strings.Contains(got, "s3cr3t") {
+			t.Errorf("the secret shows in %.200s", got)
+		}
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("took %v", d)
 	}
 }

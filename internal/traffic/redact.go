@@ -79,22 +79,76 @@ var (
 // RedactText replaces bearer credentials, JWTs and the secret parameters
 // of links in free text.
 func RedactText(s string) string {
+	return redactText(s, 0)
+}
+
+// maxLinkDepth is how many links held in one another's parameters are
+// looked into. A deeper one that may hold a parameter is hidden whole, so
+// that a body made to nest without end cannot keep Pinky busy.
+const maxLinkDepth = 4
+
+// redactText is RedactText for text held in depth links.
+func redactText(s string, depth int) string {
 	s = reBearer.ReplaceAllString(s, "${1} "+Redacted)
 	s = reJWT.ReplaceAllString(s, Redacted)
 	return reLinkParam.ReplaceAllStringFunc(s, func(p string) string {
 		m := reLinkParam.FindStringSubmatch(p)
-		if n, err := url.QueryUnescape(m[2]); err != nil || !SecretName(n) {
-			return p
+		if SecretName(unescape(m[2])) {
+			return m[1] + m[2] + "=" + Redacted
 		}
-		return m[1] + m[2] + "=" + Redacted
+		return m[1] + m[2] + "=" + redactValue(m[3], depth)
 	})
+}
+
+// redactValue redacts the link or JSON that the value of a parameter
+// holds, escaped or not. A value without a secret stays as it is written.
+func redactValue(value string, depth int) string {
+	v := unescape(value)
+	if depth >= maxLinkDepth {
+		if strings.ContainsAny(v, "=%:") {
+			return Redacted
+		}
+		return value
+	}
+	red := redactInside(v, depth+1)
+	switch {
+	case red == v:
+		return value
+	case v == value:
+		return red
+	}
+	return strings.ReplaceAll(url.QueryEscape(red), url.QueryEscape(Redacted), Redacted)
+}
+
+// unescape is url.QueryUnescape that leaves an escape it cannot read, as
+// one cut short at the end of a body, and reads the others.
+func unescape(s string) string {
+	if u, err := url.QueryUnescape(s); err == nil {
+		return u
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '%' && i+3 <= len(s) {
+			if u, err := url.QueryUnescape(s[i : i+3]); err == nil {
+				b.WriteString(u)
+				i += 2
+				continue
+			}
+		}
+		if s[i] == '+' {
+			b.WriteByte(' ')
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
 
 // redactInside redacts text held in something else, a string, a parameter
 // or a stream: the secret fields of any JSON in it, and what RedactText
-// finds.
-func redactInside(s string) string {
-	return RedactText(redactJSONText(s))
+// finds. depth is how many links hold it.
+func redactInside(s string, depth int) string {
+	return redactText(redactJSONText(s, depth), depth)
 }
 
 // RedactHeaders returns the headers with secret values replaced; a value
@@ -109,7 +163,7 @@ func RedactHeaders(hs []Header) []Header {
 		case absoluteURL(v):
 			v = RedactURL(v)
 		default:
-			v = redactInside(v)
+			v = redactInside(v, 0)
 		}
 		out[i] = Header{Name: h.Name, Value: v}
 	}
@@ -178,15 +232,11 @@ func redactQuery(q string) string {
 		if !ok {
 			continue
 		}
-		if n, err := url.QueryUnescape(name); err == nil && SecretName(n) {
+		if SecretName(unescape(name)) {
 			parts[i] = name + "=" + Redacted
 			continue
 		}
-		if v, err := url.QueryUnescape(value); err == nil {
-			if red := redactInside(v); red != v {
-				parts[i] = name + "=" + strings.ReplaceAll(url.QueryEscape(red), url.QueryEscape(Redacted), Redacted)
-			}
-		}
+		parts[i] = name + "=" + redactValue(value, 0)
 	}
 	return strings.Join(parts, "&")
 }
@@ -212,13 +262,13 @@ func RedactBody(contentType string, body []byte) (text string, binary bool) {
 				return RedactText(string(out)), false
 			}
 		}
-		return RedactText(redactJSONText(string(body))), false
+		return redactInside(string(body), 0), false
 	}
 	switch {
 	case mt == "application/x-www-form-urlencoded":
 		return RedactText(redactQuery(string(body))), false
 	case textual(mt, body):
-		return redactInside(string(body)), false
+		return redactInside(string(body), 0), false
 	}
 	return "", true
 }
@@ -270,7 +320,7 @@ func redactJSON(v any) any {
 		}
 		return t
 	case string:
-		return redactInside(t)
+		return redactInside(t, 0)
 	}
 	return v
 }
@@ -282,7 +332,8 @@ var reJSONKey = regexp.MustCompile(`"((?:[^"\\]|\\.){1,200})"\s*:\s*`)
 // as a body cut short: each value of a field with a secret name, a
 // string, a number or a whole object or list, up to where it ends or the
 // text does. JSON held in the string of another field is redacted too.
-func redactJSONText(s string) string {
+// depth is how many links hold s.
+func redactJSONText(s string, depth int) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range reJSONKey.FindAllStringSubmatchIndex(s, -1) {
@@ -300,7 +351,7 @@ func redactJSONText(s string) string {
 		}
 		if !secret {
 			if held, ok := unquoteJSON(s[m[1]:end]); ok {
-				if red := redactInside(held); red != held {
+				if red := redactInside(held, depth); red != held {
 					if out, err := marshalJSON(red); err == nil {
 						b.WriteString(s[last:m[1]])
 						b.Write(out)
