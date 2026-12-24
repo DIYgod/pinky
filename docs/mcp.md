@@ -336,7 +336,7 @@ A passcode keypad that the app draws where screenshots do not reach (iOS marks i
 
 Typing into password and one-time-code fields is refused (`blocked_by_policy`, rule `credentials`). So is typing without `ref` when no field reports focus and the screen has such a field. The person may allow it for signing in with test accounts, and agents should then type only what their task gives them:
 
-- On a virtual phone, an emulator or a Simulator on this computer, with Settings › Safety › **Allow passwords on virtual phones** on (`virtual_credentials` in rules.yaml, off by default), these go through.
+- On a virtual phone, an emulator, a Simulator or a virtual iPhone that vphone runs on this computer, with Settings › Safety › **Allow passwords on virtual phones** on (`virtual_credentials` in rules.yaml, off by default), these go through.
 - On a phone, with Settings › Safety › **Allow passwords on phones** on (`phone_credentials` in rules.yaml, off by default), typing by `ref` into such a field asks the person (`approval_pending`, rule `credentials`; the card says "Type into “Password”?", without the text). **Allow for this task** covers the rest of the task in that app, and **Always allow** keeps it for that app until the person takes it back in Settings › Safety. Typing without `ref` beside such a field stays refused there.
 - Never the phone's own passcode: on a phone Pinky refuses, whatever the switch, a field on a locked phone, in the lock screen or another system app, in Settings, in the system's passcode prompt over an app (iOS's Face ID fallback), in an app it cannot name, or on a screen that names the phone's passcode ("Enter iPhone Passcode", "Confirm your PIN"). The person unlocks the phone.
 

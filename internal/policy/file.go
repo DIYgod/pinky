@@ -25,8 +25,8 @@ type File struct {
 	MaskCodes *bool `yaml:"mask_codes"`
 	// VirtualCredentials lets agents type into password and one-time-code
 	// fields, and tap an app's own passcode keypad, on virtual phones (an
-	// emulator or a Simulator on this computer), for signing in with test
-	// accounts. Phones go by PhoneCredentials. Default false.
+	// emulator, a Simulator or vphone's virtual iPhone on this computer), for
+	// signing in with test accounts. Phones go by PhoneCredentials. Default false.
 	VirtualCredentials bool `yaml:"virtual_credentials,omitempty"`
 	// PhoneCredentials lets agents type into password and one-time-code
 	// fields on phones (not virtual ones), for signing in with test
