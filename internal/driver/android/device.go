@@ -14,6 +14,7 @@ import (
 	"github.com/DIYgod/pinky/internal/driver/android/scrcpy"
 	"github.com/DIYgod/pinky/internal/ocr"
 	"github.com/DIYgod/pinky/internal/screen"
+	"github.com/DIYgod/pinky/internal/video"
 )
 
 // Device is an open Android phone. It keeps one scrcpy session for the
@@ -539,6 +540,7 @@ type live struct {
 
 	mu         sync.Mutex
 	vw, vh     int
+	pw, ph     int           // the pictures' own size when the encoder shrinks them (notePicture); else 0
 	sized      chan struct{} // closed at the first session header
 	sizedOnce  sync.Once
 	firstFrame chan struct{} // closed at the first frame packet
@@ -646,12 +648,18 @@ func (l *live) run() {
 		now := time.Now()
 		if p.Session {
 			l.mu.Lock()
+			if p.Width != l.vw || p.Height != l.vh {
+				l.pw, l.ph = 0, 0 // else the same until the configuration, for a drag in progress
+			}
 			l.vw, l.vh = p.Width, p.Height
 			l.resetAt = time.Time{} // answers the reset in flight
 			l.mu.Unlock()
 			l.sizedOnce.Do(func() { close(l.sized) })
 			l.settle.resize(now, p.Width, p.Height)
 			continue
+		}
+		if p.Config {
+			l.notePicture(p.Data)
 		}
 		l.mu.Lock()
 		l.frames++
@@ -666,6 +674,34 @@ func (l *live) run() {
 			sub.push(p)
 		}
 	}
+}
+
+// notePicture reads the pictures' own size from the codec configuration.
+// Asked for more than it takes, a phone's encoder usually fails and the
+// server asks for less. Some MediaTek ones (OPPO's R15 and F11 Pro) shrink
+// the whole screen into a smaller picture instead and tell no one: the
+// session header, and the frame the server expects touches in, keep the
+// size asked for.
+func (l *live) notePicture(config []byte) {
+	w, h, err := video.ConfigSize(l.codec, config)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.pw, l.ph = 0, 0
+	if err != nil || !shrunk(w, h, l.vw, l.vh) {
+		return
+	}
+	l.pw, l.ph = w, h
+	if l.frames == 0 {
+		l.cfg.logf("android: %s: the video encoder shrinks %dx%d to %dx%d", l.serial, l.vw, l.vh, w, h)
+	}
+}
+
+// shrunk reports whether a w×h picture is a vw×vh frame made smaller: the
+// same shape, but for what encoders round sizes to (16 pixels). A picture
+// of another shape is the frame padded or cut off, pixel for pixel.
+func shrunk(w, h, vw, vh int) bool {
+	off := w*vh - h*vw
+	return w < vw && h < vh && max(off, -off) <= 16*max(vw, vh)
 }
 
 // videoFailure returns why the server's encoder failed, if the session
@@ -759,19 +795,28 @@ func (l *live) position(ctx context.Context, p screen.Point) (scrcpy.Position, e
 	return scrcpy.Position{X: int32(x), Y: int32(y), Width: uint16(vw), Height: uint16(vh)}, nil
 }
 
-// picturePosition maps a point in the video's own pixels, where the
+// picturePosition maps a point in the picture's own pixels, where the
 // mirror's touches are (driver.Toucher), to the frame the server expects:
-// unscaled, since the server maps the frame onto the display itself. On a
-// phone whose video is smaller than its screen (an encoder that takes only
-// a smaller size, a display that renders below what wm size reports), the
-// screen mapping of position would shrink the point a second time.
+// unscaled, since the server maps the frame onto the display itself, unless
+// the encoder shrinks the frame (notePicture). On a phone whose video is
+// smaller than its screen (an encoder that takes only a smaller size, a
+// display that renders below what wm size reports), the screen mapping of
+// position would shrink the point a second time.
 func (l *live) picturePosition(ctx context.Context, p screen.Point) (scrcpy.Position, error) {
 	vw, vh, err := l.videoSize(ctx)
 	if err != nil {
 		return scrcpy.Position{}, err
 	}
-	x := min(max(p.X, 0), vw-1)
-	y := min(max(p.Y, 0), vh-1)
+	l.mu.Lock()
+	pw, ph := l.pw, l.ph
+	l.mu.Unlock()
+	x, y := p.X, p.Y
+	if pw > 0 {
+		x = (x*vw + pw/2) / pw
+		y = (y*vh + ph/2) / ph
+	}
+	x = min(max(x, 0), vw-1)
+	y = min(max(y, 0), vh-1)
 	return scrcpy.Position{X: int32(x), Y: int32(y), Width: uint16(vw), Height: uint16(vh)}, nil
 }
 

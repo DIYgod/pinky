@@ -2,6 +2,7 @@ package android
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -358,6 +359,46 @@ func TestPicturePosition(t *testing.T) {
 	scaled := testLive(230, 512, bg.screenSize)
 	if p, _ = scaled.picturePosition(ctx, screen.Point{X: 115, Y: 256}); p.X != 115 || p.Y != 256 {
 		t.Errorf("scaled background display = %+v", p)
+	}
+}
+
+// TestShrunkPicture: some phones' encoders make a smaller picture than the
+// session header says and the server expects touches in. The mirror's
+// touches are in the picture's pixels and must reach the same place.
+func TestShrunkPicture(t *testing.T) {
+	ctx := context.Background()
+	// x264's and x265's parameter sets of a 910x1920 picture.
+	configs := map[driver.Codec]string{
+		driver.H264: "00000001674d4028eca072078f5e022000000300200000030041e30632c00000000168ebe3cb20",
+		driver.HEVC: "0000000140010c01ffff0160000003009000000300000300789598090000000142010101600000030090000003" +
+			"0000030078a0072200781d796566924caf0168080000030008000003000840000000014401c172b46240",
+	}
+	for codec, c := range configs {
+		config, err := hex.DecodeString(c)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tt := range []struct {
+			what   string
+			vw, vh int
+			p      screen.Point
+			x, y   int32
+		}{
+			{"an OPPO R15's screen", 1080, 2280, screen.Point{X: 455, Y: 960}, 540, 1140},
+			{"its last pixel", 1080, 2280, screen.Point{X: 909, Y: 1919}, 1079, 2279},
+			{"a header that is right", 910, 1920, screen.Point{X: 455, Y: 960}, 455, 960},
+			{"a frame cut off at the right", 1200, 1920, screen.Point{X: 455, Y: 960}, 455, 960},
+			{"a frame cut off at the bottom", 912, 2280, screen.Point{X: 455, Y: 960}, 455, 960},
+			{"a frame padded to 16 pixels", 904, 1912, screen.Point{X: 455, Y: 960}, 455, 960},
+		} {
+			l := testLive(tt.vw, tt.vh, nil)
+			l.codec = codec
+			l.notePicture(config)
+			p, err := l.picturePosition(ctx, tt.p)
+			if want := (scrcpy.Position{X: tt.x, Y: tt.y, Width: uint16(tt.vw), Height: uint16(tt.vh)}); err != nil || p != want {
+				t.Errorf("%s, %s: %+v at %+v, %v; want %+v", codec, tt.what, tt.p, p, err, want)
+			}
+		}
 	}
 }
 
