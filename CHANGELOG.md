@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- With a long history, Pinky no longer keeps agents waiting for minutes after it starts while it deletes old activity. Thanks to @pseudoyu.
+
 ## 2026.1224.12 (2026-12-24)
 
 - Exporting a long history from Activity no longer leaves out screenshots when it takes more than two minutes, and needs far less memory. Thanks to @pseudoyu.
