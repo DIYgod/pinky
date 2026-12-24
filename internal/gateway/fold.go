@@ -130,22 +130,22 @@ func noOtherSwitch(name string) error {
 // the phone may have changed all the same: a fold whose hinge reports went
 // out before the driver could tell, or any switch whose answer was lost
 // (the read back failed, or the wait ran out). The value read now is what
-// is put back from, unless the read fails too; putting back compares as
-// always, so a change the person made meanwhile stays.
+// is put back from. When the read fails too, the phone may have the value
+// asked for or still the one before: the log keeps both. Putting back
+// compares as always, so a change the person made meanwhile stays.
 func (g *Gateway) noteMaybeChanged(ctx context.Context, l *lease, sw driver.Switcher, w switchSet, err error) {
 	if errors.Is(err, driver.ErrUnsupported) {
 		return
 	}
-	set := w.value
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setSwitchTimeout)
 	defer cancel()
-	if now, err := sw.Switch(rctx, w.name); err == nil {
-		if sameValue(w.name, now, w.was) {
-			return // nothing moved
-		}
-		set = now
-	}
+	now, err := sw.Switch(rctx, w.name)
 	g.mu.Lock()
-	g.noteSwitchLocked(l, w.name, w.was, set)
-	g.mu.Unlock()
+	defer g.mu.Unlock()
+	switch {
+	case err != nil:
+		g.noteUnsureLocked(l, w)
+	case !sameValue(w.name, now, w.was):
+		g.noteSwitchLocked(l, w.name, w.was, now)
+	}
 }

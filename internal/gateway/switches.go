@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -70,9 +71,10 @@ type SwitchView struct {
 // change is a setting a task changed, which Pinky puts back when the task
 // ends.
 type change struct {
-	name     string // a driver switch name, or changeLanguage
-	was, set string // the switch's value before the task changed it, and the one Pinky set last
-	appID    string // changeLanguage: the app, and its name for history
+	name     string   // a driver switch name, or changeLanguage
+	was, set string   // the switch's value before the task changed it, and the one Pinky set last
+	maybe    []string // other values the switch may have from Pinky, after changes whose answer was lost
+	appID    string   // changeLanguage: the app, and its name for history
 	app      string
 	undo     func(context.Context) error
 }
@@ -575,11 +577,31 @@ func (g *Gateway) noteSwitchLocked(l *lease, name, was, set string) {
 		if sameValue(name, c.was, set) {
 			l.changes = append(l.changes[:i:i], l.changes[i+1:]...)
 		} else {
-			l.changes[i].set = set
+			l.changes[i].set, l.changes[i].maybe = set, nil
 		}
 		return
 	}
 	l.changes = append(l.changes, change{name: name, was: was, set: set})
+}
+
+// noteUnsureLocked adds a change that may or may not have reached the
+// phone: the value it had from the task before stays in the log beside the
+// one asked for. Callers hold g.mu.
+func (g *Gateway) noteUnsureLocked(l *lease, w switchSet) {
+	for i, c := range l.changes {
+		if c.name == w.name {
+			l.changes[i].maybe = append(c.maybe[:len(c.maybe):len(c.maybe)], w.value, c.was)
+			return
+		}
+	}
+	l.changes = append(l.changes, change{name: w.name, was: w.was, set: w.value, maybe: []string{w.was}})
+}
+
+// ours reports whether now is a value the switch may have from Pinky,
+// rather than one the person set.
+func (c change) ours(now string) bool {
+	return sameValue(c.name, now, c.set) ||
+		slices.ContainsFunc(c.maybe, func(v string) bool { return sameValue(c.name, now, v) })
 }
 
 // noteLanguageLocked adds an app the task opened in another language to
@@ -675,7 +697,7 @@ func (g *Gateway) putBackOne(ctx context.Context, sw driver.Switcher, c change) 
 	if err != nil {
 		return notBackText(c), err
 	}
-	if !sameValue(c.name, now, c.set) {
+	if !c.ours(now) {
 		return fmt.Sprintf("Left %s as the person set it", switchNoun(c.name)), driver.ErrSwitchChanged
 	}
 	if err := sw.SetSwitch(ctx, c.name, c.was); err != nil {

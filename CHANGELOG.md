@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When you stop a task while an agent is changing one of the phone's settings, such as rotation, dark mode or an app's language, Pinky now puts that setting back too, also when the connection dropped for a moment during the change. Thanks to @pseudoyu.
+
 ## 2026.1224.1 (2026-12-24)
 
 - When an agent reads a phone's network traffic, login codes and tokens inside redirects, links and nested JSON are now hidden too. Thanks to @pseudoyu.

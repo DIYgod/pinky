@@ -267,6 +267,69 @@ func TestSetAppLocaleOldCode(t *testing.T) {
 	}
 }
 
+// When the answer to setting an app's language is lost, the app may have
+// it: it goes back, unless the phone says that nothing changed.
+func TestSetAppLocaleLostAnswer(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		arrives, unread bool // the app got the language; reading it back fails too
+		person, want    string
+		restore         bool
+	}{
+		{"arrived", true, false, "", "fr", true},
+		{"arrived, unread", true, true, "", "fr", true},
+		{"never arrived", false, false, "", "fr", false},
+		{"never arrived, unread", false, true, "", "fr", true},
+		{"the person's", true, true, "de", "de", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := startFakeADB(t)
+			var locales atomic.Value
+			var lost, unread atomic.Bool
+			locales.Store("fr")
+			lost.Store(true)
+			f.props = map[string]string{"pixel": pixelProps}
+			f.run = func(_, service string) (string, bool) {
+				cmd := strings.TrimPrefix(service, "shell,v2,raw:")
+				if _, tag, ok := strings.Cut(cmd, "--locales "); ok {
+					fail := lost.Swap(false)
+					if !fail || c.arrives {
+						locales.Store(strings.Replace(strings.Trim(tag, "'"), "iw", "he", 1))
+					}
+					if fail {
+						unread.Store(c.unread)
+						return "", true // the connection ends without an exit status
+					}
+					return shellReply(""), true
+				}
+				if unread.Load() {
+					return "", true
+				}
+				return shellReply("Locales for com.android.settings for user 0 are [" + locales.Load().(string) + "]\n"), true
+			}
+			d := &Device{client: f.config().Client}
+			d.info.ID = "pixel"
+			ctx := context.Background()
+			restore, err := d.setAppLocale(ctx, launchTarget{pkg: "com.android.settings"}, driver.Locale{Language: "iw"})
+			if err == nil || (restore != nil) != c.restore {
+				t.Fatalf("err %v, restore %v, want restore %v", err, restore != nil, c.restore)
+			}
+			unread.Store(false)
+			if c.person != "" {
+				locales.Store(c.person)
+			}
+			if restore != nil {
+				if err := restore(ctx); (c.person == "") != (err == nil) || c.person != "" && !errors.Is(err, driver.ErrSwitchChanged) {
+					t.Errorf("restore: %v", err)
+				}
+			}
+			if got := locales.Load(); got != c.want {
+				t.Errorf("the app's language %q after the task, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // shellReply is a shell command's answer over adb's shell protocol: its
 // output, then exit status 0.
 func shellReply(out string) string {

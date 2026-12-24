@@ -329,7 +329,7 @@ func (d *Device) LaunchLocale(ctx context.Context, app string, loc driver.Locale
 	}
 	restore, err := d.setAppLocale(ctx, t, loc)
 	if err != nil {
-		return nil, err
+		return restore, err
 	}
 	l, err := d.inputSession(ctx)
 	if err == nil {
@@ -353,7 +353,7 @@ func (b *Background) LaunchLocale(ctx context.Context, app string, loc driver.Lo
 	}
 	restore, err := b.d.setAppLocale(ctx, t, loc)
 	if err != nil {
-		return nil, err
+		return restore, err
 	}
 	if err := b.startApp(ctx, t); err != nil {
 		restore(context.WithoutCancel(ctx))
@@ -366,7 +366,8 @@ func (b *Background) LaunchLocale(ctx context.Context, app string, loc driver.Lo
 const setLocaleTimeout = 30 * time.Second
 
 // setAppLocale gives an app its own language and returns how to put back
-// the one it had.
+// the one it had; also with an error, when the app may have got it all the
+// same.
 func (d *Device) setAppLocale(ctx context.Context, t launchTarget, loc driver.Locale) (func(context.Context) error, error) {
 	if d.props.SDK > 0 && d.props.SDK < 33 {
 		return nil, fmt.Errorf("%w: apps have languages of their own from Android 13; this phone has Android %s", driver.ErrUnsupported, d.props.OSVersion)
@@ -387,23 +388,49 @@ func (d *Device) setAppLocale(ctx context.Context, t launchTarget, loc driver.Lo
 	// wait for the answer, so that the language goes back.
 	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), setLocaleTimeout)
 	defer cancel()
-	if err := d.setAppLocales(sctx, t.pkg, user, tag); err != nil {
-		return nil, err
-	}
+	setErr := d.setAppLocales(sctx, t.pkg, user, tag)
 	// Android may write it another way: "iw" is kept as "he".
-	if got, err := d.appLocales(sctx, t.pkg, user); err == nil && got != "" {
+	rctx, rcancel := context.WithTimeout(context.WithoutCancel(ctx), setLocaleTimeout)
+	defer rcancel()
+	got, readErr := d.appLocales(rctx, t.pkg, user)
+	if readErr == nil && got != "" {
 		tag = got
 	}
+	if setErr != nil && readErr == nil && got == was {
+		return nil, setErr // nothing changed
+	}
+	// Neither answer came: the app has the new language or still the old.
+	unsure := setErr != nil && readErr != nil
 	return func(ctx context.Context) error {
 		now, err := d.appLocales(ctx, t.pkg, user)
 		if err != nil {
 			return err
 		}
-		if now != tag {
+		if unsure && now == was {
+			return nil
+		}
+		if newLanguageCode(now) != newLanguageCode(tag) {
 			return driver.ErrSwitchChanged
 		}
 		return d.setAppLocales(ctx, t.pkg, user, was)
-	}, nil
+	}, setErr
+}
+
+// newLanguageCode writes a tag's old language code as Android keeps it.
+func newLanguageCode(tag string) string {
+	lang, rest, _ := strings.Cut(tag, "-")
+	switch lang {
+	case "iw":
+		lang = "he"
+	case "in":
+		lang = "id"
+	case "ji":
+		lang = "yi"
+	}
+	if rest == "" {
+		return lang
+	}
+	return lang + "-" + rest
 }
 
 // localeTag returns the tag to give an app: the locale's, with the phone's

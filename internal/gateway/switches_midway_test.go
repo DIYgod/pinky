@@ -19,6 +19,20 @@ type midwayDev struct {
 	*extraDev
 	changed chan struct{}
 	reply   chan error
+
+	// drop loses the connection at the next change, "before" it reaches
+	// the phone or "after"; gone is a connection lost.
+	drop string
+	gone bool
+}
+
+var errGone = errors.New("the connection dropped")
+
+func (x *midwayDev) Switch(ctx context.Context, name string) (string, error) {
+	if x.gone {
+		return "", errGone
+	}
+	return x.extraDev.Switch(ctx, name)
 }
 
 func (x *midwayDev) hold() (changed <-chan struct{}, answer func(error)) {
@@ -42,8 +56,17 @@ func (x *midwayDev) answer(ctx context.Context) error {
 }
 
 func (x *midwayDev) SetSwitch(ctx context.Context, name, value string) error {
+	if drop := x.drop; drop != "" {
+		x.drop, x.gone = "", true
+		if drop == "before" {
+			return errGone
+		}
+	}
 	if err := x.extraDev.SetSwitch(ctx, name, value); err != nil {
 		return err
+	}
+	if x.gone {
+		return errGone
 	}
 	return x.answer(ctx)
 }
@@ -143,6 +166,67 @@ func TestPhoneDeviceNoAnswer(t *testing.T) {
 				t.Errorf("appearance %q after the task, want light; steps %q", v, deviceSteps(g, s))
 			}
 		})
+	}
+}
+
+// When the connection drops during a change and nothing can be read back,
+// the phone may have the new value or the one before: either is put back,
+// and any other is the person's.
+func TestPhoneDeviceConnectionLost(t *testing.T) {
+	const back = "Put the screen's rotation back to portrait"
+	for _, c := range []struct{ name, first, next, drop, person, want, step string }{
+		{"never arrived", "landscape", "upside_down", "before", "", "portrait", back},
+		{"arrived", "landscape", "upside_down", "after", "", "portrait", back},
+		{"first value never arrived", "landscape", "portrait", "before", "", "portrait", back},
+		{"first value arrived", "landscape", "portrait", "after", "", "portrait", back},
+		{"only change never arrived", "", "landscape", "before", "", "portrait", back},
+		{"only change arrived", "", "landscape", "after", "", "portrait", back},
+		{"the person's", "landscape", "upside_down", "before", "reverse_landscape", "reverse_landscape", "Left the screen's rotation as the person set it"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx := context.Background()
+			x, g := newMidwayGateway(t)
+			s, _ := connect(t, g, "Test landscape")
+			if c.first != "" {
+				mustStatus(t, s.Device(ctx, DeviceRequest{Rotation: c.first}), StatusSettled)
+			}
+			x.drop = c.drop
+			if res := s.Device(ctx, DeviceRequest{Rotation: c.next}); res.Error == "" {
+				t.Fatalf("result %+v", res)
+			}
+			x.gone = false
+			if c.person != "" {
+				if err := x.extraDev.SetSwitch(ctx, driver.SwitchRotation, c.person); err != nil {
+					t.Fatal(err)
+				}
+			}
+			release(t, g, s)
+			steps := deviceSteps(g, s)
+			if v := x.SwitchValue(driver.SwitchRotation); v != c.want || steps[len(steps)-1] != c.step {
+				t.Errorf("rotation %q after the task, want %q; steps %q", v, c.want, steps)
+			}
+		})
+	}
+}
+
+// A later change that the phone confirms settles what a lost one left
+// open: the lost one's value is then the person's.
+func TestPhoneDeviceConfirmedAfterLost(t *testing.T) {
+	ctx := context.Background()
+	x, g := newMidwayGateway(t)
+	s, _ := connect(t, g, "Test landscape")
+	x.drop = "before"
+	if res := s.Device(ctx, DeviceRequest{Rotation: "upside_down"}); res.Error == "" {
+		t.Fatalf("result %+v", res)
+	}
+	x.gone = false
+	mustStatus(t, s.Device(ctx, DeviceRequest{Rotation: "landscape"}), StatusSettled)
+	if err := x.extraDev.SetSwitch(ctx, driver.SwitchRotation, "upside_down"); err != nil {
+		t.Fatal(err)
+	}
+	release(t, g, s)
+	if v := x.SwitchValue(driver.SwitchRotation); v != "upside_down" {
+		t.Errorf("rotation %q after the task, want the person's upside_down", v)
 	}
 }
 
