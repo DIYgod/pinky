@@ -665,19 +665,21 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 	}
 	resumed := g.paused[info.ID] && g.pausedListedLocked(d, info)
 	old := d.info
-	if info.Name == "" {
-		// Listed without a name, as an iPhone usbmuxd lost (wifi.go): the
-		// name it had.
-		if rec, ok := g.names[info.ID]; ok && rec.Name != "" {
-			info.Name = rec.Name
-			if info.Model == "" {
+	if info.Name == "" || info.Unread && !info.Virtual {
+		// Listed without a name of its own, as an iPhone usbmuxd lost
+		// (wifi.go) or a phone adb lists as offline or not allowed yet:
+		// the name it had. (An emulator's id names a port, where another
+		// one may run by now.)
+		if old.Name != "" && !old.Unread {
+			info.Name, info.Model, info.OSVersion, info.Unread = old.Name, old.Model, old.OSVersion, false
+		} else if rec, ok := g.names[info.ID]; ok && rec.Name != "" {
+			info.Name, info.Unread = rec.Name, false
+			if rec.Model != "" {
 				info.Model = rec.Model
 			}
-			if info.OSVersion == "" {
+			if rec.OSVersion != "" {
 				info.OSVersion = rec.OSVersion
 			}
-		} else if old.Name != "" {
-			info.Name, info.Model, info.OSVersion = old.Name, old.Model, old.OSVersion
 		}
 	}
 	d.info = info
