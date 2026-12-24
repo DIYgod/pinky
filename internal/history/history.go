@@ -106,6 +106,8 @@ CREATE TABLE IF NOT EXISTS steps (
 	screen_h     INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (task_id, idx)
 );
+CREATE INDEX IF NOT EXISTS steps_before ON steps(before_media);
+CREATE INDEX IF NOT EXISTS steps_after ON steps(after_media);
 CREATE TABLE IF NOT EXISTS approvals (
 	id         TEXT PRIMARY KEY,
 	task_id    TEXT NOT NULL DEFAULT '',
