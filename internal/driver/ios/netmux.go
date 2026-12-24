@@ -38,8 +38,9 @@ import (
 // network to it.
 //
 // On macOS Apple's usbmuxd lists phones on Wi-Fi itself, and Pinky runs a
-// usbmuxd of its own for one case only: a Mac on an iPhone's own Personal
-// Hotspot (#235), where usbmuxd dials only the phone's IPv6 link-local
+// usbmuxd of its own for two cases only. One is vphone 3.x virtual iPhones,
+// which are on a usbmuxd of their machine's (vphone.go). The other is a Mac
+// on an iPhone's own Personal Hotspot (#235), where usbmuxd dials only the phone's IPv6 link-local
 // address and gives up, while lockdown answers at the phone's address
 // there, hotspotPhone. Once lostPhones finds such a phone (lost.go: its
 // records name that address, and this Mac has one in hotspotNet),
@@ -110,8 +111,8 @@ type muxState struct {
 // itself, as on Linux and Windows (ownMuxOS).
 func (m *muxState) everywhere() bool { return !m.macOS && (ownMuxOS() || m.anyOS) }
 
-// hotspotOnly reports whether it looks only for phones whose own Personal
-// Hotspot this computer is on, as on macOS.
+// hotspotOnly reports whether, on Wi-Fi, it looks only for phones whose own
+// Personal Hotspot this computer is on, as on macOS.
 func (m *muxState) hotspotOnly() bool { return m.macOS || (runtime.GOOS == "darwin" && !m.anyOS) }
 
 // stopLocked ends the search; the phones it found leave the list. The

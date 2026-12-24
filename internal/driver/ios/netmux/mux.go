@@ -2,8 +2,9 @@
 // Wi-Fi, for systems whose usbmuxd does not list them there by itself:
 // Linux, where libimobiledevice's usbmuxd has no network support, and
 // Windows, where Apple's lists a phone on Wi-Fi only while it is on a
-// cable too. On macOS it is only for a phone whose own Personal Hotspot
-// the Mac is on, where Apple's usbmuxd does not reach the phone.
+// cable too. On macOS it is only for iPhones Apple's usbmuxd does not
+// reach: a phone whose own Personal Hotspot the Mac is on, and the virtual
+// iPhones of vphone 3.x, each on a usbmuxd of its machine's (machine.go).
 //
 // A Mux serves the usbmuxd protocol on a socket of its own. It hands
 // everything about phones on a cable to the system's usbmuxd (the

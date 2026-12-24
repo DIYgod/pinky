@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	goios "github.com/danielpaulus/go-ios/ios"
 	"howett.net/plist"
@@ -208,6 +209,33 @@ func TestMachinePairRecordIsTheUpstreams(t *testing.T) {
 	up.setRecord(id, record("MAC"))
 	if got, err := goios.ReadPairRecord(id); err != nil || got.HostID != "MAC" {
 		t.Errorf("host id %q, %v; want the Mac's", got.HostID, err)
+	}
+}
+
+// TestSilentMachines: machines that take the connection and never answer
+// hold up the list once, together, and the other phones are still listed.
+func TestSilentMachines(t *testing.T) {
+	dir := shortDir(t)
+	m := startMux(t, dir, startUpstream(t, dir))
+	vm, _ := startMachine(t, dir, "vm", "VM-ONE")
+	sockets := []string{vm}
+	for _, name := range []string{"a", "b", "c", "d"} {
+		path := filepath.Join(dir, name+".sock")
+		l, err := net.Listen("unix", path) // connects, and is never accepted
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { l.Close() })
+		sockets = append(sockets, path)
+	}
+	m.SetMachines(sockets)
+	start := time.Now()
+	list, err := goios.ListDevices()
+	if err != nil || len(list.DeviceList) != 2 {
+		t.Fatalf("devices = %+v, %v; want the upstream's and VM-ONE", list.DeviceList, err)
+	}
+	if took := time.Since(start); took > 3*machineListTimeout {
+		t.Errorf("four silent machines held up the list for %v", took)
 	}
 }
 

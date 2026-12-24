@@ -4,6 +4,7 @@ import (
 	"net"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"howett.net/plist"
@@ -35,9 +36,12 @@ import (
 // phones on the network (firstNetworkID).
 const firstMachineID = 1 << 27
 
-// machineDialTimeout bounds asking a machine's usbmuxd for its list: a
-// machine that stops leaves its socket behind, which then refuses at once.
-const machineDialTimeout = time.Second
+// machineListTimeout bounds asking a machine's usbmuxd for its list, from
+// dialing to the answer. It is on this computer and answers in milliseconds;
+// a machine that stopped leaves its socket behind, which refuses at once.
+// One that takes the connection and says nothing holds up every
+// ListDevices, real iPhones' too, for this long.
+const machineListTimeout = 500 * time.Millisecond
 
 // machinePhone is a phone a machine's usbmuxd lists.
 type machinePhone struct {
@@ -81,8 +85,8 @@ func (m *Mux) OnMachine(udid string) bool {
 	return ok
 }
 
-// machineList asks each machine's usbmuxd for its list and returns the
-// phones on them, the ones the upstream lists (upstream) left out. A
+// machineList asks the machines' usbmuxds for their lists, all at once, and
+// returns the phones on them, the ones the upstream lists (upstream) left out. A
 // phone keeps its DeviceID while it stays attached to its machine.
 func (m *Mux) machineList(upstream map[string]bool) []machinePhone {
 	sockets := m.Machines()
@@ -90,13 +94,18 @@ func (m *Mux) machineList(upstream map[string]bool) []machinePhone {
 		key   machineKey
 		props map[string]any
 	}
+	lists := make([][]map[string]any, len(sockets))
+	var wg sync.WaitGroup
+	for i, s := range sockets {
+		wg.Go(func() {
+			// None from a machine that stopped, is starting or hangs.
+			lists[i], _ = listAt(s)
+		})
+	}
+	wg.Wait()
 	var all []found
-	for _, s := range sockets {
-		list, err := listAt(s)
-		if err != nil {
-			continue // a machine that stopped, or is starting
-		}
-		for _, d := range list {
+	for i, s := range sockets {
+		for _, d := range lists[i] {
 			props, _ := d["Properties"].(map[string]any)
 			udid, _ := props["SerialNumber"].(string)
 			udid = dashedUDID(udid)
@@ -161,12 +170,13 @@ func (m *Mux) machineByID(id int) (machinePhone, bool) {
 
 // listAt asks the usbmuxd at socket for its list.
 func listAt(socket string) ([]map[string]any, error) {
-	c, err := net.DialTimeout("unix", socket, machineDialTimeout)
+	deadline := time.Now().Add(machineListTimeout)
+	c, err := net.DialTimeout("unix", socket, machineListTimeout)
 	if err != nil {
 		return nil, err
 	}
 	defer c.Close()
-	_ = c.SetDeadline(time.Now().Add(2 * machineDialTimeout))
+	_ = c.SetDeadline(deadline)
 	body, err := plist.Marshal(map[string]any{"MessageType": "ListDevices", "ProgName": "pinky", "ClientVersionString": "pinky"}, plist.XMLFormat)
 	if err != nil {
 		return nil, err

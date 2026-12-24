@@ -635,8 +635,13 @@ func (e recordStuckError) Error() string {
 
 // recordStuckDetail says how to let Apple's device service replace the
 // pairing record: on Windows the record lives in ProgramData, where only an
-// administrator may give the service the right to replace it.
+// administrator may give the service the right to replace it. For a virtual
+// iPhone, which Pinky pairs with on a Mac too (pairsHere), it says to start
+// it again: Pinky then pairs with it once more, as after plugging in.
 func recordStuckDetail(udid string) string {
+	if vphoneUDID(udid) {
+		return virtualStuckDetail
+	}
 	return "The iPhone trusts this computer, but Apple's device service could not replace this computer's " +
 		"pairing record, which was probably written by another install of Apple's software. " +
 		"Run this in PowerShell as an administrator, then unplug the iPhone and plug it in again:\n" +
@@ -647,10 +652,12 @@ func recordStuckDetail(udid string) string {
 const (
 	trustDetail       = "Unlock the iPhone and tap Trust on the \"Trust This Computer?\" prompt, then enter its passcode."
 	trustDeniedDetail = "The iPhone was told not to trust this computer. Unplug it and plug it in again, then tap Trust."
-	devModeDetail     = "Turn on Developer Mode: on the iPhone, open Settings > Privacy & Security > Developer Mode, turn it on and tap Restart. After the restart, unlock the iPhone, tap Turn On and enter its passcode."
-	devModeWiFiDetail = devModeDetail + " If Developer Mode is not in Privacy & Security, plug the iPhone in once: Pinky can make the switch appear only over a cable."
-	preparingDetail   = "Pinky is preparing the iPhone: it mounts Apple's developer disk image, which takes a few seconds."
-	unlockDetail      = "Unlock the iPhone so Pinky can finish preparing it."
+	// virtualStuckDetail is recordStuckDetail for a virtual iPhone.
+	virtualStuckDetail = "The virtual iPhone trusts this Mac, but macOS did not save the new pairing record. Stop the virtual iPhone in vphone and start it again, then tap Trust when it asks. If this comes back, restart the Mac."
+	devModeDetail      = "Turn on Developer Mode: on the iPhone, open Settings > Privacy & Security > Developer Mode, turn it on and tap Restart. After the restart, unlock the iPhone, tap Turn On and enter its passcode."
+	devModeWiFiDetail  = devModeDetail + " If Developer Mode is not in Privacy & Security, plug the iPhone in once: Pinky can make the switch appear only over a cable."
+	preparingDetail    = "Pinky is preparing the iPhone: it mounts Apple's developer disk image, which takes a few seconds."
+	unlockDetail       = "Unlock the iPhone so Pinky can finish preparing it."
 	// inTheWayDetail is for problemInTheWay. A restart should take off what
 	// another tool mounted (a personalized image does not outlast one below
 	// iOS 27, and one cleared the error for the reporter of GitHub issue
