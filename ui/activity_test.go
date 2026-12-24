@@ -168,9 +168,7 @@ func TestActivityShowsOlderTasks(t *testing.T) {
 	if !slices.Contains(tt.Texts(), "Errand 1") {
 		t.Fatalf("the first task never shows: %d of %d tasks after scrolling to the end", len(ta.act.tasks), n)
 	}
-	if err := tt.Click("Errand 1"); err != nil {
-		t.Fatal(err)
-	}
+	clickSeen(t, tt, "Errand 1")
 	if ta.act.sel != "long-1" {
 		t.Errorf("a click on the first task chose %q", ta.act.sel)
 	}
