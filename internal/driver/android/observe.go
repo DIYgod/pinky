@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	keyguardCmd = `dumpsys window policy | grep -E 'showing=|mIsShowing=|isKeyguardShowing=|mShowingLockscreen=|isStatusBarKeyguard='`
+	keyguardCmd = `dumpsys window policy | grep -E 'showing=|mIsShowing=|isKeyguardShowing=|mShowingLockscreen=|isStatusBarKeyguard=|^ *secure='`
 	// imeWindowCmd reads the keyboard window from the window manager,
 	// which is much faster than `dumpsys input_method` (that also dumps
 	// the keyboard app: 1.7 s on the Pixel).
@@ -427,23 +427,32 @@ func (d *Device) Screenshot(ctx context.Context) (image.Image, error) {
 // Locked implements driver.LockReporter: true while the lock screen is
 // showing, even when an app such as an alarm covers it.
 func (d *Device) Locked(ctx context.Context) (bool, error) {
+	locked, _, err := d.LockState(ctx)
+	return locked, err
+}
+
+// LockState implements driver.OpenLockReporter: open is what the window
+// manager last heard of the lock's kind. Should a PIN have been set since,
+// Unlock without one finds the PIN pad and enters nothing.
+func (d *Device) LockState(ctx context.Context) (locked, open bool, err error) {
 	out, err := d.client.Shell(ctx, d.info.ID, keyguardCmd)
 	if err != nil {
-		return false, wrapErr(err)
+		return false, false, wrapErr(err)
 	}
+	open = parseKeyguardOpen(string(out))
 	showing, ok := parseKeyguard(string(out))
 	if !ok {
 		// Some builds keep the flag only in the full window dump.
 		out, err = d.client.Shell(ctx, d.info.ID, `dumpsys window | grep -E 'isKeyguardShowing=|mShowingLockscreen=|isStatusBarKeyguard='`)
 		if err != nil {
-			return false, wrapErr(err)
+			return false, false, wrapErr(err)
 		}
 		if showing, ok = parseKeyguard(string(out)); !ok {
-			return false, errors.New("android: cannot tell whether the phone is locked")
+			return false, false, errors.New("android: cannot tell whether the phone is locked")
 		}
 	}
 	if !showing {
 		d.companionSeenUnlocked()
 	}
-	return showing, nil
+	return showing, open, nil
 }

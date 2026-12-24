@@ -68,6 +68,7 @@ func (g *Gateway) Devices() []DeviceView {
 			v.UnlockUntil = w.until
 		}
 		v.UnlockRefused = g.pinRefused[d.id]
+		v.LockOpen = d.online && d.opensLocked()
 		if !d.online {
 			v.LastSeen = d.lastSeen
 		}
@@ -273,9 +274,11 @@ func (g *Gateway) Needs() []NeedView {
 		}
 	}
 	for _, d := range g.sortedDevicesLocked() {
-		// None while an unlock window unlocks the phone at the next step,
-		// which it does not for the first unlock after a restart.
-		if l := d.lease; l != nil && d.locked && d.online && l.bg == nil && (g.windowForLocked(l, "") == nil || d.firstUnlock) {
+		// None while the next step unlocks the phone: an unlock window
+		// does, except for the first unlock after a restart, and a lock
+		// that asks for nothing is opened (openlock.go).
+		opens := d.opensLocked() && g.mayUnlockLocked(d.lease, "")
+		if l := d.lease; l != nil && d.locked && d.online && l.bg == nil && !opens && (g.windowForLocked(l, "") == nil || d.firstUnlock) {
 			out = append(out, NeedView{ID: unlockNeedPrefix + d.id, Kind: NeedUnlock, DeviceID: d.id, DeviceName: d.name(),
 				Agent: l.session.agent.Name, TaskID: l.task.id, Title: "Unlock " + d.name(),
 				Detail:  fmt.Sprintf("%s is waiting for the phone to unlock · %s", l.session.agent.Name, l.task.title),
