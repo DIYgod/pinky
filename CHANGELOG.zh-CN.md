@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 「活动」往下滚动即可看到 Pinky 保留的全部任务，不再只显示最近 200 个，搜索结果也一样。感谢 @pseudoyu。
+
 ## 2026.1224.13 (2026-12-24)
 
 - 历史较多时，Pinky 启动后清理旧活动不再让智能体等上几分钟。感谢 @pseudoyu。
