@@ -72,12 +72,12 @@ type WDADevice struct {
 	// pinned: the session has an app of Pinky's choice for the active one
 	// (treeOf). topApp is the bundle id of the app on top when the last
 	// tree's was not the one WebDriverAgent takes to be in front, "" when it
-	// was; topLost says that nothing told what is on top. plain says that the
-	// last tree was that app's and filled the screen (wda_front.go).
+	// was; topLost says that nothing told what is on top (wda_front.go).
 	pinned  atomic.Bool
 	topApp  atomic.Value // string
 	topLost atomic.Bool
-	plain   atomic.Bool
+
+	cardless cardless // short trees that did not come (cardTree)
 
 	trees wdaTrees // tree requests, and the apps whose trees are slow (wda_tree.go)
 	// recognize reads a picture's text; nil: recognizeText (tests set it).
@@ -413,7 +413,6 @@ func (d *WDADevice) sourceNow(ctx context.Context) (*wdaNode, error) {
 			top = *root.top
 		}
 		d.noteTop(top)
-		d.plain.Store(root.place == nil && root.top == nil)
 		if upright || top.state == topUnknown && top.bare {
 			return root, nil // a tree that is not listed tells no turn either
 		}
@@ -613,20 +612,26 @@ func (d *WDADevice) toPoints(p screen.Point) wdaPoint {
 // (wda_start.go).
 func (d *WDADevice) Observe(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
 	before := d.trees.shown()
-	s, root, err := d.observeOnce(ctx, opt)
+	start := time.Now()
+	s, root, named, err := d.observeOnce(ctx, opt)
+	if err == nil && d.unsettled(s, named) && awaitSettled(ctx, time.Since(start)) {
+		if again, tree, _, err := d.observeOnce(ctx, opt); err == nil {
+			s, root = again, tree
+		}
+	}
 	if err != nil || !d.startingUp(s, root, before) || !d.awaitStart(ctx, s.App.ID) {
 		return s, err
 	}
 	// The picture and OCR's text are taken again with the tree.
-	if again, _, err := d.observeOnce(ctx, opt); err == nil {
+	if again, _, _, err := d.observeOnce(ctx, opt); err == nil {
 		return again, nil
 	}
 	return s, nil
 }
 
 // observeOnce is one read of the screen (Observe), with the tree it listed,
-// if any.
-func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, *wdaNode, error) {
+// if any, and the app WebDriverAgent named as in front.
+func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, *wdaNode, wdaApp, error) {
 	var (
 		wg       sync.WaitGroup
 		root     *wdaNode
@@ -701,11 +706,10 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 			go func() {
 				defer wg.Done()
 				<-known
-				// On an iPad, SpringBoard in front may mean any app's
-				// window, and an app one under another's: the picture waits
-				// for the tree, which tells, unless the last one was of an
-				// app that filled the screen (wda_front.go).
-				if app.BundleID != "" && !(d.iPad() && (systemFront(app) || !d.plain.Load())) {
+				// On an iPad, another app's window may be over the one in
+				// front, one that fills the screen too: the picture waits
+				// for the tree, which tells (wda_front.go).
+				if app.BundleID != "" && !d.iPad() {
 					w, h := d.size()
 					gate.early([]*screen.Screen{{Width: w, Height: h, Orientation: orientationOf(w, h),
 						App: d.appInfo(ctx, app, nil), Locked: locked}})
@@ -714,6 +718,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		}
 	}
 	wg.Wait()
+	named := app
 	treeless := level == treeNone
 	if srcErr != nil && tctx.Err() != nil && ctx.Err() == nil {
 		// The tree did not come in time: the read goes on without it, and
@@ -734,13 +739,8 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	case root == nil:
 		top = d.topNow(ctx, app.BundleID)
 		d.noteTop(top)
-		d.plain.Store(false) // no tree said so
 	case root.top != nil:
 		top = *root.top
-	case systemFront(app):
-		// The tree is another app's than the answer's.
-		top = wdaTop{state: topUnknown, bare: true}
-		d.noteTop(top)
 	}
 	switch top.state {
 	case topApp:
@@ -749,6 +749,10 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		}
 	case topHome:
 		app = wdaApp{BundleID: springBoard}
+	case topNone:
+		if top.app.BundleID != "" {
+			app = top.app // the one the tree is of, whatever came between
+		}
 	}
 	d.trees.sawApp(app)
 	// At the end, once the picture is in (pictured.Wait below).
@@ -783,14 +787,14 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		}
 	}
 	if srcErr != nil {
-		return nil, nil, fmt.Errorf("observe: %w", srcErr)
+		return nil, nil, named, fmt.Errorf("observe: %w", srcErr)
 	}
 	if treeless {
 		s.TreeTooSlow = true
 		if ocrDone {
 			addOCR(s, lines)
 		}
-		return s, nil, nil
+		return s, nil, named, nil
 	}
 	if top.bare {
 		// The app on top is known, and nothing of it: the tree is another's.
@@ -798,7 +802,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		if ocrDone {
 			addOCR(s, lines)
 		}
-		return s, root, nil
+		return s, root, named, nil
 	}
 	s.Partial = level == treeShallow
 	if lost {
@@ -823,7 +827,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		// knows whether the lock screen shows.
 		if l, err := d.c.locked(ctx); err == nil && l {
 			s.Locked = true
-			return s, root, nil
+			return s, root, named, nil
 		}
 	}
 	if ocrDone && picSized && picWide != (w > h) {
@@ -842,7 +846,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	if ocrDone {
 		addOCR(s, lines)
 	}
-	return s, root, nil
+	return s, root, named, nil
 }
 
 // elementsOf lists a tree's elements, in pixels of the screen the way it is
@@ -1115,8 +1119,23 @@ func (d *WDADevice) Type(ctx context.Context, text string, opt driver.TypeOption
 	return nil
 }
 
-// errTopLost refuses to empty a field in an app Pinky cannot name.
-var errTopLost = errors.New("Pinky cannot tell which app is on top of the iPad's screen, so it did not empty the field; bring the app to the front (launch it, or tap its window) and observe again")
+// topLostError refuses an input while nothing tells which app is on top of an
+// iPad's screen: nothing was sent. It is a driver.ErrUnsupported, which the
+// gateway reports as an error after which nothing was done, not as an
+// uncertain action.
+type topLostError string
+
+func (e topLostError) Error() string { return string(e) }
+
+func (topLostError) Is(target error) bool { return target == driver.ErrUnsupported }
+
+const (
+	// ErrBackLost refuses to go back in an app Pinky cannot name or whose
+	// tree did not come.
+	ErrBackLost topLostError = "Pinky cannot tell what is on top of the iPad's screen, so it did not go back; bring the app to the front (launch it, or tap its window) and observe again"
+	// ErrTopLost refuses to empty a field in an app Pinky cannot name.
+	ErrTopLost topLostError = "Pinky cannot tell which app is on top of the iPad's screen, so it did not empty the field and typed nothing; bring the app to the front (launch it, or tap its window) and observe again"
+)
 
 // clearField empties the field with the keyboard focus, which WebDriverAgent
 // looks for in the active app: the one on top, where Pinky knows better than
@@ -1125,7 +1144,7 @@ var errTopLost = errors.New("Pinky cannot tell which app is on top of the iPad's
 // caller holds inputMu.
 func (d *WDADevice) clearField(ctx context.Context) error {
 	if d.topLost.Load() {
-		return errTopLost
+		return ErrTopLost
 	}
 	if app, _ := d.topApp.Load().(string); app != "" {
 		d.pinned.Store(true)
@@ -1201,15 +1220,21 @@ func (d *WDADevice) back(ctx context.Context) error {
 	// The app of the last read is most likely still in front: where its
 	// tree is too slow, a shallow one has the bar, and with none at all
 	// the swipe goes at once.
+	bare := false
 	if level := d.trees.level(d.trees.last(), time.Now()); level != treeNone {
 		tctx, cancel := context.WithTimeout(ctx, wdaBackWait)
 		root, err := d.tree(tctx, level.depth())
 		cancel()
-		if err == nil && (root.place == nil || root.place.state == windowPlaced) {
+		// Known to be on top, but the tree is another's.
+		bare = err == nil && root.top != nil && root.top.state == topApp && root.top.bare
+		if err == nil && !bare && !d.topLost.Load() && (root.place == nil || root.place.state == windowPlaced) {
 			if p, ok := backButton(root, d.scale); ok && !root.covered(p, d.scale) {
 				return d.Tap(ctx, p, driver.TapOptions{})
 			}
 		}
+	}
+	if bare || d.topLost.Load() {
+		return ErrBackLost
 	}
 	w, h := d.size()
 	y := h / 2

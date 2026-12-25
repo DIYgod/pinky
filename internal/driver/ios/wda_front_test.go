@@ -1,9 +1,11 @@
 package ios
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -97,31 +99,393 @@ func TestWDAFrontBlocked(t *testing.T) {
 	}
 }
 
-// The picture of an app that fills an iPad's screen starts before the tree is
-// in once a read showed it, as an iPhone's does at once; that of an app in a
-// window waits.
-func TestWDAFrontEarlyPicture(t *testing.T) {
-	p := newFrontPad(t, frontWin, `{"bundleId":"com.memo.app","name":"","pid":9}`, appTree("Memo", 834, 1210), "")
-	p.sourceDelay = 200 * time.Millisecond
-	for i, want := range []bool{false, true, true} {
-		p.read(t, true, mayCapture)
-		if early := p.shotAt.Before(p.sourceAt); early != want {
-			t.Errorf("read %d: the picture came before the tree %v, want %v", i, early, want)
+// The picture on an iPad waits until the cards told what is over the app that
+// WebDriverAgent names, one that fills the screen too, read after read.
+func TestWDAFrontPictureWaits(t *testing.T) {
+	p := newFrontPad(t, frontWin, memoFront, appTree("Memo", 834, 1210), boardTree(card(memoID, "Memo", wdaRect{0, 0, 834, 1210}, true)))
+	p.sourceDelay = 50 * time.Millisecond
+	for i := range 3 {
+		p.normal(t, "a read", memoID)
+		if n := p.asked("GET /screenshot"); p.shotAt.Before(p.sourceAt) || n != i+1 {
+			t.Errorf("read %d: the picture came before the tree %v, %d pictures", i, p.shotAt.Before(p.sourceAt), n)
 		}
 	}
-	// Then in windows, another app on top.
-	p.source = appTree("Memo", 416, 616)
-	p.cards = boardTree(card(memoID, "Memo", wdaRect{40, 60, 416, 616}, false), card(bankID, "Bank", frontWin, true))
-	shots := 0
-	for i := range 3 {
-		s, _ := p.read(t, true, mayCapture)
-		if s.App.ID != bankID || strings.Contains(s.Render(), "ocr ") {
-			t.Errorf("read %d in windows: %s", i, s.Render())
+}
+
+// WebDriverAgent names an app that fills the screen, and gives its tree,
+// while something else shows: a blocked app in it is not pictured.
+func TestWDAFrontOverFullScreen(t *testing.T) {
+	whole := wdaRect{0, 0, 834, 1210}
+	memo, marked := card(memoID, "Memo", whole, false), card(memoID, "Memo", whole, true)
+	strip := card(bankID, "Bank", wdaRect{801, 304, 314, 482}, false)
+	switcher := boardTree(card(memoID, "Memo", wdaRect{214, 423, 406, 588}, false), card(bankID, "Bank", wdaRect{315, 84, 203, 299}, false))
+	for _, c := range []struct {
+		name, os, board, app string
+		shots                int
+	}{
+		{"nothing over it", "18.5", boardTree(memo), memoID, 1},
+		{"nothing over it", "26.5", boardTree(marked), memoID, 1},
+		{"nothing over it", "27.0", boardTree(marked), memoID, 1},
+		{"nothing over it, Full Screen Apps", "26.5", boardTree(memo), memoID, 1},
+		{"Slide Over", "18.5", boardTree(memo, card(bankID, "Bank", wdaRect{490, 24, 320, 1162}, false)), "", 0},
+		{"a window on top", "26.5", boardTree(memo, card(bankID, "Bank", frontWin, true)), bankID, 0},
+		{"the app switcher", "18.5", switcherBoard(), "", 0},
+		{"the app switcher", "26.5", switcher, "", 0},
+		{"the home screen", "26.5", boardHome(), springBoard, 1},
+		{"the home screen with a strip", "26.5", boardHome(strip), springBoard, 0},
+		{"no answer", "26.5", "{", "", 0},
+		{"no answer", "18.5", "{", "", 0},
+	} {
+		p := newFrontPad(t, frontWin, memoFront, appTree("Memo", 834, 1210), c.board)
+		p.d.info.OSVersion = c.os
+		for i := range 2 {
+			s, at := p.read(t, true, mayCapture)
+			if s.App.ID != c.app || p.asked("GET /screenshot") != c.shots*(i+1) || c.app == "" && len(s.Elements) != 0 || strings.Contains(s.Render(), "ocr ") != (c.shots > 0) {
+				t.Errorf("%s on %s: %d pictures: %s", c.name, c.os, p.asked("GET /screenshot"), s.Render())
+			}
+			if c.app == memoID && at["General"].Bounds.Empty() {
+				t.Errorf("%s on %s: General has no place", c.name, c.os)
+			}
 		}
-		if n := p.asked("GET /screenshot"); i > 0 && n != shots {
-			t.Errorf("read %d in windows: %d pictures more", i, n-shots)
+	}
+}
+
+// The app in front changed while the phone built the tree: the read is of
+// the app the cards show, with that app's own tree.
+func TestWDAFrontChanged(t *testing.T) {
+	whole := wdaRect{0, 0, 834, 1210}
+	for _, c := range []struct{ name, first, then, source, app string }{
+		{"from Memo to the bank, Memo's tree", memoFront, `{"bundleId":"com.bank.app","name":"","pid":7}`, "Memo", bankID},
+		{"from Memo to the bank, its tree", memoFront, `{"bundleId":"com.bank.app","name":"","pid":7}`, "Bank", bankID},
+		{"from the bank to Memo", `{"bundleId":"com.bank.app","name":"","pid":7}`, memoFront, "Memo", memoID},
+		{"from the home screen to Memo", frontBoard, memoFront, "Memo", memoID},
+		{"from Memo to an app without a name", memoFront, `{"bundleId":"com.bank.app","name":"","pid":7}`, "Memo", bankID},
+	} {
+		name := map[string]string{bankID: "Bank", memoID: "Memo"}[c.app]
+		if strings.Contains(c.name, "without a name") {
+			name = ""
 		}
-		shots = p.asked("GET /screenshot")
+		p := newFrontPad(t, frontWin, c.first, appTree(c.source, 834, 1210), boardTree(card(c.app, name, whole, true)))
+		p.appThen, p.sourceDelay = c.then, 50*time.Millisecond
+		p.trees = map[string]string{bankID: appTree("Bank", 834, 1210, treeNode("Button", "", "Pay", 300, 900, 100, 44)), memoID: appTree("Memo", 834, 1210)}
+		s, at := p.read(t, true, mayCapture)
+		if s.App.ID != c.app || (p.asked("GET /screenshot") > 0) != (c.app == memoID) || at["General"].Bounds.Empty() {
+			t.Errorf("%s: %d pictures: %s", c.name, p.asked("GET /screenshot"), s.Render())
+		}
+		if _, ok := at["Pay"]; ok != (c.source == "Memo" && c.app == bankID) {
+			t.Errorf("%s: the bank's own tree %v", c.name, ok)
+		}
+	}
+}
+
+// searchTree is Spotlight's own tree, whose label is in the iPad's language.
+func searchTree() string {
+	return appTree("聚焦", 834, 1210, treeNode("TextField", "SpotlightSearchField", "搜索", 158, 48, 500, 44))
+}
+
+// Spotlight has no card, but a window of its own, and is read as an app over
+// the home screen and over apps, without its tree too. It is pictured only
+// when each app under it may be. Not without that window.
+func TestWDAFrontSpotlight(t *testing.T) {
+	const front = `{"bundleId":"com.apple.Spotlight","name":"","pid":6}`
+	overlay := treeNode("Window", "SBTransientOverlayWindow", "", 0, 0, 834, 1210)
+	board := func(nodes ...map[string]any) string {
+		return treeJSON(treeNode("Application", "", "", 0, 0, 834, 1210, nodes...))
+	}
+	under := func(app string, r wdaRect) map[string]any {
+		return treeNode("Window", "SBSwitcherWindow:Main", "", 0, 0, 834, 1210, card(app, "Under", r, true))
+	}
+	spotlit := func(app string) string {
+		return board(treeNode("Window", "", "", 0, 0, 834, 1210, treeNode("Icon", "Maps", "Maps", 380, 90, 68, 90)), // under General
+			treeNode("Window", "SBSwitcherWindow:Main", "", 0, 0, 834, 1210, card(app, "Strip", wdaRect{801, 304, 314, 482}, false)), overlay)
+	}
+	for _, c := range []struct {
+		name, board, app string
+		shots            int
+	}{
+		{"over the home screen", board(overlay), spotlight, 1},
+		{"beside an allowed app's strip", spotlit(memoID), spotlight, 1},
+		{"beside a blocked app's strip", spotlit(bankID), spotlight, 0},
+		{"over an allowed app", board(under(memoID, wdaRect{0, 0, 834, 1210}), overlay), spotlight, 1},
+		{"over a blocked app", board(under(bankID, wdaRect{0, 0, 834, 1210}), overlay), spotlight, 0},
+		{"over a blocked app's window", board(under(bankID, frontWin), overlay), spotlight, 0},
+		{"without its window", board(), "", 0},
+		{"without its window, over an app", board(under(memoID, wdaRect{0, 0, 834, 1210})), "", 0},
+	} {
+		for _, slow := range []bool{false, true} {
+			p := newFrontPad(t, frontWin, front, searchTree(), c.board)
+			if slow {
+				p.d.trees.slower(spotlight, treeShallow, time.Now())
+			}
+			s, at := p.read(t, true, mayCapture)
+			if s.App.ID != c.app || p.asked("GET /screenshot") != c.shots || !slow && c.app == spotlight && at["General"].Bounds.Empty() {
+				t.Errorf("%s, no tree %v: %d pictures: %s", c.name, slow, p.asked("GET /screenshot"), s.Render())
+			}
+		}
+	}
+}
+
+// Spotlight opens, or closes, while the phone builds the tree: one app's
+// elements are not listed as the other's, and the next read, made at once,
+// has the right ones.
+func TestWDAFrontSpotlightChanged(t *testing.T) {
+	const search = `{"bundleId":"com.apple.Spotlight","name":"","pid":6}`
+	const bankFront = `{"bundleId":"com.bank.app","name":"","pid":7}`
+	defer func(w time.Duration) { wdaSettleWait = w }(wdaSettleWait)
+	whole := wdaRect{0, 0, 834, 1210}
+	over := func(app, name string) string {
+		return treeJSON(treeNode("Application", "", "", 0, 0, 834, 1210,
+			treeNode("Window", "SBSwitcherWindow:Main", "", 0, 0, 834, 1210, card(app, name, whole, true)),
+			treeNode("Window", "SBTransientOverlayWindow", "", 0, 0, 834, 1210)))
+	}
+	pay := func(name string) string {
+		return appTree(name, 834, 1210, treeNode("Button", "", "Pay", 300, 900, 100, 44))
+	}
+	for _, c := range []struct {
+		name, first, then, source, next, board, app string
+		once                                        string // what a read alone names
+		shots                                       int
+	}{
+		{"opened over the bank", bankFront, search, pay("Bank"), searchTree(), over(bankID, "Bank"), spotlight, "", 0},
+		{"opened over Memo", memoFront, search, pay("Memo"), searchTree(), over(memoID, "Memo"), spotlight, "", 1},
+		{"opened over an app without a name", memoFront, search, pay(""), searchTree(), over(memoID, ""), spotlight, "", 1},
+		{"opened over an app called as Spotlight is", bankFront, search, pay("聚焦"), searchTree(), over(bankID, "聚焦"), spotlight, "", 0},
+		{"closed over Memo", search, memoFront, searchTree(), appTree("Memo", 834, 1210), boardTree(card(memoID, "Memo", whole, true)), memoID, memoID, 1},
+		{"closed over an app without a name", search, memoFront, searchTree(), appTree("", 834, 1210), boardTree(card(memoID, "", whole, true)), memoID, memoID, 1},
+		{"closed over an app called as Spotlight is", search, memoFront, searchTree(), appTree("聚焦", 834, 1210), boardTree(card(memoID, "聚焦", whole, true)), memoID, memoID, 1},
+	} {
+		for _, again := range []bool{false, true} {
+			p := newFrontPad(t, frontWin, c.first, c.source, c.board)
+			p.appThen, p.sourceDelay = c.then, 50*time.Millisecond
+			p.trees[memoID] = appTree(map[bool]string{true: "", false: "Memo"}[strings.Contains(c.name, "without a name")], 834, 1210)
+			wdaSettleWait = time.Millisecond
+			ctx, cancel := context.WithCancel(context.Background())
+			if !again {
+				ctx, cancel = context.WithTimeout(ctx, 20*time.Second)
+				wdaSettleWait = time.Minute // no time for a second read
+			}
+			p.onCards = func() { p.source = c.next }
+			s, err := p.d.Observe(ctx, driver.ObserveOptions{OCR: true, MayCapture: mayCapture})
+			cancel()
+			if err != nil {
+				t.Fatal(c.name, err)
+			}
+			want, shots := c.app, c.shots
+			if !again {
+				want = c.once
+				if want == "" {
+					shots = 0
+				}
+			}
+			listed := strings.Contains(s.Render(), `"Pay"`)
+			if s.App.ID != want || listed || p.asked("GET /screenshot") != shots || (len(s.Elements) == 0) != (want == "") {
+				t.Errorf("%s, read again %v: %d pictures: %s", c.name, again, p.asked("GET /screenshot"), s.Render())
+			}
+			if found := strings.Contains(s.Render(), "搜索"); found != (want == spotlight) {
+				t.Errorf("%s, read again %v: Spotlight's own field %v", c.name, again, found)
+			}
+		}
+	}
+}
+
+// Under an alert of SpringBoard's over Spotlight, its buttons are listed.
+func TestWDAFrontSpotlightAlert(t *testing.T) {
+	board := treeJSON(treeNode("Application", "", "", 0, 0, 834, 1210, treeNode("Window", "SBTransientOverlayWindow", "", 0, 0, 834, 1210),
+		treeNode("Window", "", "", 0, 0, 834, 1210, treeNode("Alert", "", "Allow?", 257, 501, 320, 215, treeNode("Button", "", "Allow", 420, 650, 140, 48)))))
+	for _, source := range []string{searchTree(), appTree("Bank", 834, 1210)} {
+		p := newFrontPad(t, frontWin, `{"bundleId":"com.apple.Spotlight","name":"","pid":6}`, source, board)
+		if s, at := p.read(t, false, mayCapture); s.App.ID != spotlight || at["Allow"].Bounds.Empty() || len(s.Elements) != 2 { // the alert and its button
+			t.Errorf("%s", s.Render())
+		}
+	}
+}
+
+// Refused inputs count as not done, which the gateway tells the agent.
+func TestWDAFrontRefusals(t *testing.T) {
+	p := newFrontPad(t, frontWin, memoFront, appTree("Memo", 834, 1210), "{")
+	p.read(t, false, mayCapture)
+	ctx := context.Background()
+	for name, err := range map[string]error{
+		"back": p.d.Key(ctx, driver.KeyBack),
+		"type": p.d.Type(ctx, "hi", driver.TypeOptions{}),
+	} {
+		if !errors.Is(err, driver.ErrUnsupported) || !strings.Contains(err.Error(), "bring the app to the front") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if a, k := p.asked("POST /actions"), p.asked("POST /wda/keys"); a+k != 0 {
+		t.Errorf("%d gestures and %d texts were sent", a, k)
+	}
+}
+
+// WebDriverAgent names an app that has no card, while the cards show another
+// on top: nothing tells which it is, and neither is read or pictured.
+// SpringBoard and the services named instead say nothing against the card.
+func TestWDAFrontNoCard(t *testing.T) {
+	whole := wdaRect{0, 0, 834, 1210}
+	const call = `{"bundleId":"com.apple.facetime","name":"","pid":3}`
+	for _, os := range []string{"18.5", "26.5"} {
+		for _, slow := range []bool{false, true} {
+			for _, c := range []struct{ front, source, app string }{
+				{call, appTree("FaceTime", 834, 1210), ""},
+				{memoFront, appTree("Memo", 834, 1210), memoID},
+				{frontBoard, boardTree(card(memoID, "Memo", whole, os == "26.5")), memoID},
+				{frontDock, dockTree(), memoID},
+				{`{"bundleId":"com.apple.SharingViewService","name":"","pid":5}`, dockTree(), memoID},
+			} {
+				p := newFrontPad(t, frontWin, c.front, c.source, boardTree(card(memoID, "Memo", whole, os == "26.5")))
+				p.d.info.OSVersion, p.trees[memoID] = os, appTree("Memo", 834, 1210)
+				if slow {
+					var a wdaApp
+					json.Unmarshal([]byte(c.front), &a)
+					p.d.trees.slower(a.BundleID, treeShallow, time.Now())
+				}
+				s, _ := p.read(t, true, mayCapture)
+				if s.App.ID != c.app || c.app == "" && (len(s.Elements) != 0 || p.asked("GET /screenshot") != 0) {
+					t.Errorf("iPadOS %s, no tree %v, %s: %d pictures: %s", os, slow, c.front, p.asked("GET /screenshot"), s.Render())
+				}
+			}
+		}
+	}
+}
+
+// Back does nothing where nothing tells what is on top, or the tree of the
+// app on top did not come. On the home screen and under an alert it swipes
+// from the edge.
+func TestWDAFrontBack(t *testing.T) {
+	whole := wdaRect{0, 0, 834, 1210}
+	memo := card(memoID, "Memo", whole, false)
+	alert := treeJSON(treeNode("Application", "", "", 0, 0, 834, 1210,
+		treeNode("Window", "SBSwitcherWindow:Main", "", 0, 0, 834, 1210, card(memoID, "Memo", whole, true)),
+		treeNode("Window", "", "", 0, 0, 834, 1210, treeNode("Alert", "", "Allow?", 257, 501, 320, 215, treeNode("Button", "", "Allow", 420, 650, 140, 48)))))
+	for _, c := range []struct {
+		name, os, front, source, board string
+		lost                           bool
+	}{
+		{"Slide Over", "18.5", memoFront, appTree("Memo", 834, 1210), boardTree(memo, card(bankID, "Bank", wdaRect{490, 24, 320, 1162}, false)), true},
+		{"two windows, one over the other", "18.5", memoFront, appTree("Memo", 416, 616), boardTree(card(memoID, "Memo", frontWin, false), card(bankID, "Bank", wdaRect{100, 200, 416, 616}, false)), true},
+		{"the app switcher", "18.5", frontBoard, switcherBoard(), switcherBoard(), true},
+		{"no cards came", "26.5", memoFront, appTree("Memo", 834, 1210), "{", true},
+		{"the tree of the app on top did not come", "26.5", frontBoard, boardTree(card("com.third.app", "Third", frontWin, true)), "", true},
+		{"the home screen", "26.5", frontBoard, boardHome(), boardHome(), false},
+		{"the home screen, the Dock's service named", "26.5", frontDock, dockTree(), boardHome(), false},
+		{"an alert", "26.5", memoFront, appTree("Memo", 834, 1210), alert, false},
+	} {
+		for _, slow := range []bool{false, true} {
+			if slow && !c.lost {
+				continue
+			}
+			p := newFrontPad(t, frontWin, c.front, c.source, c.board)
+			p.d.info.OSVersion, p.notInFront = c.os, c.board == ""
+			if slow { // the last read had no tree
+				if c.board == "" {
+					continue
+				}
+				p.d.trees.sawApp(wdaApp{BundleID: memoID})
+				p.d.trees.slower(memoID, treeShallow, time.Now())
+				p.d.trees.slower(springBoard, treeShallow, time.Now())
+				p.read(t, false, mayCapture)
+			}
+			err := p.d.Key(context.Background(), driver.KeyBack)
+			if n := p.asked("POST /actions"); errors.Is(err, ErrBackLost) != c.lost || !c.lost && err != nil || (n == 0) != c.lost {
+				t.Errorf("%s, no tree %v: %v, %d actions", c.name, slow, err, n)
+				continue
+			}
+			if !c.lost {
+				if x, _ := p.lastTap(t); x != 0 {
+					t.Errorf("%s: the finger went down at x %v, want a swipe from the edge", c.name, x)
+				}
+			}
+		}
+	}
+}
+
+// A read that names no app though WebDriverAgent names one is made once more
+// after a pause: the home screen's icons are in SpringBoard's tree for a
+// moment after an app was opened. Once only, not in the app switcher, and
+// not without the time for it.
+func TestWDAFrontSettles(t *testing.T) {
+	defer func(w time.Duration) { wdaSettleWait = w }(wdaSettleWait)
+	wdaSettleWait = 100 * time.Millisecond
+	whole := wdaRect{0, 0, 834, 1210}
+	opening, open := boardHome(card(memoID, "Memo", whole, false)), boardTree(card(memoID, "Memo", whole, false))
+	for _, c := range []struct {
+		name, front, source, board, then, app string
+		within                                time.Duration
+		reads                                 int // of the app in front's tree
+	}{
+		{"an app just opened", memoFront, appTree("Memo", 834, 1210), opening, open, memoID, time.Minute, 2},
+		{"one that takes longer", memoFront, appTree("Memo", 834, 1210), opening, opening, "", time.Minute, 2},
+		{"Slide Over", memoFront, appTree("Memo", 834, 1210), boardTree(card(memoID, "Memo", whole, false), card(bankID, "Bank", wdaRect{490, 24, 320, 1162}, false)), "", "", time.Minute, 2},
+		{"the app switcher", frontBoard, switcherBoard(), switcherBoard(), "", "", time.Minute, 1},
+		{"told at once", memoFront, appTree("Memo", 834, 1210), open, "", memoID, time.Minute, 1},
+		{"no time left", memoFront, appTree("Memo", 834, 1210), opening, open, "", 90 * time.Millisecond, 1},
+	} {
+		p := newFrontPad(t, frontWin, c.front, c.source, c.board)
+		p.d.info.OSVersion = "18.5"
+		ctx, cancel := context.WithTimeout(context.Background(), c.within)
+		start := time.Now()
+		p.onCards = func() {
+			if c.then != "" && time.Since(start) >= wdaSettleWait {
+				p.cards = c.then
+			}
+		}
+		s, err := p.d.Observe(ctx, driver.ObserveOptions{OCR: true, MayCapture: mayCapture})
+		cancel()
+		if err != nil {
+			t.Fatal(c.name, err)
+		}
+		if s.App.ID != c.app {
+			t.Errorf("%s: %s", c.name, s.Render())
+		}
+		apps := p.asked("GET /source")
+		if c.front == memoFront {
+			apps /= 2 // the app's and SpringBoard's
+		}
+		if apps != c.reads {
+			t.Errorf("%s: %d reads, want %d", c.name, apps, c.reads)
+		}
+	}
+}
+
+// Another read is made only when the time left is enough for one that takes
+// longer than the last.
+func TestWDAFrontSettleTime(t *testing.T) {
+	defer func(w time.Duration) { wdaSettleWait = w }(wdaSettleWait)
+	wdaSettleWait = time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if awaitSettled(ctx, 6*time.Second) || !awaitSettled(ctx, time.Second) || !awaitSettled(context.Background(), time.Hour) {
+		t.Error("the time left does not decide")
+	}
+}
+
+// Short trees that do not come are logged, with the device and the time they
+// took: the first at once, then how many there were, now and again.
+func TestWDAFrontLogsNoCards(t *testing.T) {
+	var buf bytes.Buffer
+	p := newFrontPad(t, frontWin, frontDock, dockTree(), "{")
+	p.d.info.ID, p.d.log = "pad-1", slog.New(slog.NewTextHandler(&buf, nil))
+	lines := func() int { return strings.Count(buf.String(), "short tree did not come") }
+	for range 3 {
+		p.read(t, false, mayCapture)
+	}
+	if s := buf.String(); lines() != 1 || !strings.Contains(s, "device=pad-1") || !strings.Contains(s, "waited=") || !strings.Contains(s, "times=1") {
+		t.Errorf("after three: %s", s)
+	}
+	p.d.cardless.logged = time.Now().Add(-cardlessEvery)
+	p.read(t, false, mayCapture)
+	if s := buf.String(); lines() != 2 || !strings.Contains(s, "times=3") {
+		t.Errorf("later: %s", s)
+	}
+	p.cards = boardHome()
+	p.d.cardless.logged = time.Time{}
+	p.read(t, false, mayCapture)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	p.d.cardTree(ctx) // given up on, not late
+	if lines() != 2 {
+		t.Errorf("one that came, or was not waited for, is logged: %s", buf.String())
 	}
 }
 
@@ -338,6 +702,7 @@ func TestWDAFrontPanel(t *testing.T) {
 			"SpringBoard named, over a full screen": {frontBoard, full, true},
 			"the Dock's service named":              {frontDock, small, false},
 			"the app named":                         {memoFront, small, false},
+			"the app named, over a full screen":     {memoFront, full, false},
 		} {
 			for _, over := range []bool{true, false} {
 				p := newWindowPad(t, c.win, z)
@@ -422,6 +787,21 @@ func TestWDAFrontFieldService(t *testing.T) {
 	}
 }
 
+// In Split View before iPadOS 26 it is read too.
+func TestWDAFrontServiceNameSplitView(t *testing.T) {
+	const home = "com.acme.home"
+	win := wdaRect{0, 0, 504, 1210}
+	for _, front := range []string{`{"bundleId":"com.acme.home","name":"","pid":9}`, `{"bundleId":"com.apple.SharingViewService","name":"","pid":5}`} {
+		p := newFrontPad(t, win, front, appTree("Home Service", 504, 1210),
+			boardTree(card(home, "Home Service", win, false), card(memoID, "Memo", wdaRect{514, 0, 320, 1210}, false)))
+		p.d.info.OSVersion, p.trees[home] = "18.5", appTree("Home Service", 504, 1210)
+		s, at := p.read(t, true, mayCapture)
+		if named := strings.Contains(front, home); (s.App.ID == home) != named || at["General"].Bounds.Empty() == named || (p.asked("GET /screenshot") > 0) != named {
+			t.Errorf("%s: %d pictures: %s", front, p.asked("GET /screenshot"), s.Render())
+		}
+	}
+}
+
 // The tree is a service's, and by the time WebDriverAgent is asked for the
 // app in front it names another: the blocked app on top is not pictured.
 func TestWDAFrontServiceThenApp(t *testing.T) {
@@ -482,7 +862,7 @@ func TestWDAFrontUnknown(t *testing.T) {
 		if s.Width != 1668 {
 			t.Errorf("%s: screen %dx%d", c.name, s.Width, s.Height)
 		}
-		if err := p.d.Type(context.Background(), "hi", driver.TypeOptions{}); !errors.Is(err, errTopLost) || len(p.focusIn) != 0 {
+		if err := p.d.Type(context.Background(), "hi", driver.TypeOptions{}); !errors.Is(err, ErrTopLost) || len(p.focusIn) != 0 {
 			t.Errorf("%s: typing over the field's text: %v, looked for it in %q", c.name, err, p.focusIn)
 		}
 		if err := p.d.Type(context.Background(), "hi", driver.TypeOptions{Append: true}); err != nil {
@@ -550,13 +930,17 @@ func TestWDAFrontSlowTree(t *testing.T) {
 				key = springBoard
 			}
 			p.d.trees.slower(key, treeShallow, time.Now())
+			want := c.app
+			if front == memoFront && c.name == "a blocked app in a window" {
+				want = "" // Memo, which it names, has no card
+			}
 			s, _ := p.read(t, true, mayCapture)
-			if s.App.ID != c.app || !s.TreeTooSlow || p.asked("GET /screenshot") != c.shots || strings.Contains(s.Render(), "ocr ") != (c.shots > 0) {
+			if s.App.ID != want || !s.TreeTooSlow || p.asked("GET /screenshot") != c.shots || strings.Contains(s.Render(), "ocr ") != (c.shots > 0) {
 				t.Errorf("%s: %+v, too slow %v, %d pictures: %s", c.name, s.App, s.TreeTooSlow, p.asked("GET /screenshot"), s.Render())
 			}
 			// The tree is asked for again later.
 			p.d.trees.slow = nil
-			p.app, p.source = memoFront, appTree("Memo", 834, 1210)
+			p.app, p.source, p.cards = memoFront, appTree("Memo", 834, 1210), boardTree(full)
 			p.normal(t, c.name, memoID)
 		}
 	}
@@ -621,28 +1005,13 @@ func TestWDAFrontBeforeMarks(t *testing.T) {
 	}
 }
 
-// A read without a tree does not say that an app fills the screen: the next
-// one's picture waits.
-func TestWDAFrontPlainAfterNoTree(t *testing.T) {
-	p := newFrontPad(t, frontWin, memoFront, appTree("Memo", 834, 1210), boardTree(card(bankID, "Bank", frontWin, true)))
-	p.read(t, true, mayCapture)
-	p.d.trees.slower(memoID, treeShallow, time.Now())
-	p.read(t, true, mayCapture)
-	before := p.asked("GET /screenshot")
-	for range 2 {
-		p.read(t, true, mayCapture)
-	}
-	if n := p.asked("GET /screenshot") - before; n != 0 {
-		t.Errorf("%d pictures for two reads without a tree under a blocked app", n)
-	}
-}
-
 // The tree does not come in time, while WebDriverAgent names an app: the
 // short tree gets time of its own.
 func TestWDAFrontTreeTimeout(t *testing.T) {
 	defer func(w time.Duration) { wdaTreeWait = w }(wdaTreeWait)
 	wdaTreeWait = 100 * time.Millisecond
-	p := newFrontPad(t, frontWin, memoFront, appTree("Memo", 834, 1210), boardTree(card(bankID, "Bank", frontWin, true)))
+	p := newFrontPad(t, frontWin, memoFront, appTree("Memo", 834, 1210),
+		boardTree(card(memoID, "Memo", wdaRect{0, 0, 834, 1210}, false), card(bankID, "Bank", frontWin, true)))
 	hold := make(chan struct{})
 	p.sourceHold = hold
 	time.AfterFunc(400*time.Millisecond, func() {
@@ -738,7 +1107,7 @@ func TestWDAFrontWaits(t *testing.T) {
 				}
 			}
 		}()
-		s, _, err := p.d.observeOnce(context.Background(), driver.ObserveOptions{OCR: true, MayCapture: mayCapture})
+		s, _, _, err := p.d.observeOnce(context.Background(), driver.ObserveOptions{OCR: true, MayCapture: mayCapture})
 		close(stop)
 		<-done
 		if err != nil || s.App.ID != c.want || s.Partial != c.bare {
@@ -871,6 +1240,7 @@ func TestWDAFrontType(t *testing.T) {
 	}
 	// An app that WebDriverAgent names itself again.
 	p.app, p.source = `{"bundleId":"com.apple.Preferences","name":"","pid":8}`, treeJSON(shownApp(834, 1210))
+	p.cards = boardTree(card(prefs, "Settings", wdaRect{0, 0, 834, 1210}, true))
 	p.read(t, false, mayCapture)
 	if err := p.d.Type(ctx, "hi", driver.TypeOptions{}); err != nil {
 		t.Fatal(err)

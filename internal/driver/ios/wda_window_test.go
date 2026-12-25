@@ -327,7 +327,6 @@ func TestWDAWindowWithoutCard(t *testing.T) {
 	win := wdaRect{73, 95, 416, 616}
 	for name, cards := range map[string]string{
 		"two windows of the app":    boardTree(card(prefs, "Settings", onPanel(win, "270"), true), card(prefs, "Settings", wdaRect{0, 0, 616, 416}, false)),
-		"a card by another name":    boardTree(card(prefs, "Maps", onPanel(win, "270"), true)),
 		"a card of another shape":   boardTree(card(prefs, "Settings", wdaRect{100, 100, 616, 500}, true)),
 		"the cards' window is wide": wide(boardTree(card(prefs, "Settings", onPanel(win, "270"), true)), "Window"),
 		"views that disagree": boardTree(card(prefs, "Settings", onPanel(win, "270"), true,
@@ -492,8 +491,8 @@ func TestWDAWindowUnderAnother(t *testing.T) {
 	}
 }
 
-// An app that fills an iPad's screen, and any app on an iPhone, is read as
-// before: one tree, nothing else asked.
+// An app that fills an iPad's screen takes SpringBoard's short tree too, and
+// any app on an iPhone one tree, nothing else asked.
 func TestWDAWindowAsksNothingMore(t *testing.T) {
 	for _, c := range []struct {
 		name, model string
@@ -506,11 +505,15 @@ func TestWDAWindowAsksNothingMore(t *testing.T) {
 	} {
 		p := newWindowPad(t, wdaRect{0, 0, c.w, c.h}, "0")
 		p.d.info.Model = c.model
+		more := 0
+		if p.d.iPad() {
+			more = 1
+		}
 		s, at := p.read(t, false, mayCapture)
 		if at["General"].Bounds.Empty() || (s.Width > s.Height) != (c.w > c.h) {
 			t.Errorf("%s: screen %dx%d, General at %v", c.name, s.Width, s.Height, at["General"].Bounds)
 		}
-		if n, turns, sets, shots, apps := p.asked("GET /source"), p.asked("GET /rotation"), p.asked("POST /appium/settings"), p.asked("GET /screenshot"), p.asked("GET /wda/activeAppInfo"); n != 1 || turns != 0 || sets != 1 || shots != 0 || apps != 1 {
+		if n, turns, sets, shots, apps := p.asked("GET /source"), p.asked("GET /rotation"), p.asked("POST /appium/settings"), p.asked("GET /screenshot"), p.asked("GET /wda/activeAppInfo"); n != 1+more || turns != 0 || sets != 1+2*more || shots != 0 || apps != 1+more {
 			t.Errorf("%s: %d trees, %d rotations, %d settings, %d pictures, %d active apps", c.name, n, turns, sets, shots, apps)
 		}
 	}

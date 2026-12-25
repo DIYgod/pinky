@@ -475,6 +475,7 @@ type fakeWDA struct {
 	cards                 string            // SpringBoard's tree, /source's while the session takes it for the active app
 	autoDelay             time.Duration     // before that setting is back
 	appAnswers            int               // how many times /wda/activeAppInfo answers before it fails; 0: always
+	appThen               string            // its answers after the first, when set
 	notInFront            bool              // the session answers for the app in front, whatever app it has for the active one
 	depth                 int               // the session's snapshotMaxDepth
 	cardDepths            []int             // it, at each tree of SpringBoard
@@ -598,7 +599,11 @@ func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprintf(w, `{"value":{"bundleId":%q,"name":"","pid":7}}`, f.activeApp)
 			return
 		}
-		fmt.Fprintf(w, `{"value":%s}`, f.app)
+		app := f.app
+		if f.appThen != "" && len(f.bodies["GET /wda/activeAppInfo"]) > 1 {
+			app = f.appThen
+		}
+		fmt.Fprintf(w, `{"value":%s}`, app)
 	case "GET /wda/locked":
 		fmt.Fprintf(w, `{"value":%v}`, f.locked)
 	case "POST /wda/homescreen":

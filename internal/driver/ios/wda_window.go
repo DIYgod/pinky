@@ -94,31 +94,31 @@ func sizedAs(r wdaRect, w, h float64) bool {
 
 // onScreenTree is the tree to read for root, the one WebDriverAgent gave: of
 // the app on top (wda_front.go), and moved onto the screen when that does
-// not fill it. A tree that fills the screen stays as it is, having asked the
-// phone nothing, but for SpringBoard's and a system service's.
+// not fill it. An app that fills the screen may have another's window over
+// it, so SpringBoard's tree is asked for it too.
 func (d *WDADevice) onScreenTree(ctx context.Context, root *wdaNode) *wdaNode {
 	ctx, cancel := context.WithTimeout(ctx, wdaPinnedWait)
 	defer cancel()
 	if tree, ok := d.frontTree(ctx, root); ok {
 		return tree
 	}
-	if d.fills(root.Rect) {
-		return root
-	}
-	// The window may lie under another's, or wait at the edge of the home
-	// screen.
+	// The app may lie under another's window, or wait at the edge of the
+	// home screen, and the app in front may be another by now.
 	app, err := d.c.activeApp(ctx)
 	if err != nil || app.BundleID == "" {
 		return unknownTree(root)
 	}
-	sb, err := d.treeOf(ctx, springBoard, wdaCardTree)
+	sb, err := d.cardTree(ctx)
 	if err != nil {
 		return unknownTree(root)
 	}
-	switch top := topOf(sb, d.marksTop(), app.BundleID); {
-	case top.state == topUnknown:
+	top := topOf(sb, d.marksTop(), app.BundleID)
+	alert, search, inSearch := hasNode(sb, isAlert), top.app.BundleID == spotlight, hasNode(root, isSearch)
+	switch {
+	case top.state == topUnknown, search && !inSearch && !alert:
+		// Or Spotlight opened after the phone built another app's tree.
 		return unknownTree(root)
-	case top.state == topApp && (top.app.BundleID != app.BundleID || hasNode(sb, isAlert)):
+	case top.state == topApp && (top.app.BundleID != app.BundleID || alert || search != inSearch || !search && !namedAs(top.app.Name, strOr(root.Label))):
 		return d.topTree(ctx, root, sb, top, false)
 	case top.state == topHome:
 		board, err := d.treeOf(ctx, springBoard, wdaTree)
@@ -128,6 +128,7 @@ func (d *WDADevice) onScreenTree(ctx context.Context, root *wdaNode) *wdaNode {
 		board.top = &top
 		return board
 	}
+	root.top = &wdaTop{app: app, beside: top.beside}
 	d.placeApp(ctx, root, app, strOr(root.Label), sb)
 	return root
 }
@@ -141,10 +142,16 @@ func (d *WDADevice) fills(r wdaRect) bool {
 }
 
 // placeApp moves the tree of an app that does not fill the screen onto it,
-// by its card in SpringBoard's tree sb, and records the screen's turn. label
-// is what the tree calls the app, "" when it is known to be app's.
+// by its card in SpringBoard's tree sb, and records the screen's turn, and
+// notes what of SpringBoard's lies over the app. label is what the tree
+// calls the app, "" when it is known to be app's.
 func (d *WDADevice) placeApp(ctx context.Context, root *wdaNode, app wdaApp, label string, sb *wdaNode) {
 	if d.fills(root.Rect) {
+		// The home screen is under Spotlight, not over it.
+		if app.BundleID != spotlight && len(d.boardCovers(sb, 0)) > 0 {
+			q, _ := d.turnNow(ctx)
+			root.over = d.boardCovers(sb, q)
+		}
 		return
 	}
 	pw, ph := d.panelPoints()
@@ -330,7 +337,7 @@ func cardPlace(sb *wdaNode, bundle, label string, app wdaRect, pw, ph float64, q
 	if card == nil {
 		return unsure
 	}
-	if a, b := strings.TrimSpace(strOr(card.Label)), strings.TrimSpace(label); a != "" && b != "" && !cardOf(a, b) {
+	if !sameApp(strOr(card.Label), label) {
 		return unsure
 	}
 	var win wdaRect
