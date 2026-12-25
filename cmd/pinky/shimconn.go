@@ -177,8 +177,12 @@ func (s *shimSession) fromAgent(stdin io.Reader) {
 					s.inited = append([]byte(nil), line...)
 				case h.Method == "notifications/cancelled":
 					s.unlistenLocked(line)
-				case s.init == nil && s.meta == nil && len(h.ID) > 0:
-					s.meta = requestMeta(line)
+				case s.init == nil && len(h.ID) > 0:
+					// The latest: a gateway may have refused the
+					// protocol version of an earlier request.
+					if meta := requestMeta(line); meta != nil {
+						s.meta = meta
+					}
 				}
 				s.mu.Unlock()
 				if len(h.ID) > 0 && h.Method != "" {

@@ -412,6 +412,12 @@ func TestShimSubscribeWhilePinkyIsClosed(t *testing.T) {
 	send := func(id, method, params string) {
 		io.WriteString(agentOut.Writer, `{"jsonrpc":"2.0","id":`+id+`,"method":"`+method+`","params":{`+params+meta+"}}\n")
 	}
+	// The agent first tries a protocol newer than Pinky's, and is refused.
+	io.WriteString(agentOut.Writer, `{"jsonrpc":"2.0","id":0,"method":"tools/list","params":{`+
+		strings.Replace(meta, "2026-07-28", "2099-01-01", 1)+"}}\n")
+	if l := next(); !strings.Contains(l, `"error"`) {
+		t.Fatalf("a protocol Pinky does not speak: %s", l)
+	}
 	send("1", "tools/list", "")
 	next()
 	stop()
