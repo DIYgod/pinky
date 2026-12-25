@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 iPad 上，应用显示在没有占满屏幕的窗口里时，智能体现在能点到正确的位置，也能看到窗口下半部分的内容。以前可能点到别的项目，而不是智能体选中、Pinky 按你的规则检查过的那一个。Pinky 判断不出窗口在哪里时，只给屏幕上能找到文字的项目标出位置。通过 iPhone 上的 Pinky（WebDriverAgent）连接的 iPad，以及 iPad 模拟器，这次还没有修好，请先让应用全屏显示。
+
 ## 2026.1225.4 (2026-12-25)
 
 - 「交给 Pinky」现在认识 GPT-6.3 Astra、GPT-6.2 Sol、Gemini Neon、Gemini Helium、Qwen4 Max 和 GLM-5.4（Z.ai）的价格：能看到花了多少钱，长任务也不会在远没到费用上限时就被停下。感谢 @pseudoyu。
