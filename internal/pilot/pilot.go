@@ -1362,6 +1362,15 @@ func (ru *run) call(ctx context.Context, cs *sdk.ClientSession, name string, arg
 			return phoneResult{text: "error: internal\n" + err.Error(), isError: true, status: "internal"}
 		}
 		p := parse(res)
+		if p.status == string(gateway.ErrDeviceOffline) && name != "phone_connect" {
+			// A phone on Wi-Fi may drop off for a moment. The model cannot
+			// wait, only call again and again, and soon gives up.
+			if ru.r.opt.Server.WaitBack(ctx, ru.req.Device) {
+				p.text += "\nPinky waited, and the phone is back. Look at the screen, then go on."
+			} else {
+				p.text += "\nPinky waited, but the phone did not come back. End the task with finish: say what you did and that the phone went offline."
+			}
+		}
 		if p.status != "approval_pending" {
 			return p
 		}
