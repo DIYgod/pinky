@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- A scheduled task whose time comes up while Pinky is still connecting to the phone, as right after Pinky starts or the computer wakes, now waits up to 3 minutes for the phone instead of being skipped as not connected. Thanks to @pseudoyu.
+- A scheduled task skipped because an iPhone was locked on Wi-Fi now says the phone was locked, not that it wasn't connected. Thanks to @pseudoyu.
+
 ## 2026.1225.2 (2026-12-25)
 
 - Ask Pinky now offers Claude Opus 5.6 and Sonnet 5.6, counts their cost correctly, and lets another model take over when they decline a request. Thanks to @pseudoyu.
