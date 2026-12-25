@@ -2,6 +2,7 @@ package ios
 
 import (
 	"context"
+	"errors"
 	"math"
 	"net/http"
 	"slices"
@@ -37,7 +38,7 @@ import (
 //     for the one in front, which may lie under another window.
 //
 // So a tree whose root is smaller than an iPad's screen is moved onto the
-// screen (placeTree), at the cost of SpringBoard's tree with it. When the
+// screen (placeApp), at the cost of SpringBoard's tree with it. When the
 // card does not tell, the labels in the picture do (axwindow.go), and when
 // they do not either, elements have no place but where OCR found their
 // text: a tap by ref at a wrong place would land on something the rules
@@ -47,11 +48,9 @@ import (
 type wdaPlace struct {
 	state windowState // windowPlaced or windowUnsure
 	win   wdaRect     // the app's own frame, on the screen
-	// over are the other windows that may lie over the app's.
-	over []wdaRect
 }
 
-// wdaCardTree asks for a tree with no more than windowPlace reads of it:
+// wdaCardTree asks for a tree with no more than cardPlace and topOf read of it:
 // SpringBoard's took 0.55 s this way and 2.7 s whole, on a busy Mac.
 const wdaCardTree = "/source?format=json&excluded_attributes=visible,accessible,nativeAccessibilityElement,enabled,focused,placeholderValue,nativeFrame,frame,traits,minValue,maxValue"
 
@@ -66,7 +65,16 @@ const (
 
 // wdaCardWait bounds reading SpringBoard's tree for its cards: input waits
 // for it, and it counts as time the app's own tree took (wda_tree.go).
-const wdaCardWait = 3 * time.Second
+var wdaCardWait = 3 * time.Second
+
+// wdaPinnedWait bounds all the time a read has for the trees of apps other
+// than the one WebDriverAgent takes to be in front, and wdaUnpinGrace what
+// putting the session back may take after it: input waits for each tree
+// (inputMu), a person's who takes over too.
+var (
+	wdaPinnedWait = 8 * time.Second
+	wdaUnpinGrace = 2 * time.Second
+)
 
 // iPad reports whether the device is an iPad.
 func (d *WDADevice) iPad() bool { return deviceWord(d.info.Model) == "iPad" }
@@ -84,87 +92,182 @@ func sizedAs(r wdaRect, w, h float64) bool {
 	return math.Abs(r.Width-w) < 0.01*w && math.Abs(r.Height-h) < 0.01*h
 }
 
-// placeTree moves the tree of an app that does not fill an iPad's screen
-// onto it, and records the screen's turn. It reports false, having asked
-// the phone nothing, for every other tree but SpringBoard's when windows
-// are on the screen, whose frames may be the panel's.
-func (d *WDADevice) placeTree(ctx context.Context, root *wdaNode) bool {
+// onScreenTree is the tree to read for root, the one WebDriverAgent gave: of
+// the app on top (wda_front.go), and moved onto the screen when that does
+// not fill it. A tree that fills the screen stays as it is, having asked the
+// phone nothing, but for SpringBoard's and a system service's.
+func (d *WDADevice) onScreenTree(ctx context.Context, root *wdaNode) *wdaNode {
+	ctx, cancel := context.WithTimeout(ctx, wdaPinnedWait)
+	defer cancel()
+	if tree, ok := d.frontTree(ctx, root); ok {
+		return tree
+	}
+	if d.fills(root.Rect) {
+		return root
+	}
+	// The window may lie under another's, or wait at the edge of the home
+	// screen.
+	app, err := d.c.activeApp(ctx)
+	if err != nil || app.BundleID == "" {
+		return unknownTree(root)
+	}
+	sb, err := d.treeOf(ctx, springBoard, wdaCardTree)
+	if err != nil {
+		return unknownTree(root)
+	}
+	switch top := topOf(sb, d.marksTop(), app.BundleID); {
+	case top.state == topUnknown:
+		return unknownTree(root)
+	case top.state == topApp && (top.app.BundleID != app.BundleID || hasNode(sb, isAlert)):
+		return d.topTree(ctx, root, sb, top, false)
+	case top.state == topHome:
+		board, err := d.treeOf(ctx, springBoard, wdaTree)
+		if err != nil {
+			board, top.bare = sb, true
+		}
+		board.top = &top
+		return board
+	}
+	d.placeApp(ctx, root, app, strOr(root.Label), sb)
+	return root
+}
+
+// fills reports whether an app's frame is the screen's, either way up, or
+// one that tells nothing.
+func (d *WDADevice) fills(r wdaRect) bool {
 	pw, ph := d.panelPoints()
-	r := root.Rect
-	if !d.iPad() || pw <= 0 || r.Width <= 0 || r.Height <= 0 {
-		return false
+	return pw <= 0 || r.Width <= 0 || r.Height <= 0 || sizedAs(r, pw, ph) || sizedAs(r, ph, pw) ||
+		min(r.Width, r.Height) > pw*1.03 || max(r.Width, r.Height) > ph*1.03
+}
+
+// placeApp moves the tree of an app that does not fill the screen onto it,
+// by its card in SpringBoard's tree sb, and records the screen's turn. label
+// is what the tree calls the app, "" when it is known to be app's.
+func (d *WDADevice) placeApp(ctx context.Context, root *wdaNode, app wdaApp, label string, sb *wdaNode) {
+	if d.fills(root.Rect) {
+		return
 	}
-	if sizedAs(r, pw, ph) || sizedAs(r, ph, pw) {
-		if r.Width > r.Height || strings.TrimSpace(strOr(root.Label)) != "" || len(windowCards(root)) == 0 {
-			return false
-		}
-		// With windows on a landscape screen, SpringBoard's whole tree is
-		// the panel's.
-		if q, ok := d.turnNow(ctx); ok && q.swaps() {
-			turnTree(root, r.Width, r.Height, q)
-			d.seeOrientation(root.Rect.Width, root.Rect.Height)
-			return true
-		}
-		return false
-	}
-	if min(r.Width, r.Height) > pw*1.03 || max(r.Width, r.Height) > ph*1.03 {
-		return false
-	}
+	pw, ph := d.panelPoints()
 	q, turned := d.turnNow(ctx)
+	place := wdaPlace{state: windowUnsure}
 	if turned {
 		if q.swaps() {
 			d.seeOrientation(ph, pw)
 		} else {
 			d.seeOrientation(pw, ph)
 		}
-	}
-	place := wdaPlace{state: windowUnsure}
-	if turned {
-		if app, err := d.c.activeApp(ctx); err == nil && app.BundleID != "" {
-			if sb, err := d.springBoardTree(ctx); err == nil {
-				place = cardPlace(sb, app.BundleID, strOr(root.Label), r, pw, ph, q)
-			}
-		}
+		place = cardPlace(sb, app.BundleID, label, root.Rect, pw, ph, q)
 	}
 	d.moveTree(root, place, q)
+	root.over = d.boardCovers(sb, q)
+}
+
+// uprightBoard turns SpringBoard's whole tree upright when windows are on a
+// landscape screen: it has the panel's frames then.
+func (d *WDADevice) uprightBoard(ctx context.Context, root *wdaNode) bool {
+	r := root.Rect
+	if pw, ph := d.panelPoints(); !sizedAs(r, pw, ph) || !boardRoot(root) || len(windowCards(root)) == 0 {
+		return false
+	}
+	q, ok := d.turnNow(ctx)
+	if !ok || !q.swaps() {
+		return false
+	}
+	turnTree(root, r.Width, r.Height, q)
+	d.seeOrientation(root.Rect.Width, root.Rect.Height)
 	return true
 }
 
-// springBoardTree reads SpringBoard's tree with an app in front. The
-// session takes SpringBoard for the active app meanwhile, so no input goes
-// out until it is done: text would be typed into SpringBoard. GET
-// /wda/activeAppInfo and /rotation go without the session and still answer
-// for the app.
-func (d *WDADevice) springBoardTree(ctx context.Context) (*wdaNode, error) {
-	d.inputMu.Lock()
+// errNotInFront: an app whose tree was asked for does not run in the
+// foreground.
+var errNotInFront = errors.New("the app is not in the foreground")
+
+// treeOf reads the tree of an app, SpringBoard for one, whichever
+// WebDriverAgent takes to be in front, from path (wdaTree, wdaCardTree), as
+// deep as a full read. The session has it for the active app meanwhile, so
+// no input goes out until it is done: Pinky looks in that app for the field
+// to empty. GET /wda/activeAppInfo and /rotation without the session still
+// answer for the app in front. For an app that does not run in the
+// foreground WebDriverAgent gives the tree of the one in front, and says so
+// when asked in the session.
+//
+// ctx needs a deadline (onScreenTree, topNow): it bounds how long input
+// waits, with wdaUnpinGrace.
+func (d *WDADevice) treeOf(ctx context.Context, app, path string) (*wdaNode, error) {
+	if path == wdaCardTree {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, wdaCardWait)
+		defer cancel()
+	}
+	for !d.inputMu.TryLock() {
+		if err := sleepCtx(ctx, 10*time.Millisecond); err != nil {
+			return nil, err
+		}
+	}
 	defer d.inputMu.Unlock()
-	ctx, cancel := context.WithTimeout(ctx, wdaCardWait)
-	defer cancel()
-	d.onSpringBoard.Store(true)
-	defer d.leaveSpringBoard(ctx)
-	if err := d.activeAppSetting(ctx, springBoard); err != nil {
+	back := time.Now().Add(wdaPinnedWait)
+	if end, ok := ctx.Deadline(); ok {
+		back = end
+	}
+	back = back.Add(wdaUnpinGrace)
+	depth := d.c.snapshotDepth()
+	if err := d.c.setDepth(ctx, wdaDepth); err != nil {
+		return nil, err
+	}
+	if depth != 0 && depth != wdaDepth {
+		defer func() {
+			ctx, cancel := context.WithDeadline(context.WithoutCancel(ctx), back)
+			defer cancel()
+			d.c.setDepth(ctx, depth)
+		}()
+	}
+	d.pinned.Store(true)
+	defer d.unpinBy(ctx, back)
+	if err := d.activeAppSetting(ctx, app); err != nil {
 		return nil, err
 	}
 	var root wdaNode
-	if err := d.c.do(ctx, d.c.long, http.MethodGet, wdaCardTree, nil, &root); err != nil {
+	if err := d.c.do(ctx, d.c.long, http.MethodGet, path, nil, &root); err != nil {
 		return nil, err
+	}
+	if app != springBoard {
+		var now wdaApp
+		if err := d.c.do(ctx, d.c.hc, http.MethodGet, "/wda/activeAppInfo", nil, &now); err != nil {
+			return nil, err
+		}
+		if now.BundleID != app {
+			return nil, errNotInFront
+		}
+	}
+	if path == wdaTree {
+		dropRepeats(&root)
 	}
 	return &root, nil
 }
 
-// leaveSpringBoard makes the session find the active app itself again, if
-// springBoardTree changed that, also when ctx has ended. If it failed, it is
-// called again before the next tree, text or gesture, which would be
-// SpringBoard's.
-func (d *WDADevice) leaveSpringBoard(ctx context.Context) error {
-	if !d.onSpringBoard.Load() {
+// wdaUnpinWait bounds putting the session back before an input.
+const wdaUnpinWait = 5 * time.Second
+
+// unpin makes the session find the active app itself again, if treeOf or
+// Type changed that, also when ctx has been canceled. If it failed, it is
+// called again before the next tree, text or gesture, which would be the
+// other app's.
+func (d *WDADevice) unpin(ctx context.Context) error {
+	return d.unpinBy(ctx, time.Now().Add(wdaUnpinWait))
+}
+
+func (d *WDADevice) unpinBy(ctx context.Context, end time.Time) error {
+	if !d.pinned.Load() {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	if most := time.Now().Add(wdaUnpinWait); most.Before(end) {
+		end = most
+	}
+	ctx, cancel := context.WithDeadline(context.WithoutCancel(ctx), end)
 	defer cancel()
 	err := d.activeAppSetting(ctx, "auto")
 	if err == nil {
-		d.onSpringBoard.Store(false)
+		d.pinned.Store(false)
 	}
 	return err
 }
@@ -214,11 +317,9 @@ func cardPlace(sb *wdaNode, bundle, label string, app wdaRect, pw, ph float64, q
 		}
 	}
 	var card *wdaNode
-	var others []wdaRect
 	for _, c := range windowCards(sb) {
 		turnTree(c, pw, ph, q)
 		if !strings.HasPrefix(strOr(c.Identifier), wdaCardPrefix+bundle+":") {
-			others = append(others, c.Rect)
 			continue
 		}
 		if card != nil {
@@ -229,15 +330,12 @@ func cardPlace(sb *wdaNode, bundle, label string, app wdaRect, pw, ph float64, q
 	if card == nil {
 		return unsure
 	}
-	if a, b := strings.TrimSpace(strOr(card.Label)), strings.TrimSpace(label); a != "" && b != "" && a != b {
+	if a, b := strings.TrimSpace(strOr(card.Label)), strings.TrimSpace(label); a != "" && b != "" && !cardOf(a, b) {
 		return unsure
 	}
 	var win wdaRect
-	found, agree, top := false, true, false
+	found, agree := false, true
 	eachNode(card, func(n *wdaNode) bool {
-		if id := strOr(n.Identifier); strings.HasPrefix(id, wdaControlsPrefix) || id == wdaResizeGrabber {
-			top = true
-		}
 		w, ok := shownIn(app, n.Rect)
 		switch {
 		case !ok || !liesInCard(n.Rect, card.Rect):
@@ -253,11 +351,7 @@ func cardPlace(sb *wdaNode, bundle, label string, app wdaRect, pw, ph float64, q
 	if !found || !agree {
 		return unsure
 	}
-	p := wdaPlace{state: windowPlaced, win: win}
-	if !top {
-		p.over = others
-	}
-	return p
+	return wdaPlace{state: windowPlaced, win: win}
 }
 
 // liesInCard reports whether a lies in b, give or take wdaCardSlack.
@@ -322,7 +416,7 @@ func (d *WDADevice) moveTree(root *wdaNode, p wdaPlace, q quarter) {
 	root.place = &p
 }
 
-// placeByLabels is root, a tree placeTree is unsure of, moved to where the
+// placeByLabels is root, a tree placeApp is unsure of, moved to where the
 // labels in the picture show the app, or nil when they do not tell. root,
 // which other reads may share, stays as it is.
 func (d *WDADevice) placeByLabels(root *wdaNode, lines []ocrLine) *wdaNode {
@@ -399,8 +493,8 @@ func (r wdaRect) pixels(scale float64) screen.Rect {
 	return screen.Rect{X: x, Y: y, W: int(math.Round((r.X+r.Width)*scale)) - x, H: int(math.Round((r.Y+r.Height)*scale)) - y}
 }
 
-// covered reports whether another window may lie over a point of the
-// screen, in pixels: a tap there would be the other app's.
-func (p *wdaPlace) covered(at screen.Point, scale float64) bool {
-	return p != nil && slices.ContainsFunc(p.over, func(o wdaRect) bool { return o.pixels(scale).Contains(at) })
+// covered reports whether something of SpringBoard's may lie over a point of
+// the screen, in pixels: a tap there would be its.
+func (n *wdaNode) covered(at screen.Point, scale float64) bool {
+	return slices.ContainsFunc(n.over, func(o wdaRect) bool { return o.pixels(scale).Contains(at) })
 }

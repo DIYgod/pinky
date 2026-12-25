@@ -23,7 +23,7 @@ func (d *WDADevice) Drag(ctx context.Context, g driver.Drag) error {
 	}
 	d.inputMu.Lock()
 	defer d.inputMu.Unlock()
-	if err := d.leaveSpringBoard(ctx); err != nil {
+	if err := d.unpin(ctx); err != nil {
 		return err
 	}
 	return d.c.drag(ctx, pts, steps)

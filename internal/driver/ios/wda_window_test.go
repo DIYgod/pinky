@@ -66,7 +66,23 @@ func card(app, label string, r wdaRect, top bool, kids ...map[string]any) map[st
 func boardTree(cards ...map[string]any) string {
 	return treeJSON(treeNode("Application", "", "", 0, 0, 834, 1210,
 		treeNode("Window", "SBSwitcherWindow:Main", "", 0, 0, 834, 1210, cards...),
-		treeNode("Window", "", "", 0, 0, 834, 1210, treeNode("Icon", "Safari", "Safari", 198, 1114, 68, 69))))
+		treeNode("Window", "", "", 0, 0, 834, 1210,
+			treeNode("Other", "user icon list view", "", 91, 1095, 457, 107, treeNode("Icon", "Safari", "Safari", 198, 1114, 68, 69)))))
+}
+
+// panelOver is SpringBoard's tree with a panel of its over an app: a button
+// in a window of its own.
+func panelOver(card map[string]any, x, y, w, h float64) string {
+	return treeJSON(treeNode("Application", "", "", 0, 0, 834, 1210,
+		treeNode("Window", "SBSwitcherWindow:Main", "", 0, 0, 834, 1210, card),
+		treeNode("Window", "", "", 0, 0, 834, 1210, treeNode("StatusBar", "", "", 0, 0, 834, 32, treeNode("StaticText", "", "2:30", 25, 7, 52, 18))),
+		treeNode("Window", "", "", 0, 0, 834, 1210, treeNode("Button", "", "Panel", x, y, w, h))))
+}
+
+// oddBoard has a card of Settings that has not its window's shape: it is on
+// top, and nothing tells where its window is.
+func oddBoard() string {
+	return boardTree(card(prefs, "Settings", wdaRect{100, 100, 300, 80}, true))
 }
 
 // wide gives the first node of type typ in tree the frame of a landscape
@@ -264,31 +280,41 @@ func TestWDAWindow(t *testing.T) {
 }
 
 // An iPhone app is drawn in the middle of a card as large as the screen,
-// enlarged or not, and on iPadOS 26.5 enlarged in a window of its own: the
-// frames measured on the Simulators.
+// enlarged or not, and on iPadOS 26.5 and in Stage Manager enlarged in a
+// window of its own: the frames measured on the Simulators.
 func TestWDAWindowIPhoneApp(t *testing.T) {
-	app := wdaRect{Width: 375, Height: 667}
+	upright, wideApp := wdaRect{Width: 375, Height: 667}, wdaRect{Width: 667, Height: 375}
+	whole := wdaRect{0, 0, 834, 1210}
 	for _, c := range []struct {
-		name, z string
-		card    wdaRect // in the panel's points, as the next
-		view    wdaRect
-		win     wdaRect // where the app shows
+		name, os, z string
+		app, card   wdaRect // the card in the panel's points, as the next
+		view        wdaRect
+		win         wdaRect // where the app shows
 	}{
-		{"actual size", "0", wdaRect{0, 0, 834, 1210}, wdaRect{229, 271, 376, 668}, wdaRect{229.5, 271.5, 375, 667}},
-		{"enlarged", "0", wdaRect{0, 0, 834, 1210}, wdaRect{89, 22, 656, 1166}, wdaRect{89.2, 22, 655.6, 1166}},
-		{"enlarged, landscape", "270", wdaRect{0, 0, 834, 1210}, wdaRect{22, 382, 790, 446}, wdaRect{382.9, 22, 444.2, 790}},
-		{"a larger view of its shape in the card", "0", wdaRect{31, 80, 375, 667}, wdaRect{-165, -214, 750, 1334}, wdaRect{31, 80, 375, 667}},
-		{"in a window", "0", wdaRect{110, 58, 615, 1095}, wdaRect{110, 58, 615, 1095}, wdaRect{109.7, 58, 615.6, 1095}},
+		{"actual size", "27.0", "0", upright, whole, wdaRect{229, 271, 376, 668}, wdaRect{229.5, 271.5, 375, 667}},
+		{"enlarged", "27.0", "0", upright, whole, wdaRect{89, 22, 656, 1166}, wdaRect{89.2, 22, 655.6, 1166}},
+		{"enlarged, landscape", "27.0", "270", upright, whole, wdaRect{22, 382, 790, 446}, wdaRect{382.9, 22, 444.2, 790}},
+		{"a larger view of its shape in the card", "27.0", "0", upright, wdaRect{31, 80, 375, 667}, wdaRect{-165, -214, 750, 1334}, wdaRect{31, 80, 375, 667}},
+		{"in a window", "26.5", "0", upright, wdaRect{110, 58, 615, 1095}, wdaRect{110, 58, 615, 1095}, wdaRect{109.7, 58, 615.6, 1095}},
+		// Before iPadOS 26 nothing marks its card, and the card is as large
+		// as the screen all the same.
+		{"actual size", "18.5", "0", upright, whole, wdaRect{229, 271, 376, 668}, wdaRect{229.5, 271.5, 375, 667}},
+		{"actual size, landscape", "18.5", "270", upright, whole, wdaRect{83, 417, 668, 376}, wdaRect{417.5, 83.5, 375, 667}},
+		{"enlarged", "18.5", "0", upright, whole, wdaRect{89, 22, 656, 1166}, wdaRect{89.2, 22, 655.6, 1166}},
+		{"enlarged, landscape", "18.5", "270", upright, whole, wdaRect{22, 382, 790, 446}, wdaRect{382.9, 22, 444.2, 790}},
+		{"turned on its side", "18.5", "0", wideApp, whole, wdaRect{83, 417, 668, 376}, wdaRect{83.5, 417.5, 667, 375}},
+		{"in Stage Manager", "18.5", "0", upright, wdaRect{91, 24, 653, 1162}, wdaRect{91, 24, 653, 1162}, wdaRect{90.9, 24, 653.3, 1162}},
 	} {
-		p := newWindowPad(t, app, c.z)
-		p.cards = boardTree(card(prefs, "Settings", c.card, false, treeNode("Other", "", "", c.view.X, c.view.Y, c.view.Width, c.view.Height)))
-		if c.z == "270" { // with an iPhone app, the root has the interface's frame
+		p := newWindowPad(t, c.app, c.z)
+		p.d.info.OSVersion = c.os
+		p.cards = boardTree(card(prefs, "Settings", c.card, c.card.Height < 1210, treeNode("Other", "", "", c.view.X, c.view.Y, c.view.Width, c.view.Height)))
+		if c.z == "270" && c.os != "18.5" { // with an iPhone app, the root has the interface's frame
 			p.cards = wide(p.cards, "Application")
 		}
 		for _, ocr := range []bool{true, false} {
-			_, at := p.read(t, ocr, mayCapture)
-			if g, want := at["General"].Bounds.Center(), middle(c.win, c.win.Height/667, 20, 100, 335, 44); !nearPoint(g, want, 2) {
-				t.Errorf("%s, OCR %v: General at %v, want %v", c.name, ocr, g, want)
+			s, at := p.read(t, ocr, mayCapture)
+			if g, want := at["General"].Bounds.Center(), middle(c.win, c.win.Height/c.app.Height, 20, 100, c.app.Width-40, 44); s.App.ID != prefs || !nearPoint(g, want, 2) {
+				t.Errorf("%s on %s, OCR %v: %q, General at %v, want %v", c.name, c.os, ocr, s.App.ID, g, want)
 			}
 		}
 	}
@@ -300,8 +326,6 @@ func TestWDAWindowIPhoneApp(t *testing.T) {
 func TestWDAWindowWithoutCard(t *testing.T) {
 	win := wdaRect{73, 95, 416, 616}
 	for name, cards := range map[string]string{
-		"no card":                   boardTree(),
-		"another app's card":        boardTree(card("com.other", "Settings", onPanel(win, "270"), true)),
 		"two windows of the app":    boardTree(card(prefs, "Settings", onPanel(win, "270"), true), card(prefs, "Settings", wdaRect{0, 0, 616, 416}, false)),
 		"a card by another name":    boardTree(card(prefs, "Maps", onPanel(win, "270"), true)),
 		"a card of another shape":   boardTree(card(prefs, "Settings", wdaRect{100, 100, 616, 500}, true)),
@@ -364,7 +388,7 @@ func TestWDAWindowWithoutCard(t *testing.T) {
 func TestWDAWindowEnlargedByLabels(t *testing.T) {
 	app, win := wdaRect{Width: 375, Height: 667}, wdaRect{X: 89, Y: 22, Width: 656, Height: 1166}
 	p := newWindowPad(t, app, "0")
-	p.cards = boardTree()
+	p.cards = oddBoard()
 	var rows []map[string]any
 	var names []string
 	for i := range 12 {
@@ -403,7 +427,7 @@ func TestWDAWindowEnlargedByLabels(t *testing.T) {
 // screen.
 func TestWDAWindowPictureTurnedAway(t *testing.T) {
 	p := newWindowPad(t, wdaRect{73, 95, 416, 616}, "270")
-	p.cards, p.png = boardTree(), pngBytes(t) // upright
+	p.cards, p.png = oddBoard(), pngBytes(t) // upright
 	for _, ocr := range []bool{true, false} {
 		if _, at := p.read(t, ocr, mayCapture); !at["General"].Bounds.Empty() {
 			t.Errorf("OCR %v: General at %v", ocr, at["General"].Bounds)
@@ -436,7 +460,7 @@ func TestWDAWindowKeyboard(t *testing.T) {
 			t.Errorf("%s: General has no place", name)
 		}
 		// Unsure of the app's place, the keyboard still counts as shown.
-		p.cards = boardTree()
+		p.cards = oddBoard()
 		s, at = p.read(t, false, refuse)
 		if _, row := at["Keyboard"]; !row || !s.Keyboard || !s.KeyboardFrame.Empty() || !at["General"].Bounds.Empty() {
 			t.Errorf("%s, unsure: keyboard %v at %v, General at %v", name, s.Keyboard, s.KeyboardFrame, at["General"].Bounds)
@@ -450,20 +474,19 @@ func TestWDAWindowKeyboard(t *testing.T) {
 	}
 }
 
-// WebDriverAgent may read an app that lies under another window: elements
-// whose middle that window may cover have no place.
+// WebDriverAgent may read an app that lies under another window. Where
+// nothing marks the one on top, as in Slide Over before iPadOS 26, the read
+// names no app and lists nothing; marked, the app's elements have places.
 func TestWDAWindowUnderAnother(t *testing.T) {
-	win, other := wdaRect{60, 100, 416, 616}, wdaRect{200, 180, 404, 60} // over General alone
+	win, other := wdaRect{60, 100, 416, 616}, wdaRect{200, 180, 404, 60}
 	for _, top := range []bool{false, true} {
 		p := newWindowPad(t, win, "0")
-		p.cards = boardTree(card("com.other", "Other", other, !top), card(prefs, "Settings", win, top))
+		p.d.info.OSVersion = "18.5"
+		p.cards = boardTree(card("com.other", "Other", other, false), card(prefs, "Settings", win, top))
 		for _, ocr := range []bool{true, false} {
-			_, at := p.read(t, ocr, mayCapture)
-			if b := at["General"].Bounds; b.Empty() == top {
-				t.Errorf("on top %v, OCR %v: General at %v", top, ocr, b)
-			}
-			if at["Storage"].Bounds.Empty() {
-				t.Errorf("on top %v, OCR %v: Storage has no place", top, ocr)
+			s, at := p.read(t, ocr, mayCapture)
+			if (s.App.ID == prefs) != top || at["General"].Bounds.Empty() == top || !top && len(s.Elements) != 0 {
+				t.Errorf("on top %v, OCR %v: %s", top, ocr, s.Render())
 			}
 		}
 	}
@@ -498,9 +521,9 @@ func TestWDAWindowAsksNothingMore(t *testing.T) {
 func TestWDASpringBoardWithWindows(t *testing.T) {
 	p := newWindowPad(t, wdaRect{303, 113, 605, 493}, "270")
 	p.app = `{"bundleId":"com.apple.springboard","name":"","pid":4}`
-	p.source = p.cards
+	p.source = boardTree(card(prefs, "Settings", wdaRect{40, 40, 300, 400}, false), card("com.other", "Other", wdaRect{400, 40, 300, 400}, false))
 	s, at := p.read(t, false, mayCapture)
-	if s.Width != 2420 || s.Height != 1668 || s.App.ID != springBoard {
+	if s.Width != 2420 || s.Height != 1668 || s.App.ID != "" {
 		t.Fatalf("screen %dx%d of %q", s.Width, s.Height, s.App.ID)
 	}
 	if b, want := at["Safari"].Bounds, (screen.Rect{X: 2228, Y: 1136, W: 138, H: 136}); b != want {
@@ -559,6 +582,39 @@ func TestWDAWindowLeavesSpringBoard(t *testing.T) {
 	}
 }
 
+// So do Back's swipe from the edge and the mirror's touches, with one finger
+// and with two.
+func TestWDAWindowGesturesLeaveSpringBoard(t *testing.T) {
+	ctx := context.Background()
+	at := func(y int) screen.Point { return screen.Point{X: 300, Y: y} }
+	for name, send := range map[string]func(d *WDADevice) error{
+		"back": func(d *WDADevice) error {
+			d.trees.sawApp(wdaApp{BundleID: prefs})
+			d.trees.slower(prefs, treeShallow, time.Now()) // no tree to find a button in
+			return d.Key(ctx, driver.KeyBack)
+		},
+		"a touch": func(d *WDADevice) error {
+			d.Touch(ctx, driver.TouchDown, at(300))
+			time.Sleep(20 * time.Millisecond)
+			d.Touch(ctx, driver.TouchMove, at(600))
+			return d.Touch(ctx, driver.TouchUp, at(700))
+		},
+		"two fingers": func(d *WDADevice) error {
+			d.Touch2(ctx, driver.TouchDown, at(300), at(600))
+			time.Sleep(20 * time.Millisecond)
+			d.Touch2(ctx, driver.TouchMove, at(200), at(700))
+			return d.Touch2(ctx, driver.TouchUp, at(100), at(800))
+		},
+	} {
+		p := newWindowPad(t, wdaRect{60, 100, 416, 616}, "0")
+		p.d.pinned.Store(true)
+		p.activeApp = springBoard
+		if err := send(p.d); err != nil || p.asked("POST /actions") != 1 || p.activeApp != "auto" {
+			t.Errorf("%s: %v, %d gestures, sent to %q", name, err, p.asked("POST /actions"), p.activeApp)
+		}
+	}
+}
+
 // Back taps the button where the window has it, and the unlock swipe goes
 // by the iPad's screen.
 func TestWDAWindowBackAndSize(t *testing.T) {
@@ -575,11 +631,10 @@ func TestWDAWindowBackAndSize(t *testing.T) {
 	if x, y := p.lastTap(t); math.Abs(x-131) > 0.5 || math.Abs(y-120) > 0.5 {
 		t.Errorf("back tapped %v,%v, want 131,120", x, y)
 	}
-	// Not where nothing tells the button's place, nor under another window.
+	// Not where nothing tells the button's place, nor under a panel.
 	for name, cards := range map[string]string{
-		"unsure": boardTree(),
-		"under another window": boardTree(card(prefs, "Settings", win, false),
-			card("com.other", "Other", wdaRect{100, 100, 300, 300}, true)),
+		"unsure":        oddBoard(),
+		"under a panel": panelOver(card(prefs, "Settings", win, true), 100, 100, 300, 300),
 	} {
 		p.cards = cards
 		if err := p.d.Key(ctx, driver.KeyBack); err != nil {
