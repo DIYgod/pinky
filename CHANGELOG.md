@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1225.4 (2026-12-25)
 
 - Ask Pinky now knows the prices of GPT-6.3 Astra, GPT-6.2 Sol, Gemini Neon, Gemini Helium, Qwen4 Max and GLM-5.4 (on Z.ai): you see what they cost, and a long task with them is no longer stopped well before it reaches your cost limit. Thanks to @pseudoyu.
 - These models are now among the suggested ones in Ask Pinky's settings. The defaults stay the same. Thanks to @pseudoyu.
