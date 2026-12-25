@@ -692,9 +692,16 @@ func (p *Provider) Open(ctx context.Context, id string) (driver.Device, error) {
 	return p.OpenDevice(ctx, id)
 }
 
+// openWait bounds an Open: it only reads from the phones (their
+// properties, Pinky's mark), which takes a phone that answers a moment,
+// and List waits while it marks one (identity.mark).
+const openWait = 30 * time.Second
+
 // OpenDevice is Open with the concrete type, for callers that use the
 // Android-only features (background mode).
 func (p *Provider) OpenDevice(ctx context.Context, id string) (*Device, error) {
+	ctx, cancel := context.WithTimeout(ctx, openWait)
+	defer cancel()
 	entries, err := p.devices(ctx)
 	if err != nil {
 		return nil, wrapErr(err)
