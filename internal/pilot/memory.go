@@ -318,21 +318,54 @@ var pinWord = regexp.MustCompile(`\bPINs?\b`)
 // and phone numbers, and codes.
 var longNumber = regexp.MustCompile(`\d(?:[ \-]?\d){5,}`)
 
+// An amount of money or a range of it, by its currency: a budget of
+// "1000-2000 元" is no long number. At most seven digits each, and not the
+// end of a longer number.
+var amount = regexp.MustCompile(`(?i)[¥￥$€£]\s?\d{1,7}(-\d{1,7})?\b` +
+	`|(^|[^\d\s\-])\s*\d{1,7}(-\d{1,7})?\s?[万萬]?(元|块|塊|円|[美日港欧歐韩韓]元|日圓|港币|港幣|台币|台幣|人民币|yuan\b|yen\b|dollars?\b|euros?\b|rmb\b|usd\b)`)
+
 var email = regexp.MustCompile(`[^\s@]+@[^\s@]+\.[A-Za-z]{2,}`)
 
-// A house number with its street, in the address forms of China, Japan
-// and English-speaking countries.
-var streetAddress = regexp.MustCompile(`(?i)` +
-	`\d+\s*(号|號|弄|栋|棟|幢|单元|單元|室|号楼|號樓|丁目|番地|番|号室)` +
-	`|\b\d+[a-z]?\s+(\w+\s+){0,3}(street|st|road|rd|avenue|ave|lane|ln|drive|dr|boulevard|blvd|way|court|ct|place|pl|terrace)\b`)
+// A house number in the address forms of China and Japan. 号, 室 and 番 also
+// count days, metro lines, sizes, rooms and exits ("每月 5 号", "2 号线",
+// "2 室 1 厅", "3番出口"), so they need more of an address around them: a road
+// or a place before 号 or a number of three digits, a room number for 室,
+// 番 with its 号.
+var hanAddress = regexp.MustCompile(
+	`\d+\s*(弄|栋|棟|幢|单元|單元|号楼|號樓|号院|號院|号室|丁目|番地|番\s*\d+\s*号)` +
+		`|\d{2,}\s*室|\d{3,}\s*(号|號)([^线線口]|$)` +
+		`|(路|街|巷|胡同|[^知]道|段|区|區|村|镇|鎮|乡|鄉|花园|花園|家园|家園|(住|家在|地址|送到|寄到)[^\d\s，。][^\d，。]{0,19})` +
+		`\s*[甲乙丙丁]?\s*\d+([\-之]\d+)?\s*(号|號)([^线線口]|$)`)
+
+// A house number and its street in English: the number, up to three words
+// and a street word. Words that measure the number or lead on from it make
+// it a trip instead ("a 10 minute drive", "at 8:30 on the way").
+var (
+	houseNumber = regexp.MustCompile(`(?i)\b\d+[a-z]?\s`)
+	streetName  = regexp.MustCompile(`(?i)^\s*((?:\w+\s+){0,3}?)(street|st|road|rd|avenue|ave|lane|ln|drive|dr|boulevard|blvd|way|court|ct|place|pl|terrace)\b`)
+	noStreet    = regexp.MustCompile(`(?i)^(minutes?|mins?|hours?|hrs?|km|kilomet(er|re)s?|miles?|[gt]b)\b|\b(?-i:on|in|to|from|at|by|for|with|per|each|every|all)\b`)
+)
+
+func streetAddress(text string) bool {
+	if hanAddress.MatchString(text) {
+		return true
+	}
+	for _, at := range houseNumber.FindAllStringIndex(text, -1) {
+		if m := streetName.FindStringSubmatch(text[at[1]:]); m != nil && !noStreet.MatchString(m[1]) {
+			return true
+		}
+	}
+	return false
+}
 
 // Sensitive reports whether text holds what a note never does: a secret,
 // a number that identifies the person or their money, an email address
 // or a street address.
 func Sensitive(text string) bool {
 	t := normalizeDigits(text) // fullwidth digits read as digits
-	return sensitiveWords.MatchString(t) || pinWord.MatchString(t) || longNumber.MatchString(t) ||
-		email.MatchString(t) || streetAddress.MatchString(t)
+	return sensitiveWords.MatchString(t) || pinWord.MatchString(t) ||
+		longNumber.MatchString(amount.ReplaceAllString(t, "$2 ¥ ")) ||
+		email.MatchString(t) || streetAddress(t)
 }
 
 // normalizeDigits turns the digits of other scripts into ASCII ones.
