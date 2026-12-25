@@ -473,6 +473,12 @@ type wdaNode struct {
 	Traits      string    `json:"traits"`
 	Placeholder *string   `json:"placeholderValue"`
 	Children    []wdaNode `json:"children"`
+
+	// Set by placeTree (wda_window.go): on a tree's root, where an app that
+	// does not fill the screen is, and on a Window in it, that its frames
+	// are the screen's own.
+	place    *wdaPlace
+	onScreen bool
 }
 
 type wdaRect struct {

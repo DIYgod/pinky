@@ -468,6 +468,15 @@ type fakeWDA struct {
 	shotAt     time.Time // the last one
 	sourceAt   time.Time // when /source last answered
 	version    string    // /status's build version: "" is 16.17.6, "none" none
+
+	// An iPad with windows (wda_window_test.go).
+	turn        string // /rotation's z; "" does not know the request
+	windowSize  string // /window/size's value; "" does not know the request
+	cards       string // SpringBoard's tree, /source's while the session takes it for the active app
+	activeApp   string // the session's defaultActiveApplication
+	autoFails   int    // how many requests to set that back to "auto" fail
+	onCards     func() // called while SpringBoard's tree is read
+	keptOnBoard int    // trees asked for with SpringBoard still the active app, but for the cards
 }
 
 func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -520,7 +529,38 @@ func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST /session":
 		f.sessions++
 		fmt.Fprintf(w, `{"value":{"sessionId":"s%d","capabilities":{}},"sessionId":"s%d"}`, f.sessions, f.sessions)
-	case "POST /appium/settings", "POST /actions", "POST /wda/keys", "POST /wda/performIoHidEvent", "POST /element/E1/clear", "POST /url":
+	case "POST /appium/settings":
+		var set struct {
+			Settings struct {
+				App string `json:"defaultActiveApplication"`
+			} `json:"settings"`
+		}
+		json.Unmarshal(b, &set)
+		if app := set.Settings.App; app != "" {
+			if app == "auto" && f.autoFails > 0 {
+				f.autoFails--
+				w.WriteHeader(500)
+				fmt.Fprint(w, `{"value":{"error":"unknown error","message":"no settings now"}}`)
+				return
+			}
+			f.activeApp = app
+		}
+		fmt.Fprint(w, `{"value":null}`)
+	case "GET /rotation":
+		if f.turn == "" {
+			w.WriteHeader(404)
+			fmt.Fprint(w, `{"value":{"error":"unknown command","message":"/rotation"}}`)
+			return
+		}
+		fmt.Fprintf(w, `{"value":{"x":0,"y":0,"z":%s}}`, f.turn)
+	case "GET /window/size":
+		if f.windowSize == "" {
+			w.WriteHeader(404)
+			fmt.Fprint(w, `{"value":{"error":"unknown command","message":"/window/size"}}`)
+			return
+		}
+		fmt.Fprintf(w, `{"value":%s}`, f.windowSize)
+	case "POST /actions", "POST /wda/keys", "POST /wda/performIoHidEvent", "POST /element/E1/clear", "POST /url":
 		fmt.Fprint(w, `{"value":null}`)
 	case "GET /wda/activeAppInfo":
 		fmt.Fprintf(w, `{"value":%s}`, f.app)
@@ -535,6 +575,16 @@ func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"value":null}`)
 	case "GET /source":
 		f.sourceAt = time.Now()
+		if f.activeApp == springBoard {
+			if !strings.Contains(r.URL.RawQuery, "excluded_attributes") {
+				f.keptOnBoard++
+			}
+			if f.onCards != nil {
+				f.onCards()
+			}
+			fmt.Fprintf(w, `{"value":%s}`, f.cards)
+			return
+		}
 		if f.source != "" {
 			fmt.Fprintf(w, `{"value":%s}`, f.source)
 			return
