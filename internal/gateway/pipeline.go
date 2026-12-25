@@ -3102,8 +3102,8 @@ const unsettledMessage = "The screen kept changing (an animation or a live page)
 // of view, have none (GitHub issue #291). unplacedNote is the same for
 // other phones.
 const (
-	unplacedAppleNote = "Elements without @x,y have no position in this read: the %s's accessibility service did not answer, " +
-		"so Pinky read the screen another way, which places an element only by its text on the screen (one scrolled out of view has none). " +
+	unplacedAppleNote = "Elements without @x,y have no position in this read: the %s's accessibility service did not answer or, on an iPad, did not say where the app's window is, " +
+		"so Pinky placed elements only by their text on the screen (one scrolled out of view has none). " +
 		"To act on one, observe again, or tap by x and y from a screenshot (phone_observe screenshot: true)."
 	unplacedNote = "Elements without @x,y have no position in this read: the phone did not say where they are. " +
 		"To act on one, observe again, or tap by x and y from a screenshot (phone_observe screenshot: true)."
