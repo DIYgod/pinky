@@ -87,9 +87,14 @@ const (
 // rest (apis.go). All of it as of 2026-11-14.
 var services = []Service{
 	{
+		// Opus 5.5 stays the default: the 5.6 models need 30-day data
+		// retention, which not every organization allows, and a person who
+		// never chose a model keeps the one they have.
 		ID: Anthropic, Name: "Anthropic", API: Anthropic,
 		Models: []ServiceModel{
 			{ID: "claude-opus-5-5", Name: "Claude Opus 5.5"},
+			{ID: "claude-opus-5-6", Name: "Claude Opus 5.6"},
+			{ID: "claude-sonnet-5-6", Name: "Claude Sonnet 5.6"},
 			{ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5"},
 			{ID: "claude-haiku-5-5", Name: "Claude Haiku 5.5"},
 		},

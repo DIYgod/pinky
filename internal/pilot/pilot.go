@@ -1176,11 +1176,11 @@ func (ru *run) loop(ctx context.Context, cs *sdk.ClientSession, m model, tools [
 		for i, c := range t.calls {
 			rest = t.calls[i:]
 			switch {
-			case c.name == finishName:
-				return ru.finish(ctx, cs, c)
 			case c.bad != "":
 				results = append(results, result{id: c.id, text: "error: invalid_argument\n" + c.bad, isError: true})
 				continue
+			case c.name == finishName:
+				return ru.finish(ctx, cs, c)
 			case leftOut[c.name] || !has(tools, c.name):
 				results = append(results, result{id: c.id, text: "error: unknown_tool\nThere is no tool " + c.name + ".", isError: true})
 				continue
