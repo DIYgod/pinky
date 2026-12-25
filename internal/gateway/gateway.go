@@ -414,7 +414,11 @@ func (g *Gateway) discoverLoop() {
 		case <-t.C:
 		}
 		ctx, cancel := context.WithTimeout(g.ctx, 30*time.Second)
-		g.discover(ctx)
+		// Without waiting for the phones it opens: a Simulator that just
+		// booted takes half a minute, and meanwhile other phones come and
+		// go, and lock.
+		g.look(ctx)
+		g.restartLost(ctx, nil)
 		g.pollLocks(ctx)
 		cancel()
 		g.pollCapture()
@@ -446,8 +450,34 @@ func (g *Gateway) idleLoop() {
 // Refresh runs one discovery pass now.
 func (g *Gateway) Refresh(ctx context.Context) { g.discover(ctx) }
 
+// openTimeout bounds opening one phone. An open has this time to itself,
+// whatever is left of the pass that found the phone: cut off with the pass,
+// it starts from the beginning in the next one, and a phone that needs a
+// little longer than a pass has never opens. The start of Pinky's helper on
+// an iPhone or a Simulator alone may take 60 s (wdaStartTimeout in
+// internal/driver/ios), after the connection to the phone.
+const openTimeout = 90 * time.Second
+
+// discover runs one discovery pass and waits for the phones it opens, as
+// long as ctx lasts; an open that takes longer goes on without it.
 func (g *Gateway) discover(ctx context.Context) {
-	var wg sync.WaitGroup
+	opens := g.look(ctx)
+	opened := make(chan struct{})
+	go func() {
+		opens.Wait()
+		close(opened)
+	}()
+	select {
+	case <-opened:
+	case <-ctx.Done():
+	}
+	g.restartLost(ctx, nil)
+}
+
+// look lists the phones and begins to open those that are there. It returns
+// the opens it began, which run for up to openTimeout each.
+func (g *Gateway) look(ctx context.Context) *sync.WaitGroup {
+	var opens sync.WaitGroup
 	// Passes start at any time (the loop, discoverSoon, pairings, a change
 	// of connection) and take turns, so that one whose listing is older
 	// never applies it over a newer one's. A pass that listed a phone found
@@ -472,9 +502,12 @@ func (g *Gateway) discover(ctx context.Context) {
 			seen[info.ID] = true
 			seenAll[info.ID] = true
 			if d := g.updateDevice(p, info); d != nil {
-				wg.Add(1)
+				opens.Add(1)
 				go func() {
-					defer wg.Done()
+					defer g.wg.Done() // added by updateDevice
+					defer opens.Done()
+					ctx, cancel := context.WithTimeout(g.ctx, openTimeout)
+					defer cancel()
 					g.open(ctx, d, p)
 				}()
 			}
@@ -566,8 +599,7 @@ func (g *Gateway) discover(ctx context.Context) {
 		g.mu.Unlock()
 	}
 	g.listMu.Unlock()
-	wg.Wait()
-	g.restartLost(ctx, nil)
+	return &opens
 }
 
 // unopenedGrace is how long a phone the gateway never opened stays listed,
@@ -691,9 +723,10 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 		// not bring it back (servicerestart.go).
 		d.serviceListedAt = time.Now()
 	}
-	if waitsForStep(old.State) && info.State == driver.StateOffline {
+	if waitsForStep(old.State) && !waitsForStep(info.State) {
 		// It no longer waits: a lease kept while it did has the grace of
-		// any phone that drops from now (expireOffline).
+		// any phone that drops from now (expireOffline), whether the phone
+		// went away or is about to be opened, which may fail at first.
 		d.offlineSince = time.Now()
 	}
 	if cabled(info) && info.State != driver.StateUnauthorized && info.Setup != driver.SetupConfirmNew {
@@ -723,8 +756,9 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 		d.moving = time.Time{}
 		g.wakeLocked(d)
 	}
-	open := info.State == driver.StateOnline && d.dev == nil && !d.opening && !d.removed && !g.paused[d.id]
+	open := info.State == driver.StateOnline && d.dev == nil && !d.opening && !d.removed && !g.paused[d.id] && !g.closed
 	if open {
+		g.wg.Add(1) // Close waits for it
 		d.opening, d.openingAt, d.openGen = true, time.Now(), d.switchGen
 		if time.Now().Before(d.moving) {
 			// Back on its other connection: calls wait while it opens.
@@ -926,7 +960,12 @@ func (g *Gateway) expireOffline() {
 		// person is setting it up (device_needs_setup). So does one on a
 		// phone a task moves to another connection (taskconn.go), which
 		// may take as long as the grace and falls back when it fails.
-		if !d.online && d.lease != nil && d.switching == "" && !waitsForStep(d.info.State) && now.Sub(d.offlineSince) > g.opt.ReconnectGrace {
+		// An open that began in time may still bring the phone back.
+		until := now
+		if d.opening {
+			until = d.openingAt
+		}
+		if !d.online && d.lease != nil && d.switching == "" && !waitsForStep(d.info.State) && until.Sub(d.offlineSince) > g.opt.ReconnectGrace {
 			ls = append(ls, d.lease)
 		}
 	}
