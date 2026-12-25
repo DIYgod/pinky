@@ -45,13 +45,17 @@ var prices = map[string]price{
 // servicePrices are other services' prices in US dollars, by service ID
 // (Services), then by the start of the model's name. Only prices the
 // service publishes in US dollars for the address Services gives, as of
-// 2026-11-13 (docs/notes/model-services.md); a service without them
+// 2026-12-25 (docs/notes/model-services.md); a service without them
 // counts tokens.
 var servicePrices = map[string]map[string]price{
 	OpenAI: {
 		// Prompts over 272K tokens cost more; Pinky's stay far below.
 		// These models write their cache without being asked to.
+		"gpt-6.3-astra": {input: 8, output: 40, cacheRead: 0.40, cacheWrite: 10},
+		"gpt-6.2-astra": {input: 8, output: 40, cacheRead: 0.40, cacheWrite: 10},
+		"gpt-6.2-sol":   {input: 2, output: 10, cacheRead: 0.10, cacheWrite: 2.50},
 		"gpt-6-astra":   {input: 10, output: 50, cacheRead: 1, cacheWrite: 12.50},
+		"gpt-6-sol":     {input: 2, output: 10, cacheRead: 0.20, cacheWrite: 2.50},
 		"gpt-6.1-sol":   {input: 2, output: 10, cacheRead: 0.10, cacheWrite: 2.50},
 		"gpt-6.1-terra": {input: 1, output: 5, cacheRead: 0.05, cacheWrite: 1.25},
 		"gpt-6-luna":    {input: 0.10, output: 0.50, cacheRead: 0.01, cacheWrite: 0.125},
@@ -64,34 +68,44 @@ var servicePrices = map[string]map[string]price{
 			peak: deepseekPeak, offPeak: &price{input: 0.66, output: 1.98, cacheRead: 0.022}},
 	},
 	"gemini": {
-		"gemini-4-hydrogen": {input: 1.50, output: 7.50, cacheRead: 0.075},
-		"gemini-4-carbon": {input: 2, output: 10, cacheRead: 0.10,
-			changes: geminiRise, next: &price{input: 4, output: 20, cacheRead: 0.20}},
-		"gemini-4-argon": {input: 2, output: 10, cacheRead: 0.10,
-			changes: geminiRise, next: &price{input: 4, output: 20, cacheRead: 0.20}},
+		"gemini-helium":         gemini4(1.50, 7.50, 0.075),
+		"gemini-4-hydrogen":     gemini4(1.50, 7.50, 0.075),
+		"gemini-4-neon":         gemini4(3, 15, 0.15),
+		"gemini-4-carbon":       gemini4(4, 20, 0.20),
+		"gemini-4-argon":        gemini4(4, 20, 0.20), // answered by Carbon
 		"gemini-3.5-flash-lite": {input: 0.30, output: 2.50, cacheRead: 0.03},
 	},
 	// Model Studio gives input and output; a cache hit costs a tenth of
 	// the input.
 	"qwen-intl": {
+		"qwen4-max":     {input: 1.5, output: 4.5, cacheRead: 0.15},
 		"qwen3.8-max":   {input: 2, output: 6, cacheRead: 0.20},
 		"qwen3.7-plus":  {input: 0.4, output: 1.6, cacheRead: 0.04},
 		"qwen3.8-flash": {input: 0.15, output: 0.47, cacheRead: 0.015},
 	},
 	"qwen-cn": {
+		"qwen4-max":     {input: 1.413, output: 4.24, cacheRead: 0.1413},
 		"qwen3.8-max":   {input: 1.65, output: 4.951, cacheRead: 0.165},
 		"qwen3.7-plus":  {input: 0.276, output: 1.101, cacheRead: 0.0276},
 		"qwen3.8-flash": {input: 0.113, output: 0.382, cacheRead: 0.0113},
 	},
 	"glm-intl": {
+		"glm-5.4":        {input: 1.4, output: 4.4, cacheRead: 0.26},
 		"glm-5.3":        {input: 1.4, output: 4.4, cacheRead: 0.26},
 		"glm-5.3-flash":  {input: 0.15, output: 0.50, cacheRead: 0.03},
 		"glm-5.3-flashx": {input: 0.37, output: 1.25, cacheRead: 0.075},
 	},
 }
 
-// geminiRise is when Gemini 4 Carbon and Argon cost twice as much.
-var geminiRise = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+// geminiWrites is when Gemini 4 models start to charge for cache writes.
+var geminiWrites = time.Date(2027, 1, 12, 0, 0, 0, 0, time.UTC)
+
+// gemini4 is the price of a Gemini 4 model: from geminiWrites on a cache
+// write costs a quarter more than other input.
+func gemini4(input, output, cacheRead float64) price {
+	next := price{input: input, output: output, cacheRead: cacheRead, cacheWrite: 1.25 * input}
+	return price{input: input, output: output, cacheRead: cacheRead, changes: geminiWrites, next: &next}
+}
 
 // deepseekPeak reports whether t is in DeepSeek's peak hours: 01:00 to
 // 04:00 and 06:00 to 10:00 UTC, Monday to Friday. Chinese public holidays

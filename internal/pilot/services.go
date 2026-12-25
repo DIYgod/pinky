@@ -84,7 +84,8 @@ const (
 // takes screenshots as images, as its documentation says; each suggested
 // model reads images and calls tools through the API Pinky speaks to it:
 // the Responses API for OpenAI's GPT-6 models, Chat Completions for the
-// rest (apis.go). All of it as of 2026-11-14.
+// rest (apis.go). All of it as of 2026-11-14, the models of OpenAI,
+// Gemini, Qwen and Zhipu as of 2026-12-25.
 var services = []Service{
 	{
 		// Opus 5.5 stays the default: the 5.6 models need 30-day data
@@ -111,7 +112,9 @@ var services = []Service{
 		Models: []ServiceModel{
 			{ID: "gpt-5.6-terra", Name: "GPT-5.6 Terra"},
 			{ID: "gpt-6.1-terra", Name: "GPT-6.1 Terra"},
+			{ID: "gpt-6.2-sol", Name: "GPT-6.2 Sol"},
 			{ID: "gpt-6.1-sol", Name: "GPT-6.1 Sol"},
+			{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra"},
 		},
 	},
 	{
@@ -123,6 +126,8 @@ var services = []Service{
 		ID: "gemini", Name: "Google Gemini", API: OpenAI, BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
 		Models: []ServiceModel{
 			{ID: "gemini-4-hydrogen", Name: "Gemini 4 Hydrogen"},
+			{ID: "gemini-helium", Name: "Gemini Helium"},
+			{ID: "gemini-4-neon", Name: "Gemini 4 Neon"},
 			{ID: "gemini-4-carbon", Name: "Gemini 4 Carbon"},
 		},
 	},
@@ -142,8 +147,8 @@ var services = []Service{
 		},
 	},
 	{
-		// Only Qwen 3.7 Plus of Model Studio's models is said to read
-		// images.
+		// Of Model Studio's Max, Plus and Flash models only Qwen 3.7 Plus
+		// and Qwen4 Max are listed under visual understanding.
 		ID: "qwen-cn", Name: "Qwen", Region: RegionChina, API: OpenAI, BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
 		Models: qwenModels,
 	},
@@ -189,8 +194,8 @@ var (
 		{ID: "kimi-k3.1-pro-highspeed"},
 		{ID: "kimi-k3"},
 	}
-	qwenModels = []ServiceModel{{ID: "qwen3.7-plus"}}
-	glmModels  = []ServiceModel{{ID: "glm-5.3-flash"}}
+	qwenModels = []ServiceModel{{ID: "qwen3.7-plus"}, {ID: "qwen4-max"}}
+	glmModels  = []ServiceModel{{ID: "glm-5.3-flash"}, {ID: "glm-5.4"}}
 )
 
 // Services returns the services Settings offers, in its order.
