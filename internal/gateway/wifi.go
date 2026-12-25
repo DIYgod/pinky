@@ -311,10 +311,16 @@ func (g *Gateway) waitMovingLocked(ctx context.Context, d *device) bool {
 // ends, the lease's reconnect grace (Options.ReconnectGrace) is over, or
 // ctx ends, and reports whether the phone is online.
 func (g *Gateway) waitBack(ctx context.Context, l *lease) bool {
+	return g.waitBackUnless(ctx, l, func(*device) bool { return false })
+}
+
+// waitBackUnless is waitBack that also ends once over says so of the phone.
+// over runs with g.mu held.
+func (g *Gateway) waitBackUnless(ctx context.Context, l *lease, over func(*device) bool) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	d := l.dev
-	for !d.online && !l.ended {
+	for !d.online && !l.ended && !over(d) {
 		until := d.offlineSince.Add(g.opt.ReconnectGrace)
 		if b := backBy(d); b.After(until) {
 			until = b
@@ -342,16 +348,24 @@ func (g *Gateway) waitBack(ctx context.Context, l *lease) bool {
 
 // WaitBack waits, for Pinky's own agent, while the phone of its task is
 // offline, as waitBack does: its model has no way to wait by itself. It
-// reports whether the phone is back; false at once when the agent runs no
-// task on it.
-func (g *Gateway) WaitBack(ctx context.Context, deviceID string) bool {
+// reports whether the phone is back, or, with step, that it is connected
+// but waits for the person to do a step first (device_needs_setup), as the
+// lease then does too. Both are false at once when the agent runs no task
+// on it.
+func (g *Gateway) WaitBack(ctx context.Context, deviceID string) (back, step bool) {
 	g.mu.Lock()
 	var l *lease
 	if d := g.devices[deviceID]; d != nil && d.lease != nil && (d.lease.session.agent.Trusted || d.lease.session.agent.Pilot) {
 		l = d.lease
 	}
 	g.mu.Unlock()
-	return l != nil && g.waitBack(ctx, l)
+	if l == nil {
+		return false, false
+	}
+	back = g.waitBackUnless(ctx, l, waitingLocked)
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return back, !back && !l.ended && waitingLocked(l.dev)
 }
 
 // RestartDeviceService restarts the computer's service a phone goes through,

@@ -755,6 +755,8 @@ func (g *Gateway) updateDevice(p driver.Provider, info driver.Info) *device {
 		// call says so at once (taskconn.go).
 		d.moving = time.Time{}
 		g.wakeLocked(d)
+	} else if !waitsForStep(old.State) && waitsForStep(info.State) {
+		g.wakeLocked(d) // WaitBack says so at once
 	}
 	open := info.State == driver.StateOnline && d.dev == nil && !d.opening && !d.removed && !g.paused[d.id] && !g.closed
 	if open {
