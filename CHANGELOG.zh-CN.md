@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1225.3 (2026-12-25)
 
 - Pinky 刚启动或电脑刚唤醒、还在连接手机时，到点的定时任务会等手机连上（最多 3 分钟），不再直接因为未连接而跳过。感谢 @pseudoyu。
 - iPhone 在 Wi-Fi 下锁着时，被跳过的定时任务现在会说手机当时已锁定，而不是未连接。感谢 @pseudoyu。
