@@ -91,20 +91,21 @@ type mirror struct {
 	compose   string       // an input method's composition
 
 	// pointerOn and lookedAt track recent pointer/input activity on the
-	// phone's page so a locked iPhone stays live while in use (pageStill).
+	// phone's page, or on a canvas, so a locked iPhone stays live while in use (pageStill).
 	pointerOn bool
 	lookedAt  time.Time
 	lookDue   bool // timer pending to recheck pageStill after pageLookFor
 }
 
 // surface is where a mirror shows. One mirror, and its one stream, may show
-// on the phone's page and in the phone's own window at once.
+// on the phone's page, or on a canvas, and in the phone's own window at once.
 type surface int
 
 const (
 	onPage   surface = iota // the phone's page in the main window
 	onTile                  // a tile of All phones, which takes no input
 	onWindow                // the phone's own window (phonewindow.go)
+	onCanvas                // a canvas in the main window (canvasview.go)
 	surfaces
 )
 
@@ -710,7 +711,9 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 		way = a.waitingWay(t, step)
 	}
 	scr := mg.Box(c).Fill().Radius(radius).Clip().Background(hex("#000000"))
-	if where == onPage && !m.agent {
+	// Shown this small, the screen takes the short words of a tile.
+	small := tile || (where == onCanvas && box[0] < mirrorSmall)
+	if (where == onPage || where == onCanvas) && !m.agent {
 		// Keep a locked iPhone live while hovered and briefly after (pageStill).
 		// pageStill ran earlier in this build, so rebuild when hover changes.
 		on := scr.Hovered()
@@ -728,12 +731,18 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 	case !tile:
 		scr.Focusable().FocusRing(false).Cursor(mg.CursorPointer).Label(locales.MirrorScreenLabel(d.Info.Name)).
 			HandleInput(func(ev mg.InputEvent) bool {
+				if where == onCanvas && a.canvasInput(d.Info.ID, ev) {
+					return false // the canvas's, not the phone's
+				}
 				m.lookedAt = time.Now()
 				// The event's position is on this surface, at its size.
 				m.boxW, m.boxH = m.boxes[where][0], m.boxes[where][1]
 				m.inputOn = where
 				return a.mirrorInput(m, d, ev)
 			})
+		if where == onCanvas && a.cv.now.focus == d.Info.ID {
+			scr.Focus() // selected on the canvas other than by a press here
+		}
 		scr.TextCaret(mg.Rect{X: box[0]/2 - 1, Y: box[1] * 0.8, W: 2, H: 20})
 	}
 	scr.Draw(func(pt *mg.Painter, r mg.Rect) {
@@ -829,13 +838,13 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			pill := mg.Row(c).Attach(mg.AnchorCenter, mg.AnchorCenter).Top(box[1]*0.04).Gap(8).AlignItems(mg.Center).
 				Padding(9, 14).Radius(999).Background(mg.RGBA(255, 255, 255, 0.14)).Border(1, mg.RGBA(255, 255, 255, 0.22)).
 				TextColor(hex("#ffffff")).Opacity(shown).PassThrough()
-			if tile {
+			if small {
 				pill.Padding(6, 10).Gap(6)
 			}
 			pill.Children(func() {
 				mg.Icon(c, icLock).FontSize(iconBody)
 				label := locales.MirrorLocked(d.Info.Name)
-				if tile {
+				if small {
 					label = locales.MirrorLockedTile()
 				}
 				mg.Text(c, label).FontSize(fsBody).FontWeight(fwSemibold).NoWrap()
@@ -849,18 +858,18 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			mg.Column(c).Attach(mg.AnchorCenter, mg.AnchorCenter).Top(box[1] * 0.04).Gap(8).AlignItems(mg.Center).PassThrough().Children(func() {
 				pill := mg.Row(c).Gap(8).AlignItems(mg.Center).Padding(9, 14).Radius(999).
 					Background(mg.RGBA(255, 255, 255, 0.14)).Border(1, mg.RGBA(255, 255, 255, 0.22)).TextColor(hex("#ffffff")).PassThrough()
-				if tile {
+				if small {
 					pill.Padding(6, 10).Gap(6)
 				}
 				pill.Children(func() {
 					mg.Icon(c, icMoon).FontSize(iconBody)
 					label := locales.MirrorScreenOff(d.Info.Name)
-					if tile {
+					if small {
 						label = locales.MirrorScreenOffTile()
 					}
 					mg.Text(c, label).FontSize(fsBody).FontWeight(fwSemibold).NoWrap()
 				})
-				if _, canWake := a.api.(screenWaker); canWake && !tile {
+				if _, canWake := a.api.(screenWaker); canWake && !small {
 					mg.Text(c, locales.MirrorScreenOffWake()).FontSize(fsSmall).TextColor(hex("#d0d0d8")).PassThrough()
 				}
 			})
@@ -872,14 +881,14 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 		case (m.state == "connecting" || m.state == "playing") && m.bitmap == nil:
 			mg.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(10).PassThrough().Children(func() {
 				spinner(c)
-				if !tile {
+				if !small {
 					mg.Text(c, locales.MirrorConnecting()).FontSize(fsSmall).TextColor(hex("#a3a3ad"))
 				}
 			})
 		case m.state == "failed":
 			mg.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(20).PassThrough().Children(func() {
 				mg.Icon(c, icAlert).FontSize(iconBig).TextColor(hex("#f7a74e"))
-				if !tile {
+				if !small {
 					mg.Text(c, mirrorError(m.err)).FontSize(fsSmall).TextColor(hex("#d0d0d8")).TextAlign(mg.Center).MaxWidth(240)
 				}
 			})
@@ -890,6 +899,10 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 		}
 	})
 }
+
+// mirrorSmall is the width under which a phone on a canvas shows the short
+// words of a tile.
+const mirrorSmall = 200
 
 func mirrorError(err error) string {
 	if err == nil {

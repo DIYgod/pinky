@@ -35,7 +35,11 @@ func (a *app) view(c *mg.Context) {
 		a.sidebar(c)
 		mg.Column(c).Grow(1).MinWidth(0).Background(p.bg).Children(func() {
 			// A page fades in where the last one was.
-			mg.Column(c.Key(a.page)).Grow(1).MinHeight(0).Transition(swapIn()).Children(func() {
+			var key any = a.page
+			if a.page == pageCanvas {
+				key = "canvas-" + a.cv.id
+			}
+			mg.Column(c.Key(key)).Grow(1).MinHeight(0).Transition(swapIn()).Children(func() {
 				switch a.page {
 				case pageActivity:
 					a.activityPage(c)
@@ -43,6 +47,8 @@ func (a *app) view(c *mg.Context) {
 					a.settingsPage(c)
 				case pageAddPhone:
 					a.addPhonePage(c)
+				case pageCanvas:
+					a.canvasPage(c)
 				default:
 					a.phonesPage(c)
 				}
@@ -59,6 +65,7 @@ func (a *app) view(c *mg.Context) {
 	a.phoneWiFiDialog(c)
 	a.schedDialog(c)
 	a.liteDialog(c)
+	a.canvasDialogs(c)
 	a.sweepMirrors()
 	// A QR pairing lasts while its step shows, and a recording plays while
 	// Activity does.
@@ -84,7 +91,7 @@ const (
 	rightPanelWidth = 320
 )
 
-// sidebar is the prototype's nav: the logo, the phones, Add phone, and
+// sidebar is the prototype's nav: the logo, the canvases, the phones, Add phone, and
 // Activity, Settings and Stop all at the bottom.
 func (a *app) sidebar(c *mg.Context) {
 	p := pal(c)
@@ -104,6 +111,7 @@ func (a *app) sidebar(c *mg.Context) {
 			mg.Image(c, logo).Size(20, 20).Label("Pinky")
 			mg.Text(c, "Pinky").FontSize(fsBody).FontWeight(fwSemibold).TextColor(p.ink)
 		})
+		a.sidebarCanvases(c)
 		mg.Text(c, locales.SidebarPhones()).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).Padding(sp1, rowInset, 6, rowInset)
 		a.sidebarPhones(c)
 		on := a.page == pageAddPhone
@@ -195,6 +203,9 @@ func (a *app) sidebarPhones(c *mg.Context) {
 				reveal(row, d.Info.ID)
 			}
 			row.ContextMenu(func(m *mg.Menu) { a.phoneMenu(m, d) })
+			if len(a.settings.Canvases) > 0 {
+				row.Drag(canvasDrag{d.Info.ID})
+			}
 			row.MinHeight(44).Label(locales.SidebarPhoneRow(d.Info.Name, sidebarLine(d))).Children(func() {
 				statusDot(c, d)
 				mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {

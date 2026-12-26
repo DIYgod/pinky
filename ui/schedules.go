@@ -414,7 +414,7 @@ func (a *app) openSchedule(id string) {
 		st.date = time.Now().AddDate(0, 0, 1).Format(time.DateOnly)
 	}
 	if a.device(s.Device) != nil && a.sel != allPhones {
-		a.selectPhone(s.Device)
+		a.showPhone(s.Device)
 	}
 }
 
@@ -758,7 +758,7 @@ func (a *app) schedButtons(c *mg.Context) {
 				} else {
 					st.open = false
 					if a.device(st.device) != nil {
-						a.selectPhone(st.device)
+						a.showPhone(st.device)
 					}
 				}
 			}

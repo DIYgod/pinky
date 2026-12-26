@@ -47,12 +47,13 @@ func (a *app) setPaused(d gateway.DeviceView, paused bool) {
 }
 
 // phoneMenu is a phone's right-click menu, in the sidebar and on its tile
-// in All phones: open it in a window of its own, pause or resume it, and
-// remove it.
+// in All phones, and on a canvas: open it in a window of its own, add it to
+// a canvas, pause or resume it, and remove it.
 func (a *app) phoneMenu(m *mg.Menu, d gateway.DeviceView) {
 	if m.Item(locales.PhoneOpenWindow()).Chosen() {
 		a.openPhoneWindow(d.Info.ID)
 	}
+	a.canvasMenu(m, d.Info.ID)
 	if a.canPause() {
 		label := locales.PausePhoneMenu()
 		if d.Paused {

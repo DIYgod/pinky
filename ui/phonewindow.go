@@ -380,18 +380,7 @@ func (a *app) phoneWindowScreen(c *mg.Context, pw *phoneWin, d gateway.DeviceVie
 // shape, with Show in Pinky, which opens its page.
 func (a *app) phoneWindowState(c *mg.Context, d gateway.DeviceView, room [2]float32) {
 	p := pal(c)
-	ic, title := icAlert, locales.PhoneNeedsSetup(d.Info.Name)
-	connecting := false
-	switch {
-	case d.Paused:
-		ic, title = icPause, locales.PhonePausedTitle(d.Info.Name)
-	case d.Status == gateway.DeviceConnecting || a.helperRunning(d.Info.ID):
-		connecting, title = true, locales.PhoneConnectingTitle(d.Info.Name)
-	case d.Status == gateway.DeviceOffline || d.Info.State == driver.StateOffline:
-		ic, title = offlineIcon(d), locales.PhoneOffline(d.Info.Name)
-	case lockedOnWiFi(d):
-		ic, title = icLock, locales.PhoneLockedWiFiTitle(d.Info.Name)
-	}
+	ic, title, connecting := a.notLive(d)
 	_, _, sw, sh := fitBezel(bezelOf(d).defaultAspect(), room[0], room[1], 0)
 	_, inner := bezelRadius(bezelOf(d), sw, sh, 0)
 	mg.Column(c).Size(sw, sh).Shrink(0).Radius(inner).Border(1, p.line2).Background(p.bg2).
@@ -407,6 +396,23 @@ func (a *app) phoneWindowState(c *mg.Context, d gateway.DeviceView, room [2]floa
 			a.showMain()
 		}
 	})
+}
+
+// notLive is what stands for a phone that has no live screen (windowLive)
+// in its window and on a canvas: an icon and a title, and whether Pinky is
+// connecting to it, which shows a spinner instead of the icon.
+func (a *app) notLive(d gateway.DeviceView) (ic *mg.SVG, title string, connecting bool) {
+	switch {
+	case d.Paused:
+		return icPause, locales.PhonePausedTitle(d.Info.Name), false
+	case d.Status == gateway.DeviceConnecting || a.helperRunning(d.Info.ID):
+		return icAlert, locales.PhoneConnectingTitle(d.Info.Name), true
+	case d.Status == gateway.DeviceOffline || d.Info.State == driver.StateOffline:
+		return offlineIcon(d), locales.PhoneOffline(d.Info.Name), false
+	case lockedOnWiFi(d):
+		return icLock, locales.PhoneLockedWiFiTitle(d.Info.Name), false
+	}
+	return icAlert, locales.PhoneNeedsSetup(d.Info.Name), false
 }
 
 // dragsWindow makes e move the window, which has no title bar, as a title

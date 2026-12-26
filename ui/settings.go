@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -63,11 +64,15 @@ func (a *app) changed() {
 	}
 }
 
-// clone returns s with a list of blocked apps, and maps, of its own.
+// clone returns s with lists and maps of its own.
 func (s Settings) clone() Settings {
 	s.BlockedApps = append([]BlockedApp(nil), s.BlockedApps...)
 	s.PilotModels = maps.Clone(s.PilotModels)
 	s.PilotURLs = maps.Clone(s.PilotURLs)
+	s.Canvases = slices.Clone(s.Canvases)
+	for i := range s.Canvases {
+		s.Canvases[i].Items = slices.Clone(s.Canvases[i].Items)
+	}
 	return s
 }
 

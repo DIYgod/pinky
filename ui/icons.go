@@ -98,9 +98,16 @@ var (
 	icWindow    = mingcute("external_link_line")
 	icPin       = mingcute("pin_line")
 	icPinOn     = mingcute("pin_fill")
+	icCanvas    = mingcute("artboard_line")
+	icZoomIn    = mingcute("zoom_in_line")
+	icZoomOut   = mingcute("zoom_out_line")
+	icArrange   = mingcute("layout_grid_line")
+	icPanelHide = mingcute("layout_rightbar_close_line")
+	icPanelShow = mingcute("layout_rightbar_open_line")
 
 	// Filled, for a selected row or tab.
 	icGridOn     = mingcute("grid_fill")
+	icCanvasOn   = mingcute("artboard_fill")
 	icHistoryOn  = mingcute("history_fill")
 	icSettingsOn = mingcute("settings_3_fill")
 	icAndroidOn  = mingcute("cellphone_fill")

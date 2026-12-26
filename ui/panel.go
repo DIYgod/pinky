@@ -202,12 +202,23 @@ func (a *app) syncPanel() {
 }
 
 // needsInFront reports whether the person sees the Needs you column: the
-// main window is in front and shows the Phones page with a phone. Other
-// pages, and the Phones page before any phone is added, have no such
-// column, so their approvals go to the panel.
+// main window is in front and its page has the column (needsColumn).
 func (a *app) needsInFront() bool {
-	return a.main != nil && a.main.IsVisible() && !a.main.IsMinimized() && a.focused &&
-		a.page == pagePhones && len(a.devices) > 0
+	return a.main != nil && a.main.IsVisible() && !a.main.IsMinimized() && a.focused && a.needsColumn()
+}
+
+// needsColumn reports whether the page has the Needs you column: the
+// Phones page with a phone, and a canvas unless the person folded the
+// column away. Other pages, and the Phones page before any phone is added,
+// have none, so their approvals go to the panel.
+func (a *app) needsColumn() bool {
+	switch a.page {
+	case pagePhones:
+		return len(a.devices) > 0
+	case pageCanvas:
+		return !a.settings.CanvasPanelHidden
+	}
+	return false
 }
 
 // showPanel brings the panel up, from a notification or the flyout.
