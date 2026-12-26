@@ -320,25 +320,15 @@ const versionUsage = `Usage: pinkyctl version
 Prints Pinky's version, as "pinky 2026.1203.5".
 `
 
-// runVersion prints the version. It takes no words and no flags: as it
-// was, `pinky version --check` and `pinky version foo` printed the version
-// and quit 0, as if the command line were one it takes, and `-h` printed
-// the version rather than the usage.
+// runVersion prints the version. It takes no words and no flags.
 func runVersion(args []string) error {
 	fs := flag.NewFlagSet("pinky version", flag.ContinueOnError)
 	fs.Usage = func() { fmt.Fprint(fs.Output(), versionUsage) }
 	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return err
-		}
-		// Said once, with the usage above: a bad flag is a usage error,
-		// 2, as in `pinky devices`.
-		return &exitError{code: 2}
+		return flagError(err)
 	}
-	if fs.NArg() > 0 {
-		fmt.Fprintf(fs.Output(), "pinky version: unexpected %q: it takes nothing, no words and no flags\n\n", fs.Arg(0))
-		fs.Usage()
-		return &exitError{code: 2}
+	if err := noArgsUsageError(fs); err != nil {
+		return err
 	}
 	fmt.Println("pinky", version)
 	return nil
