@@ -378,6 +378,83 @@ func TestCondition(t *testing.T) {
 	}
 }
 
+func TestConditionChangedDuringRun(t *testing.T) {
+	st := newStore(t)
+	sc := New(st)
+	defer sc.Close()
+	h := newHost()
+	now := at(shanghai, "2026-11-13 08:00")
+	s, err := st.Save(Schedule{Task: "Weather", Condition: "rain", Cooldown: 24 * 60,
+		Repeat: Daily, Times: []string{"08:00", "09:00", "10:00"}}, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	started, release := make(chan struct{}), make(chan struct{})
+	h.run = func(s Schedule, r Run) Run {
+		if r.Due.Equal(now) {
+			close(started)
+			<-release
+		}
+		met := true
+		r.End, r.Met, r.Summary, r.Ended = "done", &met, s.Condition, r.Due.Add(2*time.Minute)
+		return r
+	}
+	sc.Tick(now, h)
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("run did not start")
+	}
+	s.Condition = "snow"
+	_, err = st.Save(s, now.Add(time.Minute))
+	close(release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.wait(t)
+	got, _ := st.Get(s.ID)
+	if len(got.Runs) != 1 || got.Runs[0].Summary != "rain" || got.Runs[0].End != "done" {
+		t.Fatalf("lost the old result: %+v", got.Runs)
+	}
+	if got.LastMet != nil || !got.Notified.IsZero() {
+		t.Errorf("old condition carried over: LastMet=%v Notified=%v", got.LastMet, got.Notified)
+	}
+	sc.Tick(now.Add(time.Hour), h)
+	h.wait(t)
+	if !h.last().Notify {
+		t.Error("first snow report suppressed")
+	}
+	sc.Tick(now.Add(2*time.Hour), h)
+	h.wait(t)
+	if h.last().Notify {
+		t.Error("snow reported twice within cooldown")
+	}
+}
+
+func TestFinishAfterRemovingCondition(t *testing.T) {
+	st := newStore(t)
+	now := at(shanghai, "2026-11-13 08:00")
+	s, err := st.Save(Schedule{Task: "Weather", Condition: "rain", Repeat: Daily, Times: []string{"08:00"}}, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := s
+	edited.Condition = ""
+	if _, err := st.Save(edited, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	met := false
+	report, r, err := st.finish(s, Run{Due: now, End: "done", Met: &met})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Condition != "rain" || r.Notify {
+		t.Fatalf("unmet condition: report %q, notify %v", report.Condition, r.Notify)
+	}
+}
+
 // "At most once a day" at 8:00 every day tells every day, also when the
 // clocks move forward in between and the two are 23 hours apart.
 func TestCooldownAcrossAClockChange(t *testing.T) {
@@ -400,10 +477,10 @@ func TestCooldownAcrossAClockChange(t *testing.T) {
 				t.Fatal(err)
 			}
 			met := true
-			if _, r, err := st.finish(s.ID, Run{Due: at(ny, c.from), End: "done", Met: &met}); err != nil || !r.Notify {
+			if _, r, err := st.finish(s, Run{Due: at(ny, c.from), End: "done", Met: &met}); err != nil || !r.Notify {
 				t.Fatalf("the first time: %+v, %v", r, err)
 			}
-			if _, r, err := st.finish(s.ID, Run{Due: at(ny, c.to), End: "done", Met: &met}); err != nil || r.Notify != c.want {
+			if _, r, err := st.finish(s, Run{Due: at(ny, c.to), End: "done", Met: &met}); err != nil || r.Notify != c.want {
 				t.Errorf("told = %v, %v, want %v", r.Notify, err, c.want)
 			}
 		})
@@ -436,7 +513,7 @@ func TestStore(t *testing.T) {
 	}
 	// Ten runs at most.
 	for i := range 12 {
-		st2.finish(s.ID, Run{Due: now.Add(time.Duration(i) * time.Minute), End: "done"})
+		st2.finish(s, Run{Due: now.Add(time.Duration(i) * time.Minute), End: "done"})
 	}
 	got, _ = st2.Get(s.ID)
 	if len(got.Runs) != MaxRuns {

@@ -241,16 +241,23 @@ func (st *Store) begin(id string, r Run) error {
 // finish records how a run ended, in place of the running one begin
 // recorded (or as a new one for a skipped time), and decides whether the
 // person is told of it (Run.Notify). It returns the run as recorded.
-func (st *Store) finish(id string, r Run) (Schedule, Run, error) {
+func (st *Store) finish(original Schedule, r Run) (Schedule, Run, error) {
+	id := original.ID
 	var out Schedule
 	err := st.update(id, func(s *Schedule) {
 		// The cooldown counts from the times the runs were due, not when
 		// they ended: "once a day" at 8:00 every day tells every day.
-		r.Notify = notify(s, r, st.local)
-		if r.Notify && s.Condition != "" && r.Met != nil && *r.Met && !r.Manual {
-			s.Notified = r.Due
+		// A run that outlived its condition still belongs in history.
+		// Report it under the old condition, leaving the new one untouched.
+		report := s
+		if s.Condition != original.Condition {
+			report = &original
 		}
-		if r.Met != nil && *r.Met {
+		r.Notify = notify(report, r, st.local)
+		if report == s && r.Met != nil && *r.Met {
+			if r.Notify && s.Condition != "" && !r.Manual {
+				s.Notified = r.Due
+			}
 			m := r
 			s.LastMet = &m
 		}
@@ -270,7 +277,7 @@ func (st *Store) finish(id string, r Run) (Schedule, Run, error) {
 				s.Runs = s.Runs[:MaxRuns]
 			}
 		}
-		out = s.clone()
+		out = report.clone()
 	})
 	return out, r, err
 }
