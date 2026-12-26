@@ -423,6 +423,9 @@ func (d *Device) attachKeyboard(ctx context.Context, st *TypeStats) (refocusResu
 			st.Before = "unreadable"
 		case e == nil:
 			st.Before = "none"
+			if d.typing != nil && d.typing.keyboard {
+				st.Before = "none, keyboard showing"
+			}
 		default:
 			st.Before = "field"
 			snap = e
