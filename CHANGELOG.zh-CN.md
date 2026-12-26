@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1226.3 (2026-12-26)
 
 - 通过 iPhone 上的 Pinky（WebDriverAgent）连接的 iPad，以及 iPad 模拟器上，占满屏幕的应用上面还有别的应用窗口时，Pinky 现在也能认出并读取最上面的应用。这样的 iPad 每次读取屏幕会多花 0.1 到 0.2 秒。
 - 在这样连接的 iPad 上，如果系统早于 iPadOS 26，开着侧拉时 Pinky 认不出应用，智能体也读不了屏幕。收起侧拉就能继续。

@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1226.3 (2026-12-26)
 
 - On iPads connected through Pinky on the iPhone (WebDriverAgent), and on iPad Simulators, Pinky now also names and reads the app on top when its window lies over an app that fills the screen. Reading the screen of such an iPad takes 0.1 to 0.2 seconds longer.
 - On such an iPad before iPadOS 26, Pinky names no app while Slide Over is open, and agents can't read the screen. Close Slide Over to go on.
