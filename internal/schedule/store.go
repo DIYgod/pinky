@@ -313,6 +313,10 @@ func (s *Schedule) cooledDown(local *time.Location) time.Time {
 	return t.AddDate(0, 0, s.Cooldown/day).Add(time.Duration(s.Cooldown%day) * time.Minute)
 }
 
+// errNotDue is update's error for a time that was paused, passed or taken
+// by another tick meanwhile.
+var errNotDue = errors.New("schedule: time is no longer due")
+
 // A start or skip claims a time under the same lock that records it.
 // A pause, edit or another tick may have made it obsolete during Check.
 func (st *Store) update(id string, claim *Run, f func(*Schedule)) error {
@@ -322,11 +326,11 @@ func (st *Store) update(id string, claim *Run, f func(*Schedule)) error {
 		st.mu.Unlock()
 		return ErrNotFound
 	}
-	old := st.list[i]
+	old := st.list[i].clone()
 	if claim != nil && !claim.Manual {
 		if old.Paused || !claim.Due.After(old.Cursor) {
 			st.mu.Unlock()
-			return errors.New("schedule: time is no longer due")
+			return errNotDue
 		}
 		st.list[i].Cursor = claim.Due
 	}

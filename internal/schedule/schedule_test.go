@@ -1,10 +1,13 @@
 package schedule
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -982,5 +985,47 @@ func TestSkipAfterStart(t *testing.T) {
 	got, _ := st.Get(s.ID)
 	if len(h.reports) != 1 || len(got.Runs) != 1 || got.Runs[0].End != Skipped {
 		t.Fatalf("reports %v, history %v", h.reports, got.Runs)
+	}
+}
+
+// A start that could not be saved is logged, and the time keeps its wait:
+// found late and tried again, it runs, though it was due over Grace ago.
+func TestStartWriteFailureKeepsTheWait(t *testing.T) {
+	st := newStore(t)
+	sc := New(st)
+	defer sc.Close()
+	var log bytes.Buffer
+	sc.Log = slog.New(slog.NewTextHandler(&log, nil))
+	h := newHost()
+	s, err := st.Save(Schedule{Task: "Weather", Repeat: Daily, Times: []string{"08:00"}}, at(shanghai, "2026-11-13 07:00"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.check = SkipBusy
+	sc.Tick(at(shanghai, "2026-11-13 08:25"), h)
+	h.check = ""
+	path := st.path
+	st.path = filepath.Join(path, "not-a-directory")
+	sc.Tick(at(shanghai, "2026-11-13 08:33"), h)
+	if !strings.Contains(log.String(), s.ID) {
+		t.Errorf("log: %q", log.String())
+	}
+	st.path = path
+	sc.Tick(at(shanghai, "2026-11-13 08:34"), h)
+	h.wait(t)
+	if got, _ := st.Get(s.ID); len(got.Runs) != 1 || got.Runs[0].End != "done" {
+		t.Errorf("runs: %+v", got.Runs)
+	}
+	// One paused during the check is no failure.
+	log.Reset()
+	now := at(shanghai, "2026-11-14 08:00")
+	sc.Tick(now, checkingHost{h, func(s Schedule) string {
+		if err := st.SetPaused(s.ID, true, now); err != nil {
+			t.Error(err)
+		}
+		return ""
+	}})
+	if log.Len() != 0 {
+		t.Errorf("logged a pause: %q", log.String())
 	}
 }
