@@ -147,6 +147,8 @@ func (g *Gateway) Unlock(deviceID string) error {
 		}
 		return err
 	}
+	// At once: a lock poll that asked before the unlock may answer now.
+	g.setLocked(d, false)
 	g.checkLock(ctx, d)
 	if _, ok := dev.(driver.LockReporter); !ok {
 		g.readLock(ctx, d, dev)

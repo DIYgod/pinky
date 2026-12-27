@@ -216,3 +216,94 @@ func TestLockPollDropsAStaleAnswer(t *testing.T) {
 		}
 	}
 }
+
+// overlapPoll makes the next lock read a poll's, asked before the caller's
+// own: it answers old only once the caller's read is out, which answers now.
+// It returns once the poll has asked; wait returns once the poll is done.
+func overlapPoll(t *testing.T, g *Gateway, x *lockDev, old, now bool) (wait func()) {
+	t.Helper()
+	g.mu.Lock()
+	d := g.devices["pixel"]
+	g.mu.Unlock()
+	asked, answer, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	x.setAnswer(func(context.Context) (bool, error) {
+		close(asked)
+		<-answer
+		return old, nil
+	})
+	go func() {
+		defer close(done)
+		g.checkLock(context.Background(), d)
+	}()
+	<-asked
+	var once sync.Once
+	x.setAnswer(func(context.Context) (bool, error) {
+		once.Do(func() { close(answer) })
+		<-done
+		return now, nil
+	})
+	return func() { <-done }
+}
+
+// A poll's older answer that lands while a newer question is out does not
+// cost the newer one its answer.
+func TestNewerLockAnswerCounts(t *testing.T) {
+	for _, now := range []bool{false, true} {
+		g, x := newLockGateway(t)
+		g.mu.Lock()
+		d := g.devices["pixel"]
+		g.mu.Unlock()
+		wait := overlapPoll(t, g, x, !now, now)
+		g.checkLock(t.Context(), d)
+		wait()
+		if cachedLocked(g) != now {
+			t.Errorf("the newer answer, locked=%v, was dropped for the poll's older one", now)
+		}
+	}
+}
+
+// TestUnlockBeatsAnOlderPoll: a poll that asked before Unlock from the
+// computer, and answers after it, does not leave the phone shown as locked,
+// even when the read after the unlock fails.
+func TestUnlockBeatsAnOlderPoll(t *testing.T) {
+	for _, fails := range []bool{false, true} {
+		g, x := newLockGateway(t)
+		g.opt.PIN = func(context.Context, string) (string, error) { return demo.PIN, nil }
+		g.mu.Lock()
+		d := g.devices["pixel"]
+		g.mu.Unlock()
+		x.SetLocked(true)
+		g.setLocked(d, true)
+		asked, answer, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		x.setAnswer(func(context.Context) (bool, error) {
+			close(asked)
+			<-answer
+			return true, nil
+		})
+		go func() {
+			defer close(done)
+			g.checkLock(context.Background(), d)
+		}()
+		<-asked
+		var once sync.Once
+		x.setAnswer(func(ctx context.Context) (bool, error) {
+			locked, err := x.Device.Locked(ctx)
+			if err != nil || locked {
+				return locked, err // before the PIN is entered
+			}
+			once.Do(func() { close(answer) })
+			<-done
+			if fails {
+				return false, errors.New("dumpsys failed")
+			}
+			return false, nil
+		})
+		if err := g.Unlock("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		<-done
+		if cachedLocked(g) {
+			t.Errorf("read after the unlock fails=%v: the phone still shows as locked", fails)
+		}
+	}
+}

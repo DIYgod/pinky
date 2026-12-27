@@ -1090,9 +1090,8 @@ func (g *Gateway) pollLocks(ctx context.Context) {
 }
 
 // checkLock reads the lock state from a LockReporter, if the driver has one.
-// An answer that comes after another lock state was recorded is dropped:
-// nothing tells which is newer, and the phone may have been unlocked since it
-// was asked. The next poll asks again.
+// An answer is dropped when a state asked for later is recorded already: the
+// phone may have been unlocked, or locked, since this one was asked.
 func (g *Gateway) checkLock(ctx context.Context, d *device) {
 	dev := g.driverOf(d)
 	lr, ok := dev.(driver.LockReporter)
@@ -1100,7 +1099,8 @@ func (g *Gateway) checkLock(ctx context.Context, d *device) {
 		return
 	}
 	g.mu.Lock()
-	seq := d.lockSeq
+	d.lockAsk++
+	ask := d.lockAsk
 	g.mu.Unlock()
 	or, tells := dev.(driver.OpenLockReporter)
 	var locked, open bool
@@ -1117,18 +1117,18 @@ func (g *Gateway) checkLock(ctx context.Context, d *device) {
 		return
 	}
 	g.mu.Lock()
-	stale := d.lockSeq != seq
+	stale := d.lockFrom > ask
 	g.mu.Unlock()
 	if stale {
 		return
 	}
 	g.setLockOpen(d, open)
 	g.mu.Lock()
-	if d.lockSeq != seq {
+	if d.lockFrom > ask {
 		g.mu.Unlock()
 		return
 	}
-	g.setLockedLocked(d, locked)
+	g.recordLockLocked(d, locked, ask)
 }
 
 // setLocked records the lock state and updates Needs. An unlock seen on
@@ -1142,7 +1142,15 @@ func (g *Gateway) setLocked(d *device, locked bool) {
 
 // setLockedLocked is setLocked with g.mu held, which it releases.
 func (g *Gateway) setLockedLocked(d *device, locked bool) {
+	d.lockAsk++
+	g.recordLockLocked(d, locked, d.lockAsk)
+}
+
+// recordLockLocked records the answer to question ask (device.lockAsk), with
+// g.mu held, which it releases.
+func (g *Gateway) recordLockLocked(d *device, locked bool, ask uint64) {
 	d.lockSeq++
+	d.lockFrom = ask
 	if !locked {
 		// Whoever unlocked it, the unlock card no longer says the phone
 		// did not take the PIN, and the phone has been unlocked since it
