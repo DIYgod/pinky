@@ -58,6 +58,8 @@ func TestTypeErrKind(t *testing.T) {
 		{fmt.Errorf("%w. (note)", &refocusError{tapped: true, why: "the field still has no focus"}), "refocus failed after a tap: the field still has no focus"},
 		{errFocusLost, "focus lost"},
 		{fmt.Errorf("%w; Return was not pressed", errUnfocused), "unfocused"},
+		{fmt.Errorf("%w; Return was not pressed", errUnfocusedShown), "unfocused, text shown"},
+		{errUnfocusedKeyboard, "unfocused, keyboard was showing"},
 		{fmt.Errorf("x: %w", driver.ErrConnDropped), "connection dropped"},
 		{errors.New("something else"), "other"},
 	} {

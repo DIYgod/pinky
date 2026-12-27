@@ -61,6 +61,11 @@ type Device struct {
 	// that failed in a row.
 	doubt    *turnDoubt
 	readFail readFails
+	// windowPID is the app of the last read when its frame is smaller than
+	// the screen, else 0, and window what placeWindow made of it
+	// (axwindow.go).
+	windowPID int
+	window    windowState
 
 	// A phone with several displays (a foldable) shows one at a time; see
 	// display_info.go. two says the model has two screens, whatever its
@@ -247,6 +252,11 @@ type Device struct {
 	keysOnly    bool      // Type skips the pasteboard (TypeByKeys); guarded by mu
 	framesAfter time.Time // no frames of the video for pictures until then (capture.go); guarded by mu
 	sampledAt   time.Time // when noteRead last logged a quicker read (sampleNow); guarded by mu
+	// pacedLogged says noteRead logged a paced read since the last read that
+	// asked the phone, and pacedSkipped counts the paced reads it left out
+	// since (notePaced); guarded by mu.
+	pacedLogged  bool
+	pacedSkipped int
 
 	imageDir string // Pinky's folder for developer disk images (checkup.go)
 

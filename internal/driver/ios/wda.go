@@ -61,8 +61,9 @@ type wdaClient struct {
 	inputAt atomic.Int64
 }
 
-// wdaDialError is a connection to WDA's port on the phone that could not be
-// opened: nothing listens there any more, or the way there is gone.
+// wdaDialError is a connection to WDA's port, on the phone or at a URL, that
+// could not be opened: nothing listens there any more, or the way there is
+// gone.
 type wdaDialError struct{ err error }
 
 func (e *wdaDialError) Error() string { return e.err.Error() }
@@ -119,11 +120,20 @@ func newWDADial(dial func(ctx context.Context, port int) (net.Conn, error)) *wda
 // newWDAURL returns a client for a WDA server at a URL, such as one running
 // on the iOS Simulator (which shares the computer's network).
 func newWDAURL(base, mjpeg string) *wdaClient {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dial := tr.DialContext
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(ctx, network, addr)
+		if err != nil && ctx.Err() == nil {
+			return nil, &wdaDialError{err}
+		}
+		return c, err
+	}
 	return &wdaClient{
 		base:  strings.TrimSuffix(base, "/"),
 		mjpeg: mjpeg,
-		hc:    &http.Client{Timeout: 30 * time.Second},
-		long:  &http.Client{},
+		hc:    &http.Client{Transport: tr, Timeout: 30 * time.Second},
+		long:  &http.Client{Transport: tr},
 	}
 }
 
@@ -373,6 +383,13 @@ func (c *wdaClient) session(ctx context.Context) (string, error) {
 // their app's tree is too slow (wda_tree.go).
 const wdaDepth = 60
 
+// snapshotDepth is how deep WDA's snapshots go, 0 when that is not known.
+func (c *wdaClient) snapshotDepth() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.depth
+}
+
 // setDepth sets how deep WDA's snapshots go, unless the session has it
 // already.
 func (c *wdaClient) setDepth(ctx context.Context, depth int) error {
@@ -463,6 +480,17 @@ type wdaNode struct {
 	Traits      string    `json:"traits"`
 	Placeholder *string   `json:"placeholderValue"`
 	Children    []wdaNode `json:"children"`
+
+	// Set by onScreenTree (wda_window.go) on an iPad: on a tree's root, what
+	// is on top of the screen, unless WebDriverAgent's answer tells, and
+	// where an app that does not fill the screen is; and on a Window in it,
+	// that its frames are the screen's own.
+	top      *wdaTop
+	place    *wdaPlace
+	onScreen bool
+	// over, on the root too, is where something of SpringBoard's may lie over
+	// the app, in the screen's points.
+	over []wdaRect
 }
 
 type wdaRect struct {
@@ -482,12 +510,15 @@ func (b *wdaBool) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// wdaTree is the page source's path.
+const wdaTree = "/source?format=json"
+
 // source reads the page source. The tree of a busy screen takes seconds
 // on a phone, and tens of seconds on some (wda_tree.go): the caller bounds
 // it.
 func (c *wdaClient) source(ctx context.Context) (*wdaNode, error) {
 	var root wdaNode
-	if err := c.do(ctx, c.long, http.MethodGet, "/source?format=json", nil, &root); err != nil {
+	if err := c.do(ctx, c.long, http.MethodGet, wdaTree, nil, &root); err != nil {
 		return nil, err
 	}
 	return &root, nil
