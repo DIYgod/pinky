@@ -408,3 +408,66 @@ func TestPollAskedAfterFreshRead(t *testing.T) {
 		t.Error("the poll's newer answer was dropped for the fresh read's older one")
 	}
 }
+
+// TestStaleLockedReadAsksBriefly: a screen that is read already does not wait
+// long for a phone that does not say whether it is locked.
+func TestStaleLockedReadAsksBriefly(t *testing.T) {
+	saved := freshLockTimeout
+	freshLockTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { freshLockTimeout = saved })
+	g, x := newLockGateway(t)
+	g.mu.Lock()
+	d := g.devices["pixel"]
+	g.mu.Unlock()
+	x.SetLocked(true)
+	x.duringRead(func() { g.setLocked(d, false) })
+	x.setAnswer(func(ctx context.Context) (bool, error) {
+		<-ctx.Done()
+		return false, ctx.Err()
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	s, err := g.observe(ctx, d, false)
+	if err != nil || !s.Locked {
+		t.Fatalf("the read: %+v, %v", s, err)
+	}
+	if ctx.Err() != nil {
+		t.Error("the lock question took all the time the read had left")
+	}
+	if n := x.askCount(); n != 1 {
+		t.Errorf("the lock was asked for %d times, want once", n)
+	}
+}
+
+// TestRecordingStartedDuringLockedRead: a recording that starts while a read
+// sees the lock screen drops what it holds, though the phone was unlocked
+// before the read ended.
+func TestRecordingStartedDuringLockedRead(t *testing.T) {
+	g, x := newLockGateway(t)
+	connect(t, g, "Lunch")
+	g.mu.Lock()
+	d := g.devices["pixel"]
+	g.mu.Unlock()
+	x.SetLocked(true)
+	g.setLocked(d, true)
+	var v *taskVideo
+	x.duringRead(func() {
+		g.SetRecording(true)
+		g.mu.Lock()
+		v = d.video
+		g.mu.Unlock()
+		x.SetLocked(false)
+		g.setLocked(d, false)
+	})
+	if _, err := g.observe(t.Context(), d, false); err != nil {
+		t.Fatal(err)
+	}
+	if v == nil {
+		t.Fatal("no recording started")
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if !v.paused {
+		t.Error("the recording keeps what it got while the lock screen showed")
+	}
+}

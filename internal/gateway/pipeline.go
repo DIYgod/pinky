@@ -2861,8 +2861,18 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 	if !onBG && (s.Locked || !reporter) {
 		if !g.recordLock(d, s.Locked, ask) && s.Locked {
 			// A read takes a while: the phone may have been unlocked since
-			// it began, or locked during it. Only the phone can tell.
-			g.checkLock(ctx, d)
+			// it began, or locked during it. Only the phone can tell, and
+			// soon: the screen is read already.
+			g.mu.Lock()
+			if d.video != video && (d.lease == nil || d.lease.bg == nil) {
+				// A recording that started during the read did not hear of
+				// it, and may hold the lock screen.
+				g.pauseVideoLocked(d)
+			}
+			g.mu.Unlock()
+			lctx, lcancel := context.WithTimeout(ctx, freshLockTimeout)
+			g.checkLock(lctx, d)
+			lcancel()
 		}
 	}
 	return s, nil
