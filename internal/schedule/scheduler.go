@@ -227,7 +227,7 @@ func (sc *Scheduler) start(h Host, s Schedule, r Run, now time.Time) error {
 		sc.mu.Lock()
 		sc.running = ""
 		sc.mu.Unlock()
-		if got, rec, err := sc.Store.finish(s.ID, out); err == nil {
+		if got, rec, err := sc.Store.finish(s, out); err == nil {
 			h.Report(got, rec)
 		}
 		sc.mu.Lock()
@@ -243,7 +243,7 @@ func (sc *Scheduler) start(h Host, s Schedule, r Run, now time.Time) error {
 // skip records a time that did not run, and why.
 func (sc *Scheduler) skip(h Host, s Schedule, r Run, why string, now time.Time) {
 	r.End, r.Reason, r.Ended = Skipped, why, now
-	if got, rec, err := sc.Store.finish(s.ID, r); err == nil {
+	if got, rec, err := sc.Store.finish(s, r); err == nil {
 		h.Report(got, rec)
 	}
 }
