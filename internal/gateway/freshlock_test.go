@@ -190,3 +190,29 @@ func TestFreshLockReadOnlyWhenCachedLocked(t *testing.T) {
 		t.Fatalf("an action on an unlocked phone read the lock %d times", n)
 	}
 }
+
+// The lock poll drops an answer older than a state recorded while the phone
+// answered: the phone was unlocked, or locked, meanwhile.
+func TestLockPollDropsAStaleAnswer(t *testing.T) {
+	g, x := newLockGateway(t)
+	g.mu.Lock()
+	d := g.devices["pixel"]
+	g.mu.Unlock()
+	for _, now := range []bool{false, true} {
+		g.setLocked(d, !now)
+		x.setAnswer(func(context.Context) (bool, error) {
+			g.setLocked(d, now)
+			return !now, nil
+		})
+		g.checkLock(t.Context(), d)
+		if cachedLocked(g) != now {
+			t.Errorf("the old answer locked=%v replaced the state recorded after it", !now)
+		}
+		// With nothing recorded meanwhile, the answer counts.
+		x.setAnswer(func(context.Context) (bool, error) { return !now, nil })
+		g.checkLock(t.Context(), d)
+		if cachedLocked(g) == now {
+			t.Errorf("the next answer, locked=%v, was dropped", !now)
+		}
+	}
+}

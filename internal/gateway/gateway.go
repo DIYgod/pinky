@@ -1090,12 +1090,18 @@ func (g *Gateway) pollLocks(ctx context.Context) {
 }
 
 // checkLock reads the lock state from a LockReporter, if the driver has one.
+// An answer that comes after another lock state was recorded is dropped:
+// nothing tells which is newer, and the phone may have been unlocked since it
+// was asked. The next poll asks again.
 func (g *Gateway) checkLock(ctx context.Context, d *device) {
 	dev := g.driverOf(d)
 	lr, ok := dev.(driver.LockReporter)
 	if !ok {
 		return
 	}
+	g.mu.Lock()
+	seq := d.lockSeq
+	g.mu.Unlock()
 	or, tells := dev.(driver.OpenLockReporter)
 	var locked, open bool
 	var err error
@@ -1110,8 +1116,19 @@ func (g *Gateway) checkLock(ctx context.Context, d *device) {
 		}
 		return
 	}
+	g.mu.Lock()
+	stale := d.lockSeq != seq
+	g.mu.Unlock()
+	if stale {
+		return
+	}
 	g.setLockOpen(d, open)
-	g.setLocked(d, locked)
+	g.mu.Lock()
+	if d.lockSeq != seq {
+		g.mu.Unlock()
+		return
+	}
+	g.setLockedLocked(d, locked)
 }
 
 // setLocked records the lock state and updates Needs. An unlock seen on
