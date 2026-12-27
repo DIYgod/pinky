@@ -318,8 +318,13 @@ func finishType(ctx context.Context, text string, opt driver.TypeOptions, pbErr 
 		if err != nil {
 			err = fmt.Errorf("%w (Pinky tried typing the text as keys because pasting did not show in the field)", err)
 			if errors.Is(first, errNotTaken) {
-				// The Allow Paste prompt may still be up.
-				err = fmt.Errorf("%w. Before that, pasting did not show either: %v", err, first)
+				// The Allow Paste prompt may still be up. If another app
+				// prevented verification, omit the paste's advice to retry.
+				if errors.Is(err, errOtherApp) {
+					err = fmt.Errorf("%w. If the Allow Paste prompt is still showing, call phone_handoff and ask the person to tap Don't Allow: the clipboard may now hold something else", err)
+				} else {
+					err = fmt.Errorf("%w. Before that, pasting did not show either: %v", err, first)
+				}
 			}
 		} else {
 			note = strings.TrimSpace("Pasting did not show in the field, so Pinky typed the text as keys instead. " + note)
