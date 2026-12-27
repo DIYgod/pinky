@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1227.2 (2026-12-27)
 
 - On an iPhone, when another app comes to the front while Pinky checks whether pasted text went in, and stays there, Pinky now stops instead of typing the text again or pressing Return in that app. Thanks to @HanjingLaura.
 
