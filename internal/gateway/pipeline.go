@@ -2775,6 +2775,7 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 		key := hubKey(d.id, onBG)
 		opt.Frame = func(ctx context.Context) (image.Image, error) { return g.frameShot(ctx, key, dev) }
 	}
+	ask := g.askLock(d)
 	s, err := dev.Observe(ctx, opt)
 	if err != nil && video != nil {
 		video.readFailed(readTok)
@@ -2858,7 +2859,11 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 	// A background display is always unlocked; the phone's lock shows only
 	// on its own screen.
 	if !onBG && (s.Locked || !reporter) {
-		g.setLocked(d, s.Locked)
+		if !g.recordLock(d, s.Locked, ask) && s.Locked {
+			// A read takes a while: the phone may have been unlocked since
+			// it began, or locked during it. Only the phone can tell.
+			g.checkLock(ctx, d)
+		}
 	}
 	return s, nil
 }

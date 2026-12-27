@@ -309,6 +309,7 @@ func (g *Gateway) unlockedNow(l *lease, seq uint64) bool {
 	}
 	ctx, cancel := context.WithTimeout(l.ctx, freshLockTimeout)
 	defer cancel()
+	ask := g.askLock(d)
 	locked, known := g.lockedNow(ctx, dev)
 	if !known || locked {
 		return false
@@ -318,7 +319,7 @@ func (g *Gateway) unlockedNow(l *lease, seq uint64) bool {
 		g.mu.Unlock()
 		return false
 	}
-	g.setLockedLocked(d, false)
+	g.recordLockLocked(d, false, ask)
 	return true
 }
 
@@ -349,11 +350,12 @@ func (g *Gateway) recordUnlock(l *lease, start time.Time, err error) {
 func (g *Gateway) readLock(ctx context.Context, d *device, dev driver.Device) {
 	rctx, cancel := context.WithTimeout(ctx, observeTimeout)
 	defer cancel()
+	ask := g.askLock(d)
 	s, err := dev.Observe(rctx, driver.ObserveOptions{})
 	if err != nil || s == nil {
 		return
 	}
-	g.setLocked(d, s.Locked)
+	g.recordLock(d, s.Locked, ask)
 }
 
 // A phone whose screen is off without a lock screen sends the mirror no

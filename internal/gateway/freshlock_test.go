@@ -9,6 +9,7 @@ import (
 
 	"github.com/DIYgod/pinky/internal/demo"
 	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/DIYgod/pinky/internal/screen"
 )
 
 // lockDev is a demo phone whose LockReporter answers what the test says,
@@ -20,6 +21,25 @@ type lockDev struct {
 	asks   int
 	answer func(ctx context.Context) (bool, error) // nil: the demo's lock
 	keys   []driver.Key                            // the keys pressed (Key)
+	during func()                                  // runs once in the next screen read, after it saw the lock
+}
+
+func (x *lockDev) Observe(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
+	s, err := x.Device.Observe(ctx, opt)
+	x.mu.Lock()
+	during := x.during
+	x.during = nil
+	x.mu.Unlock()
+	if during != nil {
+		during()
+	}
+	return s, err
+}
+
+func (x *lockDev) duringRead(f func()) {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.during = f
 }
 
 func (x *lockDev) Key(ctx context.Context, k driver.Key) error {
@@ -305,5 +325,86 @@ func TestUnlockBeatsAnOlderPoll(t *testing.T) {
 		if cachedLocked(g) {
 			t.Errorf("read after the unlock fails=%v: the phone still shows as locked", fails)
 		}
+	}
+}
+
+// TestUnlockDuringScreenRead: a screen read that saw the lock screen, and
+// ends after the unlock was recorded, does not bring the lock back.
+func TestUnlockDuringScreenRead(t *testing.T) {
+	reads := map[string]func(*Gateway, *lockDev, *device){
+		"observe":  func(g *Gateway, _ *lockDev, d *device) { _, _ = g.observe(context.Background(), d, false) },
+		"readLock": func(g *Gateway, x *lockDev, d *device) { g.readLock(context.Background(), d, x) },
+	}
+	for name, read := range reads {
+		t.Run(name, func(t *testing.T) {
+			g, x := newLockGateway(t)
+			g.mu.Lock()
+			d := g.devices["pixel"]
+			g.mu.Unlock()
+			x.SetLocked(true)
+			g.setLocked(d, true)
+			x.duringRead(func() {
+				x.SetLocked(false)
+				g.setLocked(d, false)
+			})
+			read(g, x, d)
+			if cachedLocked(g) {
+				t.Error("the read's old answer replaced the unlock")
+			}
+		})
+	}
+}
+
+// TestLockSeenByLongRead: a read that saw the lock screen, while a poll asked
+// after it began had recorded the phone unlocked, does not lose the lock.
+func TestLockSeenByLongRead(t *testing.T) {
+	g, x := newLockGateway(t)
+	g.mu.Lock()
+	d := g.devices["pixel"]
+	g.mu.Unlock()
+	x.SetLocked(true)
+	x.duringRead(func() { g.setLocked(d, false) }) // the poll's, from before the lock
+	if _, err := g.observe(t.Context(), d, false); err != nil {
+		t.Fatal(err)
+	}
+	if !cachedLocked(g) {
+		t.Error("the lock the read saw was lost")
+	}
+}
+
+// TestPollAskedAfterFreshRead: a poll asked after an action's fresh lock read
+// counts, even when the fresh read's answer is recorded first.
+func TestPollAskedAfterFreshRead(t *testing.T) {
+	g, x := newLockGateway(t)
+	connect(t, g, "Lunch")
+	g.mu.Lock()
+	d := g.devices["pixel"]
+	l := d.lease
+	g.mu.Unlock()
+	g.setLocked(d, true)
+	g.mu.Lock()
+	seq := d.lockSeq
+	g.mu.Unlock()
+	asked, answer, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	x.setAnswer(func(context.Context) (bool, error) {
+		x.setAnswer(func(context.Context) (bool, error) {
+			close(asked)
+			<-answer
+			return true, nil // locked again
+		})
+		go func() {
+			defer close(done)
+			g.checkLock(context.Background(), d)
+		}()
+		<-asked
+		return false, nil
+	})
+	if !g.unlockedNow(l, seq) {
+		t.Error("the fresh read did not clear the lock")
+	}
+	close(answer)
+	<-done
+	if !cachedLocked(g) {
+		t.Error("the poll's newer answer was dropped for the fresh read's older one")
 	}
 }

@@ -1098,10 +1098,7 @@ func (g *Gateway) checkLock(ctx context.Context, d *device) {
 	if !ok {
 		return
 	}
-	g.mu.Lock()
-	d.lockAsk++
-	ask := d.lockAsk
-	g.mu.Unlock()
+	ask := g.askLock(d)
 	or, tells := dev.(driver.OpenLockReporter)
 	var locked, open bool
 	var err error
@@ -1123,12 +1120,28 @@ func (g *Gateway) checkLock(ctx context.Context, d *device) {
 		return
 	}
 	g.setLockOpen(d, open)
+	g.recordLock(d, locked, ask)
+}
+
+// askLock numbers a question for the lock state, taken before the phone is
+// asked (device.lockAsk).
+func (g *Gateway) askLock(d *device) uint64 {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	d.lockAsk++
+	return d.lockAsk
+}
+
+// recordLock records the answer to question ask, unless a state asked for
+// later is recorded already. It reports whether it did.
+func (g *Gateway) recordLock(d *device, locked bool, ask uint64) bool {
 	g.mu.Lock()
 	if d.lockFrom > ask {
 		g.mu.Unlock()
-		return
+		return false
 	}
 	g.recordLockLocked(d, locked, ask)
+	return true
 }
 
 // setLocked records the lock state and updates Needs. An unlock seen on
