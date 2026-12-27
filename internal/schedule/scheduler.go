@@ -204,7 +204,13 @@ func (sc *Scheduler) start(h Host, s Schedule, r Run, now time.Time) error {
 	sc.wg.Add(1)
 	sc.mu.Unlock()
 	r.Started, r.End = now, Running
-	_ = sc.Store.begin(s.ID, r)
+	if err := sc.Store.begin(s.ID, r); err != nil {
+		sc.mu.Lock()
+		sc.running = ""
+		sc.mu.Unlock()
+		sc.wg.Done()
+		return err
+	}
 	go func() {
 		defer sc.wg.Done()
 		out := h.Run(sc.ctx, s, r)

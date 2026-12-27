@@ -425,7 +425,10 @@ func TestStore(t *testing.T) {
 		t.Errorf("not normalized: %+v", s)
 	}
 	// A run left running when Pinky stopped reads as interrupted.
-	st.begin(s.ID, Run{Due: now, End: Running, Started: now})
+	due := now.Add(11 * time.Hour)
+	if err := st.begin(s.ID, Run{Due: due, End: Running, Started: due}); err != nil {
+		t.Fatal(err)
+	}
 	st2, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -791,4 +794,116 @@ func TestSchedulerCloseAndRunNowConcurrency(t *testing.T) {
 			}
 		}
 	})
+}
+
+type checkingHost struct {
+	*host
+	checkSchedule func(Schedule) string
+}
+
+func (h checkingHost) Check(s Schedule) string { return h.checkSchedule(s) }
+
+func TestTickRechecksDueTime(t *testing.T) {
+	now := at(shanghai, "2026-11-13 08:00")
+	for _, change := range []string{"delete", "pause", "reschedule", "skip after pause", "another tick"} {
+		t.Run(change, func(t *testing.T) {
+			st := newStore(t)
+			sc := New(st)
+			defer sc.Close()
+			s, err := st.Save(Schedule{Task: "Weather", Repeat: Daily, Times: []string{"08:00"}}, now.Add(-time.Hour))
+			if err != nil {
+				t.Fatal(err)
+			}
+			h := newHost()
+			sc.Tick(now, checkingHost{h, func(s Schedule) string {
+				switch change {
+				case "delete":
+					err = st.Delete(s.ID)
+				case "pause", "skip after pause":
+					err = st.SetPaused(s.ID, true, now)
+				case "reschedule":
+					s.Times = []string{"09:00"}
+					_, err = st.Save(s, now)
+				case "another tick":
+					var ticks sync.WaitGroup
+					ticks.Go(func() { sc.Tick(now, h) })
+					h.wait(t)
+					ticks.Wait()
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if change == "skip after pause" {
+					return SkipLocked
+				}
+				return ""
+			}})
+			sc.Close()
+			want := 0
+			if change == "another tick" {
+				want = 1
+			}
+			got, _ := st.Get(s.ID)
+			if len(h.ran) != want || len(h.reports) != want || len(got.Runs) != want {
+				t.Fatalf("runs %d, reports %d, history %d, want %d each", len(h.ran), len(h.reports), len(got.Runs), want)
+			}
+		})
+	}
+}
+
+func TestStartWriteFailure(t *testing.T) {
+	st := newStore(t)
+	sc := New(st)
+	defer sc.Close()
+	h := newHost()
+	now := at(shanghai, "2026-11-13 08:00")
+	s, err := st.Save(Schedule{Task: "Weather", Repeat: Daily, Times: []string{"08:00"}}, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := st.path
+	st.path = filepath.Join(path, "not-a-directory")
+	sc.Tick(now, h)
+	if err := sc.RunNow(s.ID, now, h); err == nil || errors.Is(err, ErrRunning) {
+		t.Fatalf("RunNow: want a write error, got %v", err)
+	}
+	got, _ := st.Get(s.ID)
+	if !got.Cursor.Equal(s.Cursor) || len(got.Runs) != 0 {
+		t.Fatalf("failed start changed schedule: %+v", got)
+	}
+	st.path = path
+	sc.Tick(now, h)
+	h.wait(t)
+	if err := st.SetPaused(s.ID, true, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := sc.RunNow(s.ID, now, h); err != nil {
+		t.Fatal(err)
+	}
+	h.wait(t)
+	if len(h.ran) != 2 || h.ran[0].Manual || !h.ran[1].Manual {
+		t.Fatalf("runs: %+v", h.ran)
+	}
+}
+
+func TestSkipAfterStart(t *testing.T) {
+	st := newStore(t)
+	sc := New(st)
+	defer sc.Close()
+	now := at(shanghai, "2026-11-13 08:00")
+	s, err := st.Save(Schedule{Task: "Weather", Repeat: Daily, Times: []string{"08:00"}}, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := newHost()
+	h.run = func(_ Schedule, r Run) Run {
+		r.End, r.Reason = Skipped, SkipBusy
+		return r
+	}
+	sc.Tick(now, h)
+	sc.Close()
+	got, _ := st.Get(s.ID)
+	if len(h.reports) != 1 || len(got.Runs) != 1 || got.Runs[0].End != Skipped {
+		t.Fatalf("reports %v, history %v", h.reports, got.Runs)
+	}
 }
