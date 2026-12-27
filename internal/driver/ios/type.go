@@ -1224,6 +1224,8 @@ func typeErrKind(err error) string {
 		return "unfocused, keyboard was showing"
 	case errors.Is(err, errNotTaken):
 		return "not taken"
+	case errors.Is(err, errOtherApp):
+		return "another app in front"
 	case errors.Is(err, driver.ErrUnsupported):
 		return "unsupported"
 	case errors.Is(err, driver.ErrOffline):

@@ -170,7 +170,7 @@ func (d *Device) checkUnread(ctx context.Context, text string, before *shownText
 	// A keyboard extension may briefly be in front. If the original app
 	// never came back, a note alone would allow the keys fallback or Return.
 	if lastPID != before.pid {
-		return "", errors.New("type: the app in front changed while checking the text. Check the original field before trying again")
+		return "", errOtherApp
 	}
 	switch verdict {
 	case shownSeen:
@@ -186,6 +186,12 @@ func (d *Device) checkUnread(ctx context.Context, text string, before *shownText
 	}
 	return unread, nil
 }
+
+// errOtherApp is checkUnread's error when the last walk was of another
+// process than the one before typing. That one may have been a keyboard
+// extension, so it does not say that the app changed. keysFallback does not
+// take it: keys would go to whatever is in front.
+var errOtherApp = errors.New("type: the app in front is not the one Pinky read before typing, so it cannot tell whether the text went in: look at the screen, and check the field before typing again")
 
 // errNotTaken marks checkUnread's error: the screen did not change.
 var errNotTaken = errors.New("type: the screen reads as it did before typing, so the text most likely did not go in")

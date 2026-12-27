@@ -434,6 +434,9 @@ func TestTypeAcrossApps(t *testing.T) {
 			if st.Checked != tc.want || (err == nil) != (tc.want == "shown") {
 				t.Errorf("walks %d, checked %q, error %v", p.walks, st.Checked, err)
 			}
+			if (tc.want == "unreadable") != errors.Is(err, errOtherApp) {
+				t.Errorf("another app: %v", err)
+			}
 			if (tc.want == "unchanged") != errors.Is(err, errNotTaken) {
 				t.Errorf("not taken: %v", err)
 			}
