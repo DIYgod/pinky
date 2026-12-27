@@ -2,6 +2,12 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- A scheduled task that you pause, edit or delete while Pinky checks the phone for it no longer runs, and the same time never runs twice. Thanks to @HanjingLaura.
+- If you change a scheduled task's condition while it runs, the result for the old condition no longer keeps you from hearing of the first match for the new one. Thanks to @HanjingLaura.
+- When Pinky can't save that a scheduled task starts, as with a full disk, it now waits and tries again instead of running a task it has no record of.
+
 ## 2026.1226.6 (2026-12-26)
 
 - `pinkyctl version` and `pinkyctl needs` now refuse a word or a flag they don't take and exit with status 2, as Pinky's other commands do, and `-h` says what they do. Thanks to @6moran.
