@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 iPhone 上，Pinky 改用按键输入后，如果最前面是别的应用，现在只会让智能体先核对输入框，不会再同时建议重新输入。感谢 @HanjingLaura。
+
 ## 2026.1227.4 (2026-12-27)
 
 - Pinky 读屏时手机恰好解锁，不会再短暂变回已锁定。
