@@ -147,6 +147,13 @@ var services = []Service{
 		},
 	},
 	{
+		ID: "trustedrouter", Name: "TrustedRouter", API: OpenAI, BaseURL: "https://api.trustedrouter.com/v1",
+		Models: []ServiceModel{
+			{ID: "anthropic/claude-sonnet-5.5"},
+			{ID: "google/gemini-4-hydrogen"},
+		},
+	},
+	{
 		// Of Model Studio's Max, Plus and Flash models only Qwen 3.7 Plus
 		// and Qwen4 Max are listed under visual understanding.
 		ID: "qwen-cn", Name: "Qwen", Region: RegionChina, API: OpenAI, BaseURL: "https://dashscope.aliyuncs.com/compatible-mode/v1",

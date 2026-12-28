@@ -126,6 +126,10 @@ func TestNormalizeService(t *testing.T) {
 	if c.Model != "" || !c.KeyOptional() || c.BaseURL != "http://localhost:11434/v1" {
 		t.Fatalf("%+v", c)
 	}
+	c = Config{Service: "trustedrouter"}.Normalize()
+	if c.Provider != OpenAI || c.BaseURL != "https://api.trustedrouter.com/v1" || c.Model != "anthropic/claude-sonnet-5.5" || c.KeyName() != "trustedrouter" || c.KeyOptional() {
+		t.Fatalf("%+v", c)
+	}
 	c = Config{Service: CustomAnthropic, BaseURL: "https://x"}.Normalize()
 	if c.Provider != Anthropic || c.Model != DefaultModel || c.KeyName() != Anthropic {
 		t.Fatalf("%+v", c)
@@ -209,6 +213,7 @@ func TestServicePrices(t *testing.T) {
 		{Service: "kimi-intl", Provider: OpenAI, Model: "kimi-k3"},
 		{Service: "glm-cn", Provider: OpenAI, Model: "glm-5.3-flash"},
 		{Service: "openrouter", Provider: OpenAI, Model: "anthropic/claude-sonnet-5.5"},
+		{Service: "trustedrouter", Provider: OpenAI, Model: "anthropic/claude-sonnet-5.5"},
 	} {
 		if _, ok := priceOf(cfg); ok {
 			t.Errorf("%s priced on %s", cfg.Model, cfg.Service)

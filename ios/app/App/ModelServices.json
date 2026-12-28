@@ -176,6 +176,20 @@
       ]
     },
     {
+      "id": "trustedrouter",
+      "name": "TrustedRouter",
+      "api": "openai",
+      "base_url": "https://api.trustedrouter.com/v1",
+      "models": [
+        {
+          "id": "anthropic/claude-sonnet-5.5"
+        },
+        {
+          "id": "google/gemini-4-hydrogen"
+        }
+      ]
+    },
+    {
       "id": "qwen-cn",
       "name": "Qwen",
       "region": "china",

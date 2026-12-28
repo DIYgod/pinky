@@ -31,6 +31,7 @@ Settings saved before there were services map to one (`ServiceFor`): Anthropic o
 | `gemini` | Chat | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-4-hydrogen`, `gemini-helium`, `gemini-4-neon`, `gemini-4-carbon` | USD, cache writes cost more from 2027-01-12 |
 | `kimi-cn` / `kimi-intl` | Chat | `https://api.moonshot.cn/v1` / `https://api.moonshot.ai/v1` | `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `kimi-k3` | not verified |
 | `openrouter` | Chat | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-5.5`, `google/gemini-4-hydrogen` | vary by provider |
+| `trustedrouter` | Chat | `https://api.trustedrouter.com/v1` | `anthropic/claude-sonnet-5.5`, `google/gemini-4-hydrogen` | vary by provider |
 | `qwen-cn` / `qwen-intl` | Chat | `https://dashscope.aliyuncs.com/compatible-mode/v1` / `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `qwen3.7-plus`, `qwen4-max` | USD |
 | `siliconflow-cn` / `siliconflow-intl` | Chat | `https://api.siliconflow.cn/v1` / `https://api.siliconflow.com/v1` | none (the person names one) | not mapped |
 | `volcengine-ark` | Chat | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-1-pro-260915`, `doubao-seed-2-1-lite-260915`, `doubao-seed-2-1-turbo-260628` | CNY only |
@@ -41,7 +42,7 @@ Settings saved before there were services map to one (`ServiceFor`): Anthropic o
 | `openai-compatible` | Chat | typed | typed | none |
 | `anthropic-compatible` | Messages | typed | typed (default `claude-opus-5-5`) | Anthropic's, for Claude models |
 
-Pinky speaks Chat Completions to every service that has it, even those with an Anthropic-style endpoint too (DeepSeek, Qwen, Kimi, Zhipu, SiliconFlow, OpenRouter, Ollama, LM Studio, Rapid-MLX): the Chat endpoints are the documented, general ones, and the Anthropic ones differ per service in auth (several take only Bearer, which the custom Anthropic entry sends anyway) and in what they accept. A person who wants one of those can still use the Anthropic-compatible entry with its address.
+Pinky speaks Chat Completions to every service that has it, even those with an Anthropic-style endpoint too (DeepSeek, Qwen, Kimi, Zhipu, SiliconFlow, OpenRouter, TrustedRouter, Ollama, LM Studio, Rapid-MLX): the Chat endpoints are the documented, general ones, and the Anthropic ones differ per service in auth (several take only Bearer, which the custom Anthropic entry sends anyway) and in what they accept. A person who wants one of those can still use the Anthropic-compatible entry with its address.
 
 ### Anthropic
 
@@ -78,6 +79,11 @@ Pinky speaks Chat Completions to every service that has it, even those with an A
 
 - https://openrouter.ai/docs/quickstart, tool calling https://openrouter.ai/docs/guides/features/tool-calling. Model pages: https://openrouter.ai/anthropic/claude-sonnet-5.5, https://openrouter.ai/google/gemini-4-hydrogen.
 - Prices vary by the provider OpenRouter routes to, so Pinky counts tokens.
+
+### TrustedRouter (checked 2026-12-28)
+
+- https://trustedrouter.com/docs. The model list, https://api.trustedrouter.com/v1/models, is public and says what each model reads and takes: both suggested ones read images and take `tools` and `tool_choice`. The person may type any other `id` from it.
+- A model can have more than one provider, so Pinky counts tokens, as for OpenRouter.
 
 ### Qwen (Alibaba Cloud Model Studio)
 
