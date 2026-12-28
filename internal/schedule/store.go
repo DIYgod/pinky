@@ -155,7 +155,7 @@ func (st *Store) Save(s Schedule, now time.Time) (Schedule, error) {
 	return out, nil
 }
 
-// Delete removes a schedule.
+// Delete removes a schedule. It stays when the file cannot be written.
 func (st *Store) Delete(id string) error {
 	st.mu.Lock()
 	i := st.index(id)
@@ -163,19 +163,40 @@ func (st *Store) Delete(id string) error {
 		st.mu.Unlock()
 		return ErrNotFound
 	}
+	old := st.list[i]
 	st.list = slices.Delete(st.list, i, i+1)
-	return st.commit()
+	if err := st.write(); err != nil {
+		st.list = slices.Insert(st.list, i, old)
+		st.mu.Unlock()
+		return err
+	}
+	st.changedAndUnlock()
+	return nil
 }
 
 // SetPaused pauses a schedule or resumes it. Resumed, it is next due at
 // its first time after now: what was due while it was paused does not run.
+// It stays as it was when the file cannot be written.
 func (st *Store) SetPaused(id string, paused bool, now time.Time) error {
-	return st.update(id, nil, func(s *Schedule) {
-		if s.Paused && !paused {
-			s.Cursor = now
-		}
-		s.Paused = paused
-	})
+	st.mu.Lock()
+	i := st.index(id)
+	if i < 0 {
+		st.mu.Unlock()
+		return ErrNotFound
+	}
+	s := &st.list[i]
+	wasPaused, cursor := s.Paused, s.Cursor
+	if s.Paused && !paused {
+		s.Cursor = now
+	}
+	s.Paused = paused
+	if err := st.write(); err != nil {
+		s.Paused, s.Cursor = wasPaused, cursor
+		st.mu.Unlock()
+		return err
+	}
+	st.changedAndUnlock()
+	return nil
 }
 
 // NextDue is when the first schedule is due next after now, among those

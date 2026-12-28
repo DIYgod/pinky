@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -967,6 +968,60 @@ func TestSaveWriteFailure(t *testing.T) {
 	}
 	if got := reopened.List(); len(got) != 2 || got[0].Task != first.Task || got[1].ID != saved.ID || changes != 1 {
 		t.Errorf("after retry: %d schedules, %d changes, want the original and one new schedule, one change", len(got), changes)
+	}
+}
+
+// Deleting, pausing or resuming a schedule changes nothing when the file
+// cannot be written, as the error says; trying again then works.
+func TestDeletePauseWriteFailure(t *testing.T) {
+	st := newStore(t)
+	now := at(shanghai, "2026-11-13 07:00")
+	var ids []string
+	for _, task := range []string{"Weather", "Traffic", "News"} {
+		s, err := st.Save(Schedule{Task: task, Repeat: Daily, Times: []string{"09:00"}}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, s.ID)
+	}
+	if err := st.SetPaused(ids[2], true, now); err != nil {
+		t.Fatal(err)
+	}
+	before := st.List()
+	changes := 0
+	st.OnChange(func() { changes++ })
+	later := now.Add(time.Hour)
+	steps := []struct {
+		name string
+		do   func() error
+	}{
+		{"pause", func() error { return st.SetPaused(ids[0], true, later) }},
+		{"resume", func() error { return st.SetPaused(ids[2], false, later) }},
+		{"delete", func() error { return st.Delete(ids[1]) }},
+	}
+	path := st.path
+	st.path = filepath.Join(path, "not-a-directory")
+	for _, s := range steps {
+		if err := s.do(); err == nil {
+			t.Fatalf("%s: expected a write error", s.name)
+		}
+		if got := st.List(); !reflect.DeepEqual(got, before) || changes != 0 {
+			t.Fatalf("%s failed, yet the list is %+v, want %+v (%d changes)", s.name, got, before, changes)
+		}
+	}
+	st.path = path
+	for _, s := range steps {
+		if err := s.do(); err != nil {
+			t.Fatalf("%s again: %v", s.name, err)
+		}
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := reopened.List()
+	if len(got) != 2 || got[0].ID != ids[0] || !got[0].Paused || got[1].ID != ids[2] || got[1].Paused || !got[1].Cursor.Equal(later) || changes != 3 {
+		t.Errorf("after trying again: %+v, %d changes", got, changes)
 	}
 }
 
