@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1228.3 (2026-12-28)
 
 - When Pinky can't save that you deleted, paused or resumed a scheduled task, as with a full disk, the task now stays as it was, so you can try again.
 
