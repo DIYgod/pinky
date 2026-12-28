@@ -2,6 +2,8 @@
 
 The person gives Pinky's own agent (Ask Pinky) a task to run at set times: once, every day, on weekdays, on some days of the week, or every few hours. A task may carry a condition ("tell me only if it will rain"): it runs every time, but the person hears of it only when the condition holds. This note records how it works on the computer and on Android, what happens when nobody watches, and why the iPhone has no schedules of its own.
 
+If saving a new or edited schedule fails, the scheduler keeps the previous list and sends no change notification. Retrying a new schedule saves it only once. Run `go test ./internal/schedule -run TestSaveWriteFailure` to check both cases with a temporary file.
+
 ## Pieces
 
 | Piece | Where | What it does |
