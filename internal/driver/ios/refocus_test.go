@@ -232,6 +232,34 @@ func TestKeepFocusTapsDroppedEditor(t *testing.T) {
 	}
 }
 
+// Without an identifier and a label, a moved field must be the same element.
+func TestKeepFocusDroppedUnlabeled(t *testing.T) {
+	snap := focusEditor(7, "", 20, 450)
+	for id, taps := range map[uint64]int{7: 1, 9: 0} {
+		low := focusEditor(id, "", 20, 740)
+		io := &fakeFocusIO{before: lostFocus, after: &low, complete: true, reads: [][]raxElement{{focusApp(), low}}}
+		_, err := keepFocus(context.Background(), io, &snap, refocusTestTimes)
+		if len(io.taps) != taps || (err == nil) != (taps == 1) {
+			t.Errorf("element %d: taps %v, err %v; want %d taps", id, io.taps, err, taps)
+		}
+	}
+}
+
+// The bar may move again as it takes focus: the element Pinky tapped still
+// counts, another one like it does not.
+func TestKeepFocusMovesAfterTap(t *testing.T) {
+	snap := focusEditor(7, "Message", 20, 450)
+	for id, ok := range map[uint64]bool{7: true, 9: false} {
+		after := focusEditor(id, "Message", 20, 690)
+		io := &fakeFocusIO{before: lostFocus, after: &after, complete: true,
+			reads: [][]raxElement{{focusApp(), focusEditor(7, "Message", 20, 740)}}}
+		res, err := keepFocus(context.Background(), io, &snap, refocusTestTimes)
+		if len(io.taps) != 1 || (err == nil) != ok || (res.Outcome == "tapped") != ok {
+			t.Errorf("focus on element %d: taps %v, %+v, err %v", id, io.taps, res, err)
+		}
+	}
+}
+
 // An input bar that is still moving, or a keyboard that comes back, gets no
 // tap.
 func TestKeepFocusDroppedEditorUnsteady(t *testing.T) {

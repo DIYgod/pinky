@@ -36,7 +36,8 @@ import (
 //     hides (issue #462). An editor that only moved down, by at most half
 //     the screen, counts as the same when no other element of that read, on
 //     the screen or off it, has its type, role, identifier and label, and a
-//     second read finds it at the same place (movedEditor).
+//     second read finds it at the same place (movedEditor). One without
+//     an identifier and a label must be the very same element (its ID).
 //   - Nothing inside the keyboard is tapped: not its keys, and not where any
 //     read of this attempt saw the keyboard, except an editor that dropped
 //     there once the keyboard had gone.
@@ -261,7 +262,9 @@ func keepFocus(ctx context.Context, io focusIO, snap *raxElement, tm refocusTimi
 		}
 		el, err := io.focused(c)
 		if err == nil && el != nil {
-			if !sameEditorElement(*el, cand) {
+			// The bar may move again as it takes focus: the very element
+			// tapped counts wherever it is.
+			if !sameEditorElement(*el, cand) && !(sameEditorKind(*el, cand) && el.Object.ID == cand.Object.ID) {
 				return res, &refocusError{tapped: true, at: at, why: "focus went to another element"}
 			}
 			res.Outcome = "tapped"
@@ -353,7 +356,8 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 // the on-screen keyboard hid: the same width, height and left edge, lower by
 // at most half the app's height. It returns -1 when there is none, or when
 // another element, on the screen or not, is of the same kind: position no
-// longer tells them apart.
+// longer tells them apart. Without an identifier and a label the kind says
+// little, so the element must have the ID it had, too.
 func movedEditor(els []raxElement, snap raxElement) int {
 	found := -1
 	for i, e := range els {
@@ -366,6 +370,9 @@ func movedEditor(els []raxElement, snap raxElement) int {
 		found = i
 	}
 	if found < 0 || !els[found].Visible || !els[found].HasFrame || !els[0].HasFrame {
+		return -1
+	}
+	if snap.Ident == "" && strings.TrimSpace(snap.Label) == "" && els[found].Object.ID != snap.Object.ID {
 		return -1
 	}
 	f, g := els[found].Frame, snap.Frame
