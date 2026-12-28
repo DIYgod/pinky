@@ -225,7 +225,7 @@ func pinkyApp(id string) bool {
 // they allowed it for the task, or always allow it for the agent on this
 // phone (standing.go). It returns nil once allowed.
 func (g *Gateway) askForLogs(ctx context.Context, l *lease, c Call, app driver.App, label, args string) *Result {
-	if g.policy.FullTrust() {
+	if c.ApprovalID == "" && g.policy.FullTrust() {
 		return nil
 	}
 	g.mu.Lock()

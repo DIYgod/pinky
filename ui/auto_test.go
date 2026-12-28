@@ -51,8 +51,8 @@ func TestAutoTimeoutSettingsDefaults(t *testing.T) {
 	}
 }
 
-// Settings › Safety › Protections shows the new switches, applies them to
-// the gateway as they change, reports them through OnSettings, and keeps a
+// Settings › Safety › Protections shows the new switches, reports
+// changes through OnSettings, and keeps a
 // custom positive delay from settings.json.
 func TestAutoTimeoutSettingsUI(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
@@ -74,7 +74,6 @@ func TestAutoTimeoutSettingsUI(t *testing.T) {
 	if !ta.settings.AutoHandback || len(reported) == 0 || !reported[len(reported)-1].AutoHandback {
 		t.Fatalf("switch did not turn on or report: %+v", ta.settings)
 	}
-	ta.waitFor(t, "automatic hand-back on the gateway", func() bool { return ta.api.AutoTimeouts().AutoHandback })
 	tt.Frame()
 	for _, want := range []string{locales.SettingsSafetyAutoHandbackAfter(), locales.SettingsSafetyAutoHandbackAction(),
 		locales.SettingsSafetyAutoHandbackHandoffAfter(), locales.SettingsSafetyAutoHandbackHandoffAction(), "30 seconds"} {
@@ -101,7 +100,6 @@ func TestAutoTimeoutSettingsUI(t *testing.T) {
 	if last := reported[len(reported)-1]; last.AutoHandbackAfterSeconds != 60 {
 		t.Fatalf("reported delay %d", last.AutoHandbackAfterSeconds)
 	}
-	ta.waitFor(t, "the new delay on the gateway", func() bool { return ta.api.AutoTimeouts().AutoHandbackAfter == time.Minute })
 	// The handoff delay is now the only "30 seconds" choice open.
 	if err := tt.Click(locales.SettingsSafetySeconds(30)); err != nil {
 		t.Fatalf("open handoff delay select: %v", err)
@@ -126,7 +124,6 @@ func TestAutoTimeoutSettingsUI(t *testing.T) {
 	if ta.settings.AutoHandbackAction != gateway.TimeoutDeny {
 		t.Fatalf("action = %q", ta.settings.AutoHandbackAction)
 	}
-	ta.waitFor(t, "the deny action on the gateway", func() bool { return ta.api.AutoTimeouts().AutoHandbackAction == gateway.TimeoutDeny })
 	// The handoff action is now the only "Hand control back" choice open.
 	if err := tt.Click(locales.SettingsSafetyAutoActionHandBack()); err != nil {
 		t.Fatalf("open handoff action select: %v", err)
@@ -147,7 +144,6 @@ func TestAutoTimeoutSettingsUI(t *testing.T) {
 	if !ta.settings.ApprovalAutoTimeout || reported[len(reported)-1].ApprovalAutoTimeout != true {
 		t.Fatalf("approval auto switch: %+v", ta.settings)
 	}
-	ta.waitFor(t, "automatic approvals on the gateway", func() bool { return ta.api.AutoTimeouts().ApprovalAutoTimeout })
 	tt.Frame()
 	if !hasText(tt, locales.SettingsSafetyApprovalAutoAfter()) || !hasText(tt, locales.SettingsSafetyApprovalAutoAction()) {
 		t.Errorf("approval options missing: %q", tt.Texts())
@@ -174,19 +170,16 @@ func TestAutoTimeoutSettingsUI(t *testing.T) {
 	if ta.settings.ApprovalAutoTimeoutAction != gateway.TimeoutDeny {
 		t.Fatalf("approval action = %q", ta.settings.ApprovalAutoTimeoutAction)
 	}
-	ta.waitFor(t, "all automatic settings on the gateway", func() bool {
-		at := ta.api.AutoTimeouts()
-		return at.AutoHandbackAfter == time.Minute && at.AutoHandbackAction == gateway.TimeoutDeny &&
-			at.HandoffAfter == 2*time.Minute && at.HandoffAction == gateway.TimeoutDeny &&
-			at.ApprovalAutoTimeoutAfter == 10*time.Second && at.ApprovalAutoTimeoutAction == gateway.TimeoutDeny
-	})
+	if got := reported[len(reported)-1].AutoTimeouts(); got != ta.settings.AutoTimeouts() {
+		t.Fatalf("reported settings differ from the controls: %+v", got)
+	}
 	if last := reported[len(reported)-1]; last.AutoHandbackHandoffAfterSeconds != 120 ||
 		last.AutoHandbackHandoffAction != gateway.TimeoutDeny || last.ApprovalAutoTimeoutAfterSeconds != 10 ||
 		last.ApprovalAutoTimeoutAction != gateway.TimeoutDeny {
 		t.Fatalf("OnSettings reported %+v", last)
 	}
 
-	// Turning both switches off reports it and reaches the gateway.
+	// Turning both switches off reports it through OnSettings.
 	if err := tt.Click(locales.SettingsSafetyAutoHandback()); err != nil {
 		t.Fatal(err)
 	}
@@ -196,10 +189,9 @@ func TestAutoTimeoutSettingsUI(t *testing.T) {
 	if ta.settings.AutoHandback || ta.settings.ApprovalAutoTimeout {
 		t.Fatalf("switches stayed on: %+v", ta.settings)
 	}
-	ta.waitFor(t, "both switches off on the gateway", func() bool {
-		at := ta.api.AutoTimeouts()
-		return !at.AutoHandback && !at.ApprovalAutoTimeout
-	})
+	if off := reported[len(reported)-1]; off.AutoHandback || off.ApprovalAutoTimeout {
+		t.Fatal("OnSettings did not report both switches off")
+	}
 
 	// A custom positive delay from settings.json is offered and kept.
 	ta.settings.AutoHandback = true

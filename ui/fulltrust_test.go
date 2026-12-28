@@ -9,7 +9,7 @@ import (
 	"github.com/DIYgod/pinky/ui/fakeapi"
 )
 
-// Full trust starts off, persists through OnSettings, reaches the gateway,
+// Full trust starts off, persists through OnSettings,
 // disables the overridden protections without losing them, and restores
 // them when turned off.
 func TestFullTrustSettingsUI(t *testing.T) {
@@ -33,7 +33,6 @@ func TestFullTrustSettingsUI(t *testing.T) {
 	if !ta.settings.FullTrust || len(reported) == 0 || !reported[len(reported)-1].FullTrust {
 		t.Fatalf("switch did not turn on or report: %+v", ta.settings)
 	}
-	ta.waitFor(t, "Full trust on the gateway", func() bool { return ta.api.FullTrust() })
 	tt.Frame()
 	if !hasText(tt, locales.SettingsSafetyFullTrustActive()) {
 		t.Fatalf("no overridden notice while Full trust is on: %q", tt.Texts())
@@ -66,7 +65,6 @@ func TestFullTrustSettingsUI(t *testing.T) {
 	if ta.settings.FullTrust || reported[len(reported)-1].FullTrust {
 		t.Fatalf("switch did not turn off: %+v", ta.settings)
 	}
-	ta.waitFor(t, "Full trust off on the gateway", func() bool { return !ta.api.FullTrust() })
 	tt.Frame()
 	if hasText(tt, locales.SettingsSafetyFullTrustActive()) {
 		t.Fatal("overridden notice stayed after Full trust turned off")

@@ -6,7 +6,7 @@ const (
 	// reasonFullTrust withdraws a first-connection card when Full trust in
 	// agents turns on, without approving the agent for later connections.
 	reasonFullTrust = "full_trust"
-	// fullTrustAllowNote marks an approval that Full trust allowed. Turning
+	// fullTrustAllowNote explains an approval that Full trust allowed. Turning
 	// Full trust off withdraws any such decision no call picked up yet.
 	fullTrustAllowNote = "Full trust in agents is on, so Pinky allowed this automatically."
 )
@@ -35,35 +35,16 @@ func (g *Gateway) SetFullTrust(on bool) {
 			case approval.KindAgent:
 				g.approvals.Withdraw(info.ID, reasonFullTrust)
 			case approval.KindAction:
-				d := g.devices[info.Binding.Device]
-				var l *lease
-				if d != nil && d.lease != nil && d.lease.id == info.Binding.Lease {
-					l = d.lease
-				}
-				if d == nil || l == nil || l.ended || d.person || g.paused[d.id] || !d.online || d.dev == nil {
-					reason := reasonFullTrust
-					switch {
-					case d == nil || l == nil:
-						reason = OutcomeStopped
-					case l.ended && l.endedBy != "":
-						reason = l.endedBy
-					case d.person:
-						reason = reasonTookOver
-					case g.paused[d.id]:
-						reason = OutcomePaused
-					}
-					g.approvals.Withdraw(info.ID, reason)
+				if reason := g.resolveTrustedActionLocked(info); reason != "" {
 					gone = append(gone, goneApproval{info, withdrawnStepStatus(reason)})
-					continue
 				}
-				_ = g.decide(info.ID, approval.AllowOnce, fullTrustAllowNote)
 			}
 		}
 	} else {
 		// An automatic allowance that no call picked up must not outlive
 		// Full trust.
 		for _, info := range g.approvals.List(true) {
-			if info.State == approval.Decided && info.Note == fullTrustAllowNote {
+			if info.State == approval.Decided && info.PolicyAllowed {
 				g.approvals.Withdraw(info.ID, "full trust ended")
 				gone = append(gone, goneApproval{info, string(StatusDenied)})
 			}
@@ -88,6 +69,33 @@ func (g *Gateway) SetFullTrust(on bool) {
 	g.emit(Event{Kind: EventDevices})
 	g.emit(Event{Kind: EventTasks})
 	g.emit(Event{Kind: EventNeeds})
+}
+
+// resolveTrustedActionLocked handles both an existing card and one being
+// opened while the switch changes. Return the reason if it was withdrawn.
+func (g *Gateway) resolveTrustedActionLocked(info approval.Info) string {
+	d := g.devices[info.Binding.Device]
+	var reason string
+	switch {
+	case d == nil || d.lease == nil || d.lease.id != info.Binding.Lease:
+		reason = OutcomeStopped
+	case d.lease.ended:
+		reason = d.lease.endedBy
+		if reason == "" {
+			reason = OutcomeStopped
+		}
+	case d.person:
+		reason = reasonTookOver
+	case g.paused[d.id]:
+		reason = OutcomePaused
+	case !d.online || d.dev == nil:
+		reason = reasonFullTrust
+	default:
+		_ = g.approvals.AllowByPolicy(info.ID, fullTrustAllowNote)
+		return ""
+	}
+	g.approvals.Withdraw(info.ID, reason)
+	return reason
 }
 
 func withdrawnStepStatus(reason string) string {

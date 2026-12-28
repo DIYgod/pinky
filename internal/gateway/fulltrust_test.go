@@ -622,3 +622,38 @@ func TestFullTrustOffRestores(t *testing.T) {
 		t.Fatal("blocked app opened after Full trust was turned off")
 	}
 }
+
+func TestFullTrustPendingRetries(t *testing.T) {
+	ctx := context.Background()
+	t.Run("retry collects an existing log decision", func(t *testing.T) {
+		g, _ := newLogsGateway(t)
+		g.opt.MaxBlock = 20 * time.Millisecond
+		s, _ := connect(t, g, "Debug")
+		req := LogsRequest{App: crashTest}
+		r := s.Logs(ctx, req)
+		mustStatus(t, r, StatusPending)
+		g.SetFullTrust(true)
+		req.ApprovalID = r.ApprovalID
+		mustStatus(t, s.Logs(ctx, req), StatusSettled)
+		if info, busy := g.approvals.Busy("pixel"); busy {
+			t.Fatalf("retry left %s blocking the phone", info.ID)
+		}
+	})
+	t.Run("temporary unblock does not become a task grant", func(t *testing.T) {
+		g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 20 * time.Millisecond })
+		s, _ := connect(t, g, "Bookkeeping")
+		open := Action{Tool: "launch", App: "Google Wallet"}
+		first := s.Act(ctx, Call{}, open)
+		mustStatus(t, first, StatusPending)
+		g.SetFullTrust(true)
+		// A change in masking can invalidate the original screen snapshot.
+		// Neither a successful launch nor a stale one should grant access.
+		r := s.Act(ctx, Call{ApprovalID: first.ApprovalID}, open)
+		if r.Status != StatusSettled && r.Status != StatusStale {
+			t.Fatalf("unexpected retry: %+v", r)
+		}
+		g.SetFullTrust(false)
+		mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "key", Key: "home"}), StatusSettled)
+		mustStatus(t, s.Act(ctx, Call{}, open), StatusPending)
+	})
+}

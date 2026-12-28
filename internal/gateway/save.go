@@ -155,7 +155,7 @@ const recordingsDetail = "Unlike screenshots, recordings do not cover one-time c
 // answer is still pending, the call was cancelled, or the person stopped
 // the task.
 func (g *Gateway) askRecordings(ctx context.Context, s *Session, ls []*lease, req ReleaseRequest, outcome string) (approval.Outcome, *Result) {
-	if g.policy.FullTrust() {
+	if req.ApprovalID == "" && g.policy.FullTrust() {
 		return approval.Outcome{State: approval.Used, Decision: approval.AllowOnce}, nil
 	}
 	l := ls[0]

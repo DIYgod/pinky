@@ -247,3 +247,24 @@ func TestWaitDecidedAsTimeRunsOut(t *testing.T) {
 		}
 	}
 }
+
+// A handoff waiter must see the new control state before resuming its task.
+func TestTimeoutAppliesBeforeWaitReturns(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	c := New(Options{OnTimeout: func(Info) {
+		close(entered)
+		<-release
+	}})
+	defer c.Close()
+	a := c.Open(Request{Kind: KindHandoff, Timeout: time.Millisecond, TimeoutDecision: AllowOnce})
+	<-entered
+	out, err := c.Wait(context.Background(), a.ID, 10*time.Millisecond)
+	close(release)
+	if err != nil || out.State != Open {
+		t.Fatalf("received decision before callback finished: %+v %v", out, err)
+	}
+	out, err = c.Wait(context.Background(), a.ID, time.Second)
+	if err != nil || out.State != Used || out.Decision != AllowOnce {
+		t.Fatalf("missing answer: %+v %v", out, err)
+	}
+}

@@ -102,15 +102,12 @@ func (g *Gateway) AutoTimeouts() AutoTimeouts {
 // never gets allowed after the switch is off.
 func (g *Gateway) SetAutoTimeouts(t AutoTimeouts) {
 	t = t.normalized()
-	type retime struct {
-		id       string
-		deadline time.Time
-		decision approval.Decision
-		auto     bool
-	}
-	var updates []retime
 	g.mu.Lock()
 	old := g.auto
+	if old == t {
+		g.mu.Unlock()
+		return
+	}
 	g.auto = t
 	handbackChanged := old.AutoHandback != t.AutoHandback ||
 		old.AutoHandbackAfter != t.AutoHandbackAfter || old.AutoHandbackAction != t.AutoHandbackAction
@@ -123,18 +120,28 @@ func (g *Gateway) SetAutoTimeouts(t AutoTimeouts) {
 			}
 		}
 	}
+	// Only a change to this card's policy restarts its countdown. Give
+	// existing cards the full delay from opting in, even if they are old.
+	handoffChanged := old.AutoHandback != t.AutoHandback ||
+		old.HandoffAfter != t.HandoffAfter || old.HandoffAction != t.HandoffAction
+	approvalChanged := old.ApprovalAutoTimeout != t.ApprovalAutoTimeout ||
+		old.ApprovalAutoTimeoutAfter != t.ApprovalAutoTimeoutAfter ||
+		old.ApprovalAutoTimeoutAction != t.ApprovalAutoTimeoutAction
+	now := time.Now()
 	for _, info := range g.approvals.List(false) {
+		if info.Kind == approval.KindHandoff && !handoffChanged || info.Kind != approval.KindHandoff && !approvalChanged {
+			continue
+		}
 		timeout, decision, auto := g.approvalPolicyLocked(info.Kind)
-		updates = append(updates, retime{info.ID, info.Created.Add(timeout), decision, auto})
+		start := info.Created
+		if auto {
+			start = now
+		}
+		g.approvals.Retime(info.ID, start.Add(timeout), decision, auto)
 	}
 	g.mu.Unlock()
-	for _, u := range updates {
-		g.approvals.Retime(u.id, u.deadline, u.decision, u.auto)
-	}
-	if old != t {
-		g.emit(Event{Kind: EventNeeds})
-		g.emit(Event{Kind: EventDevices})
-	}
+	g.emit(Event{Kind: EventNeeds})
+	g.emit(Event{Kind: EventDevices})
 }
 
 func timeoutDecision(a TimeoutAction) approval.Decision {
@@ -169,7 +176,13 @@ func (g *Gateway) openApproval(req approval.Request) approval.Info {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	req.Timeout, req.TimeoutDecision, req.AutoTimeout = g.approvalPolicyLocked(req.Kind)
-	return g.approvals.Open(req)
+	info := g.approvals.Open(req)
+	// The policy may have changed while the caller was building the card.
+	// Serialize this check with SetFullTrust so neither misses the other.
+	if req.Kind == approval.KindAction && g.policy.FullTrust() {
+		g.resolveTrustedActionLocked(info)
+	}
+	return info
 }
 
 // openApprovalOnce is openApproval for an approval that reuses a matching
@@ -290,6 +303,12 @@ func (g *Gateway) handoffTimedOut(info approval.Info) {
 	}
 	l := d.lease
 	if l == nil || l.ended || l.id != info.Binding.Lease {
+		g.mu.Unlock()
+		return
+	}
+	// A newer takeover may have acquired the gateway lock after the
+	// deadline but before this callback. Keep its idle timer intact.
+	if d.person && d.inputAt.After(info.DecidedAt) {
 		g.mu.Unlock()
 		return
 	}

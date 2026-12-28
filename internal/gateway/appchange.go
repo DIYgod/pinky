@@ -137,12 +137,12 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 		in.DevBuild = devBuild(ctx, dev, t)
 	}
 	v := g.policy.Evaluate(in)
-	switch v.Decision {
-	case policy.Deny:
+	switch {
+	case v.Decision == policy.Deny:
 		res := refusal(v)
 		g.recordApp(l, args, appRefused(t, res), res, start)
 		return g.finish(l, res)
-	case policy.Ask:
+	case v.Decision == policy.Ask || req.ApprovalID != "":
 		if res := g.askApp(ctx, l, req, t, v, args); res != nil {
 			return g.finish(l, res)
 		}
@@ -343,7 +343,7 @@ func installStanding(l *lease, t appTarget, v policy.Verdict) *standingAsk {
 // always allow the agent to install the app by this signer on the phone.
 // It returns nil once allowed.
 func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTarget, v policy.Verdict, args string) *Result {
-	if g.policy.FullTrust() {
+	if req.ApprovalID == "" && g.policy.FullTrust() {
 		return nil
 	}
 	key := appGrantKey(t)

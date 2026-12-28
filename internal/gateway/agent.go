@@ -2486,14 +2486,18 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 	g.recordDecision(info, out)
 	tell(true)
 	g.mu.Lock()
-	l.answer = nil // this call returns it
+	auto := out.TimedOut
+	if a := l.answer; a != nil && a.id == info.ID {
+		auto = auto || a.auto
+		l.answer = nil // this call returns it
+	}
 	g.mu.Unlock()
 	if out.Decision == approval.Deny {
 		g.closeStep(info.ID, string(StatusDenied), out.Waited)
 		return g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."})
 	}
 	g.closeStep(info.ID, string(StatusSettled), out.Waited)
-	return g.handedBackResult(ctx, l, out.Note, out.TimedOut)
+	return g.handedBackResult(ctx, l, out.Note, auto)
 }
 
 // answerHandoff gives the person's answer to the lease's open handoff id:
@@ -2503,23 +2507,15 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 // (lease.answer), for as long as the lease lasts: an idle lease ends
 // Options.IdleTimeout after the answer.
 func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note string, auto bool) error {
-	// Kept before the answer wakes a waiting call, which takes it back.
+	// A waiter also takes g.mu before consuming l.answer. Only the
+	// winning decision can cancel the timer or replace a saved answer.
 	g.mu.Lock()
-	// An explicit answer wins over a pending idle hand-back (and an idle
-	// hand-back answering a handoff has already taken control back).
-	g.cancelAutoHandbackLocked(l.dev)
-	prev := l.answer
-	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), auto: auto, note: note}
-	g.mu.Unlock()
 	if err := g.approvals.Decide(id, d, note); err != nil {
-		g.mu.Lock()
-		if l.answer != nil && l.answer.id == id {
-			l.answer = prev
-		}
 		g.mu.Unlock()
 		return err
 	}
-	g.mu.Lock()
+	g.cancelAutoHandbackLocked(l.dev)
+	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), auto: auto, note: note}
 	l.lastUsed = time.Now()
 	g.mu.Unlock()
 	if info, _ := g.approvals.Get(id); info.ID != "" {

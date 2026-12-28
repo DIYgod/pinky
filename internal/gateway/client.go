@@ -585,6 +585,15 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 		d.personInput = true
 	}
 	g.resetAutoHandbackLocked(d)
+	// A handoff opened before the latest input must not take the phone
+	// away while the person is still using it.
+	if g.autoEligibleLocked(d) {
+		for _, info := range g.approvals.List(false) {
+			if info.Kind == approval.KindHandoff && info.Binding.Lease == l.id {
+				g.approvals.Retime(info.ID, d.inputAt.Add(g.auto.HandoffAfter), info.TimeoutDecision, true)
+			}
+		}
+	}
 	if d.inflight != nil {
 		d.inflight()
 	}

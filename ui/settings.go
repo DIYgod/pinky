@@ -300,9 +300,7 @@ func (a *app) settingsSafety(c *mg.Context) {
 	})
 	a.alwaysAllowed(c)
 	group(c).Label(locales.SettingsSafetyProtections()).Children(func() {
-		if a.toggleRow(c, "full-trust", locales.SettingsSafetyFullTrust(), locales.SettingsSafetyFullTrustDesc(), false, &st.FullTrust) {
-			a.applyFullTrust()
-		}
+		a.toggleRow(c, "full-trust", locales.SettingsSafetyFullTrust(), locales.SettingsSafetyFullTrustDesc(), false, &st.FullTrust)
 		if st.FullTrust {
 			groupRow(c, mg.Row(c).AlignItems(mg.Center), false).Children(func() {
 				mg.Text(c, locales.SettingsSafetyFullTrustActive()).FontSize(fsSmall).LineHeight(1.45).TextColor(p.amber)
@@ -313,56 +311,46 @@ func (a *app) settingsSafety(c *mg.Context) {
 				a.applyReadOnly(st.ReadOnly)
 			}
 		})
-		if a.toggleRow(c, "auto-handback", locales.SettingsSafetyAutoHandback(), locales.SettingsSafetyAutoHandbackDesc(), false, &st.AutoHandback) {
-			a.applyAutoTimeouts()
-		}
+		a.toggleRow(c, "auto-handback", locales.SettingsSafetyAutoHandback(), locales.SettingsSafetyAutoHandbackDesc(), false, &st.AutoHandback)
 		if st.AutoHandback {
 			limitRow(c, "auto-handback-after", locales.SettingsSafetyAutoHandbackAfter(), locales.SettingsSafetyAutoHandbackAfterDesc(), false,
 				autoTimeoutChoices, autoTimeoutSeconds(st.AutoHandbackAfterSeconds), autoTimeoutLabel,
 				func(v int) {
 					st.AutoHandbackAfterSeconds = v
 					a.changed()
-					a.applyAutoTimeouts()
 				})
 			limitRow(c, "auto-handback-action", locales.SettingsSafetyAutoHandbackAction(), locales.SettingsSafetyAutoHandbackActionDesc(), false,
 				autoActionChoices, normalizeTimeoutAction(st.AutoHandbackAction), autoHandbackActionLabel,
 				func(v gateway.TimeoutAction) {
 					st.AutoHandbackAction = v
 					a.changed()
-					a.applyAutoTimeouts()
 				})
 			limitRow(c, "auto-handback-handoff-after", locales.SettingsSafetyAutoHandbackHandoffAfter(), locales.SettingsSafetyAutoHandbackHandoffAfterDesc(), false,
 				autoTimeoutChoices, autoTimeoutSeconds(st.AutoHandbackHandoffAfterSeconds), autoTimeoutLabel,
 				func(v int) {
 					st.AutoHandbackHandoffAfterSeconds = v
 					a.changed()
-					a.applyAutoTimeouts()
 				})
 			limitRow(c, "auto-handback-handoff-action", locales.SettingsSafetyAutoHandbackHandoffAction(), locales.SettingsSafetyAutoHandbackHandoffActionDesc(), false,
 				autoActionChoices, normalizeTimeoutAction(st.AutoHandbackHandoffAction), handoffTimeoutActionLabel,
 				func(v gateway.TimeoutAction) {
 					st.AutoHandbackHandoffAction = v
 					a.changed()
-					a.applyAutoTimeouts()
 				})
 		}
-		if a.toggleRow(c, "approval-auto", locales.SettingsSafetyApprovalAuto(), locales.SettingsSafetyApprovalAutoDesc(), false, &st.ApprovalAutoTimeout) {
-			a.applyAutoTimeouts()
-		}
+		a.toggleRow(c, "approval-auto", locales.SettingsSafetyApprovalAuto(), locales.SettingsSafetyApprovalAutoDesc(), false, &st.ApprovalAutoTimeout)
 		if st.ApprovalAutoTimeout {
 			limitRow(c, "approval-auto-after", locales.SettingsSafetyApprovalAutoAfter(), locales.SettingsSafetyApprovalAutoAfterDesc(), false,
 				autoTimeoutChoices, autoTimeoutSeconds(st.ApprovalAutoTimeoutAfterSeconds), autoTimeoutLabel,
 				func(v int) {
 					st.ApprovalAutoTimeoutAfterSeconds = v
 					a.changed()
-					a.applyAutoTimeouts()
 				})
 			limitRow(c, "approval-auto-action", locales.SettingsSafetyApprovalAutoAction(), locales.SettingsSafetyApprovalAutoActionDesc(), false,
 				autoActionChoices, normalizeTimeoutAction(st.ApprovalAutoTimeoutAction), approvalTimeoutActionLabel,
 				func(v gateway.TimeoutAction) {
 					st.ApprovalAutoTimeoutAction = v
 					a.changed()
-					a.applyAutoTimeouts()
 				})
 		}
 		desc := locales.SettingsSafetyUnlockDescOther()

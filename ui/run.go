@@ -968,25 +968,6 @@ func (a *app) applySettings() {
 	a.applyRecording(a.settings.Record)
 	a.applyRecordingSize(a.settings.SmallerRecordings)
 	a.applyRetention(a.settings.KeepDays)
-	a.applyAutoTimeouts()
-	a.applyFullTrust()
-}
-
-// applyFullTrust passes Full trust in agents to a gateway that takes it.
-func (a *app) applyFullTrust() {
-	if ft, ok := a.api.(fullTrustSetter); ok {
-		on := a.settings.FullTrust
-		a.setq.push("full-trust", func() { ft.SetFullTrust(on) })
-	}
-}
-
-// applyAutoTimeouts passes the automatic hand-back and approval timeout
-// settings to a gateway that takes them.
-func (a *app) applyAutoTimeouts() {
-	if at, ok := a.api.(autoTimeoutsSetter); ok {
-		t := a.settings.AutoTimeouts()
-		a.setq.push("auto-timeouts", func() { at.SetAutoTimeouts(t) })
-	}
 }
 
 // applyRecording, applyRetention and applyReadOnly pass a setting the

@@ -1919,9 +1919,9 @@ func (g *Gateway) awaitApproval(ctx context.Context, l *lease, c Call, a Action,
 	snap, _ := info.Data.(*snapshot)
 	unblock := snap != nil && snap.unblock
 	switch {
-	case out.Decision.Allows() && unblock:
-		// Any Allow allows the app for the rest of the task: opening it
-		// once would leave the agent nothing it may read.
+	case out.Decision.Allows() && unblock && !out.PolicyAllowed:
+		// A normal Allow covers this task. Full trust already permits
+		// access and must not leave a grant when it is turned off.
 		g.mu.Lock()
 		l.unblocked = append(l.unblocked, snap.grantApp)
 		g.mu.Unlock()
@@ -2172,6 +2172,8 @@ func (g *Gateway) runApproved(ctx context.Context, l *lease, c Call, a Action, i
 		msg = "Nobody answered in time, so Pinky allowed this once."
 	}
 	switch {
+	case out.PolicyAllowed:
+		msg = fullTrustAllowNote
 	case snap.unblock:
 		msg = unblockedMessage(snap.grantApp)
 		if out.TimedOut {

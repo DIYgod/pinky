@@ -392,7 +392,7 @@ func (g *Gateway) leaveForRotation(ctx context.Context, l *lease) *Result {
 // asking does not apply or they allowed it for the task. It returns nil
 // once allowed.
 func (g *Gateway) askSettings(ctx context.Context, l *lease, req DeviceRequest, sets []switchSet, args string) *Result {
-	if g.policy.FullTrust() || !g.settingsAsk(l) {
+	if req.ApprovalID == "" && !g.settingsAsk(l) {
 		return nil
 	}
 	s := l.session

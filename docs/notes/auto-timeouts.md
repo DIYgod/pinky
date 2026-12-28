@@ -54,7 +54,10 @@ open approval with a generation counter so a replaced timer cannot fire early
 or twice; `SetAutoTimeouts` re-times every open approval to the current
 policy. Turning automatic approval handling off therefore moves already-open
 cards back to their normal timeout and Deny at once, and turning it on
-re-times open cards to the configured delay/action.
+gives open cards the full delay from the change. Changing another
+setting leaves the existing countdown alone. The timeout callback runs
+before a waiter can collect its decision, so the agent cannot resume while
+the gateway is still applying the handoff.
 - `OnTimeout` (`Gateway.approvalTimedOut`) handles each special kind once:
   - `KindAfterStop` calls `afterStopDecided` with the timed-out decision, so
     an automatic Allow records the agent's access and a Deny keeps the stop
@@ -76,7 +79,10 @@ timer, including the background branch of `takeOver`.
 
 `takeOver` (mirror `Touch`/`Key`/`Text`/`Pinch`/switches, `PersonTouched` from
 `driver.PersonWatcher`, and the client's `TakeOver` button) resets the timer
-on every call, even when the person was already in control. The callback
+on every call, even when the person was already in control. This also
+restarts the handoff countdown for that lease. The earlier timer wins.
+Direct touches count only on drivers that report them (Android). On iOS,
+Pinky can detect mirror input and the Take over button. The callback
 checks the device identity, generation and lease id again under `g.mu`, so a
 stale timer cannot act on a new takeover or lease. `HandBack`, `Stop`,
 `StopAll`, `PauseDevice`, lease end, device offline, device removal,
@@ -134,9 +140,8 @@ the waiting call is refused without acting.
 
 - `Settings › Safety › Protections` renders the two switches and, while each
   is on, their delay/action selects (`ui/settings.go`). A positive custom delay
-  is kept, and a change calls `changed()` (which invokes `OnSettings` for
-  persistence) and `applyAutoTimeouts()` (queued to a gateway exposing
-  `SetAutoTimeouts`).
+  is kept. A change calls `changed()` and reaches the gateway once via
+  `OnSettings` and `applySettings`, in the same order as persistence.
 - Cards whose timeout is governed by one of the new settings show what will
   happen and the time left: `needsAutoAllowIn`, `needsAutoDenyIn`,
   `needsAutoHandBackIn`, `needsAutoDeclineIn` in the right panel and the
@@ -166,8 +171,7 @@ the waiting call is refused without acting.
   later pickup, Allow and Deny), `KindAfterStop` (Allow/Deny, pending),
   turning automatic approvals off/on retimes open cards, and per-kind policy.
 - `ui/auto_test.go`: settings defaults/conversion/custom delay, Settings UI
-  switches and selects reporting through `OnSettings` and reaching the fake
-  gateway, card/panel hints for allow/deny/handoff, and control banner hints.
+  switches and selects reporting through `OnSettings`, card/panel hints for allow/deny/handoff, and control banner hints.
 - `cmd/pinky/settings_test.go`: old-file defaults and custom positive delay
   round-trip; `cmd/pinky/app_test.go`: `startSettings`/`applySettings` reach
   the real gateway.

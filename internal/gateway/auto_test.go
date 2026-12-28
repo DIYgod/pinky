@@ -931,3 +931,47 @@ func TestApprovalPolicyByKind(t *testing.T) {
 	}
 	g.mu.Unlock()
 }
+
+func TestAutoCountdownStartsWithNewPolicy(t *testing.T) {
+	g, _ := newTestGateway(t, func(o *Options) { o.ApprovalTimeout = time.Minute })
+	card := g.openApproval(approval.Request{Kind: approval.KindAction})
+	time.Sleep(20 * time.Millisecond)
+	before := time.Now()
+	cfg := AutoTimeouts{ApprovalAutoTimeout: true, ApprovalAutoTimeoutAfter: time.Second}
+	g.SetAutoTimeouts(cfg)
+	got, _ := g.approvals.Get(card.ID)
+	if got.Deadline.Before(before.Add(time.Second)) || got.TimeoutDecision != approval.AllowOnce {
+		t.Fatalf("counted time before enabling automatic approval: %+v", got)
+	}
+	cfg.AutoHandback = true
+	g.SetAutoTimeouts(cfg)
+	if same, _ := g.approvals.Get(card.ID); !same.Deadline.Equal(got.Deadline) {
+		t.Fatal("unrelated setting restarted automatic approval")
+	}
+	cfg.ApprovalAutoTimeout = false
+	g.SetAutoTimeouts(cfg)
+	if off, _ := g.approvals.Get(card.ID); !off.Deadline.Equal(card.Deadline) || off.TimeoutDecision != approval.Deny {
+		t.Fatal("did not restore original deadline and deny")
+	}
+}
+
+func TestAutoHandoffResetsWhilePersonUsesPhone(t *testing.T) {
+	g, _ := newTestGateway(t, func(o *Options) {
+		o.MaxBlock = 10 * time.Millisecond
+		o.AutoTimeouts = AutoTimeouts{AutoHandback: true, AutoHandbackAfter: 2 * time.Second, HandoffAfter: time.Second}
+	})
+	s, _ := connect(t, g, "Lunch")
+	res := s.Handoff(context.Background(), HandoffRequest{Reason: "Sign in"})
+	mustStatus(t, res, StatusPending)
+	for range 2 {
+		before := time.Now()
+		if err := g.PersonTouched("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		card, _ := g.approvals.Get(res.ApprovalID)
+		if card.State != approval.Open || card.Deadline.Before(before.Add(time.Second)) {
+			t.Fatalf("old handoff could interrupt phone input: %+v", card)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}

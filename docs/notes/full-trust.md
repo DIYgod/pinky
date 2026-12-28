@@ -78,7 +78,7 @@ the Pinky-app refusal and otherwise allows install/uninstall/stop.
   card whose lease ended, whose phone is paused/offline or whose person is
   in control (`d.person`) is withdrawn and never silently allowed.
 - Turning Full trust off withdraws any `KindAction` decision created by
-  Full trust that no call picked up yet (`fullTrustAllowNote`), and ends
+  Full trust that no call picked up yet (`PolicyAllowed`), and ends
   leases of agents that were never approved (unless `TrustNewAgents` or
   `Trusted`); their next `phone_connect` asks for approval normally. An
   agent already approved before Full trust keeps its approval.
@@ -106,10 +106,15 @@ credential switches are disabled and dimmed through `offWhile`, `alwaysAllowed`
 and `rulesSection`. Auto hand-back, handoff timeouts, approval timeouts,
 unlock from this computer, Stop and handoff/request cards remain usable.
 `FullTrust` is persisted in `settings.json` via `OnSettings` and applied
-to a gateway implementing `SetFullTrust` (`applyFullTrust`, fake API too).
+synchronously through `applySettings` and `Gateway.SetFullTrust`.
 The task read-only notes are suppressed in the client while Full trust
 overrides them. English, Simplified Chinese and Japanese copy is in
 `cmd/pinky/locales` and `catalog_gen.go` is regenerated.
+
+A retry with an approval ID still checks its binding and collects the original
+decision, so the card cannot block the next call. A policy allowance on a
+pending blocked-app launch never unblocks that app for the task. The approval
+center records its source independently of any note the person can type.
 
 ## Tests
 
@@ -128,7 +133,7 @@ overrides them. English, Simplified Chinese and Japanese copy is in
   logs/app changes/files/traffic/recordings/Pinky screen subsystems.
 - `ui/fulltrust_test.go`: default off, Settings toggle, warning/overridden
   notice, disabled controls keeping saved choices, localized copy, restore
-  after off, and fake gateway reach.
+  after off and changes reported through `OnSettings`.
 - `cmd/pinky/settings_test.go`, `cmd/pinky/app_test.go`: old-file default,
   settings round-trip and start/apply to the real gateway.
 

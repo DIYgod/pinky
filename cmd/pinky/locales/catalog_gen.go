@@ -31729,7 +31729,7 @@ func (msgs Messages) SettingsSafetyAutoHandbackHandoffAfter() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackHandoffAfter", nil)
 }
 
-// SettingsSafetyAutoHandbackHandoffAfterDesc says "While auto hand-back is on, a handoff waits this long for an answer instead of 15 minutes."
+// SettingsSafetyAutoHandbackHandoffAfterDesc says "How long to wait for a handoff. Each time Pinky detects you using the phone, the countdown starts over."
 // in the language the app shows.
 //
 // Settings › Safety › Protections: the line under Handoff waits for.
@@ -31737,7 +31737,7 @@ func SettingsSafetyAutoHandbackHandoffAfterDesc() string {
 	return In(i18n.Locale()).SettingsSafetyAutoHandbackHandoffAfterDesc()
 }
 
-// SettingsSafetyAutoHandbackHandoffAfterDesc says "While auto hand-back is on, a handoff waits this long for an answer instead of 15 minutes."
+// SettingsSafetyAutoHandbackHandoffAfterDesc says "How long to wait for a handoff. Each time Pinky detects you using the phone, the countdown starts over."
 // in the language of msgs.
 //
 // Settings › Safety › Protections: the line under Handoff waits for.
@@ -31833,7 +31833,7 @@ func (msgs Messages) SettingsSafetyApprovalAuto() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyApprovalAuto", nil)
 }
 
-// SettingsSafetyApprovalAutoDesc says "When nobody answers an approval card (not a handoff), Pinky handles it after the delay below instead of always denyin…"
+// SettingsSafetyApprovalAutoDesc says "Applies to approval cards on every phone, except handoffs. Automatic approval also remembers new agents and restores …"
 // in the language the app shows.
 //
 // Settings › Safety › Protections: the line under Handle approval cards
@@ -31842,7 +31842,7 @@ func SettingsSafetyApprovalAutoDesc() string {
 	return In(i18n.Locale()).SettingsSafetyApprovalAutoDesc()
 }
 
-// SettingsSafetyApprovalAutoDesc says "When nobody answers an approval card (not a handoff), Pinky handles it after the delay below instead of always denyin…"
+// SettingsSafetyApprovalAutoDesc says "Applies to approval cards on every phone, except handoffs. Automatic approval also remembers new agents and restores …"
 // in the language of msgs.
 //
 // Settings › Safety › Protections: the line under Handle approval cards

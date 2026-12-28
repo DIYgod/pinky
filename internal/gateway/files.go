@@ -332,7 +332,7 @@ func (g *Gateway) pushFiles(ctx context.Context, l *lease, req FilesRequest, fsy
 // askToPush asks the person before files go to the phone, unless they
 // allowed it for the task. It returns nil once allowed.
 func (g *Gateway) askToPush(ctx context.Context, l *lease, req FilesRequest, want []FileView, args string) *Result {
-	if g.policy.FullTrust() {
+	if req.ApprovalID == "" && g.policy.FullTrust() {
 		return nil
 	}
 	g.mu.Lock()

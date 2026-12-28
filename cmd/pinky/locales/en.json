@@ -11558,7 +11558,7 @@
   "@settingsSafetyAutoHandbackHandoffAfter": {
     "description": "Settings › Safety › Protections: the label of how long a phone_handoff waits while automatic hand-back is on."
   },
-  "settingsSafetyAutoHandbackHandoffAfterDesc": "While auto hand-back is on, a handoff waits this long for an answer instead of 15 minutes.",
+  "settingsSafetyAutoHandbackHandoffAfterDesc": "How long to wait for a handoff. Each time Pinky detects you using the phone, the countdown starts over.",
   "@settingsSafetyAutoHandbackHandoffAfterDesc": {
     "description": "Settings › Safety › Protections: the line under Handoff waits for."
   },
@@ -11582,7 +11582,7 @@
   "@settingsSafetyApprovalAuto": {
     "description": "Settings › Safety › Protections: the switch that handles approval cards other than handoffs automatically when nobody answers."
   },
-  "settingsSafetyApprovalAutoDesc": "When nobody answers an approval card (not a handoff), Pinky handles it after the delay below instead of always denying. Applies to every phone.",
+  "settingsSafetyApprovalAutoDesc": "Applies to approval cards on every phone, except handoffs. Automatic approval also remembers new agents and restores access after Stop.",
   "@settingsSafetyApprovalAutoDesc": {
     "description": "Settings › Safety › Protections: the line under Handle approval cards automatically when they time out."
   },

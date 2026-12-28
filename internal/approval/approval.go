@@ -125,25 +125,27 @@ func (s State) String() string {
 type Info struct {
 	ID string
 	Request
-	Created   time.Time
-	Deadline  time.Time
-	State     State
-	Decision  Decision
-	Note      string
-	TimedOut  bool
-	DecidedAt time.Time
-	Reason    string // why it was withdrawn
+	Created       time.Time
+	Deadline      time.Time
+	State         State
+	Decision      Decision
+	Note          string
+	TimedOut      bool
+	PolicyAllowed bool // allowed by a temporary policy, not by the person
+	DecidedAt     time.Time
+	Reason        string // why it was withdrawn
 }
 
 // Outcome is what a waiting call learns.
 type Outcome struct {
 	// State is Open when the wait ended before a decision (the call should
 	// return approval_pending), Withdrawn, or Used when a decision arrived.
-	State    State
-	Decision Decision
-	Note     string
-	TimedOut bool
-	Reason   string
+	State         State
+	Decision      Decision
+	Note          string
+	TimedOut      bool
+	PolicyAllowed bool
+	Reason        string
 	// Waited is how long the person took, from opening to the decision.
 	Waited time.Duration
 }
@@ -169,7 +171,7 @@ type Options struct {
 	Remember time.Duration
 	// OnChange runs after the set of approvals changed, without locks held.
 	OnChange func()
-	// OnTimeout runs, without locks held, when an open approval times out.
+	// OnTimeout runs, without locks held, before Wait can collect the timeout decision.
 	OnTimeout func(Info)
 	// OnExpire runs, without locks held, when a decision expires because no
 	// call picked it up.
@@ -327,12 +329,19 @@ func (c *Center) expire(id string, gen uint64) {
 	e.State, e.Decision, e.TimedOut, e.DecidedAt = Decided, decision, true, time.Now()
 	e.Note = timeoutNote(e.Kind, e.Deadline.Sub(e.Created), decision)
 	info := e.Info
-	close(e.done)
-	c.keepLocked(e)
 	c.mu.Unlock()
 	if c.opt.OnTimeout != nil {
 		c.opt.OnTimeout(info)
 	}
+	// A handoff waiter may act as soon as it wakes. Publish the decision
+	// only after the gateway has restored control. Withdraw can supersede
+	// it during the callback, but only closes done for an open entry.
+	c.mu.Lock()
+	close(e.done)
+	if e.State == Decided {
+		c.keepLocked(e)
+	}
+	c.mu.Unlock()
 	c.changed()
 }
 
@@ -475,7 +484,7 @@ func (c *Center) Wait(ctx context.Context, id string, max time.Duration) (Outcom
 		}
 		return Outcome{}, ErrUnknown
 	}
-	out := Outcome{State: e.State, Decision: e.Decision, Note: e.Note, TimedOut: e.TimedOut, Reason: e.Reason}
+	out := Outcome{State: e.State, Decision: e.Decision, Note: e.Note, TimedOut: e.TimedOut, PolicyAllowed: e.PolicyAllowed, Reason: e.Reason}
 	if !e.DecidedAt.IsZero() {
 		out.Waited = e.DecidedAt.Sub(e.Created)
 	}
@@ -497,6 +506,15 @@ func (c *Center) Wait(ctx context.Context, id string, max time.Duration) (Outcom
 
 // Decide records the person's answer. Only the client calls it.
 func (c *Center) Decide(id string, d Decision, note string) error {
+	return c.decide(id, d, note, false)
+}
+
+// AllowByPolicy releases an open card without granting lasting access.
+func (c *Center) AllowByPolicy(id, note string) error {
+	return c.decide(id, AllowOnce, note, true)
+}
+
+func (c *Center) decide(id string, d Decision, note string, byPolicy bool) error {
 	if !d.Valid() {
 		return ErrDecision
 	}
@@ -517,6 +535,7 @@ func (c *Center) Decide(id string, d Decision, note string) error {
 		e.timer.Stop()
 	}
 	e.State, e.Decision, e.Note, e.DecidedAt = Decided, d, note, time.Now()
+	e.PolicyAllowed = byPolicy
 	close(e.done)
 	c.keepLocked(e)
 	c.mu.Unlock()

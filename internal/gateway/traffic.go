@@ -277,7 +277,7 @@ func (s *Session) Traffic(ctx context.Context, req TrafficRequest) *Result {
 // request's bodies hold what the person typed and what apps show them).
 // It returns nil once allowed.
 func (g *Gateway) askForTraffic(ctx context.Context, l *lease, c Call, phone, args string, bodies bool) *Result {
-	if g.policy.FullTrust() {
+	if c.ApprovalID == "" && g.policy.FullTrust() {
 		return nil
 	}
 	g.mu.Lock()
