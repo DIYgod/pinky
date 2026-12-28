@@ -1694,6 +1694,7 @@ func (s *Session) Release(ctx context.Context, req ReleaseRequest) *Result {
 	// an answer still pending leaves it running for the agent to repeat
 	// the call with approval_id.
 	var answer approval.Outcome
+	gen := g.trustRevocations.Load()
 	if len(asked) > 0 {
 		out, res := g.askRecordings(ctx, s, asked, req, outcome)
 		if res != nil {
@@ -1703,6 +1704,10 @@ func (s *Session) Release(ctx context.Context, req ReleaseRequest) *Result {
 	}
 	give := answer.Decision.Allows()
 	g.mu.Lock()
+	if give && answer.PolicyAllowed && (gen != g.trustRevocations.Load() || !g.policy.FullTrust()) {
+		g.mu.Unlock()
+		return trustEndedResult()
+	}
 	var names []string
 	var exports []taskExport
 	var released []*lease
@@ -2491,7 +2496,12 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		auto = auto || a.auto
 		l.answer = nil // this call returns it
 	}
+	taken := auto && out.Decision.Allows() && l.dev.person
 	g.mu.Unlock()
+	if taken {
+		g.closeStep(info.ID, string(StatusTookOver), out.Waited)
+		return g.finish(l, statusResult(StatusTookOver, "The person took over again. Call phone_handoff to wait for control."))
+	}
 	if out.Decision == approval.Deny {
 		g.closeStep(info.ID, string(StatusDenied), out.Waited)
 		return g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."})
@@ -2507,21 +2517,33 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 // (lease.answer), for as long as the lease lasts: an idle lease ends
 // Options.IdleTimeout after the answer.
 func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note string, auto bool) error {
-	// A waiter also takes g.mu before consuming l.answer. Only the
-	// winning decision can cancel the timer or replace a saved answer.
 	g.mu.Lock()
+	err := g.answerHandoffLocked(l, id, d, note, auto)
+	g.mu.Unlock()
+	if err == nil {
+		g.recordHandoffAnswers([]string{id})
+	}
+	return err
+}
+
+// A waiter also takes g.mu before consuming l.answer. Only the winning
+// decision can cancel the timer or replace a saved answer.
+func (g *Gateway) answerHandoffLocked(l *lease, id string, d approval.Decision, note string, auto bool) error {
 	if err := g.approvals.Decide(id, d, note); err != nil {
-		g.mu.Unlock()
 		return err
 	}
 	g.cancelAutoHandbackLocked(l.dev)
 	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), auto: auto, note: note}
 	l.lastUsed = time.Now()
-	g.mu.Unlock()
-	if info, _ := g.approvals.Get(id); info.ID != "" {
-		g.handoffAnswered(info)
-	}
 	return nil
+}
+
+func (g *Gateway) recordHandoffAnswers(ids []string) {
+	for _, id := range ids {
+		if info, _ := g.approvals.Get(id); info.ID != "" {
+			g.handoffAnswered(info)
+		}
+	}
 }
 
 // takeAnswer returns, with ok, the person's answer to a handoff that no

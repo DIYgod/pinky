@@ -1996,6 +1996,9 @@ func (g *Gateway) waitApproval(ctx context.Context, l *lease, id string, info ap
 			}
 			return out, err
 		}
+		if out.PolicyAllowed && (!g.policy.FullTrust() || g.trustRevoked(ctx)) {
+			return approval.Outcome{State: approval.Withdrawn, Reason: "full trust ended"}, nil
+		}
 		if out.State != approval.Open {
 			return out, nil
 		}
@@ -2150,6 +2153,10 @@ func (g *Gateway) runApproved(ctx context.Context, l *lease, c Call, a Action, i
 			"The screen changed while the approval waited, so nothing was done. Observe and decide again."), cur)
 	}
 	v := g.settingsVerdict(l, a, p, g.evaluate(p, cur))
+	if g.trustRevoked(ctx) || out.PolicyAllowed && (!g.policy.FullTrust() || v.Decision == policy.Ask) {
+		g.closeStep(info.ID, string(StatusDenied), out.Waited)
+		return trustEndedResult()
+	}
 	if v.Decision == policy.Deny {
 		res := refusal(v)
 		g.closeStep(info.ID, notRunStatus(res), out.Waited)
@@ -2208,6 +2215,9 @@ func notRunStatus(res *Result) string {
 // meanwhile: it unlocks it, and the action runs only where it is aimed at
 // no screen (windowHeld, a launch).
 func (g *Gateway) preflight(ctx context.Context, l *lease, use windowUse) *Result {
+	if g.trustRevoked(ctx) {
+		return trustEndedResult()
+	}
 	if res := g.gateOnce(l, "", true, true, use); res != nil {
 		return res
 	}
@@ -2215,6 +2225,43 @@ func (g *Gateway) preflight(ctx context.Context, l *lease, use windowUse) *Resul
 		return errResult(ErrInternal, "The call was cancelled. Nothing was done.")
 	}
 	return nil
+}
+
+// writeBlockedLocked closes the gap between preflight and registering
+// the driver's cancellation with takeOver. The caller holds g.mu.
+func (g *Gateway) writeBlockedLocked(ctx context.Context, l *lease) *Result {
+	switch {
+	case l.ended:
+		return statusResult(StatusStopped, "The lease ended.")
+	case l.dev.person:
+		return statusResult(StatusTookOver, "The person took over. Call phone_handoff to wait for control.")
+	case g.trustRevoked(ctx):
+		return trustEndedResult()
+	case ctx.Err() != nil:
+		return errResult(ErrInternal, "The call was cancelled.")
+	}
+	return nil
+}
+
+// beginWrite registers an app or file write after approval and preparation.
+// The caller holds d.act until cleanup, just as for screen input.
+func (g *Gateway) beginWrite(ctx context.Context, l *lease) (context.Context, func(), *Result) {
+	if res := g.preflight(ctx, l, windowHeld); res != nil {
+		return nil, nil, res
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if res := g.writeBlockedLocked(ctx, l); res != nil {
+		return nil, nil, res
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	l.dev.inflight = cancel
+	return ctx, func() {
+		g.mu.Lock()
+		l.dev.inflight = nil
+		g.mu.Unlock()
+		cancel()
+	}, nil
 }
 
 // execute performs an allowed action, settles, reads the screen and records
@@ -2268,6 +2315,12 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	// The person taking over cancels the driver call in progress.
 	actx, cancel := context.WithCancel(ctx)
 	g.mu.Lock()
+	if res := g.writeBlockedLocked(ctx, l); res != nil {
+		g.mu.Unlock()
+		cancel()
+		g.recordStep(l, step, a, c, p, res, start, before, "", "")
+		return res
+	}
 	dev, onBG := g.screenOfLocked(d)
 	d.inflight = cancel
 	g.inputLocked(d)

@@ -240,15 +240,14 @@ func (g *Gateway) autoHandbackFired(id string, d *device, gen uint64, leaseID st
 	if g.auto.AutoHandbackAction.normalized() == TimeoutDeny {
 		var handoffs []string
 		for _, info := range g.approvals.List(false) {
-			if info.Binding.Lease == l.id && info.Kind == approval.KindHandoff {
+			if info.Binding.Lease == l.id && info.Kind == approval.KindHandoff &&
+				g.answerHandoffLocked(l, info.ID, approval.Deny, autoDeclineNote, true) == nil {
 				handoffs = append(handoffs, info.ID)
 			}
 		}
 		g.cancelAutoHandbackLocked(d)
 		g.mu.Unlock()
-		for _, hid := range handoffs {
-			_ = g.answerHandoff(l, hid, approval.Deny, autoDeclineNote, true)
-		}
+		g.recordHandoffAnswers(handoffs)
 		return
 	}
 	// An explicit or timed-out Deny already waiting for the agent wins over
@@ -260,9 +259,7 @@ func (g *Gateway) autoHandbackFired(id string, d *device, gen uint64, leaseID st
 	}
 	l, handoffs := g.handBackLocked(d, autoHandbackNote, true)
 	g.mu.Unlock()
-	for _, hid := range handoffs {
-		_ = g.answerHandoff(l, hid, approval.AllowOnce, autoHandbackNote, true)
-	}
+	g.recordHandoffAnswers(handoffs)
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	if l != nil {
 		g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
@@ -306,9 +303,11 @@ func (g *Gateway) handoffTimedOut(info approval.Info) {
 		g.mu.Unlock()
 		return
 	}
-	// A newer takeover may have acquired the gateway lock after the
-	// deadline but before this callback. Keep its idle timer intact.
-	if d.person && d.inputAt.After(info.DecidedAt) {
+	// Input can arrive before the timer decides but while takeOver is
+	// still resetting it. Withdraw before Wait can collect that decision.
+	if d.person && d.inputAt.After(info.ArmedAt) {
+		g.approvals.Withdraw(info.ID, reasonTookOver)
+		g.quietLocked(d, quietHandoff, false)
 		g.mu.Unlock()
 		return
 	}

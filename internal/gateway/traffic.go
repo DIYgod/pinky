@@ -232,6 +232,9 @@ func (s *Session) Traffic(ctx context.Context, req TrafficRequest) *Result {
 	if res := g.askForTraffic(ctx, l, req.Call, phone, args, strings.TrimSpace(req.ID) != "" && req.Bodies); res != nil {
 		return g.finish(l, res)
 	}
+	if g.trustRevoked(ctx) {
+		return g.finish(l, trustEndedResult())
+	}
 	reqs := g.cap.store.Requests(traffic.Query{Device: d.id, From: from, To: now})
 	g.cap.mu.Lock()
 	hidden := g.cap.hidden[d.id]

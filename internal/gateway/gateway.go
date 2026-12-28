@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/DIYgod/pinky/internal/approval"
@@ -157,6 +158,8 @@ type Gateway struct {
 	store     *history.Store // nil without DataDir
 	approvals *approval.Center
 	rec       *recorder
+
+	trustRevocations atomic.Uint64 // invalidates calls prepared before Full trust was turned off
 
 	mu         sync.Mutex
 	devices    map[string]*device

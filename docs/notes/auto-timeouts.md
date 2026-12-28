@@ -119,6 +119,13 @@ the lease is not overwritten. With automatic hand-back off, the old
 `Options.HandoffTimeout` (15 minutes) and Deny behavior is untouched and no
 automatic state clearing happens.
 
+`approval.Info.ArmedAt` records the start of the latest countdown. If input
+arrives after that start and the timer expires before the input can reset
+it, Pinky withdraws the stale result before the waiting call receives it.
+The idle timer answers open handoffs and changes control under the same
+gateway lock. A handoff timeout that already decided Deny keeps the person
+in control even if its callback is still waiting for that lock.
+
 ### Automatic approval timeout
 
 `ApprovalAutoTimeout` is independent of automatic hand-back. When it is on,
@@ -159,6 +166,8 @@ the waiting call is refused without acting.
 
 ## Tests
 
+- `internal/gateway/trust_race_test.go` covers input during handoff expiry
+  and an idle hand-back racing a handoff refusal.
 - `internal/approval/approval_test.go`: `TestTimeoutAllowOnce` and `TestRetime`
   (per-request timeout decision, `OnTimeout` snapshot, early/late re-timing,
   generation invalidation, decided approval no-op).

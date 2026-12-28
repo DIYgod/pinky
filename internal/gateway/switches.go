@@ -292,6 +292,11 @@ func (g *Gateway) setSwitches(ctx context.Context, l *lease, req DeviceRequest, 
 	var done []string
 	changedScreen := false
 	for _, w := range sets {
+		if g.trustRevoked(ctx) {
+			res := trustEndedResult()
+			res.Switches = views
+			return res
+		}
 		err := ctx.Err() // cancelled before this one went out
 		if err == nil {
 			if err = setSwitch(ctx, sw, w); err != nil {

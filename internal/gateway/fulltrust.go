@@ -1,6 +1,24 @@
 package gateway
 
-import "github.com/DIYgod/pinky/internal/approval"
+import (
+	"context"
+
+	"github.com/DIYgod/pinky/internal/approval"
+)
+
+type trustKey struct{}
+
+// A decision may already be out of the approval center while its call
+// re-reads the phone. Never reuse that work across a revocation, even if
+// Full trust has since been turned on again.
+func (g *Gateway) trustRevoked(ctx context.Context) bool {
+	gen, ok := ctx.Value(trustKey{}).(uint64)
+	return ok && gen != g.trustRevocations.Load()
+}
+
+func trustEndedResult() *Result {
+	return statusResult(StatusDenied, "Full trust ended while this call was pending. Check the phone before trying again.")
+}
 
 const (
 	// reasonFullTrust withdraws a first-connection card when Full trust in
@@ -28,7 +46,11 @@ func (g *Gateway) SetFullTrust(on bool) {
 	}
 	var gone []goneApproval
 	g.mu.Lock()
+	wasOn := g.policy.FullTrust()
 	g.policy.SetFullTrust(on)
+	if wasOn && !on {
+		g.trustRevocations.Add(1)
+	}
 	if on {
 		for _, info := range g.approvals.List(false) {
 			switch info.Kind {

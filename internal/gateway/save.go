@@ -156,7 +156,7 @@ const recordingsDetail = "Unlike screenshots, recordings do not cover one-time c
 // the task.
 func (g *Gateway) askRecordings(ctx context.Context, s *Session, ls []*lease, req ReleaseRequest, outcome string) (approval.Outcome, *Result) {
 	if req.ApprovalID == "" && g.policy.FullTrust() {
-		return approval.Outcome{State: approval.Used, Decision: approval.AllowOnce}, nil
+		return approval.Outcome{State: approval.Used, Decision: approval.AllowOnce, PolicyAllowed: true}, nil
 	}
 	l := ls[0]
 	var key strings.Builder

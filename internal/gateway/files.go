@@ -312,8 +312,22 @@ func (g *Gateway) pushFiles(ctx context.Context, l *lease, req FilesRequest, fsy
 	if res := g.askToPush(ctx, l, req, want, args); res != nil {
 		return res
 	}
+	d.act.Lock()
+	defer d.act.Unlock()
+	ctx, finish, blocked := g.beginWrite(ctx, l)
+	if blocked != nil {
+		return blocked
+	}
+	defer finish()
 	var copied []FileView
 	for _, f := range want {
+		if len(copied) > 0 {
+			if res := g.preflight(ctx, l, windowHeld); res != nil {
+				res.Files = copied
+				res.Message = fmt.Sprintf("Copied %s before stopping. ", count(len(copied), "file")) + res.Message
+				return res
+			}
+		}
 		if err := pushOne(ctx, fsys, dir, f); err != nil {
 			res := g.filesError(l, err)
 			res.Message = fmt.Sprintf("Copying %s to the phone failed after %s: %s", f.Path, count(len(copied), "file"), res.Message)

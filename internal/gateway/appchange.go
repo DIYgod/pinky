@@ -421,6 +421,11 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 	d := l.dev
 	d.act.Lock()
 	defer d.act.Unlock()
+	ctx, finish, blocked := g.beginWrite(ctx, l)
+	if blocked != nil {
+		return blocked
+	}
+	defer finish()
 	var err error
 	switch t.op {
 	case policy.OpInstall:
@@ -442,6 +447,9 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 		}
 		err = err2
 		if err == nil {
+			if res := g.preflight(ctx, l, windowHeld); res != nil {
+				return res
+			}
 			err = am.InstallPackage(ctx, files)
 		}
 	case policy.OpUninstall:

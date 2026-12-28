@@ -173,6 +173,9 @@ func (s *Session) Logs(ctx context.Context, req LogsRequest) *Result {
 			return g.finish(l, res)
 		}
 	}
+	if g.trustRevoked(ctx) {
+		return g.finish(l, trustEndedResult())
+	}
 	q := driver.LogQuery{App: app, Since: since, Max: limit}
 	if kind == LogsKindCrashes {
 		reports, err := lg.AppCrashes(ctx, q)

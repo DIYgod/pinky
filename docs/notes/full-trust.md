@@ -82,6 +82,16 @@ the Pinky-app refusal and otherwise allows install/uninstall/stop.
   leases of agents that were never approved (unless `TrustNewAgents` or
   `Trusted`); their next `phone_connect` asks for approval normally. An
   agent already approved before Full trust keeps its approval.
+- Calls capture a revocation counter in `callCtx`. Turning Full trust off
+  invalidates pending writes even after the call has collected a temporary
+  allowance. Turning it back on cannot revive that call. Screen actions,
+  app changes, file pushes, device settings, logs and traffic check for
+  revocation. Recording exports check the counter separately in `Release`.
+- App changes and file pushes use `beginWrite` under the device action lock
+  to check control again and register a cancellable driver call. Installation
+  checks again after staging, and a batch of files checks between copies.
+  Taking over requests cancellation. It cannot undo work the phone has
+  already performed.
 - Credential helpers keep hard limits while allowing normal apps:
   `prepare`'s unfocused-password screen check and `onHiddenKeypad` let
   Full trust through only when `policy.PhoneLockScreen` is false.
@@ -118,6 +128,9 @@ center records its source independently of any note the person can type.
 
 ## Tests
 
+- `internal/gateway/trust_race_test.go` covers revocation during a payment
+  re-check, including turning trust back on, and takeover before an app
+  change or during file preparation.
 - `internal/policy/fulltrust_test.go`: payment/message/delete/blocked/
   read-only/scope/credential allowance, Pinky screen/app/helper refusal,
   PhoneLockScreen refusal, unsafe-link refusal, app changes, Blocked,

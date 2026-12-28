@@ -37,6 +37,7 @@ func (g *Gateway) withBudget(ctx context.Context) context.Context {
 // callCtx is the context a call on lease l runs with: cancelled when the
 // lease ends, and bounded by the call's budget.
 func (g *Gateway) callCtx(ctx context.Context, l *lease) (context.Context, context.CancelFunc) {
+	ctx = context.WithValue(ctx, trustKey{}, g.trustRevocations.Load())
 	return mergeCtx(g.withBudget(ctx), l.ctx)
 }
 

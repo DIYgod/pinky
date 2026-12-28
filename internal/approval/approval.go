@@ -126,6 +126,7 @@ type Info struct {
 	ID string
 	Request
 	Created       time.Time
+	ArmedAt       time.Time // start of the current countdown, including a reset
 	Deadline      time.Time
 	State         State
 	Decision      Decision
@@ -278,6 +279,7 @@ func (c *Center) open(r Request, once bool) Info {
 
 // armLocked schedules the timeout of an open approval. Callers hold c.mu.
 func (c *Center) armLocked(e *entry) {
+	e.ArmedAt = time.Now()
 	e.gen++
 	gen := e.gen
 	id := e.ID

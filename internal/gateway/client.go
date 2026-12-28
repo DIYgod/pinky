@@ -623,9 +623,7 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	g.mu.Lock()
 	l, handoffs := g.handBackLocked(d, note, false)
 	g.mu.Unlock()
-	for _, id := range handoffs {
-		_ = g.answerHandoff(l, id, approval.AllowOnce, note, false)
-	}
+	g.recordHandoffAnswers(handoffs)
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	if l != nil {
 		g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
@@ -633,11 +631,34 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	return nil
 }
 
-// handBackLocked is HandBack's state change, with g.mu held: it returns the
-// lease and the handoffs still to answer once the lock is released. auto
-// hand-back uses it too, so both clear the same takeover and quiet state.
+// handBackLocked answers waiting handoffs and changes control together.
+// Only step history is written after releasing g.mu.
 func (g *Gateway) handBackLocked(d *device, note string, auto bool) (*lease, []string) {
 	g.cancelAutoHandbackLocked(d)
+	l := d.lease
+	var handoffs []string
+	if l != nil {
+		for _, info := range g.approvals.List(true) {
+			if info.Binding.Lease != l.id || info.Kind != approval.KindHandoff {
+				continue
+			}
+			if info.State == approval.Open {
+				if g.answerHandoffLocked(l, info.ID, approval.AllowOnce, note, auto) == nil {
+					handoffs = append(handoffs, info.ID)
+					continue
+				}
+			}
+			// A timer may have decided while its callback waits on g.mu.
+			// Leave control to that callback instead of overriding a Deny.
+			if auto && len(handoffs) == 0 {
+				return l, nil
+			}
+		}
+		if len(handoffs) == 0 {
+			l.answer = &handoffAnswer{auto: auto, note: note}
+			l.lastUsed = time.Now()
+		}
+	}
 	d.person, d.personInput = false, false
 	// The person may have used the phone itself, which an iPhone does not
 	// report: what they left in front is not an app that came by itself
@@ -645,25 +666,9 @@ func (g *Gateway) handBackLocked(d *device, note string, auto bool) (*lease, []s
 	g.inputLocked(d)
 	g.quietLocked(d, quietPerson|quietHandoff, false)
 	g.noteWorkLocked(d)
-	l := d.lease
-	if l == nil {
-		g.wakeLocked(d)
-		return nil, nil
-	}
-	if l.task.ended.IsZero() {
+	if l != nil && l.task.ended.IsZero() {
 		l.task.state = TaskWorking
 		g.recordTaskLocked(l.task)
-	}
-	var handoffs []string
-	for _, info := range g.approvals.List(false) {
-		if info.Binding.Lease == l.id && info.Kind == approval.KindHandoff {
-			handoffs = append(handoffs, info.ID)
-		}
-	}
-	if len(handoffs) == 0 {
-		// The agent's next phone_handoff returns at once, with the note.
-		l.answer = &handoffAnswer{auto: auto, note: note}
-		l.lastUsed = time.Now()
 	}
 	g.wakeLocked(d)
 	return l, handoffs
