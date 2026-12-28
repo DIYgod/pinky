@@ -32,8 +32,14 @@ import (
 //     editorSlack points of the one it had before, and no other element of
 //     that read may match too (sameEditor). A walk cut short cannot show
 //     that no other matches, so it confirms nothing.
+//   - A chat's input bar sits on the on-screen keyboard and drops when it
+//     hides (issue #462). An editor that only moved down, by at most half
+//     the screen, counts as the same when no other element of that read, on
+//     the screen or off it, has its type, role, identifier and label, and a
+//     second read finds it at the same place (movedEditor).
 //   - Nothing inside the keyboard is tapped: not its keys, and not where any
-//     read of this attempt saw the keyboard.
+//     read of this attempt saw the keyboard, except an editor that dropped
+//     there once the keyboard had gone.
 //   - One tap at most. When focus is not back on that editor after it, or no
 //     editor was confirmed, Type types nothing and says why (refocusError).
 //   - The tap is told: in Type's note when typing went on, and in the error
@@ -220,6 +226,30 @@ func keepFocus(ctx context.Context, io focusIO, snap *raxElement, tm refocusTimi
 	if why != "" {
 		return refocusResult{Outcome: "failed"}, &refocusError{why: why}
 	}
+	if !sameEditorElement(cand, *snap) {
+		// It moved: tap it only where it stays.
+		if err := sleepCtx(ctx, tm.poll); err != nil {
+			return refocusResult{}, err
+		}
+		si = io.display(c)
+		var err error
+		if els, complete, err = io.read(c); err != nil {
+			return refocusResult{Outcome: "failed"}, &refocusError{why: fmt.Sprintf("Pinky could not read the screen after that (%v)", err)}
+		}
+		if shown, _ := keyboardShown(els, si); shown {
+			return refocusResult{Outcome: "failed"}, &refocusError{why: "the on-screen keyboard came back"}
+		}
+		first := cand
+		if cand, at, why = sameEditor(els, complete, *snap, si, kbSeen); why != "" {
+			return refocusResult{Outcome: "failed"}, &refocusError{why: why}
+		}
+		if !sameEditorElement(cand, first) {
+			return refocusResult{Outcome: "failed"}, &refocusError{why: "the field was still moving"}
+		}
+		if el, err := io.focused(c); err == nil && el != nil {
+			return refocusResult{Outcome: "back"}, nil
+		}
+	}
 	res := refocusResult{Outcome: "failed", Tapped: true, At: at}
 	if err := io.tap(ctx, at); err != nil {
 		return res, &refocusError{tapped: true, at: at, why: fmt.Sprintf("the tap failed (%v)", err)}
@@ -297,7 +327,12 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 		}
 		found = i
 	}
+	moved := false
 	if found < 0 {
+		found = movedEditor(els, snap)
+		moved = found >= 0 && !inKeyboard[found]
+	}
+	if found < 0 || inKeyboard[found] {
 		return raxElement{}, screen.Point{}, "the screen shows no element that is confirmed to be the same field (the same kind, identifier and label, where it was)"
 	}
 	r := pixelRect(turned[found].Frame, scale, si.Width, si.Height)
@@ -305,34 +340,65 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 		return raxElement{}, screen.Point{}, "the field is not on the screen"
 	}
 	for _, kb := range kbSeen {
-		if !intersect(r, kb).Empty() {
+		// One that moved dropped to where the keyboard was; this read shows
+		// no keyboard.
+		if !moved && !intersect(r, kb).Empty() {
 			return raxElement{}, screen.Point{}, "the field lies where the keyboard was"
 		}
 	}
 	return els[found], r.Center(), ""
 }
 
-// sameEditorElement reports whether e is the element want describes, read again:
-// the same process, element type, accessibility role, identifier and
-// label, and a frame whose edges lie within editorSlack points of want's.
-// Values and traits are not compared: they change with the text and the
-// focus.
+// movedEditor finds the editor snap described where it moved down to when
+// the on-screen keyboard hid: the same width, height and left edge, lower by
+// at most half the app's height. It returns -1 when there is none, or when
+// another element, on the screen or not, is of the same kind: position no
+// longer tells them apart.
+func movedEditor(els []raxElement, snap raxElement) int {
+	found := -1
+	for i, e := range els {
+		if i == 0 || !sameEditorKind(e, snap) {
+			continue
+		}
+		if found >= 0 {
+			return -1
+		}
+		found = i
+	}
+	if found < 0 || !els[found].Visible || !els[found].HasFrame || !els[0].HasFrame {
+		return -1
+	}
+	f, g := els[found].Frame, snap.Frame
+	within := func(a, b float64) bool { return math.Abs(a-b) <= editorSlack }
+	if !within(f.X, g.X) || !within(f.W, g.W) || !within(f.H, g.H) || f.Y <= g.Y || f.Y-g.Y > els[0].Frame.H/2 {
+		return -1
+	}
+	return found
+}
+
+// sameEditorElement reports whether e is the element want describes, read
+// again: the same kind (sameEditorKind), and a frame whose edges lie within
+// editorSlack points of want's.
 func sameEditorElement(e, want raxElement) bool {
+	if !sameEditorKind(e, want) || !e.HasFrame || !want.HasFrame {
+		return false
+	}
+	within := func(a, b float64) bool { return math.Abs(a-b) <= editorSlack }
+	f, g := e.Frame, want.Frame
+	return within(f.X, g.X) && within(f.Y, g.Y) && within(f.X+f.W, g.X+g.W) && within(f.Y+f.H, g.Y+g.H)
+}
+
+// sameEditorKind reports whether e has want's process, element type,
+// accessibility role, identifier and label. Values and traits are not
+// compared: they change with the text and the focus.
+func sameEditorKind(e, want raxElement) bool {
 	if e.Object == nil || want.Object == nil || e.Object.PID != want.Object.PID {
 		return false
 	}
 	if e.Type != want.Type || e.AXRole != want.AXRole || e.Ident != want.Ident {
 		return false
 	}
-	if strings.TrimSpace(e.Label) != strings.TrimSpace(want.Label) {
-		return false
-	}
-	if !e.HasFrame || !want.HasFrame {
-		return false
-	}
-	within := func(a, b float64) bool { return math.Abs(a-b) <= editorSlack }
-	f, g := e.Frame, want.Frame
-	return within(f.X, g.X) && within(f.Y, g.Y) && within(f.X+f.W, g.X+g.W) && within(f.Y+f.H, g.Y+g.H)
+	return strings.TrimSpace(e.Label) == strings.TrimSpace(want.Label)
 }
 
 // deviceFocusIO is focusIO on the phone, through remoteAXService. Callers
