@@ -517,27 +517,26 @@ type app struct {
 	postWin *mygo.Window // the main window, once ready made it; post waits for it
 	early   []func()     // posts made before that
 
-	pin       pinState        // PINs for unlocking from this computer
-	np        noPasscodeState // phones marked as having no lock screen passcode
-	uw        uwState         // unlock without asking, per phone (unlockwindow.go)
-	t         telState        // usage statistics, crash reports and feedback
-	comp      companionState  // the Android companion app, per phone
-	bg        bgState         // background displays, per phone
-	traffic   trafficState    // Read network traffic, per phone (traffic.go)
-	conn      connState       // iPhones: how Pinky connects, per phone
-	helper    helperState     // iPhones: installing the helper from the window (helper.go)
-	tasksTip  tasksTipState   // the card about tasks on the phone itself (phonetasks.go)
-	rec       recState        // task recordings in Activity
-	remote    remoteState     // Settings › Agents › Remote agents
-	webMirror webMirrorState  // Settings › Phones › Web mirror
-	setup     setupState      // Settings › Agents › Connect an agent, and the sidebar's card
-	upd       updateState     // new versions of Pinky and the companion app
-	tn        tailnetState    // phones away from this computer's network, through Tailscale
-	phoneWiFi phoneWiFiState  // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
-	ask       askState        // Ask Pinky: the box at the top of Tasks, and its settings (ask.go)
-	sched     schedState      // Ask Pinky's scheduled tasks (schedules.go)
-	mem       memState        // Ask Pinky's notes, after a task and in its settings (memory.go)
-	rotate    rotateState     // Rotate in ⋯ under the mirror (rotate.go)
+	pin       pinState       // PINs for unlocking from this computer
+	uw        uwState        // unlock without asking, per phone (unlockwindow.go)
+	t         telState       // usage statistics, crash reports and feedback
+	comp      companionState // the Android companion app, per phone
+	bg        bgState        // background displays, per phone
+	traffic   trafficState   // Read network traffic, per phone (traffic.go)
+	conn      connState      // iPhones: how Pinky connects, per phone
+	helper    helperState    // iPhones: installing the helper from the window (helper.go)
+	tasksTip  tasksTipState  // the card about tasks on the phone itself (phonetasks.go)
+	rec       recState       // task recordings in Activity
+	remote    remoteState    // Settings › Agents › Remote agents
+	webMirror webMirrorState // Settings › Phones › Web mirror
+	setup     setupState     // Settings › Agents › Connect an agent, and the sidebar's card
+	upd       updateState    // new versions of Pinky and the companion app
+	tn        tailnetState   // phones away from this computer's network, through Tailscale
+	phoneWiFi phoneWiFiState // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
+	ask       askState       // Ask Pinky: the box at the top of Tasks, and its settings (ask.go)
+	sched     schedState     // Ask Pinky's scheduled tasks (schedules.go)
+	mem       memState       // Ask Pinky's notes, after a task and in its settings (memory.go)
+	rotate    rotateState    // Rotate in ⋯ under the mirror (rotate.go)
 
 	vit phoneVitalsState // phones' battery and storage (vitals.go)
 
@@ -610,7 +609,6 @@ func newApp(api gateway.API, opt Options) *app {
 	a.sendNotice = a.systemNotice
 	a.pin = pinState{saved: map[string]bool{}, asked: map[string]bool{}, unlocking: map[string]bool{}, later: map[string]bool{},
 		wrong: map[string]bool{}}
-	a.np = noPasscodeState{on: map[string]bool{}, busy: map[string]bool{}}
 	a.uw = uwState{busy: map[string]bool{}, want: map[string]bool{}, refused: map[string]bool{}}
 	a.comp = companionState{state: map[string]driver.CompanionState{}, checked: map[string]time.Time{},
 		loading: map[string]bool{}, installing: map[string]time.Time{}, err: map[string]string{}, failure: map[string]string{}, later: map[string]bool{},
@@ -652,7 +650,6 @@ func (a *app) ready() {
 	a.setNeeds(a.api.Needs())
 	a.setBackgrounds(a.readBackground(a.devices))
 	a.setTraffics(a.readTraffic(a.devices))
-	a.setNoPasscodeValues(a.readNoPasscode(a.devices))
 	a.loaded = true
 	a.applySettings()
 	a.afterRefresh(true)
@@ -817,12 +814,11 @@ func (a *app) refresh(devs, tasks, needs bool) {
 	var d []gateway.DeviceView
 	var t []gateway.TaskView
 	var n []gateway.NeedView
-	var bg, tr, np map[string]bool
+	var bg, tr map[string]bool
 	if devs {
 		d = a.api.Devices()
 		bg = a.readBackground(d)
 		tr = a.readTraffic(d)
-		np = a.readNoPasscode(d)
 	}
 	if tasks {
 		t = a.api.Tasks()
@@ -835,7 +831,6 @@ func (a *app) refresh(devs, tasks, needs bool) {
 			a.devices = d
 			a.setBackgrounds(bg)
 			a.setTraffics(tr)
-			a.setNoPasscodeValues(np)
 			for id := range a.pin.wrong {
 				if dv := a.device(id); dv != nil && dv.Status != gateway.DeviceLocked && dv.Status != gateway.DeviceNeedsYou {
 					delete(a.pin.wrong, id) // unlocked on the phone: the person may try again

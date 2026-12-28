@@ -2030,7 +2030,7 @@
   "unlockLocked": "{name} はロック中です",
   "unlockNoPasscode": "スマホにパスコードなし",
   "unlockNoPasscodeDesc": "このパソコンからのロック解除に PIN は不要で、エージェントのタスクはロック画面を自動でスワイプして解除します。",
-  "unlockNoPasscodeFailed": "{name} のパスコード設定を変更できませんでした：{detail}",
+  "unlockNoPasscodeChange": "{name} のパスコード設定を変更",
   "unlockNotAvailable": "このシステムでは、パソコンからのロック解除は使えません。",
   "unlockNotNow": "あとで",
   "unlockNotNowLabel": "あとで：{name} のこのカードを隠す",

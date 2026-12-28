@@ -33780,17 +33780,15 @@ func (msgs Messages) UnlockLocked(name string) string {
 // UnlockNoPasscode says "Phone has no passcode"
 // in the language the app shows.
 //
-// Settings › Phones, under Unlock from this computer: the switch saying
-// the phone has no lock screen passcode, so unlocking it from here needs no
-// saved PIN and Unlock without asking can be turned on without confirming.
+// Settings › Phones: mark an Android phone with a Swipe lock so it needs
+// no saved PIN or unlock window.
 func UnlockNoPasscode() string { return In(i18n.Locale()).UnlockNoPasscode() }
 
 // UnlockNoPasscode says "Phone has no passcode"
 // in the language of msgs.
 //
-// Settings › Phones, under Unlock from this computer: the switch saying
-// the phone has no lock screen passcode, so unlocking it from here needs no
-// saved PIN and Unlock without asking can be turned on without confirming.
+// Settings › Phones: mark an Android phone with a Swipe lock so it needs
+// no saved PIN or unlock window.
 func (msgs Messages) UnlockNoPasscode() string {
 	return Catalog.Format(msgs.locale, "unlockNoPasscode", nil)
 }
@@ -33809,24 +33807,22 @@ func (msgs Messages) UnlockNoPasscodeDesc() string {
 	return Catalog.Format(msgs.locale, "unlockNoPasscodeDesc", nil)
 }
 
-// UnlockNoPasscodeFailed says "Couldn't change the passcode setting for {name}: {detail}"
+// UnlockNoPasscodeChange says "change the passcode setting for {name}"
 // in the language the app shows.
 //
-// A notice when Settings › Phones could not mark the phone as having no
-// lock screen passcode, or clear the mark. name is the phone's name; detail
-// is the error.
-func UnlockNoPasscodeFailed(name string, detail string) string {
-	return In(i18n.Locale()).UnlockNoPasscodeFailed(name, detail)
+// Inside toastCouldNot: changing the no-passcode setting for an Android
+// phone.
+func UnlockNoPasscodeChange(name string) string {
+	return In(i18n.Locale()).UnlockNoPasscodeChange(name)
 }
 
-// UnlockNoPasscodeFailed says "Couldn't change the passcode setting for {name}: {detail}"
+// UnlockNoPasscodeChange says "change the passcode setting for {name}"
 // in the language of msgs.
 //
-// A notice when Settings › Phones could not mark the phone as having no
-// lock screen passcode, or clear the mark. name is the phone's name; detail
-// is the error.
-func (msgs Messages) UnlockNoPasscodeFailed(name string, detail string) string {
-	return Catalog.Format(msgs.locale, "unlockNoPasscodeFailed", map[string]any{"name": name, "detail": detail})
+// Inside toastCouldNot: changing the no-passcode setting for an Android
+// phone.
+func (msgs Messages) UnlockNoPasscodeChange(name string) string {
+	return Catalog.Format(msgs.locale, "unlockNoPasscodeChange", map[string]any{"name": name})
 }
 
 // UnlockNotAvailable says "Unlocking from this computer is not available on this system."

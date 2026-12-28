@@ -58,9 +58,9 @@ func (a *API) OpenUnlockWindow(deviceID string, length time.Duration) error {
 		a.mu.Unlock()
 		return gateway.ErrNoUnlock
 	}
-	confirm, epoch, noPasscode := a.uw.confirm, a.uw.epoch, d.noPasscode
+	confirm, epoch := a.uw.confirm, a.uw.epoch
 	a.mu.Unlock()
-	if confirm != nil && !noPasscode {
+	if confirm != nil {
 		if err := confirm(deviceID, length); err != nil {
 			return err
 		}
@@ -77,31 +77,27 @@ func (a *API) OpenUnlockWindow(deviceID string, length time.Duration) error {
 	return nil
 }
 
-// SetNoPasscode marks a phone as having no lock screen passcode, or clears
-// the mark; an open unlock window ends, as in the gateway.
+// SetNoPasscode changes the Android lock setting and invalidates any
+// active or pending unlock window, as in the gateway.
 func (a *API) SetNoPasscode(deviceID string, on bool) error {
 	a.mu.Lock()
 	d := a.device(deviceID)
 	if d == nil {
 		a.mu.Unlock()
-		return fmt.Errorf("fakeapi: no device %q: %w", deviceID, driver.ErrNotFound)
+		return driver.ErrNotFound
 	}
-	d.noPasscode = on
-	d.unlockUntil, d.unlockRefused = time.Time{}, false
+	if d.info.Platform != driver.Android {
+		a.mu.Unlock()
+		return driver.ErrUnsupported
+	}
+	if d.noPasscode != on {
+		a.uw.epoch++
+		d.noPasscode = on
+		d.unlockUntil, d.unlockRefused = time.Time{}, false
+	}
 	a.mu.Unlock()
 	a.emit(gateway.Event{Kind: gateway.EventDevices, DeviceID: deviceID})
 	return nil
-}
-
-// NoPasscode reports whether the person marked the phone as having no lock
-// screen passcode.
-func (a *API) NoPasscode(deviceID string) bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if d := a.device(deviceID); d != nil {
-		return d.noPasscode
-	}
-	return false
 }
 
 // EndUnlockWindow ends the phone's unlock window, also one being confirmed.

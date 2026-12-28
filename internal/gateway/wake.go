@@ -85,23 +85,17 @@ func (g *Gateway) Unlock(deviceID string) error {
 	if !ok {
 		return fmt.Errorf("%w (%s cannot enter a PIN from the computer)", ErrNoUnlock, d.name())
 	}
-	open := g.noPINNeeded(d, dev)
-	if open {
+	g.mu.Lock()
+	marked, asked := g.noPasscodeLocked(d), d.lockAsks
+	g.mu.Unlock()
+	if marked || g.noPINNeeded(d, dev) {
 		return g.unlockFromComputer(d, dev, u, "", false)
 	}
-	// Some Android builds do not say whether a lock screen asks for a PIN
-	// (no secure= line): try one swipe with an empty PIN before asking
-	// the person for a saved one. A PIN pad enters nothing; the saved PIN
-	// then follows.
-	if _, tells := dev.(driver.OpenLockReporter); tells {
-		g.mu.Lock()
-		asked := d.lockAsks
-		g.mu.Unlock()
-		if !asked {
-			err := g.unlockFromComputer(d, dev, u, "", true)
-			if err == nil || !errors.Is(err, driver.ErrPINNotEntered) {
-				return err
-			}
+	// Some Android builds omit secure=. Try a swipe before requesting a
+	// saved PIN, unless this lock screen already asked for one.
+	if _, ok := dev.(driver.OpenLockReporter); ok && !asked {
+		if err := g.unlockFromComputer(d, dev, u, "", true); !errors.Is(err, driver.ErrPINNotEntered) {
+			return err
 		}
 	}
 	if g.opt.PIN == nil {
@@ -179,9 +173,6 @@ func (g *Gateway) unlockFromComputer(d *device, dev driver.Device, u driver.Unlo
 	// At once: a lock poll that asked before the unlock may answer now.
 	g.setLocked(d, false)
 	g.checkLock(ctx, d)
-	if empty {
-		g.setLockOpen(d, true)
-	}
 	if _, ok := dev.(driver.LockReporter); !ok {
 		g.readLock(ctx, d, dev)
 	}

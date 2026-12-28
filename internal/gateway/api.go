@@ -110,6 +110,9 @@ type DeviceView struct {
 	// Android's Swipe (openlock.go), locked or not: Unlock opens it without
 	// a saved PIN, and so does an agent's step that finds it locked.
 	LockOpen bool
+	// NoPasscode is the user's explicit Android setting, distinct from
+	// LockOpen, which also includes automatically detected Swipe locks.
+	NoPasscode bool
 	// LastSeen is when Pinky last had the phone connected, for a phone
 	// that is offline now: when it disconnected in this run, or, for one
 	// not back since Pinky started, what Pinky recorded before (seen.go).

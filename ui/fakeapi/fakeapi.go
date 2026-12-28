@@ -462,6 +462,7 @@ func (a *API) deviceView(d *device) gateway.DeviceView {
 		v.UnlockUntil = d.unlockUntil
 	}
 	v.UnlockRefused = d.unlockRefused
+	v.NoPasscode, v.LockOpen = d.noPasscode, d.noPasscode
 	switch {
 	case d.paused:
 		v.Status, v.StatusLine = gateway.DeviceOffline, "Paused"

@@ -12282,23 +12282,19 @@
   },
   "unlockNoPasscode": "Phone has no passcode",
   "@unlockNoPasscode": {
-    "description": "Settings › Phones, under Unlock from this computer: the switch saying the phone has no lock screen passcode, so unlocking it from here needs no saved PIN and Unlock without asking can be turned on without confirming."
+    "description": "Settings › Phones: mark an Android phone with a Swipe lock so it needs no saved PIN or unlock window."
   },
   "unlockNoPasscodeDesc": "Unlock it from this computer without a PIN; agents' tasks unlock it automatically with a swipe-up.",
   "@unlockNoPasscodeDesc": {
     "description": "Settings › Phones: the line under Phone has no passcode."
   },
-  "unlockNoPasscodeFailed": "Couldn't change the passcode setting for {name}: {detail}",
-  "@unlockNoPasscodeFailed": {
-    "description": "A notice when Settings › Phones could not mark the phone as having no lock screen passcode, or clear the mark. name is the phone's name; detail is the error.",
+  "unlockNoPasscodeChange": "change the passcode setting for {name}",
+  "@unlockNoPasscodeChange": {
+    "description": "Inside toastCouldNot: changing the no-passcode setting for an Android phone.",
     "placeholders": {
       "name": {
         "type": "String",
         "example": "Pixel 9"
-      },
-      "detail": {
-        "type": "String",
-        "example": "device offline"
       }
     }
   },

@@ -2030,7 +2030,7 @@
   "unlockLocked": "{name} 已锁定",
   "unlockNoPasscode": "手机没有锁屏密码",
   "unlockNoPasscodeDesc": "从这台电脑解锁无需 PIN 码；智能体的任务遇到锁屏时会自动上滑解锁。",
-  "unlockNoPasscodeFailed": "无法更改 {name} 的锁屏密码设置：{detail}",
+  "unlockNoPasscodeChange": "更改 {name} 的锁屏密码设置",
   "unlockNotAvailable": "此系统不支持从这台电脑解锁。",
   "unlockNotNow": "以后再说",
   "unlockNotNowLabel": "以后再说：隐藏 {name} 的这张卡片",

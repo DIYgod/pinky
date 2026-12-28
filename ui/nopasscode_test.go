@@ -6,6 +6,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
+	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/ui/fakeapi"
 )
 
@@ -27,7 +28,7 @@ func TestNoPasscode(t *testing.T) {
 	if err := tt.Click(locales.UnlockNoPasscode()); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the no-passcode mark", func() bool { return ta.api.NoPasscode(uwPhone) && ta.noPasscode(uwPhone) })
+	ta.waitFor(t, "the no-passcode mark", func() bool { return ta.device(uwPhone).NoPasscode })
 	if !ta.lockOpen(uwPhone) || !ta.unlockReady(uwPhone) {
 		t.Fatalf("no-passcode phone: lockOpen %v, unlockReady %v", ta.lockOpen(uwPhone), ta.unlockReady(uwPhone))
 	}
@@ -37,6 +38,18 @@ func TestNoPasscode(t *testing.T) {
 	}
 	if len(ta.api.UnlockWindowsOpened()) != 0 {
 		t.Errorf("unlock windows opened: %v", ta.api.UnlockWindowsOpened())
+	}
+}
+
+func TestNoPasscodeHiddenOnIOS(t *testing.T) {
+	ta := newWindowApp(t)
+	ta.settings.UnlockFromComputer = true
+	d := *ta.device(uwPhone)
+	d.Info.Platform = driver.IOS
+	tt := mg.NewTester(func(c *mg.Context) { ta.noPasscodeRow(c, d) }, 600, 240)
+	tt.Frame()
+	if hasText(tt, locales.UnlockNoPasscode()) {
+		t.Error("no-passcode switch shown on iOS")
 	}
 }
 

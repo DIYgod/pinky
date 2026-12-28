@@ -85,7 +85,6 @@ func (ta *testApp) sync() {
 	ta.devices, ta.tasks = ta.api.Devices(), ta.api.Tasks()
 	ta.setNeeds(ta.api.Needs())
 	ta.setBackgrounds(ta.readBackground(ta.devices))
-	ta.setNoPasscodeValues(ta.readNoPasscode(ta.devices))
 	first := !ta.loaded
 	ta.loaded = true
 	ta.afterRefresh(first)

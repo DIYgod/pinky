@@ -157,7 +157,7 @@ func (d *Device) Unlock(ctx context.Context, pin string) error {
 	if pin == "" {
 		// It goes within a second, less than one read of the screen takes.
 		if gone, err := d.dismissOpenLock(ctx); err != nil || gone {
-			if err == nil && gone {
+			if err == nil {
 				d.openLock.Store(true)
 			}
 			return err
@@ -167,14 +167,15 @@ func (d *Device) Unlock(ctx context.Context, pin string) error {
 	if err != nil {
 		return err
 	}
+	// Seeing a credential prompt invalidates an earlier Swipe lock even
+	// if entering the PIN fails or is not attempted.
+	d.openLock.Store(b.kind == bouncerGone)
 	if b.kind == bouncerGone {
-		d.openLock.Store(true)
 		d.markUnlocked()
 		return nil
 	}
 	switch {
 	case pin == "":
-		d.openLock.Store(false)
 		return fmt.Errorf("android: the lock screen asks for a %s; nothing was entered: %w", b.kind, driver.ErrPINNotEntered)
 	case b.kind == bouncerPattern:
 		return fmt.Errorf("android: the phone is locked with a pattern; Pinky enters only a PIN or a password: %w", driver.ErrUnsupported)
@@ -184,11 +185,7 @@ func (d *Device) Unlock(ctx context.Context, pin string) error {
 		return fmt.Errorf("android: the phone does not take a PIN right now (too many attempts); nothing was entered: %w", driver.ErrPINNotEntered)
 	}
 	if b.pad != nil {
-		err := d.tapPIN(ctx, b.pad, pin)
-		if err == nil {
-			d.openLock.Store(false)
-		}
-		return err
+		return d.tapPIN(ctx, b.pad, pin)
 	}
 	// One gesture: a session restart waits for the whole PIN, and a PIN
 	// that was not sent at all goes to the new session.
@@ -201,7 +198,6 @@ func (d *Device) Unlock(ctx context.Context, pin string) error {
 		return err
 	}
 	if locked, err := d.Locked(ctx); err == nil && !locked {
-		d.openLock.Store(false)
 		d.markUnlocked()
 		return nil
 	}
@@ -210,9 +206,6 @@ func (d *Device) Unlock(ctx context.Context, pin string) error {
 	}
 	unlocked, err := d.waitUnlocked(ctx, unlockVerify)
 	if err != nil || unlocked {
-		if err == nil && unlocked {
-			d.openLock.Store(false)
-		}
 		return err
 	}
 	d.cfg.logf("android: %s: still locked after entering the PIN", d.info.ID)

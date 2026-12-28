@@ -100,12 +100,9 @@ type (
 		SetBackground(deviceID string, on bool) error
 		Background(deviceID string) bool
 	}
-	// noPasscodeSetter marks a phone as having no lock screen passcode:
-	// unlocking it from this computer then needs no saved PIN, and Unlock
-	// without asking opens without asking the person to confirm.
+	// noPasscodeSetter marks an Android phone as having a Swipe lock.
 	noPasscodeSetter interface {
 		SetNoPasscode(deviceID string, on bool) error
-		NoPasscode(deviceID string) bool
 	}
 	// unlockWindower opens and ends a phone's unlock window (#231): for 1,
 	// 4, 8, 12 or 24 hours, agents' steps that find the phone locked have

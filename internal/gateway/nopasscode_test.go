@@ -2,10 +2,42 @@ package gateway
 
 import (
 	"context"
+	"errors"
 	"testing"
+	"time"
 
 	"github.com/DIYgod/pinky/internal/driver"
 )
+
+func TestNoPasscodeEndsWindow(t *testing.T) {
+	var g *Gateway
+	confirm := func() error { return nil }
+	g, _ = windowGateway(t, fakePIN, func(o *Options) {
+		o.UnlockWindowPIN = func(context.Context, string, time.Duration) (string, error) {
+			return fakePIN, confirm()
+		}
+	})
+	if err := g.OpenUnlockWindow("pixel", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.SetNoPasscode("pixel", true); err != nil || !unlockUntil(g).IsZero() {
+		t.Fatalf("after marking: %v, window ends %v", err, unlockUntil(g))
+	}
+	if err := g.SetNoPasscode("pixel", false); err != nil {
+		t.Fatal(err)
+	}
+	confirm = func() error { return g.SetNoPasscode("pixel", true) }
+	if err := g.OpenUnlockWindow("pixel", time.Hour); !errors.Is(err, ErrUnlockWindowEnded) || !unlockUntil(g).IsZero() {
+		t.Fatalf("marked while confirming: %v, window ends %v", err, unlockUntil(g))
+	}
+}
+
+func TestNoPasscodeRejectsIOS(t *testing.T) {
+	g := &Gateway{devices: map[string]*device{"ios": {id: "ios", info: driver.Info{Platform: driver.IOS}}}}
+	if err := g.SetNoPasscode("ios", true); !errors.Is(err, driver.ErrUnsupported) {
+		t.Fatalf("marking an iPhone: %v", err)
+	}
+}
 
 // TestNoPasscodeAutoUnlocks: a phone marked as having no lock screen
 // passcode unlocks by swipe-up when an agent's step finds it locked, with
@@ -81,7 +113,7 @@ func TestNoPasscodePersists(t *testing.T) {
 		d := g2.Devices()
 		return len(d) == 1 && d[0].Info.State == driver.StateOnline
 	})
-	if !g2.NoPasscode("pixel") {
+	if !g2.Devices()[0].NoPasscode {
 		t.Error("the no-passcode mark did not persist")
 	}
 }

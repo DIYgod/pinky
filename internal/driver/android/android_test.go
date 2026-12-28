@@ -46,37 +46,23 @@ func TestParseKeyguardOpen(t *testing.T) {
 	const swipe = "    KeyguardServiceDelegate\n      showing=true\n      inputRestricted=false\n      occluded=false\n      secure=false\n      dreaming=false\n" +
 		"      KeyguardStateMonitor\n        mIsShowing=true\n        mSimSecure=false\n"
 	for name, c := range map[string]struct {
-		out  string
-		open bool
+		out         string
+		open, known bool
 	}{
-		"swipe":             {swipe, true},
-		"swipe, unlocked":   {strings.ReplaceAll(swipe, "howing=true", "howing=false"), true},
-		"PIN":               {strings.Replace(swipe, " secure=false", " secure=true", 1), false},
-		"no secure line":    {strings.Replace(swipe, "      secure=false\n", "", 1), false},
-		"only the SIM's":    {"      showing=true\n      simSecure=false\n", false},
-		"two that disagree": {swipe + "      secure=true\n", false},
-		"nothing":           {"", false},
+		"swipe":             {swipe, true, true},
+		"swipe, unlocked":   {strings.ReplaceAll(swipe, "howing=true", "howing=false"), true, true},
+		"PIN":               {strings.Replace(swipe, " secure=false", " secure=true", 1), false, true},
+		"no secure line":    {strings.Replace(swipe, "      secure=false\n", "", 1), false, false},
+		"only the SIM's":    {"      showing=true\n      simSecure=false\n", false, false},
+		"two that disagree": {swipe + "      secure=true\n", false, true},
+		"nothing":           {"", false, false},
 	} {
-		if open := parseKeyguardOpen(c.out); open != c.open {
-			t.Errorf("%s: open=%v", name, open)
+		if open, known := parseKeyguardOpen(c.out); open != c.open || known != c.known {
+			t.Errorf("%s: open=%v known=%v", name, open, known)
 		}
 	}
 	if showing, ok := parseKeyguard(swipe); !showing || !ok {
 		t.Errorf("a Swipe lock screen: showing=%v ok=%v", showing, ok)
-	}
-	for name, c := range map[string]struct {
-		out         string
-		open, known bool
-	}{
-		"secure=false":   {"      secure=false\n", true, true},
-		"secure=true":    {"      secure=true\n", false, true},
-		"no secure line": {"      showing=true\n      simSecure=false\n", false, false},
-		"two disagree":   {"      secure=false\n      secure=true\n", false, false},
-	} {
-		open, known := parseKeyguardOpenState(c.out)
-		if open != c.open || known != c.known {
-			t.Errorf("%s: open=%v known=%v, want %v %v", name, open, known, c.open, c.known)
-		}
 	}
 }
 

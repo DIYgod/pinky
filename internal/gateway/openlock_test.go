@@ -39,10 +39,7 @@ func (x *swipeDev) LockState(ctx context.Context) (locked, open bool, err error)
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	if x.unknown {
-		if x.openKnown {
-			return locked, true, err
-		}
-		return locked, false, err
+		return locked, x.openKnown, err
 	}
 	return locked, !x.secure, err
 }

@@ -28,30 +28,16 @@ func parseKeyguard(out string) (showing, ok bool) {
 // The keyguard's own line: simSecure= and mSimSecure= are the SIM card's.
 var keyguardSecureRE = regexp.MustCompile(`(?m)^\s*secure=(true|false)\b`)
 
-// parseKeyguardOpenState reads the lock screen's security from
-// `dumpsys window policy`: secure=false means it asks for nothing (Swipe)
-// and secure=true that it may need a PIN. known is false when the output
-// has no secure= line or two that disagree.
-func parseKeyguardOpenState(out string) (open, known bool) {
+// parseKeyguardOpen distinguishes a missing secure= line from an explicit
+// lock setting. If lines disagree, secure=true wins.
+func parseKeyguardOpen(out string) (open, known bool) {
 	for _, m := range keyguardSecureRE.FindAllStringSubmatch(out, -1) {
-		v := m[1] == "false"
-		if !known {
-			open, known = v, true
-			continue
+		if m[1] == "true" {
+			return false, true
 		}
-		if open != v {
-			return false, false
-		}
+		open, known = true, true
 	}
 	return open, known
-}
-
-// parseKeyguardOpen reports whether the lock screen asks for nothing
-// (Swipe), from `dumpsys window policy`: it says secure=false. An output
-// that does not say, or says both, counts as a lock that may need a PIN.
-func parseKeyguardOpen(out string) bool {
-	open, known := parseKeyguardOpenState(out)
-	return known && open
 }
 
 var imeWindowRE = regexp.MustCompile(`\b(isVisible|isOnScreen)=(true|false)\b`)
