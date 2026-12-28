@@ -33795,13 +33795,13 @@ func (msgs Messages) UnlockNoPasscode() string {
 	return Catalog.Format(msgs.locale, "unlockNoPasscode", nil)
 }
 
-// UnlockNoPasscodeDesc says "Unlock it from this computer without a PIN, and turn on Unlock without asking directly."
+// UnlockNoPasscodeDesc says "Unlock it from this computer without a PIN; agents' tasks unlock it automatically with a swipe-up."
 // in the language the app shows.
 //
 // Settings › Phones: the line under Phone has no passcode.
 func UnlockNoPasscodeDesc() string { return In(i18n.Locale()).UnlockNoPasscodeDesc() }
 
-// UnlockNoPasscodeDesc says "Unlock it from this computer without a PIN, and turn on Unlock without asking directly."
+// UnlockNoPasscodeDesc says "Unlock it from this computer without a PIN; agents' tasks unlock it automatically with a swipe-up."
 // in the language of msgs.
 //
 // Settings › Phones: the line under Phone has no passcode.
@@ -34397,22 +34397,6 @@ func UnlockWindowOnToast(time_ string, name string) string {
 // unlockWindowTomorrow; name is the phone's name.
 func (msgs Messages) UnlockWindowOnToast(time_ string, name string) string {
 	return Catalog.Format(msgs.locale, "unlockWindowOnToast", map[string]any{"time": time_, "name": name})
-}
-
-// UnlockWindowOpening says "Opening…"
-// in the language the app shows.
-//
-// The line under the Unlock without asking switch while a phone marked as
-// having no passcode opens its window, without the person confirming.
-func UnlockWindowOpening() string { return In(i18n.Locale()).UnlockWindowOpening() }
-
-// UnlockWindowOpening says "Opening…"
-// in the language of msgs.
-//
-// The line under the Unlock without asking switch while a phone marked as
-// having no passcode opens its window, without the person confirming.
-func (msgs Messages) UnlockWindowOpening() string {
-	return Catalog.Format(msgs.locale, "unlockWindowOpening", nil)
 }
 
 // UnlockWindowTitle says "Unlock without asking"

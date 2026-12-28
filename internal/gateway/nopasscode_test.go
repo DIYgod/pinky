@@ -1,48 +1,30 @@
 package gateway
 
 import (
+	"context"
 	"testing"
-	"time"
 
 	"github.com/DIYgod/pinky/internal/driver"
 )
 
-// TestNoPasscodeUnlockWindow: a phone marked as having no lock screen
-// passcode opens an unlock window without a PIN source (no confirmation),
-// and changing the mark ends an open window.
-func TestNoPasscodeUnlockWindow(t *testing.T) {
-	g, _ := windowGateway(t, fakePIN, func(o *Options) { o.UnlockWindowPIN = nil })
+// TestNoPasscodeAutoUnlocks: a phone marked as having no lock screen
+// passcode unlocks by swipe-up when an agent's step finds it locked, with
+// no unlock window and no PIN.
+func TestNoPasscodeAutoUnlocks(t *testing.T) {
+	ctx := context.Background()
+	g, x := swipeGateway(t)
+	x.set(func(x *swipeDev) { x.unknown = true })
 	if err := g.SetNoPasscode("pixel", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.OpenUnlockWindow("pixel", time.Hour); err != nil {
-		t.Fatalf("unlock window without a PIN source: %v", err)
+	s, _ := connect(t, g, "Lunch")
+	lockPhone(t, g, x.extraDev)
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+	if got := x.enteredPINs(); len(got) != 1 || got[0] != "" {
+		t.Errorf("entered %q, want one empty swipe", got)
 	}
-	if until := g.Devices()[0].UnlockUntil; until.IsZero() {
-		t.Error("no unlock window is open")
-	}
-	if err := g.SetNoPasscode("pixel", false); err != nil {
-		t.Fatal(err)
-	}
-	if until := g.Devices()[0].UnlockUntil; !until.IsZero() {
-		t.Errorf("the unlock window stayed open after the mark changed: %v", until)
-	}
-}
-
-// TestOpenUnlockWindowForOpenLock: a phone whose lock screen asks for
-// nothing (LockOpen) opens an unlock window without a saved PIN or a
-// confirmation, as a phone marked no-passcode does.
-func TestOpenUnlockWindowForOpenLock(t *testing.T) {
-	g, _ := swipeGateway(t, func(o *Options) { o.UnlockWindowPIN = nil })
-	waitUntil(t, "the phone", func() bool {
-		d := g.Devices()
-		return len(d) == 1 && d[0].LockOpen
-	})
-	if err := g.OpenUnlockWindow("pixel", time.Hour); err != nil {
-		t.Fatalf("unlock window for an open lock screen: %v", err)
-	}
-	if until := g.Devices()[0].UnlockUntil; until.IsZero() {
-		t.Error("no unlock window is open")
+	if gatewaySeesLocked(g, "pixel") {
+		t.Error("the phone is still locked")
 	}
 }
 

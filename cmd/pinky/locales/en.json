@@ -12284,7 +12284,7 @@
   "@unlockNoPasscode": {
     "description": "Settings › Phones, under Unlock from this computer: the switch saying the phone has no lock screen passcode, so unlocking it from here needs no saved PIN and Unlock without asking can be turned on without confirming."
   },
-  "unlockNoPasscodeDesc": "Unlock it from this computer without a PIN, and turn on Unlock without asking directly.",
+  "unlockNoPasscodeDesc": "Unlock it from this computer without a PIN; agents' tasks unlock it automatically with a swipe-up.",
   "@unlockNoPasscodeDesc": {
     "description": "Settings › Phones: the line under Phone has no passcode."
   },
@@ -12547,10 +12547,6 @@
         "example": "Pixel 9"
       }
     }
-  },
-  "unlockWindowOpening": "Opening…",
-  "@unlockWindowOpening": {
-    "description": "The line under the Unlock without asking switch while a phone marked as having no passcode opens its window, without the person confirming."
   },
   "unlockWindowTitle": "Unlock without asking",
   "@unlockWindowTitle": {

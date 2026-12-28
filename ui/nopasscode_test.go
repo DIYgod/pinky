@@ -1,9 +1,7 @@
 package ui
 
 import (
-	"slices"
 	"testing"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -11,11 +9,11 @@ import (
 	"github.com/DIYgod/pinky/ui/fakeapi"
 )
 
-// TestNoPasscodeUnlockWindow: a phone marked as having no lock screen
-// passcode turns on Unlock without asking directly from Settings › Phones,
-// with no saved PIN and no confirmation; unlocking it from this computer
-// needs no PIN either.
-func TestNoPasscodeUnlockWindow(t *testing.T) {
+// TestNoPasscode: marking a phone as having no lock screen passcode turns
+// off Unlock without asking's switch in Settings › Phones (it unlocks by a
+// swipe-up automatically) and lets Unlock from this computer work without
+// a saved PIN.
+func TestNoPasscode(t *testing.T) {
 	clockAt(t, wallTime(2026, 11, 26, 14, 30))
 	ta := newTestApp(t, fakeapi.Locked)
 	ta.settings.UnlockFromComputer = true
@@ -34,42 +32,33 @@ func TestNoPasscodeUnlockWindow(t *testing.T) {
 		t.Fatalf("no-passcode phone: lockOpen %v, unlockReady %v", ta.lockOpen(uwPhone), ta.unlockReady(uwPhone))
 	}
 	tt.Frame()
-	if sw := uwSwitch(t, tt); sw.Disabled {
-		t.Fatalf("unlock without asking is still disabled: %+v", sw)
+	if hasText(tt, locales.UnlockWindowTitle()) {
+		t.Errorf("Unlock without asking is still offered for a phone without a passcode: %q", tt.Texts())
 	}
-	confirmed := false
-	ta.api.SetUnlockWindowConfirm(func(string, time.Duration) error {
-		confirmed = true
-		return nil
-	})
-	if err := tt.Click(locales.UnlockWindowTitle()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click(locales.UnlockWindowFor(4)); err != nil {
-		t.Fatal(err)
-	}
-	ta.windowSettled(t, "the window to open", true)
-	if confirmed {
-		t.Error("asked the person to confirm the no-passcode unlock window")
-	}
-	if got := ta.api.UnlockWindowsOpened(); !slices.Equal(got, []time.Duration{4 * time.Hour}) {
-		t.Fatalf("opened %v, want 4h", got)
+	if len(ta.api.UnlockWindowsOpened()) != 0 {
+		t.Errorf("unlock windows opened: %v", ta.api.UnlockWindowsOpened())
 	}
 }
 
-// TestUnlockWindowOpenLock: a phone whose lock screen asks for nothing
-// has Unlock without asking enabled without a saved PIN, as a phone marked
-// no-passcode does.
-func TestUnlockWindowOpenLock(t *testing.T) {
+// TestUnlockWindowHiddenForOpenLock: a phone whose lock screen asks for
+// nothing also leaves out the Unlock without asking switch, in Settings ›
+// Phones and in the ⋯ menu, because it unlocks by a swipe-up by itself.
+func TestUnlockWindowHiddenForOpenLock(t *testing.T) {
 	clockAt(t, wallTime(2026, 11, 26, 14, 30))
 	ta := newTestApp(t, fakeapi.Locked)
 	ta.settings.UnlockFromComputer = true
 	ta.waitFor(t, "the phone", func() bool { return ta.device(uwPhone) != nil })
 	ta.devices[0].LockOpen = true
 	d := ta.devices[0]
-	if why := ta.windowBlocked(d); why != "" {
-		t.Fatalf("windowBlocked for an open lock screen: %q", why)
+	for name, card := range map[string]func(c *mg.Context){
+		"settings": func(c *mg.Context) { ta.windowSettingsRow(c, d) },
+		"menu":     func(c *mg.Context) { ta.windowMenuRow(c, d) },
+	} {
+		tt := mg.NewTester(card, 600, 240)
+		tt.Frame()
+		if hasText(tt, locales.UnlockWindowTitle()) {
+			t.Errorf("%s shows Unlock without asking for an open lock screen: %q", name, tt.Texts())
+		}
 	}
 	if !ta.unlockReady(uwPhone) {
 		t.Error("unlockReady is false for an open lock screen")

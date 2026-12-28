@@ -53,8 +53,7 @@ func (a *app) showsWindow(d gateway.DeviceView) bool { return a.windower() != ni
 
 // windowBlocked says why the phone's unlock window cannot be turned on, ""
 // when it can: Pinky can unlock the phone from this computer, Settings ›
-// Safety › Unlock from this computer is on, and the phone has a saved PIN,
-// asks for none (LockOpen), or is marked as having no lock screen passcode.
+// Safety › Unlock from this computer is on, and the phone's PIN is saved.
 // A phone that refused its saved PIN waits until it is unlocked or its PIN
 // changes, as Pinky never enters a refused PIN again by itself: a window
 // would enter it at the next locked step.
@@ -66,8 +65,6 @@ func (a *app) windowBlocked(d gateway.DeviceView) string {
 		return locales.UnlockWindowNoUnlock()
 	case !a.settings.UnlockFromComputer:
 		return locales.UnlockWindowOff()
-	case a.noPasscode(id) || d.LockOpen:
-		return ""
 	case st.ready && !st.supported:
 		return locales.UnlockNotAvailable()
 	case !st.saved[id]:
@@ -86,9 +83,6 @@ func (a *app) windowSwitch(c *mg.Context, d gateway.DeviceView, where string) (o
 	switch {
 	case a.uw.busy[id]:
 		if a.uw.want[id] {
-			if a.noPasscode(id) || d.LockOpen {
-				return true, false, locales.UnlockWindowOpening()
-			}
 			return true, false, locales.UnlockWindowConfirming()
 		}
 		return false, false, locales.UnlockWindowDesc()
@@ -276,9 +270,10 @@ func (a *app) noteRefusedPINs() {
 
 // windowSettingsRow is the phone's Unlock without asking row in Settings ›
 // Phones: its switch, and the lengths to pick from once it is turned on.
-// Phones that Pinky cannot unlock from here leave it out.
+// Phones that Pinky cannot unlock from here leave it out, as do phones that
+// ask for no passcode: they unlock by a swipe-up by themselves.
 func (a *app) windowSettingsRow(c *mg.Context, d gateway.DeviceView) {
-	if a.windower() == nil || !(d.Features.Unlock || windowOn(d)) {
+	if a.windower() == nil || !(d.Features.Unlock || windowOn(d)) || a.lockOpen(d.Info.ID) && !windowOn(d) {
 		return
 	}
 	id := d.Info.ID
@@ -313,7 +308,7 @@ func (a *app) windowSettingsRow(c *mg.Context, d gateway.DeviceView) {
 // mirror, after Work in the background, with the lengths to pick from
 // under it once it is turned on.
 func (a *app) windowMenuRow(c *mg.Context, d gateway.DeviceView) {
-	if a.windower() == nil {
+	if a.windower() == nil || a.lockOpen(d.Info.ID) && !windowOn(d) {
 		return
 	}
 	p := pal(c)
