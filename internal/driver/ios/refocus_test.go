@@ -265,11 +265,16 @@ func TestKeepFocusMovesAfterTap(t *testing.T) {
 func TestKeepFocusDroppedEditorUnsteady(t *testing.T) {
 	snap := focusEditor(7, "Message", 20, 450)
 	mid, low := focusEditor(7, "Message", 20, 600), focusEditor(7, "Message", 20, 740)
-	for why, second := range map[string][]raxElement{
-		"still moving": {focusApp(), low},
-		"came back":    withKeyboard([]raxElement{focusApp(), mid}),
+	for _, tc := range []struct {
+		first, second []raxElement
+		why           string
+	}{
+		{[]raxElement{focusApp(), mid}, []raxElement{focusApp(), low}, "still moving"},
+		{[]raxElement{focusApp(), snap}, []raxElement{focusApp(), low}, "still moving"}, // not dropped yet at first
+		{[]raxElement{focusApp(), mid}, withKeyboard([]raxElement{focusApp(), mid}), "came back"},
 	} {
-		io := &fakeFocusIO{before: lostFocus, after: &low, complete: true, reads: [][]raxElement{{focusApp(), mid}, second}}
+		why := tc.why
+		io := &fakeFocusIO{before: lostFocus, after: &low, complete: true, reads: [][]raxElement{tc.first, tc.second}}
 		_, err := keepFocus(context.Background(), io, &snap, refocusTestTimes)
 		if len(io.taps) != 0 || err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("%s: taps %v, err %v", why, io.taps, err)

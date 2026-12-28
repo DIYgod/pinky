@@ -35,9 +35,11 @@ import (
 //   - A chat's input bar sits on the on-screen keyboard and drops when it
 //     hides (issue #462). An editor that only moved down, by at most half
 //     the screen, counts as the same when no other element of that read, on
-//     the screen or off it, has its type, role, identifier and label, and a
-//     second read finds it at the same place (movedEditor). One without
-//     an identifier and a label must be the very same element (its ID).
+//     the screen or off it, has its type, role, identifier and label
+//     (movedEditor). One without an identifier and a label must be the very
+//     same element (its ID).
+//   - A second read must find the editor at the same place, moved or not: a
+//     bar about to drop would leave the tap to what lies under it.
 //   - Nothing inside the keyboard is tapped: not its keys, and not where any
 //     read of this attempt saw the keyboard, except an editor that dropped
 //     there once the keyboard had gone.
@@ -227,29 +229,28 @@ func keepFocus(ctx context.Context, io focusIO, snap *raxElement, tm refocusTimi
 	if why != "" {
 		return refocusResult{Outcome: "failed"}, &refocusError{why: why}
 	}
-	if !sameEditorElement(cand, *snap) {
-		// It moved: tap it only where it stays.
-		if err := sleepCtx(ctx, tm.poll); err != nil {
-			return refocusResult{}, err
-		}
-		si = io.display(c)
-		var err error
-		if els, complete, err = io.read(c); err != nil {
-			return refocusResult{Outcome: "failed"}, &refocusError{why: fmt.Sprintf("Pinky could not read the screen after that (%v)", err)}
-		}
-		if shown, _ := keyboardShown(els, si); shown {
-			return refocusResult{Outcome: "failed"}, &refocusError{why: "the on-screen keyboard came back"}
-		}
-		first := cand
-		if cand, at, why = sameEditor(els, complete, *snap, si, kbSeen); why != "" {
-			return refocusResult{Outcome: "failed"}, &refocusError{why: why}
-		}
-		if !sameEditorElement(cand, first) {
-			return refocusResult{Outcome: "failed"}, &refocusError{why: "the field was still moving"}
-		}
-		if el, err := io.focused(c); err == nil && el != nil {
-			return refocusResult{Outcome: "back"}, nil
-		}
+	// A bar may be about to drop, or still be dropping: tap the editor only
+	// where a second read finds it again.
+	if err := sleepCtx(ctx, tm.poll); err != nil {
+		return refocusResult{}, err
+	}
+	si = io.display(c)
+	els, complete, err := io.read(c)
+	if err != nil {
+		return refocusResult{Outcome: "failed"}, &refocusError{why: fmt.Sprintf("Pinky could not read the screen after that (%v)", err)}
+	}
+	if shown, _ := keyboardShown(els, si); shown {
+		return refocusResult{Outcome: "failed"}, &refocusError{why: "the on-screen keyboard came back"}
+	}
+	first := cand
+	if cand, at, why = sameEditor(els, complete, *snap, si, kbSeen); why != "" {
+		return refocusResult{Outcome: "failed"}, &refocusError{why: why}
+	}
+	if !sameEditorElement(cand, first) {
+		return refocusResult{Outcome: "failed"}, &refocusError{why: "the field was still moving"}
+	}
+	if el, err := io.focused(c); err == nil && el != nil {
+		return refocusResult{Outcome: "back"}, nil
 	}
 	res := refocusResult{Outcome: "failed", Tapped: true, At: at}
 	if err := io.tap(ctx, at); err != nil {
