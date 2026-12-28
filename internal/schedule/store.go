@@ -126,11 +126,12 @@ func (st *Store) Save(s Schedule, now time.Time) (Schedule, error) {
 		st.mu.Unlock()
 		return Schedule{}, ErrNotFound
 	}
+	var old Schedule
 	if i < 0 {
 		s.ID, s.Created, s.Runs, s.LastMet, s.Notified = newID(), now, nil, nil, time.Time{}
 		st.list = append(st.list, s)
 	} else {
-		old := st.list[i]
+		old = st.list[i]
 		s.Created, s.Runs, s.LastMet, s.Notified = old.Created, old.Runs, old.LastMet, old.Notified
 		if s.Condition != old.Condition {
 			// Another condition: the last time the old one held says
@@ -139,8 +140,19 @@ func (st *Store) Save(s Schedule, now time.Time) (Schedule, error) {
 		}
 		st.list[i] = s
 	}
+	// A failed save must not leave a draft due or save it twice on retry.
+	if err := st.write(); err != nil {
+		if i < 0 {
+			st.list = slices.Delete(st.list, len(st.list)-1, len(st.list))
+		} else {
+			st.list[i] = old
+		}
+		st.mu.Unlock()
+		return Schedule{}, err
+	}
 	out := s.clone()
-	return out, st.commit()
+	st.changedAndUnlock()
+	return out, nil
 }
 
 // Delete removes a schedule.

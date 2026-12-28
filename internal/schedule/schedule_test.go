@@ -931,6 +931,45 @@ func TestTickRechecksDueTime(t *testing.T) {
 	}
 }
 
+func TestSaveWriteFailure(t *testing.T) {
+	st := newStore(t)
+	now := at(shanghai, "2026-11-13 07:00")
+	first, err := st.Save(Schedule{Task: "Weather", Repeat: Daily, Times: []string{"09:00"}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changes := 0
+	st.OnChange(func() { changes++ })
+	path := st.path
+	st.path = filepath.Join(path, "not-a-directory")
+	edit := first
+	edit.Task = "Unsaved edit"
+	draft := Schedule{Task: "Traffic", Repeat: Daily, Times: []string{"08:00"}}
+	for _, s := range []Schedule{edit, draft} {
+		if _, err := st.Save(s, now.Add(time.Minute)); err == nil {
+			t.Fatal("expected a write error")
+		}
+	}
+	if got, ok := st.Get(first.ID); !ok || got.Task != first.Task || !got.Cursor.Equal(first.Cursor) {
+		t.Errorf("failed edit changed the schedule: %+v", got)
+	}
+	if due := st.dueAt(now.Add(time.Hour)); len(due) != 0 || changes != 0 {
+		t.Errorf("failed saves left %d due and sent %d changes", len(due), changes)
+	}
+	st.path = path
+	saved, err := st.Save(draft, now.Add(2*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reopened.List(); len(got) != 2 || got[0].Task != first.Task || got[1].ID != saved.ID || changes != 1 {
+		t.Errorf("after retry: %d schedules, %d changes, want the original and one new schedule, one change", len(got), changes)
+	}
+}
+
 func TestStartWriteFailure(t *testing.T) {
 	st := newStore(t)
 	sc := New(st)
