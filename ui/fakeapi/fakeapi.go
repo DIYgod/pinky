@@ -182,6 +182,7 @@ type device struct {
 	task       *task                 // the task running on it, if any
 	companion  driver.CompanionState // Android only; "" is on
 	background bool                  // agents work on a background display
+	noPasscode bool                  // the person marked the phone as having no lock screen passcode
 	checkup    *driver.Checkup       // what its own checkup finds; nil for the default
 	installErr error                 // what installing the companion app fails with
 	// replace: the installed companion is signed with another key, so

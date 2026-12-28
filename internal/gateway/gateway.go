@@ -175,6 +175,7 @@ type Gateway struct {
 	// Guarded by mu.
 	recordOn         bool                      // record the screen of new tasks
 	background       map[string]bool           // the person's choice per phone: agents on a background display, or not
+	noPasscode       map[string]bool           // phones the person marked as having no lock screen passcode
 	removed          map[string]bool           // phones the person removed, kept off the list while listed over the network (remove.go)
 	removedUnplugged map[string]bool           // of those, the ones seen away from their cable since the removal: unlisted, or listed over Wi-Fi; in memory only, false after a restart (remove.go)
 	removedSaid      map[string]string         // of those, why updateDevice last logged that it hid each (sayRemovedLocked, remove.go)
@@ -238,6 +239,7 @@ func New(o Options) (*Gateway, error) {
 		subs:             map[chan Event]struct{}{},
 		hubs:             map[string]*hub{},
 		background:       map[string]bool{},
+		noPasscode:       map[string]bool{},
 		removed:          map[string]bool{},
 		removedUnplugged: map[string]bool{},
 		removedSaid:      map[string]string{},
@@ -281,6 +283,11 @@ func New(o Options) (*Gateway, error) {
 			g.background = bg
 		} else {
 			g.log.Warn("history: background displays", "err", err)
+		}
+		if np, err := st.NoPasscodeDevices(context.Background()); err == nil {
+			g.noPasscode = np
+		} else {
+			g.log.Warn("history: no-passcode phones", "err", err)
 		}
 		if on, route, err := st.TrafficDevices(context.Background()); err == nil {
 			g.trafficOn, g.trafficRoute = on, route
@@ -634,8 +641,9 @@ func (g *Gateway) keepEmulatorLocked(d *device) bool {
 		return true
 	}
 	_, background := g.background[d.id]
+	_, noPasscode := g.noPasscode[d.id]
 	_, chosen := g.chosen[d.id]
-	return background || chosen || g.policy.ReadOnly(d.id)
+	return background || noPasscode || chosen || g.policy.ReadOnly(d.id)
 }
 
 // unlisted marks a phone its provider no longer lists, and that the

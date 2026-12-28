@@ -428,12 +428,13 @@ func (a *app) settingsPhones(c *mg.Context) {
 				})
 				// Unlocking from this computer: the phone's PIN. A saved one
 				// can be removed even with unlocking turned off.
-				if a.pin.saved[d.Info.ID] || (d.Features.Unlock && a.settings.UnlockFromComputer) {
+				if (a.pin.saved[d.Info.ID] || (d.Features.Unlock && a.settings.UnlockFromComputer)) && !a.noPasscode(d.Info.ID) {
 					groupRow(c, mg.Column(c).Gap(sp2).Justify(mg.Center), false).Children(func() {
 						mg.Text(c, locales.SettingsUnlockFromComputer()).FontWeight(fwMedium)
 						a.pinForm(c, d, "settings")
 					})
 				}
+				a.noPasscodeRow(c, d)
 				a.windowSettingsRow(c, d)
 				if d.Features.Background {
 					a.backgroundRow(c, d, false)

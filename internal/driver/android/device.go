@@ -101,6 +101,10 @@ type Device struct {
 	// sharedSeen: a display of this phone shared the main display's power
 	// before Android 17.
 	sharedSeen atomic.Bool
+	// openLock is whether the lock screen was seen to open without a PIN
+	// (an empty Unlock opened it), for builds whose dumpsys window policy
+	// has no secure= line; cleared when a PIN pad shows or secure=true.
+	openLock atomic.Bool
 }
 
 func newDevice(cfg Config, info driver.Info, props deviceProps) *Device {

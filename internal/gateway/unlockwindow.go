@@ -134,7 +134,11 @@ func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error 
 	if err != nil {
 		return err
 	}
-	if g.opt.UnlockWindowPIN == nil {
+	g.mu.Lock()
+	epoch := g.windowEpoch
+	noPIN := g.noPasscode[d.id] || d.opensLocked()
+	g.mu.Unlock()
+	if g.opt.UnlockWindowPIN == nil && !noPIN {
 		return ErrNoUnlock
 	}
 	dev := g.driverOf(d)
@@ -144,19 +148,19 @@ func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error 
 	if _, ok := dev.(driver.Unlocker); !ok {
 		return fmt.Errorf("%w (%s cannot enter a PIN from the computer)", ErrNoUnlock, d.name())
 	}
-	g.mu.Lock()
-	epoch := g.windowEpoch
-	g.mu.Unlock()
-	pctx, cancel := context.WithTimeout(g.ctx, unlockPINTimeout)
-	pin, err := g.opt.UnlockWindowPIN(pctx, deviceID, length)
-	cancel()
-	if err != nil {
-		return err
+	var pin string
+	if !noPIN {
+		pctx, cancel := context.WithTimeout(g.ctx, unlockPINTimeout)
+		pin, err = g.opt.UnlockWindowPIN(pctx, deviceID, length)
+		cancel()
+		if err != nil {
+			return err
+		}
 	}
 	w := &unlockWindow{dev: d, pin: []byte(pin), until: time.Now().Add(length).Round(0)}
 	pin = ""
 	g.mu.Lock()
-	if g.closed || d.removed || g.devices[deviceID] != d || g.windowEpoch != epoch {
+	if g.closed || d.removed || g.devices[deviceID] != d || g.windowEpoch != epoch || (g.noPasscode[d.id] || d.opensLocked()) != noPIN {
 		g.mu.Unlock()
 		clear(w.pin)
 		return ErrUnlockWindowEnded

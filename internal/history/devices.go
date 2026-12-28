@@ -21,6 +21,7 @@ var deviceTables = []struct{ table, column string }{
 	{"devices", "id"},
 	{"device_settings", "device_id"},
 	{"device_connections", "device_id"},
+	{"device_no_passcode", "device_id"},
 	{"paused_devices", "device_id"},
 	{"traffic_devices", "device_id"},
 	{"traffic_blocklist", "device_id"},

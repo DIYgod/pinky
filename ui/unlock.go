@@ -43,6 +43,14 @@ type pinState struct {
 	wrong map[string]bool
 }
 
+// noPasscodeState is the phones marked as having no lock screen passcode:
+// what the gateway keeps (gateway.SetNoPasscode), read with the devices, and
+// the ones whose change is under way.
+type noPasscodeState struct {
+	on   map[string]bool
+	busy map[string]bool
+}
+
 // notAvailableHere is what the client says where the system has no
 // keychain it can use, in English; locales.UnlockNotAvailable says it in
 // the app's language.
@@ -103,13 +111,74 @@ func (a *app) loadPINs() {
 func (a *app) unlockReady(id string) bool {
 	d := a.device(id)
 	st := &a.pin
-	return d != nil && d.Features.Unlock && a.settings.UnlockFromComputer && (d.LockOpen || st.ready && st.supported && st.saved[id])
+	return d != nil && d.Features.Unlock && a.settings.UnlockFromComputer && (a.lockOpen(id) || st.ready && st.supported && st.saved[id])
 }
 
 // lockOpen reports whether the phone's lock screen asks for nothing.
 func (a *app) lockOpen(id string) bool {
 	d := a.device(id)
-	return d != nil && d.LockOpen
+	return d != nil && (d.LockOpen || a.noPasscode(id))
+}
+
+// noPasscode reports whether the person marked the phone as having no lock
+// screen passcode.
+func (a *app) noPasscode(id string) bool { return a.np.on[id] }
+
+// readNoPasscode asks which phones the person marked as having no lock
+// screen passcode, off the main thread, as Devices is read.
+func (a *app) readNoPasscode(devs []gateway.DeviceView) map[string]bool {
+	ns, ok := a.api.(noPasscodeSetter)
+	if !ok {
+		return nil
+	}
+	out := map[string]bool{}
+	for _, d := range devs {
+		out[d.Info.ID] = ns.NoPasscode(d.Info.ID)
+	}
+	return out
+}
+
+// setNoPasscodeValues takes what readNoPasscode read.
+func (a *app) setNoPasscodeValues(on map[string]bool) {
+	for id, v := range on {
+		if !a.np.busy[id] {
+			a.np.on[id] = v
+		}
+	}
+}
+
+// setNoPasscode marks a phone as having no lock screen passcode, or clears
+// the mark.
+func (a *app) setNoPasscode(d gateway.DeviceView, on bool) {
+	ns, ok := a.api.(noPasscodeSetter)
+	id, name := d.Info.ID, d.Info.Name
+	if !ok || a.np.busy[id] {
+		return
+	}
+	a.np.on[id], a.np.busy[id] = on, true
+	go func() {
+		err := ns.SetNoPasscode(id, on)
+		now := ns.NoPasscode(id)
+		a.post(func() {
+			a.np.busy[id], a.np.on[id] = false, now
+			if err != nil {
+				a.toasts = append(a.toasts, locales.UnlockNoPasscodeFailed(name, err.Error()))
+			}
+		})
+	}()
+}
+
+// noPasscodeRow is the "Phone has no passcode" switch in Settings › Phones,
+// under Unlock from this computer.
+func (a *app) noPasscodeRow(c *mg.Context, d gateway.DeviceView) {
+	if _, ok := a.api.(noPasscodeSetter); !ok || !d.Features.Unlock || !a.settings.UnlockFromComputer {
+		return
+	}
+	id := d.Info.ID
+	on := a.noPasscode(id)
+	if a.toggleRowFor(c, "no-passcode-"+id, locales.UnlockNoPasscode(), locales.UnlockNoPasscodeDesc(), false, &on) {
+		a.setNoPasscode(d, on)
+	}
 }
 
 // refusedPIN reports whether the phone refused its saved PIN, which says
@@ -246,7 +315,7 @@ func (a *app) unlockControls(c *mg.Context, n gateway.NeedView) {
 // from being unlocked from here.
 func (a *app) pinMissing(d gateway.DeviceView) bool {
 	st := &a.pin
-	return d.Features.Unlock && !d.LockOpen && a.settings.UnlockFromComputer && st.ready && st.supported && !st.saved[d.Info.ID]
+	return d.Features.Unlock && !a.lockOpen(d.Info.ID) && a.settings.UnlockFromComputer && st.ready && st.supported && !st.saved[d.Info.ID]
 }
 
 // unlockElsewhere says how to unlock a phone that this computer cannot
@@ -428,7 +497,7 @@ func (a *app) lockCard(c *mg.Context, d gateway.DeviceView) {
 		if canUnlock {
 			mg.Text(c, locales.UnlockFromHere()).FontSize(fsSmall).TextColor(p.ink2).LineHeight(1.4)
 			a.unlockButton(c, id).Margin(4, 0, 0, 0).FillWidth()
-			if !d.LockOpen {
+			if !a.lockOpen(id) {
 				mg.Text(c, keep).FontSize(fsCaption).TextColor(p.ink3)
 			}
 			return

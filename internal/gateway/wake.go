@@ -68,8 +68,10 @@ var ErrWrongPIN = errors.New("the phone is still locked after entering the saved
 
 // Unlock implements API: it enters the phone's saved PIN, which
 // Options.PIN hands out after the person confirms on the computer. It
-// never retries. A lock screen that asks for nothing (openlock.go) is
-// opened without the PIN, and without confirming.
+// never retries. On Android, Pinky first tries to open the lock screen
+// with a swipe and an empty PIN (also when the phone did not say whether
+// its lock asks for nothing, openlock.go), and asks for the saved PIN
+// only when a PIN is needed.
 func (g *Gateway) Unlock(deviceID string) error {
 	d, err := g.device(deviceID)
 	if err != nil {
@@ -84,19 +86,43 @@ func (g *Gateway) Unlock(deviceID string) error {
 		return fmt.Errorf("%w (%s cannot enter a PIN from the computer)", ErrNoUnlock, d.name())
 	}
 	open := g.noPINNeeded(d, dev)
-	var pin string
-	switch {
-	case open:
-	case g.opt.PIN == nil:
-		return ErrNoUnlock
-	default:
-		pctx, pcancel := context.WithTimeout(g.ctx, unlockPINTimeout)
-		pin, err = g.opt.PIN(pctx, deviceID)
-		pcancel()
-		if err != nil {
-			return err
+	if open {
+		return g.unlockFromComputer(d, dev, u, "", false)
+	}
+	// Some Android builds do not say whether a lock screen asks for a PIN
+	// (no secure= line): try one swipe with an empty PIN before asking
+	// the person for a saved one. A PIN pad enters nothing; the saved PIN
+	// then follows.
+	if _, tells := dev.(driver.OpenLockReporter); tells {
+		g.mu.Lock()
+		asked := d.lockAsks
+		g.mu.Unlock()
+		if !asked {
+			err := g.unlockFromComputer(d, dev, u, "", true)
+			if err == nil || !errors.Is(err, driver.ErrPINNotEntered) {
+				return err
+			}
 		}
 	}
+	if g.opt.PIN == nil {
+		return ErrNoUnlock
+	}
+	pctx, pcancel := context.WithTimeout(g.ctx, unlockPINTimeout)
+	pin, err := g.opt.PIN(pctx, deviceID)
+	pcancel()
+	if err != nil {
+		return err
+	}
+	return g.unlockFromComputer(d, dev, u, pin, false)
+}
+
+// unlockFromComputer wakes and unlocks d with pin ("" for a lock screen
+// that asks for nothing), holds its action lock, records the step and
+// updates the lock state. probe marks an empty-PIN swipe that only finds
+// out whether the phone asks for a PIN: a PIN pad records no failed step,
+// as the saved PIN goes in right after.
+func (g *Gateway) unlockFromComputer(d *device, dev driver.Device, u driver.Unlocker, pin string, probe bool) error {
+	empty := pin == ""
 	ctx, cancel := context.WithTimeout(g.ctx, unlockTimeout)
 	defer cancel()
 	// The phone's own screen shows the PIN pad: nothing of it is recorded,
@@ -119,17 +145,20 @@ func (g *Gateway) Unlock(deviceID string) error {
 		return nil
 	}
 	start := time.Now()
-	err = u.Unlock(ctx, pin)
+	err := u.Unlock(ctx, pin)
 	pin = ""
 	d.act.Unlock()
-	if err != nil {
-		// Drivers never put the PIN in their errors.
-		g.log.Info("unlock from the computer", "device", d.id, "ok", false, "err", err.Error())
-	} else {
-		g.log.Info("unlock from the computer", "device", d.id, "ok", true)
+	quiet := probe && errors.Is(err, driver.ErrPINNotEntered)
+	if !quiet {
+		if err != nil {
+			// Drivers never put the PIN in their errors.
+			g.log.Info("unlock from the computer", "device", d.id, "ok", false, "err", err.Error())
+		} else {
+			g.log.Info("unlock from the computer", "device", d.id, "ok", true)
+		}
+		g.recordUnlock(l, start, err)
 	}
-	g.recordUnlock(l, start, err)
-	if open {
+	if empty {
 		g.lockAsked(d, err)
 	}
 	if err != nil {
@@ -150,6 +179,9 @@ func (g *Gateway) Unlock(deviceID string) error {
 	// At once: a lock poll that asked before the unlock may answer now.
 	g.setLocked(d, false)
 	g.checkLock(ctx, d)
+	if empty {
+		g.setLockOpen(d, true)
+	}
 	if _, ok := dev.(driver.LockReporter); !ok {
 		g.readLock(ctx, d, dev)
 	}

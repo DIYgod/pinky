@@ -18,8 +18,9 @@ import (
 // PIN pad after all, as a phone that got a PIN since it last told.
 type swipeDev struct {
 	*extraDev
-	asks, secure bool  // guarded by extraDev.mu
-	fail         error // Unlock fails with it before it does anything
+	asks, secure, unknown bool  // guarded by extraDev.mu
+	fail                  error // Unlock fails with it before it does anything
+	openKnown             bool  // an empty Unlock opened the lock screen
 }
 
 func (x *swipeDev) set(fn func(x *swipeDev)) {
@@ -37,6 +38,12 @@ func (x *swipeDev) LockState(ctx context.Context) (locked, open bool, err error)
 	locked, err = x.Locked(ctx)
 	x.mu.Lock()
 	defer x.mu.Unlock()
+	if x.unknown {
+		if x.openKnown {
+			return locked, true, err
+		}
+		return locked, false, err
+	}
 	return locked, !x.secure, err
 }
 
@@ -49,6 +56,9 @@ func (x *swipeDev) Unlock(ctx context.Context, pin string) error {
 	needs := x.asks || x.secure
 	if !needs || pin == "" {
 		x.entered = append(x.entered, pin)
+	}
+	if pin == "" {
+		x.openKnown = !needs
 	}
 	x.mu.Unlock()
 	switch {
@@ -247,7 +257,18 @@ func TestOpenLockNotOpened(t *testing.T) {
 		lockPhone(t, g, x.extraDev)
 		mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusLocked)
 		waitNeedKind(t, g, NeedUnlock)
-		none(t, x)
+		// The phone says its lock asks for a PIN, but Pinky still tries
+		// one swipe with an empty PIN, which enters nothing.
+		if got := x.enteredPINs(); len(got) != 1 || got[0] != "" {
+			t.Fatalf("tried %q, want one empty swipe", got)
+		}
+		if !gatewaySeesLocked(g, "pixel") {
+			t.Error("a lock screen that asks for a PIN was unlocked")
+		}
+		mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusLocked)
+		if got := x.enteredPINs(); len(got) != 1 {
+			t.Errorf("tried again after the PIN pad showed: %q", got)
+		}
 	})
 	t.Run("no task", func(t *testing.T) {
 		g, x := swipeGateway(t)
@@ -319,5 +340,72 @@ func TestOpenLockFromTheComputer(t *testing.T) {
 	}
 	if err := g.Unlock("pixel"); !errors.Is(err, ErrNoUnlock) {
 		t.Errorf("without a PIN source after the PIN pad: %v", err)
+	}
+}
+
+// Builds that print no secure= line (LineageOS on Android 17) leave the
+// lock's security unknown. Pinky still tries one swipe up: a Swipe lock
+// opens, a PIN lock gets nothing entered and is not tried again until the
+// phone is unlocked.
+func TestOpenLockUnknownSecurity(t *testing.T) {
+	ctx := context.Background()
+	t.Run("swipe lock", func(t *testing.T) {
+		g, x := swipeGateway(t)
+		x.set(func(x *swipeDev) { x.unknown = true })
+		s, _ := connect(t, g, "Lunch")
+		lockPhone(t, g, x.extraDev)
+		mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+		if got := x.enteredPINs(); len(got) != 1 || got[0] != "" {
+			t.Errorf("unlocked with %q, want one empty swipe", got)
+		}
+		if st := opened(g, s); len(st) != 1 || st[0].Text != openLockStep || st[0].Status != string(StatusSettled) {
+			t.Errorf("steps %+v", st)
+		}
+		if !g.Devices()[0].LockOpen {
+			t.Error("the phone does not show that its lock opens without a PIN")
+		}
+	})
+	t.Run("a PIN", func(t *testing.T) {
+		g, x := swipeGateway(t)
+		x.set(func(x *swipeDev) { x.unknown = true; x.asks = true })
+		s, _ := connect(t, g, "Lunch")
+		lockPhone(t, g, x.extraDev)
+		mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusLocked)
+		if got := x.enteredPINs(); len(got) != 1 || got[0] != "" {
+			t.Errorf("tried %q, want one empty swipe", got)
+		}
+		if st := opened(g, s); len(st) != 1 || st[0].Text != openLockFailedStep || st[0].Status != "pin_not_entered" {
+			t.Errorf("steps %+v", st)
+		}
+		waitNeedKind(t, g, NeedUnlock)
+		mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusLocked)
+		if got := x.enteredPINs(); len(got) != 1 {
+			t.Errorf("tried again after the PIN pad showed: %q", got)
+		}
+	})
+}
+
+// Unlock from the computer tries the same empty swipe before asking for a
+// saved PIN when the phone did not say whether its lock asks for a PIN.
+func TestUnlockFromComputerUnknownSwipe(t *testing.T) {
+	g, x := swipeGateway(t, func(o *Options) {
+		o.PIN = func(context.Context, string) (string, error) {
+			t.Error("asked for the PIN")
+			return fakePIN, nil
+		}
+	})
+	x.set(func(x *swipeDev) { x.unknown = true })
+	lockPhone(t, g, x.extraDev)
+	if err := g.Unlock("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	if got := x.enteredPINs(); len(got) != 1 || got[0] != "" {
+		t.Errorf("unlocked with %q, want one empty swipe", got)
+	}
+	if gatewaySeesLocked(g, "pixel") {
+		t.Error("the phone is still locked")
+	}
+	if !g.Devices()[0].LockOpen {
+		t.Error("LockOpen is false after the swipe opened the lock screen")
 	}
 }

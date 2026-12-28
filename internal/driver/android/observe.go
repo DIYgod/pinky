@@ -439,7 +439,7 @@ func (d *Device) LockState(ctx context.Context) (locked, open bool, err error) {
 	if err != nil {
 		return false, false, wrapErr(err)
 	}
-	open = parseKeyguardOpen(string(out))
+	open, known := parseKeyguardOpenState(string(out))
 	showing, ok := parseKeyguard(string(out))
 	if !ok {
 		// Some builds keep the flag only in the full window dump.
@@ -450,6 +450,13 @@ func (d *Device) LockState(ctx context.Context) (locked, open bool, err error) {
 		if showing, ok = parseKeyguard(string(out)); !ok {
 			return false, false, errors.New("android: cannot tell whether the phone is locked")
 		}
+	}
+	if known {
+		d.openLock.Store(open)
+	} else if d.openLock.Load() {
+		// Builds without a secure= line (LineageOS on Android 17) do not
+		// say: keep what an empty-PIN Unlock learned.
+		open = true
 	}
 	if !showing {
 		d.companionSeenUnlocked()

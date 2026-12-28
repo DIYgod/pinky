@@ -64,6 +64,20 @@ func TestParseKeyguardOpen(t *testing.T) {
 	if showing, ok := parseKeyguard(swipe); !showing || !ok {
 		t.Errorf("a Swipe lock screen: showing=%v ok=%v", showing, ok)
 	}
+	for name, c := range map[string]struct {
+		out         string
+		open, known bool
+	}{
+		"secure=false":   {"      secure=false\n", true, true},
+		"secure=true":    {"      secure=true\n", false, true},
+		"no secure line": {"      showing=true\n      simSecure=false\n", false, false},
+		"two disagree":   {"      secure=false\n      secure=true\n", false, false},
+	} {
+		open, known := parseKeyguardOpenState(c.out)
+		if open != c.open || known != c.known {
+			t.Errorf("%s: open=%v known=%v, want %v %v", name, open, known, c.open, c.known)
+		}
+	}
 }
 
 func TestParseMisc(t *testing.T) {

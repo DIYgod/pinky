@@ -82,3 +82,38 @@ func TestWaitBouncerSeesTheLockGo(t *testing.T) {
 		t.Errorf("read the screen %d times", p.dumps)
 	}
 }
+
+// LockState keeps what an empty-PIN Unlock learned on a phone whose
+// dumpsys has no secure= line: open stays true until the output says
+// secure=true.
+func TestLockStateLearnsOpenLock(t *testing.T) {
+	f := startFakeADB(t)
+	f.props = map[string]string{"pixel": pixelProps}
+	secure := ""
+	f.run = func(_, service string) (string, bool) {
+		if service == "shell:"+keyguardCmd {
+			if secure != "" {
+				return "      showing=true\n      " + secure + "\n", true
+			}
+			return "      KeyguardServiceDelegate\n      showing=true\n      inputRestricted=true\n      simSecure=false\n", true
+		}
+		return "", true
+	}
+	d := &Device{client: f.config().Client, cfg: Config{Logf: t.Logf}}
+	d.info.ID = "pixel"
+	ctx := context.Background()
+	if locked, open, err := d.LockState(ctx); err != nil || !locked || open {
+		t.Fatalf("without secure=: locked %v open %v %v", locked, open, err)
+	}
+	d.openLock.Store(true)
+	if locked, open, err := d.LockState(ctx); err != nil || !locked || !open {
+		t.Fatalf("learned open: locked %v open %v %v", locked, open, err)
+	}
+	secure = "secure=true"
+	if locked, open, err := d.LockState(ctx); err != nil || !locked || open {
+		t.Fatalf("secure=true: locked %v open %v %v", locked, open, err)
+	}
+	if d.openLock.Load() {
+		t.Error("openLock stayed true after secure=true")
+	}
+}
