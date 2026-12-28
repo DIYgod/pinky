@@ -31,6 +31,15 @@ func (e *Engine) LogsRefused(app screen.App) (rule string, refused bool) {
 	if rule, blocked := e.Blocked(app); blocked {
 		return rule, true
 	}
+	e.mu.RLock()
+	trust := e.fullTrust
+	e.mu.RUnlock()
+	if trust {
+		if IsPinkyApp(app) {
+			return RulePinkyApps, true
+		}
+		return "", false
+	}
 	cats := e.Categories(app)
 	switch {
 	case contains(cats, CatPasswords):

@@ -531,12 +531,12 @@ func (a *app) taskCard(c *mg.Context, t gateway.TaskView) {
 		if t.Agent != "" {
 			meta = append(meta, t.Agent)
 		}
-		if t.ReadOnly || t.AgentReadOnly {
+		if (t.ReadOnly || t.AgentReadOnly) && !a.settings.FullTrust {
 			meta = append(meta, locales.TasksReadOnly())
 		}
 		meta = append(meta, t.DeviceName, elapsed(taskDuration(t, c.Now())))
 		mg.Text(c, strings.Join(meta, " · ")).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum")
-		if run {
+		if run && !a.settings.FullTrust {
 			for _, note := range readOnlyNotes(t, a.settings.ReadOnly) {
 				mg.Text(c, note).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Margin(4, 0, 0, 0)
 			}

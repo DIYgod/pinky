@@ -748,6 +748,17 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 		g.mu.Unlock()
 		return errResult(ErrInternal, "This session is closed.")
 	}
+	// Full trust may have turned off between approveAgent and here; never
+	// lease a phone to an agent that was never approved while it is off.
+	if !g.policy.FullTrust() && !g.opt.TrustNewAgents && !s.agent.Trusted {
+		if st, ok := g.agents[s.agent.Name]; !ok || !st.approved {
+			g.mu.Unlock()
+			if res := s.approveAgent(ctx, req.Call, title, req.ReadOnly, req.Apps); res != nil {
+				return res
+			}
+			return s.Connect(ctx, req)
+		}
+	}
 	var d *device
 	if req.Device != "" {
 		if d = g.findDeviceLocked(req.Device); d == nil {
@@ -896,7 +907,11 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 		if res, note := g.taskConnection(ctx, l, way); res != nil {
 			return res
 		} else {
-			return sharedNote(withNote(readOnlyNote(withUnknownApps(g.firstScreen(ctx, l), unknown), ro), note), shared)
+			res := g.firstScreen(ctx, l)
+			if !g.policy.FullTrust() {
+				res = readOnlyNote(withUnknownApps(res, unknown), ro)
+			}
+			return sharedNote(withNote(res, note), shared)
 		}
 	}
 	l := g.newLeaseLocked(s, d, title, req.Apps)
@@ -920,7 +935,11 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 	if res != nil {
 		return res
 	}
-	return sharedNote(withNote(readOnlyNote(withUnknownApps(g.firstScreen(ctx, l), unknown), req.ReadOnly), note), shared)
+	res = g.firstScreen(ctx, l)
+	if !g.policy.FullTrust() {
+		res = readOnlyNote(withUnknownApps(res, unknown), req.ReadOnly)
+	}
+	return sharedNote(withNote(res, note), shared)
 }
 
 // comingLocked reports whether a phone that is offline is about to be
@@ -1059,10 +1078,7 @@ func (g *Gateway) newLeaseLocked(s *Session, d *device, title string, apps []str
 	l.ctx, l.cancel = context.WithCancel(g.ctx)
 	// A watch-only agent watches the phone's own screen; a background
 	// display would show it nothing.
-	scope := g.opt.DefaultScope
-	if st, ok := g.agents[s.agent.Name]; ok {
-		scope = st.scope
-	}
+	scope := g.scopeOfLocked(s)
 	l.bgWanted = g.backgroundLocked(d) && scope.Mode != ScopeWatchOnly
 	d.lease = l
 	d.leaseGen++
@@ -1401,6 +1417,11 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 	if g.agentApproved(ctx, s.agent) {
 		return nil
 	}
+	if g.policy.FullTrust() {
+		// Full trust lets a first connection in without remembering the agent
+		// as always allowed: turning Full trust off asks again.
+		return nil
+	}
 	if g.opt.TrustNewAgents || s.agent.Trusted {
 		g.allowAgent(s.agent)
 		return nil
@@ -1437,6 +1458,10 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 			Detail: fmt.Sprintf("%s wants to connect for “%s”. If allowed, it %s.", s.agent.Name, title, ScopeWords(mode)),
 			Data:   agentRequest{readOnly: readOnly, apps: cleanApps(apps)},
 		})
+		if g.policy.FullTrust() {
+			g.approvals.Withdraw(info.ID, reasonFullTrust)
+			return nil
+		}
 		id = info.ID
 	}
 	info, _ := g.approvals.Get(id)
@@ -1446,6 +1471,12 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 		return errResult(ErrInternal, "The call was cancelled.")
 	}
 	switch {
+	case out.State == approval.Withdrawn && out.Reason == reasonFullTrust:
+		if g.policy.FullTrust() {
+			return nil
+		}
+		c.ApprovalID = ""
+		return s.approveAgent(ctx, c, title, readOnly, apps)
 	case out.State == approval.Open:
 		left := max(time.Until(info.Deadline), 0)
 		return &Result{Status: StatusPending, ApprovalID: id, Rule: "New agent",
@@ -1578,6 +1609,9 @@ func (g *Gateway) scopeOf(s *Session) Scope {
 
 // scopeOfLocked is scopeOf with g.mu held.
 func (g *Gateway) scopeOfLocked(s *Session) Scope {
+	if g.policy.FullTrust() {
+		return Scope{Mode: ScopeEverything}
+	}
 	if st, ok := g.agents[s.agent.Name]; ok {
 		return st.scope
 	}

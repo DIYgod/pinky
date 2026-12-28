@@ -596,6 +596,9 @@ func (hs *hideState) seenTexts() []string {
 // read (see hideParts), and returns the display names of app ids, for
 // filtering the read's notification events (policy.FilterEventsNamed).
 func (g *Gateway) hideBlocked(ctx context.Context, d *device, dev driver.Device, s *screen.Screen) (name func(string) string) {
+	if g.policy.FullTrust() {
+		return nil
+	}
 	notes := false
 	for _, ev := range s.Events {
 		if ev.Kind == screen.EventNotification {

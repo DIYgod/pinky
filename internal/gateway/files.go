@@ -258,7 +258,7 @@ func (g *Gateway) pushFiles(ctx context.Context, l *lease, req FilesRequest, fsy
 	case ScopeReadOnly, ScopeWatchOnly:
 		return errResult(ErrScopeDenied, "This agent may only list and copy from the phone: the person gave it %s access.", strings.ReplaceAll(string(g.scopeOf(l.session).Mode), "_", "-"))
 	}
-	if g.policy.ReadOnly(d.id) {
+	if g.policy.ReadOnly(d.id) && !g.policy.FullTrust() {
 		res := &Result{Status: StatusBlocked, Rule: "Read-only", Message: "Read-only mode is on, so nothing is copied to the phone."}
 		g.recordFiles(l, args, "Blocked by “Read-only”: copy to the phone", res, start)
 		return res
@@ -332,6 +332,9 @@ func (g *Gateway) pushFiles(ctx context.Context, l *lease, req FilesRequest, fsy
 // askToPush asks the person before files go to the phone, unless they
 // allowed it for the task. It returns nil once allowed.
 func (g *Gateway) askToPush(ctx context.Context, l *lease, req FilesRequest, want []FileView, args string) *Result {
+	if g.policy.FullTrust() {
+		return nil
+	}
 	g.mu.Lock()
 	granted := l.filesGranted
 	g.mu.Unlock()

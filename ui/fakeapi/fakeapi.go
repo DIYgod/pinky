@@ -122,6 +122,7 @@ type API struct {
 	agents       map[string]*agent
 	readOnly     map[string]bool
 	autoTimeouts gateway.AutoTimeouts
+	fullTrust    bool
 	mediaDir     string            // where MediaPath writes screenshots
 	mediaFiles   map[string]string // media id → file
 

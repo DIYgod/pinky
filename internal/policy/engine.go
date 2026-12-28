@@ -19,12 +19,33 @@ type Engine struct {
 	// Runtime read-only switches from the client, on top of the file's.
 	readOnlyAll     *bool
 	readOnlyDevices map[string]bool
+	// fullTrust turns off the policy's risk asks and blocks (Settings ›
+	// Safety › Full trust in agents). Runtime only; settings.json keeps it.
+	fullTrust bool
 
 	// rules.yaml and apps.yaml as the engine last read or wrote them, what
 	// Refresh has to report, and the files' version (disk.go).
 	rulesDisk, appsDisk diskFile
 	changes             []FileChange
 	version             int
+}
+
+// FullTrust reports whether Full trust in agents is on: ordinary risk asks,
+// denies, blocked apps, read-only/scopes, credential limits and code masking
+// are off, while Pinky's own screen, phone passcode fields and unsafe links
+// stay refused.
+func (e *Engine) FullTrust() bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.fullTrust
+}
+
+// SetFullTrust turns Full trust in agents on or off at runtime. It does not
+// change the saved rules or the other settings; turning it off restores them.
+func (e *Engine) SetFullTrust(on bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.fullTrust = on
 }
 
 // New returns an engine for the given rules and app table. A nil table uses
@@ -171,6 +192,12 @@ func (e *Engine) Blocked(app screen.App) (rule string, blocked bool) {
 	}
 	e.mu.RLock()
 	defer e.mu.RUnlock()
+	if IsPinkyScreen(app) {
+		return RulePinkyApps, true
+	}
+	if e.fullTrust {
+		return "", false
+	}
 	return e.blockedLocked(app)
 }
 
@@ -203,21 +230,28 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	system := contains(cats, CatSystem)
 
 	credAsk := false
-	if sign := credentialSignOf(in); sign != "" && !(in.Virtual && e.file.VirtualCredentials) {
-		switch {
-		case in.Virtual:
-			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. On a virtual phone the person may allow it in Pinky's Settings › Safety." + credentialWhy(sign)}
-		case !e.file.PhoneCredentials:
-			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. The person may allow it on phones in Pinky's Settings › Safety, and then approves it in each app." + credentialWhy(sign)}
-		case PhoneLockScreen(in, cats):
-			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "This field may take the phone's own passcode, which Pinky never types, whatever its settings; call phone_handoff so the person can enter it." + credentialWhy(sign)}
+	if sign := credentialSignOf(in); sign != "" {
+		if e.fullTrust {
+			if PhoneLockScreen(in, cats) {
+				return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
+					Reason: "This field may take the phone's own passcode, which Pinky never types, whatever its settings; call phone_handoff so the person can enter it." + credentialWhy(sign)}
+			}
+		} else if !(in.Virtual && e.file.VirtualCredentials) {
+			switch {
+			case in.Virtual:
+				return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
+					Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. On a virtual phone the person may allow it in Pinky's Settings › Safety." + credentialWhy(sign)}
+			case !e.file.PhoneCredentials:
+				return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
+					Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. The person may allow it on phones in Pinky's Settings › Safety, and then approves it in each app." + credentialWhy(sign)}
+			case PhoneLockScreen(in, cats):
+				return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
+					Reason: "This field may take the phone's own passcode, which Pinky never types, whatever its settings; call phone_handoff so the person can enter it." + credentialWhy(sign)}
+			}
+			// A phone where the person allows it: the person approves, or
+			// always allows it in this app.
+			credAsk = true
 		}
-		// A phone where the person allows it: the person approves, or
-		// always allows it in this app.
-		credAsk = true
 	}
 	if in.Op == OpLaunch && in.LaunchURL {
 		if why, refused := LinkRefused(in.Link); refused {
@@ -226,6 +260,9 @@ func (e *Engine) Evaluate(in Input) Verdict {
 		if why, refused := linkAppRefused(in.Link, app); refused {
 			return Verdict{Decision: Deny, Rule: RuleUnsafeLinks, Kinds: kinds, Reason: why}
 		}
+	}
+	if e.fullTrust {
+		return Verdict{Decision: Allow, Kinds: kinds}
 	}
 	if scoped(in) && !system && !appIn(app, in.ScopeApps) && !(in.Op == OpKey && in.Key == "home") {
 		return Verdict{Decision: Deny, Rule: RuleAgentScope, Kinds: kinds, Scope: true,
@@ -469,7 +506,7 @@ func (e *Engine) FilterEventsNamed(events []screen.Event, name func(id string) s
 		return events
 	}
 	e.mu.RLock()
-	mask := e.file.MaskCodes == nil || *e.file.MaskCodes
+	mask := !e.fullTrust && (e.file.MaskCodes == nil || *e.file.MaskCodes)
 	e.mu.RUnlock()
 	out := make([]screen.Event, 0, len(events))
 	for _, ev := range events {

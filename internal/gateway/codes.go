@@ -70,7 +70,7 @@ func screenLanguages(dev driver.Device) []string {
 // ok is false when a code could not be placed, and the picture must not be
 // used.
 func (g *Gateway) coverCodes(img image.Image, read bool, langs []string, reads ...*screen.Screen) (out image.Image, covered int, ok bool) {
-	if img == nil || !g.policy.HideCodes() {
+	if img == nil || !g.policy.MaskCodesOn() {
 		return img, 0, true
 	}
 	b := img.Bounds()

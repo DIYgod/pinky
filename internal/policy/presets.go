@@ -138,11 +138,20 @@ func (e *Engine) SetPreset(p Preset) error {
 }
 
 // HideCodes reports whether one-time codes are masked, on the screen and in
-// events (codes.go).
+// events (codes.go), as the setting says. Full trust turns the masking off
+// without changing this setting; MaskCodesOn reports what is in force now.
 func (e *Engine) HideCodes() bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.file.MaskCodes == nil || *e.file.MaskCodes
+}
+
+// MaskCodesOn reports whether one-time codes are masked now: HideCodes is on
+// and Full trust is off.
+func (e *Engine) MaskCodesOn() bool {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return !e.fullTrust && (e.file.MaskCodes == nil || *e.file.MaskCodes)
 }
 
 // SetHideCodes turns masking of one-time codes on or off and saves the
@@ -277,7 +286,10 @@ func (e *Engine) BlockedApps(installed []screen.App) []BlockedApp {
 		out = append(out, b)
 	}
 	for _, a := range installed {
-		if rule, blocked := e.Blocked(a); blocked {
+		e.mu.RLock()
+		rule, blocked := e.blockedLocked(a)
+		e.mu.RUnlock()
+		if blocked {
 			b := BlockedApp{ID: a.ID, Name: a.Name, Rule: rule, Category: e.blockingCategory(a, rule)}
 			b.ByPerson = b.Category == CatBlocked
 			add(b)

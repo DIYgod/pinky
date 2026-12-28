@@ -227,6 +227,9 @@ func (a *app) settingsSafety(c *mg.Context) {
 	a.fileProblemNotes(c)
 	a.offWhile(c, rulesYAML).Gap(10).Label(locales.SettingsSafetyAskGroup()).Children(func() {
 		settingsHeading(c, locales.SettingsSafetyAskTitle(), "")
+		if st.FullTrust {
+			mg.Text(c, locales.SettingsSafetyFullTrustOverridden()).FontSize(fsSmall).TextColor(p.amber)
+		}
 		presets := []struct{ title, desc string }{
 			{locales.SettingsSafetyPresetCommits(), locales.SettingsSafetyPresetCommitsDesc()},
 			{locales.SettingsSafetyPresetPayments(), locales.SettingsSafetyPresetPaymentsDesc()},
@@ -263,6 +266,9 @@ func (a *app) settingsSafety(c *mg.Context) {
 				a.set.adding = !a.set.adding
 			}
 		})
+		if st.FullTrust {
+			mg.Text(c, locales.SettingsSafetyFullTrustOverridden()).FontSize(fsSmall).TextColor(p.amber)
+		}
 		if a.set.adding {
 			a.addBlockedApp(c)
 		}
@@ -294,6 +300,14 @@ func (a *app) settingsSafety(c *mg.Context) {
 	})
 	a.alwaysAllowed(c)
 	group(c).Label(locales.SettingsSafetyProtections()).Children(func() {
+		if a.toggleRow(c, "full-trust", locales.SettingsSafetyFullTrust(), locales.SettingsSafetyFullTrustDesc(), false, &st.FullTrust) {
+			a.applyFullTrust()
+		}
+		if st.FullTrust {
+			groupRow(c, mg.Row(c).AlignItems(mg.Center), false).Children(func() {
+				mg.Text(c, locales.SettingsSafetyFullTrustActive()).FontSize(fsSmall).LineHeight(1.45).TextColor(p.amber)
+			})
+		}
 		a.offWhile(c, rulesYAML).Children(func() {
 			if a.toggleRow(c, "ro", locales.SettingsSafetyReadOnly(), locales.SettingsSafetyReadOnlyDesc(), false, &st.ReadOnly) {
 				a.applyReadOnly(st.ReadOnly)

@@ -75,6 +75,10 @@ type Options struct {
 	// TrustNewAgents skips the approval of an agent's first connection. Use
 	// it only with fake devices.
 	TrustNewAgents bool
+	// FullTrust starts with Full trust in agents on (Settings › Safety).
+	// It relaxes policy and gateway risk protections at start; Stop,
+	// takeover, locks, handoffs, agent questions and After Stop stay.
+	FullTrust bool
 	// DefaultScope is what a newly approved agent may do; default everything.
 	DefaultScope Scope
 	// PIN returns a phone's saved PIN when the person asks to unlock it
@@ -262,6 +266,9 @@ func New(o Options) (*Gateway, error) {
 	}
 	if g.policy == nil {
 		g.policy = policy.Default()
+	}
+	if o.FullTrust {
+		g.policy.SetFullTrust(true)
 	}
 	if o.DataDir != "" {
 		st, err := history.Open(filepath.Clean(o.DataDir))

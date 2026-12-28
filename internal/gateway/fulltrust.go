@@ -1,0 +1,103 @@
+package gateway
+
+import "github.com/DIYgod/pinky/internal/approval"
+
+const (
+	// reasonFullTrust withdraws a first-connection card when Full trust in
+	// agents turns on, without approving the agent for later connections.
+	reasonFullTrust = "full_trust"
+	// fullTrustAllowNote marks an approval that Full trust allowed. Turning
+	// Full trust off withdraws any such decision no call picked up yet.
+	fullTrustAllowNote = "Full trust in agents is on, so Pinky allowed this automatically."
+)
+
+// FullTrust reports whether Full trust in agents is on.
+func (g *Gateway) FullTrust() bool { return g.policy.FullTrust() }
+
+// SetFullTrust turns Full trust in agents on or off for the policy and the
+// gateway at once. Turning it on releases open ordinary risk approvals and
+// withdraws first-connection cards without remembering the agents as
+// approved; turning it off withdraws the automatic Full trust allowances and
+// ends leases of agents that were never approved, so they must ask again.
+// Stop, takeover, locked phones, handoffs, agent questions and After Stop
+// confirmations are left alone.
+func (g *Gateway) SetFullTrust(on bool) {
+	type goneApproval struct {
+		info   approval.Info
+		status string
+	}
+	var gone []goneApproval
+	g.mu.Lock()
+	g.policy.SetFullTrust(on)
+	if on {
+		for _, info := range g.approvals.List(false) {
+			switch info.Kind {
+			case approval.KindAgent:
+				g.approvals.Withdraw(info.ID, reasonFullTrust)
+			case approval.KindAction:
+				d := g.devices[info.Binding.Device]
+				var l *lease
+				if d != nil && d.lease != nil && d.lease.id == info.Binding.Lease {
+					l = d.lease
+				}
+				if d == nil || l == nil || l.ended || d.person || g.paused[d.id] || !d.online || d.dev == nil {
+					reason := reasonFullTrust
+					switch {
+					case d == nil || l == nil:
+						reason = OutcomeStopped
+					case l.ended && l.endedBy != "":
+						reason = l.endedBy
+					case d.person:
+						reason = reasonTookOver
+					case g.paused[d.id]:
+						reason = OutcomePaused
+					}
+					g.approvals.Withdraw(info.ID, reason)
+					gone = append(gone, goneApproval{info, withdrawnStepStatus(reason)})
+					continue
+				}
+				_ = g.decide(info.ID, approval.AllowOnce, fullTrustAllowNote)
+			}
+		}
+	} else {
+		// An automatic allowance that no call picked up must not outlive
+		// Full trust.
+		for _, info := range g.approvals.List(true) {
+			if info.State == approval.Decided && info.Note == fullTrustAllowNote {
+				g.approvals.Withdraw(info.ID, "full trust ended")
+				gone = append(gone, goneApproval{info, string(StatusDenied)})
+			}
+		}
+		// Agents that connected during Full trust were never approved: their
+		// leases end here, and phone_connect asks the person again.
+		for _, d := range g.devices {
+			l := d.lease
+			if l == nil || l.ended || g.opt.TrustNewAgents || l.session.agent.Trusted {
+				continue
+			}
+			if st, ok := g.agents[l.session.agent.Name]; ok && st.approved {
+				continue
+			}
+			g.endLeaseLocked(l, OutcomeDisconnected, "")
+		}
+	}
+	g.mu.Unlock()
+	for _, x := range gone {
+		g.closePendingSteps([]approval.Info{x.info}, x.status)
+	}
+	g.emit(Event{Kind: EventDevices})
+	g.emit(Event{Kind: EventTasks})
+	g.emit(Event{Kind: EventNeeds})
+}
+
+func withdrawnStepStatus(reason string) string {
+	switch reason {
+	case reasonTookOver:
+		return string(StatusTookOver)
+	case OutcomePaused:
+		return string(StatusPaused)
+	case OutcomeStopped:
+		return string(StatusStopped)
+	}
+	return string(StatusDenied)
+}

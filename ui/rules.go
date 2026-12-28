@@ -227,14 +227,21 @@ func (a *app) rulesSection(c *mg.Context) {
 	}
 	c.After(5 * time.Second)
 	broken := a.fileBroken(rulesYAML)
-	mg.Column(c).Gap(10).Label(locales.SettingsRules()).Children(func() {
+	col := mg.Column(c).Gap(10).Label(locales.SettingsRules())
+	if a.settings.FullTrust {
+		col.Disabled(true).Opacity(0.5)
+	}
+	col.Children(func() {
 		mg.Row(c).Gap(sp3).AlignItems(mg.End).Children(func() {
 			settingsHeading(c, locales.SettingsRules(), locales.SettingsRulesIntro()).Grow(1).MinWidth(0)
-			add := button(c, locales.SettingsRulesAdd(), btnOpt{small: true, icon: icPlus}).Disabled(!st.loaded || st.editing || st.saving || broken)
+			add := button(c, locales.SettingsRulesAdd(), btnOpt{small: true, icon: icPlus}).Disabled(!st.loaded || st.editing || st.saving || broken || a.settings.FullTrust)
 			if add.Clicked() {
 				st.open(len(st.view.File), gateway.RuleView{Decision: "ask"})
 			}
 		})
+		if a.settings.FullTrust {
+			mg.Text(c, locales.SettingsSafetyFullTrustOverridden()).FontSize(fsSmall).TextColor(p.amber)
+		}
 		subHeading(c, locales.SettingsRulesYours(), "")
 		group(c).Children(func() {
 			if st.loaded && len(st.view.File) == 0 && !st.editing {

@@ -45,7 +45,7 @@ func MaskCodes(text string) string {
 // reports how many elements it masked. The screen gets a new element slice
 // when any is masked.
 func (e *Engine) MaskScreen(s *screen.Screen) int {
-	if s == nil || !e.HideCodes() {
+	if s == nil || !e.MaskCodesOn() {
 		return 0
 	}
 	els, n := MaskElements(s.Elements)

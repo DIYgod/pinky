@@ -130,6 +130,44 @@ func TestAutoTimeoutSettingsReachTheGateway(t *testing.T) {
 	}
 }
 
+// Full trust in agents reaches the policy and gateway at start and when it
+// changes, and turning it off restores the policy.
+func TestFullTrustSettingsReachTheGateway(t *testing.T) {
+	providers, _ := demo.World()
+	pol := policy.Default()
+	for cat, e := range demo.PolicyApps() {
+		pol.AddApps(cat, e)
+	}
+	g, err := gateway.New(gateway.Options{Providers: providers, Policy: pol})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	rg := &runningGateway{Policy: pol, G: g}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if g.FullTrust() || pol.FullTrust() {
+		t.Fatal("Full trust is on at start")
+	}
+	on := ui.DefaultSettings()
+	on.FullTrust = true
+	startSettings(rg, on, log)
+	if !g.FullTrust() || !pol.FullTrust() {
+		t.Fatal("startSettings did not turn Full trust on")
+	}
+	off := on
+	off.FullTrust = false
+	applySettings(rg, on, off, log)
+	if g.FullTrust() || pol.FullTrust() {
+		t.Fatal("applySettings did not turn Full trust off")
+	}
+	// Unchanged settings do not overwrite the gateway's Full trust.
+	g.SetFullTrust(true)
+	applySettings(rg, off, off, log)
+	if !g.FullTrust() || !pol.FullTrust() {
+		t.Fatal("unchanged settings turned Full trust off")
+	}
+}
+
 // Unblocking a finance app in Settings › Safety unblocks it for agents. The
 // bundled table names Google Wallet by package and by name; a row that kept
 // only the name used to leave it blocked by its package (Wise on an iPhone).

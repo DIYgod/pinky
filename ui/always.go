@@ -116,8 +116,15 @@ func (a *app) alwaysAllowed(c *mg.Context) {
 		st.load(a, k)
 	}
 	c.After(5 * time.Second)
-	mg.Column(c).Gap(10).Label(locales.SettingsSafetyAlways()).Children(func() {
+	col := mg.Column(c).Gap(10).Label(locales.SettingsSafetyAlways())
+	if a.settings.FullTrust {
+		col.Disabled(true).Opacity(0.5)
+	}
+	col.Children(func() {
 		settingsHeading(c, locales.SettingsSafetyAlways(), locales.SettingsSafetyAlwaysIntro())
+		if a.settings.FullTrust {
+			mg.Text(c, locales.SettingsSafetyFullTrustOverridden()).FontSize(fsSmall).TextColor(p.amber)
+		}
 		if a.settings.Preset == presetEvery && len(st.list) > 0 {
 			mg.Text(c, locales.SettingsSafetyAlwaysEvery()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.amber)
 		}
@@ -150,7 +157,7 @@ func (a *app) alwaysAllowed(c *mg.Context) {
 					})
 					mg.Text(c, ruleName(x.Rule)).FontSize(fsSmall).TextColor(p.ink2)
 					// While rules.yaml cannot be used, the gateway would refuse.
-					off := a.fileBroken(rulesYAML)
+					off := a.fileBroken(rulesYAML) || a.settings.FullTrust
 					rm := mg.ButtonBase(c).Size(26, 26).Radius(rSmall).Center().Disabled(off).
 						Label(remove).Tooltip(locales.SettingsSafetyAlwaysRemove())
 					if off {

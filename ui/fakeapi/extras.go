@@ -204,6 +204,21 @@ func (a *API) AutoTimeouts() gateway.AutoTimeouts {
 	return a.autoTimeouts
 }
 
+// SetFullTrust records Settings › Safety's Full trust in agents switch;
+// FullTrust reports it.
+func (a *API) SetFullTrust(on bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.fullTrust = on
+}
+
+// FullTrust returns what SetFullTrust set.
+func (a *API) FullTrust() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.fullTrust
+}
+
 // ReadOnly reports what SetReadOnly set for a phone, or ("") all.
 func (a *API) ReadOnly(deviceID string) bool {
 	a.mu.Lock()

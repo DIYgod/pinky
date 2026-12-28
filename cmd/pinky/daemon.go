@@ -77,6 +77,7 @@ func runDaemon(args []string) error {
 	rg.G.SetRetention(s.KeepDays)
 	rg.G.SetWiFi(s.IOSWiFi)
 	rg.G.SetAutoTimeouts(s.AutoTimeouts())
+	rg.G.SetFullTrust(s.FullTrust)
 	tctx, tstop := context.WithCancel(context.Background())
 	defer tstop()
 	tel := startTelemetry(tctx, rg, c.Crashes, s, "daemon", c.Fake, c.Log)
@@ -223,6 +224,7 @@ func startGateway(c gatewayConfig) (*runningGateway, error) {
 		HoldNewPhones:   !settings.AutoAddPhones,
 		ApprovalTimeout: c.ApprovalTimeout, IdleTimeout: c.IdleTimeout, NoScreenshots: c.NoScreenshots,
 		AutoTimeouts: settings.AutoTimeouts(),
+		FullTrust:    settings.FullTrust,
 		// Fake phones cannot hurt anything, so agents need no first approval
 		// and socket clients may answer approvals (for scripted tests).
 		TrustNewAgents:  c.Fake,

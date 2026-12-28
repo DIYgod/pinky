@@ -11434,6 +11434,22 @@
   "@settingsSafetyIntro": {
     "description": "Settings › Safety: the line under the page title."
   },
+  "settingsSafetyFullTrustOverridden": "Overridden by Full trust",
+  "@settingsSafetyFullTrustOverridden": {
+    "description": "Settings › Safety: the small amber note on each protection group disabled by Full trust in agents."
+  },
+  "settingsSafetyFullTrust": "Full trust in agents",
+  "@settingsSafetyFullTrust": {
+    "description": "Settings › Safety: the switch at the top that turns off risk approvals and safety protections for every agent and phone."
+  },
+  "settingsSafetyFullTrustDesc": "Turns off approvals, rules, blocked apps, read-only, scopes and password/code limits; new agents connect directly. Stop, takeover, lock screens and handoffs still apply.",
+  "@settingsSafetyFullTrustDesc": {
+    "description": "Settings › Safety: the warning under Full trust in agents, saying what it turns off and what still applies."
+  },
+  "settingsSafetyFullTrustActive": "Full trust is on. Risk approvals, blocked apps and notifications, read-only, app scopes, code hiding and credential limits are overridden and disabled; your choices are kept and return when you turn it off. Automatic hand-back, handoff timeouts, unlock from this computer, Stop, takeover, lock screens, handoffs and agent questions still work.",
+  "@settingsSafetyFullTrustActive": {
+    "description": "Settings › Safety: shown below the Full trust switch while it is on, above the overridden protections."
+  },
   "settingsSafetyKindBanking": "Banking",
   "@settingsSafetyKindBanking": {
     "description": "Settings › Safety: why an app is blocked, at the end of its row: it is a bank's app."

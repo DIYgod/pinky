@@ -691,6 +691,9 @@ func (g *Gateway) act(ctx context.Context, l *lease, c Call, a Action) *Result {
 	v := g.evaluate(p, cur)
 	v, _ = g.unblockAsk(l, p, v)
 	v = g.settingsVerdict(l, a, p, v)
+	if g.policy.FullTrust() && v.Decision == policy.Ask {
+		v = policy.Verdict{Decision: policy.Allow, Kinds: v.Kinds}
+	}
 	switch v.Decision {
 	case policy.Deny:
 		d.act.Unlock()
@@ -803,6 +806,9 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 		return nil // the person may allow the blocked app: ask with the screen read
 	}
 	v = g.settingsVerdict(l, a, p, v)
+	if g.policy.FullTrust() && v.Decision == policy.Ask {
+		v = policy.Verdict{Decision: policy.Allow, Kinds: v.Kinds}
+	}
 	switch {
 	case v.Decision == policy.Deny:
 		res := refusal(v)
@@ -1055,6 +1061,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	// Until the field is known, any password or code field on the screen
 	// may be the one typed into.
 	p.secret = a.Tool == "type" && (cur == nil || credentialOnScreen(cur))
+	credentialBlocked := credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(virtual)
+	if credentialBlocked && g.policy.FullTrust() && !policy.PhoneLockScreen(p.input, g.policy.Categories(cur.App)) {
+		credentialBlocked = false
+	}
 	if rule, blocked := g.policy.Blocked(fg); blocked && !fgAllowed && a.Tool != "launch" && !(a.Tool == "key" && a.Key == "home") {
 		p.desc = describe(a, p)
 		return p, g.attachScreen(l, blockedAppResult(rule), cur)
@@ -1145,7 +1155,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		} else if f, ok := cur.Focused(); ok {
 			p.target = &f
 			p.secret = policy.IsCredentialField(&f)
-		} else if credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(virtual) {
+		} else if credentialBlocked {
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
 				Message: "This screen has a password or code field and Pinky cannot tell which field has focus. Nothing was done. Pass ref to type into a specific field, or call phone_handoff for credentials."}
@@ -1287,6 +1297,12 @@ func (g *Gateway) onHiddenKeypad(a Action, p *prep, cur *screen.Screen, at scree
 	p.secret = ok && pad.Contains(at)
 	if !p.secret || g.policy.CredentialTypingAllowed(virtual) {
 		return nil
+	}
+	if g.policy.FullTrust() {
+		p.input.Target = p.target
+		if !policy.PhoneLockScreen(p.input, g.policy.Categories(cur.App)) {
+			return nil
+		}
 	}
 	p.input.Target = p.target
 	p.desc = describe(a, p)

@@ -426,6 +426,7 @@ func startSettings(rg *runningGateway, s ui.Settings, log *slog.Logger) {
 	rg.G.SetRetention(s.KeepDays)
 	rg.G.SetWiFi(s.IOSWiFi)
 	rg.G.SetAutoTimeouts(s.AutoTimeouts())
+	rg.G.SetFullTrust(s.FullTrust)
 	if s.RemoteAgents {
 		if err := rg.Remote.Set(true, remoteAddr(s)); err != nil {
 			log.Warn("settings: remote agents", "err", err)
@@ -559,6 +560,9 @@ func applySettings(rg *runningGateway, old, s ui.Settings, log *slog.Logger) {
 	}
 	if s.AutoTimeouts() != old.AutoTimeouts() {
 		rg.G.SetAutoTimeouts(s.AutoTimeouts())
+	}
+	if s.FullTrust != old.FullTrust {
+		rg.G.SetFullTrust(s.FullTrust)
 	}
 	if s.AutoAddPhones != old.AutoAddPhones {
 		rg.G.SetAutoAdd(s.AutoAddPhones)

@@ -198,6 +198,10 @@ type Settings struct {
 	// PhoneCredentials lets agents type passwords and one-time codes on
 	// phones, asking the person in each app (policy.File.PhoneCredentials).
 	PhoneCredentials bool
+	// FullTrust turns off all risk asks, blocks and safety protections for
+	// agents (Settings › Safety › Full trust in agents). Stop, takeover,
+	// locked phones, handoffs, agent questions and After Stop still apply.
+	FullTrust bool
 	// AutoHandback hands a phone back to the agent after the person stops
 	// using it (gateway.AutoTimeouts). Applies to every phone.
 	AutoHandback bool
@@ -965,6 +969,15 @@ func (a *app) applySettings() {
 	a.applyRecordingSize(a.settings.SmallerRecordings)
 	a.applyRetention(a.settings.KeepDays)
 	a.applyAutoTimeouts()
+	a.applyFullTrust()
+}
+
+// applyFullTrust passes Full trust in agents to a gateway that takes it.
+func (a *app) applyFullTrust() {
+	if ft, ok := a.api.(fullTrustSetter); ok {
+		on := a.settings.FullTrust
+		a.setq.push("full-trust", func() { ft.SetFullTrust(on) })
+	}
 }
 
 // applyAutoTimeouts passes the automatic hand-back and approval timeout

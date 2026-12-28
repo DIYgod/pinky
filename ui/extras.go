@@ -46,6 +46,9 @@ type (
 	autoTimeoutsSetter interface {
 		SetAutoTimeouts(gateway.AutoTimeouts)
 	}
+	fullTrustSetter interface {
+		SetFullTrust(on bool)
+	}
 	historyWiper interface {
 		WipeHistory(ctx context.Context) error
 	}

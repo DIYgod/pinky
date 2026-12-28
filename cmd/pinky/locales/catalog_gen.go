@@ -31221,6 +31221,72 @@ func (msgs Messages) SettingsSafetyIntro() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyIntro", nil)
 }
 
+// SettingsSafetyFullTrustOverridden says "Overridden by Full trust"
+// in the language the app shows.
+//
+// Settings › Safety: the small amber note on each protection group
+// disabled by Full trust in agents.
+func SettingsSafetyFullTrustOverridden() string {
+	return In(i18n.Locale()).SettingsSafetyFullTrustOverridden()
+}
+
+// SettingsSafetyFullTrustOverridden says "Overridden by Full trust"
+// in the language of msgs.
+//
+// Settings › Safety: the small amber note on each protection group
+// disabled by Full trust in agents.
+func (msgs Messages) SettingsSafetyFullTrustOverridden() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyFullTrustOverridden", nil)
+}
+
+// SettingsSafetyFullTrust says "Full trust in agents"
+// in the language the app shows.
+//
+// Settings › Safety: the switch at the top that turns off risk approvals
+// and safety protections for every agent and phone.
+func SettingsSafetyFullTrust() string { return In(i18n.Locale()).SettingsSafetyFullTrust() }
+
+// SettingsSafetyFullTrust says "Full trust in agents"
+// in the language of msgs.
+//
+// Settings › Safety: the switch at the top that turns off risk approvals
+// and safety protections for every agent and phone.
+func (msgs Messages) SettingsSafetyFullTrust() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyFullTrust", nil)
+}
+
+// SettingsSafetyFullTrustDesc says "Turns off approvals, rules, blocked apps, read-only, scopes and password/code limits; new agents connect directly. St…"
+// in the language the app shows.
+//
+// Settings › Safety: the warning under Full trust in agents, saying what
+// it turns off and what still applies.
+func SettingsSafetyFullTrustDesc() string { return In(i18n.Locale()).SettingsSafetyFullTrustDesc() }
+
+// SettingsSafetyFullTrustDesc says "Turns off approvals, rules, blocked apps, read-only, scopes and password/code limits; new agents connect directly. St…"
+// in the language of msgs.
+//
+// Settings › Safety: the warning under Full trust in agents, saying what
+// it turns off and what still applies.
+func (msgs Messages) SettingsSafetyFullTrustDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyFullTrustDesc", nil)
+}
+
+// SettingsSafetyFullTrustActive says "Full trust is on. Risk approvals, blocked apps and notifications, read-only, app scopes, code hiding and credential l…"
+// in the language the app shows.
+//
+// Settings › Safety: shown below the Full trust switch while it is on,
+// above the overridden protections.
+func SettingsSafetyFullTrustActive() string { return In(i18n.Locale()).SettingsSafetyFullTrustActive() }
+
+// SettingsSafetyFullTrustActive says "Full trust is on. Risk approvals, blocked apps and notifications, read-only, app scopes, code hiding and credential l…"
+// in the language of msgs.
+//
+// Settings › Safety: shown below the Full trust switch while it is on,
+// above the overridden protections.
+func (msgs Messages) SettingsSafetyFullTrustActive() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyFullTrustActive", nil)
+}
+
 // SettingsSafetyKindBanking says "Banking"
 // in the language the app shows.
 //

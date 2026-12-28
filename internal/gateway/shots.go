@@ -333,7 +333,7 @@ func (g *Gateway) writeShotLocked(p *bgShot) string {
 			return ""
 		}
 		boxes = append(boxes, hidden...)
-		if g.policy.HideCodes() {
+		if g.policy.MaskCodesOn() {
 			var codes []image.Rectangle
 			if codes, unplaced = codePlaces(b.Dx(), b.Dy(), p.reads...); unplaced {
 				p.img = nil

@@ -91,7 +91,7 @@ Each feature is tagged with the milestone that first ships it (see Roadmap). A b
 | Agent access | Leases: release, idle expiry, revoke from the device card | M1 |
 | Agent access | CLI and SDK for code mode (one script, many steps) | M4 |
 | Agent access | Live screen inside MCP hosts that support MCP Apps | M4 |
-| Safety | Default policy: commit detection, Ask categories, blocked finance apps; approval panel with Allow once, Deny and Take over; no answer in 60 s denies; opt-in automatic hand-back and approval timeouts in Settings › Safety › Protections ([notes/auto-timeouts.md](notes/auto-timeouts.md)) | M1 |
+| Safety | Default policy: commit detection, Ask categories, blocked finance apps; approval panel with Allow once, Deny and Take over; no answer in 60 s denies; opt-in automatic hand-back and approval timeouts in Settings › Safety › Protections ([notes/auto-timeouts.md](notes/auto-timeouts.md)); Full trust in agents turns off risk approvals and blocks while keeping Stop, takeover, lock screens, handoffs and Pinky's own screens ([notes/full-trust.md](notes/full-trust.md)) | M1 |
 | Safety | Emergency stop (global shortcut and Stop all); read-only mode; per-task app allow-list | M1 |
 | Safety | Typing into password and code fields refused; one-time codes masked on the screen and in notifications, and covered in screenshots; notifications from blocked apps hidden | M1 |
 | Safety | Rules editor, per-app rules, "Allow for this task" and "Always allow this kind" | M2 |

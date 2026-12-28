@@ -103,7 +103,7 @@ func (g *Gateway) upload(ctx context.Context, l *lease, req FilesRequest, dir, r
 	if m := g.scopeOf(l.session).Mode; m == ScopeReadOnly || m == ScopeWatchOnly {
 		return errResult(ErrScopeDenied, "This agent may only list and copy from the phone: the person gave it %s access.", strings.ReplaceAll(string(m), "_", "-"))
 	}
-	if g.policy.ReadOnly(d.id) {
+	if g.policy.ReadOnly(d.id) && !g.policy.FullTrust() {
 		res := &Result{Status: StatusBlocked, Rule: "Read-only", Message: "Read-only mode is on, so nothing is copied to the phone, and Pinky takes no files for it."}
 		if !req.Check {
 			g.recordFiles(l, args, "Blocked by “Read-only”: "+receiveText(rel), res, start)

@@ -115,3 +115,23 @@ func TestAutoTimeoutSettingsBackwardCompatibility(t *testing.T) {
 		t.Fatalf("custom delays changed: %+v", at)
 	}
 }
+
+// Full trust in agents is off for an old settings file and round-trips.
+func TestFullTrustSettingBackwardCompatibility(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte(`{"Preset": 2, "KeepDays": 30}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	s := loadSettings(path, slog.New(slog.NewTextHandler(&log, nil)))
+	if s.FullTrust {
+		t.Fatal("Full trust is on for an old settings file")
+	}
+	s.FullTrust = true
+	if err := saveSettings(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadSettings(path, slog.New(slog.NewTextHandler(&log, nil))); !got.FullTrust {
+		t.Fatal("Full trust did not round-trip through settings.json")
+	}
+}

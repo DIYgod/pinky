@@ -119,11 +119,11 @@ func (a *app) fileBroken(file string) bool {
 	return false
 }
 
-// offWhile dims the controls in it while file cannot be used, and turns
-// them off.
+// offWhile dims the controls in it while file cannot be used or Full trust
+// overrides them, and turns them off.
 func (a *app) offWhile(c *mg.Context, file string) mg.Element {
 	col := mg.Column(c)
-	if a.fileBroken(file) {
+	if a.fileBroken(file) || a.settings.FullTrust {
 		col.Disabled(true).Opacity(0.5)
 	}
 	return col

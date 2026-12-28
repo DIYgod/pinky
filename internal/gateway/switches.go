@@ -145,6 +145,9 @@ func (s *Session) Device(ctx context.Context, req DeviceRequest) *Result {
 // last two as a step; nil when the change may go on. Device calls it before
 // anything moves the phone to the helper for the change (helperneed.go).
 func (g *Gateway) switchRefusal(l *lease, want []switchSet, args string, start time.Time) *Result {
+	if g.policy.FullTrust() {
+		return nil
+	}
 	d := l.dev
 	switch g.scopeOf(l.session).Mode {
 	case ScopeReadOnly, ScopeWatchOnly:
@@ -389,7 +392,7 @@ func (g *Gateway) leaveForRotation(ctx context.Context, l *lease) *Result {
 // asking does not apply or they allowed it for the task. It returns nil
 // once allowed.
 func (g *Gateway) askSettings(ctx context.Context, l *lease, req DeviceRequest, sets []switchSet, args string) *Result {
-	if !g.settingsAsk(l) {
+	if g.policy.FullTrust() || !g.settingsAsk(l) {
 		return nil
 	}
 	s := l.session
@@ -460,6 +463,9 @@ func (g *Gateway) askSettings(ctx context.Context, l *lease, req DeviceRequest, 
 // language, ends the asking for the task; Always allow ends it for the
 // agent on this phone (standing.go).
 func (g *Gateway) settingsAsk(l *lease) bool {
+	if g.policy.FullTrust() {
+		return false
+	}
 	if g.standingAllowed(l, settingsRule, screen.App{}) {
 		return false
 	}
@@ -496,6 +502,9 @@ func settingsGrantedLocked(l *lease) bool {
 // language or region: read-only agents and read-only mode refuse it, and
 // it asks where changing the phone's settings asks.
 func (g *Gateway) settingsVerdict(l *lease, a Action, p *prep, v policy.Verdict) policy.Verdict {
+	if g.policy.FullTrust() {
+		return v
+	}
 	if a.Tool != "launch" || !a.localized() || v.Decision == policy.Deny {
 		return v
 	}
