@@ -378,8 +378,13 @@ type afterStopAsk struct {
 }
 
 func (g *Gateway) approvalTimedOut(info approval.Info) {
-	if info.Kind == approval.KindAfterStop {
-		g.afterStopDecided(info, approval.Deny)
+	switch info.Kind {
+	case approval.KindAfterStop:
+		g.afterStopDecided(info, info.Decision)
+	case approval.KindAgent:
+		g.agentTimedOut(info)
+	case approval.KindHandoff:
+		g.handoffTimedOut(info)
 	}
 }
 
@@ -451,12 +456,11 @@ func (s *Session) approveAfterStop(ctx context.Context, c Call, d *device, title
 	}
 	detail += fmt.Sprintf("\nAllowing restores %s’s access to this phone, including in other conversations. "+
 		"If you deny, %s cannot ask again until %s.", s.agent.Name, s.agent.Name, windowEnd(now, until))
-	info := g.approvals.OpenOnce(approval.Request{
+	info := g.openApprovalOnce(approval.Request{
 		Kind: approval.KindAfterStop, Binding: b, Rule: afterStopRule, Agent: s.agent.Name, DeviceName: name,
-		Title:   fmt.Sprintf("Let %s use %s again?", s.agent.Name, name),
-		Detail:  detail,
-		Timeout: g.newAgentTimeout(),
-		Data:    afterStopAsk{session: s, device: d.id, at: at, until: until},
+		Title:  fmt.Sprintf("Let %s use %s again?", s.agent.Name, name),
+		Detail: detail,
+		Data:   afterStopAsk{session: s, device: d.id, at: at, until: until},
 	})
 	id := info.ID
 	out, err := g.waitApproval(ctx, nil, id, info, c.Progress)

@@ -61,6 +61,7 @@ func (g *Gateway) RemoveDevice(ctx context.Context, deviceID string, opt RemoveO
 	if l := d.lease; l != nil {
 		g.endLeaseLocked(l, OutcomeStopped, "")
 	}
+	g.cancelAutoHandbackLocked(d)
 	d.removed = true
 	// Where the phone is now: away from its cable, the next plug-in adds
 	// it back, not this one (as with pausing, PauseDevice).

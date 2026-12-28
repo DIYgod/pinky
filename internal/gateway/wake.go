@@ -253,7 +253,7 @@ func (g *Gateway) answerUnlockHandoffs(d *device) {
 	}
 	g.mu.Unlock()
 	for _, id := range ids {
-		_ = g.answerHandoff(l, id, approval.AllowOnce, "The phone was unlocked.")
+		_ = g.answerHandoff(l, id, approval.AllowOnce, "The phone was unlocked.", false)
 	}
 }
 
@@ -270,7 +270,7 @@ func (g *Gateway) readyNow(d *device) {
 	}
 	g.mu.Unlock()
 	for _, id := range ids {
-		_ = g.answerHandoff(l, id, approval.AllowOnce, "The phone is ready.")
+		_ = g.answerHandoff(l, id, approval.AllowOnce, "The phone is ready.", false)
 	}
 }
 

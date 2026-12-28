@@ -369,7 +369,7 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 	var info approval.Info
 	if id == "" {
 		title := appTitle(t, l.dev.name())
-		info = g.approvals.Open(approval.Request{Kind: approval.KindAction, Binding: b, Rule: v.Rule, Title: title,
+		info = g.openApproval(approval.Request{Kind: approval.KindAction, Binding: b, Rule: v.Rule, Title: title,
 			Detail: appDetail(s.agent.Name, req.Intent, t), App: t.name, Agent: s.agent.Name, TaskID: l.task.id,
 			DeviceName: l.dev.name(), Data: &appAsk{key: key, standing: st}})
 		if res := g.afterOpen(l, info); res != nil {

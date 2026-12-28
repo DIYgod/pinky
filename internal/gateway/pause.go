@@ -49,6 +49,7 @@ func (g *Gateway) PauseDevice(deviceID string) error {
 	if l := d.lease; l != nil {
 		g.endLeaseLocked(l, OutcomePaused, "")
 	}
+	g.cancelAutoHandbackLocked(d)
 	d.person, d.personInput = false, false
 	g.quietLocked(d, quietPerson|quietHandoff, false)
 	id, name := d.id, d.name()

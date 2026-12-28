@@ -372,10 +372,12 @@ func (a *app) controlFor(d gateway.DeviceView, t *gateway.TaskView) (want contro
 	}
 	inControl = d.Status == gateway.DeviceInControl
 	ho, handoff := a.handoffFor(d.Info.ID)
+	holding := false
 	switch {
 	case handoff && !a.isLocked(d) && t != nil && t.State == gateway.TaskPaused:
 		// The person took over and the agent waits with phone_handoff.
 		inControl = true
+		holding = true
 		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerPaused(agentOf(ho))}
 	case handoff && !a.isLocked(d):
 		// The agent asked for the person: the phone is theirs until they
@@ -388,7 +390,38 @@ func (a *app) controlFor(d gateway.DeviceView, t *gateway.TaskView) (want contro
 	case inControl:
 		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerHandBackHint()}
 	}
+	if want != (controlText{}) {
+		var hoPtr *gateway.NeedView
+		if handoff && !a.isLocked(d) {
+			hoPtr = &ho
+		}
+		want.rest += a.controlAutoHint(hoPtr, holding, agent)
+	}
 	return want, inControl
+}
+
+// controlAutoHint is the sentence the control banner adds while Settings ›
+// Safety › Protections will automatically hand the phone back or decline a
+// waiting handoff. It is empty when the person holds a phone no agent task
+// is waiting on, where no timer runs.
+func (a *app) controlAutoHint(ho *gateway.NeedView, holding bool, agent string) string {
+	if ho != nil && ho.AutoTimeout {
+		dur := autoTimeoutLabel(a.settings.AutoHandbackHandoffAfterSeconds)
+		if ho.TimeoutDecision == gateway.AllowOnce {
+			return locales.PhoneBannerHandoffAutoHandBack(dur)
+		}
+		if !holding || normalizeTimeoutAction(a.settings.AutoHandbackAction) == gateway.TimeoutDeny {
+			return locales.PhoneBannerHandoffAutoDeny(dur)
+		}
+	}
+	if agent == "" || !a.settings.AutoHandback {
+		return ""
+	}
+	dur := autoTimeoutLabel(a.settings.AutoHandbackAfterSeconds)
+	if normalizeTimeoutAction(a.settings.AutoHandbackAction) == gateway.TimeoutDeny {
+		return locales.PhoneBannerAutoDeny(dur)
+	}
+	return locales.PhoneBannerAutoHandBack(dur)
 }
 
 // phoneKeys are the phone's keys, size DIPs wide: Back, Home and Recents

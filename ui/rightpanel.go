@@ -143,6 +143,12 @@ func (a *app) needCard(c *mg.Context, n gateway.NeedView, floating bool) {
 		if detail != "" {
 			mg.Text(c, detail).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
 		}
+		if note := autoTimeoutNote(n, time.Now()); note != "" {
+			mg.Text(c, note).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2).Margin(4, 0, 0, 0)
+			if time.Until(n.Deadline) > 0 {
+				c.After(time.Second)
+			}
+		}
 		switch {
 		case n.Kind == gateway.NeedUnlock:
 			a.unlockControls(c, n)
@@ -394,6 +400,26 @@ func agentOf(n gateway.NeedView) string {
 		return n.Agent
 	}
 	return locales.AgentGeneric()
+}
+
+// autoTimeoutNote says what an automatic timeout will do and how long is
+// left, so an automatic allow or hand-back is never silent. It is empty
+// unless the gateway's automatic timeout setting governs the card.
+func autoTimeoutNote(n gateway.NeedView, now time.Time) string {
+	if !n.AutoTimeout || n.Deadline.IsZero() {
+		return ""
+	}
+	dur := countdown(n.Deadline.Sub(now))
+	switch {
+	case n.Kind == gateway.NeedHandoff && n.TimeoutDecision == gateway.AllowOnce:
+		return locales.NeedsAutoHandBackIn(dur, agentOf(n))
+	case n.Kind == gateway.NeedHandoff:
+		return locales.NeedsAutoDeclineIn(dur)
+	case n.TimeoutDecision == gateway.AllowOnce:
+		return locales.NeedsAutoAllowIn(dur)
+	default:
+		return locales.NeedsAutoDenyIn(dur)
+	}
 }
 
 // readOnlyNotes say, under a running task's card line, why the agent types

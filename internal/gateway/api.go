@@ -226,9 +226,19 @@ type NeedView struct {
 	Detail     string // "Claude Code · 1 chicken rice bowl, no cilantro"
 	Rule       string // the rule that asked, such as "Payments"
 	Created    time.Time
-	Deadline   time.Time // when no answer means Deny
-	Screenshot image.Image
-	Target     screen.Rect // the element the action targets, in Screenshot pixels
+	Deadline   time.Time // when the timeout action happens (Deny unless TimeoutDecision says AllowOnce)
+	// TimeoutDecision is what happens at Deadline while AutoTimeout is set:
+	// AllowOnce lets the call go ahead automatically, Deny (the default)
+	// refuses it. It is Deny when AutoTimeout is false.
+	TimeoutDecision Decision
+	// AutoTimeout is set when Settings › Safety › Protections chose the
+	// automatic timeout for this card: automatic approval handling for
+	// cards other than a handoff, or the handoff timeout while automatic
+	// hand back is on. The client shows the action and countdown instead of
+	// letting it happen silently.
+	AutoTimeout bool
+	Screenshot  image.Image
+	Target      screen.Rect // the element the action targets, in Screenshot pixels
 	// Point is where the finger goes down and, for a swipe, To where it
 	// lifts, in Screenshot pixels; both zero when the action has no
 	// position (a key, opening an app). Point2 and To2 are the second

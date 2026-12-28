@@ -1431,14 +1431,11 @@ func (s *Session) approveAgent(ctx context.Context, c Call, title string, readOn
 		if readOnly {
 			mode = ScopeReadOnly
 		}
-		info := g.approvals.Open(approval.Request{
+		info := g.openApproval(approval.Request{
 			Kind: approval.KindAgent, Binding: b, Rule: "New agent", Agent: s.agent.Name,
 			Title:  fmt.Sprintf("Let %s use your phones?", s.agent.Name),
 			Detail: fmt.Sprintf("%s wants to connect for “%s”. If allowed, it %s.", s.agent.Name, title, ScopeWords(mode)),
 			Data:   agentRequest{readOnly: readOnly, apps: cleanApps(apps)},
-			// The card holds no phone, and the person may first have to
-			// find it: it waits longer than an action's approval.
-			Timeout: g.newAgentTimeout(),
 		})
 		id = info.ID
 	}
@@ -2250,7 +2247,7 @@ func (s *Session) RequestApproval(ctx context.Context, req ApprovalRequest) *Res
 		if d := strings.TrimSpace(req.Details); d != "" {
 			detail += " · " + d
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindRequest, Binding: b, Rule: "Agent request",
+		info = g.openApproval(approval.Request{Kind: approval.KindRequest, Binding: b, Rule: "Agent request",
 			Title: summary, Detail: detail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name(),
 			App: g.appName(l.dev), Screenshot: shot})
 		if res := g.afterOpen(l, info); res != nil {
@@ -2278,8 +2275,12 @@ func (s *Session) RequestApproval(ctx context.Context, req ApprovalRequest) *Res
 	g.recordDecision(info, out)
 	if out.Decision.Allows() {
 		g.closeStep(info.ID, string(StatusSettled), out.Waited)
+		msg := "The person said yes. This grants nothing by itself: a later step their rules ask about, such as a payment, still asks."
+		if out.TimedOut {
+			msg = "Nobody answered in time, so Pinky said yes. This grants nothing by itself: a later step their rules ask about, such as a payment, still asks."
+		}
 		res := &Result{Status: StatusSettled, Decision: "allow", Note: out.Note,
-			Message: "The person said yes. This grants nothing by itself: a later step their rules ask about, such as a payment, still asks."}
+			Message: msg}
 		return g.finish(l, res)
 	}
 	g.closeStep(info.ID, string(StatusDenied), out.Waited)
@@ -2371,9 +2372,9 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 				return g.finish(l, res)
 			}
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindHandoff, Binding: b, Rule: "Handoff",
+		info = g.openApproval(approval.Request{Kind: approval.KindHandoff, Binding: b, Rule: "Handoff",
 			Title: reason, Detail: fmt.Sprintf("%s · %s", s.agent.Name, l.task.title), Agent: s.agent.Name,
-			TaskID: l.task.id, DeviceName: l.dev.name(), App: g.appName(l.dev), Timeout: g.opt.HandoffTimeout})
+			TaskID: l.task.id, DeviceName: l.dev.name(), App: g.appName(l.dev)})
 		g.mu.Lock()
 		g.quietLocked(l.dev, quietHandoff, true)
 		if moved != "" {
@@ -2458,7 +2459,7 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		return g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."})
 	}
 	g.closeStep(info.ID, string(StatusSettled), out.Waited)
-	return g.handedBackResult(ctx, l, out.Note)
+	return g.handedBackResult(ctx, l, out.Note, out.TimedOut)
 }
 
 // answerHandoff gives the person's answer to the lease's open handoff id:
@@ -2467,11 +2468,14 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 // phone_handoff, which may come long after the approval center forgot it
 // (lease.answer), for as long as the lease lasts: an idle lease ends
 // Options.IdleTimeout after the answer.
-func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note string) error {
+func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note string, auto bool) error {
 	// Kept before the answer wakes a waiting call, which takes it back.
 	g.mu.Lock()
+	// An explicit answer wins over a pending idle hand-back (and an idle
+	// hand-back answering a handoff has already taken control back).
+	g.cancelAutoHandbackLocked(l.dev)
 	prev := l.answer
-	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), note: note}
+	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), auto: auto, note: note}
 	g.mu.Unlock()
 	if err := g.approvals.Decide(id, d, note); err != nil {
 		g.mu.Lock()
@@ -2515,13 +2519,17 @@ func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id string) (res *Res
 	if a.declined {
 		return g.finish(l, &Result{Status: StatusDenied, Note: a.note, Message: "The person declined the handoff."}), true
 	}
-	return g.handedBackResult(ctx, l, a.note), true
+	return g.handedBackResult(ctx, l, a.note, a.auto), true
 }
 
-func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string) *Result {
+func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string, auto bool) *Result {
+	back := "The person handed control back"
+	if auto {
+		back = "Pinky handed control back automatically"
+	}
 	g.mu.Lock()
 	if waitingLocked(l.dev) {
-		res := setupResultLocked(l.dev, fmt.Sprintf("The person handed control back, but %s still waits for a step before Pinky can use it.", l.dev.name()))
+		res := setupResultLocked(l.dev, fmt.Sprintf("%s, but %s still waits for a step before Pinky can use it.", back, l.dev.name()))
 		res.Note = note
 		g.mu.Unlock()
 		return g.finish(l, res)
@@ -2540,17 +2548,17 @@ func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string) *
 		// The handoff has ended: no later call returns the note.
 		res := g.readError(l, err)
 		res.Note = note
-		res.Message = "The person handed control back. " + res.Message
+		res.Message = back + ". " + res.Message
 		return g.finish(l, res)
 	}
 	res := g.screenResult(l, cur, true)
 	g.startShot(l.dev, cur)
 	res.Status = StatusSettled
 	res.Note = note
-	res.Message = "The person handed control back."
+	res.Message = back + "."
 	if cur.Locked {
 		res.Status = StatusLocked
-		res.Message = lockedNote(r, "The person handed control back, but the phone is locked.")
+		res.Message = lockedNote(r, back+", but the phone is locked.")
 	}
 	return g.finish(l, res)
 }

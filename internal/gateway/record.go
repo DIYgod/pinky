@@ -369,6 +369,7 @@ func (g *Gateway) finishLeaseLocked(l *lease, outcome, summary string, noteStop 
 	}
 	l.ended, l.endedBy = true, outcome
 	d := l.dev
+	g.cancelAutoHandbackLocked(d)
 	g.quietLocked(d, quietHandoff, false)
 	// What the proxy captured belongs to the task: it goes with it, and
 	// the proxy stops (and the phone's proxy setting goes back) shortly.

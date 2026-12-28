@@ -258,6 +258,7 @@ func (g *Gateway) Needs() []NeedView {
 		out = append(out, NeedView{ID: info.ID, Kind: kind, Approval: info.Kind, DeviceID: info.Binding.Device, DeviceName: info.DeviceName,
 			App: info.App, Agent: info.Agent, TaskID: info.TaskID, Title: info.Title, Detail: info.Detail, Rule: info.Rule,
 			Created: info.Created, Deadline: info.Deadline, Screenshot: info.Screenshot, Target: info.Target,
+			TimeoutDecision: Decision(info.TimeoutDecision), AutoTimeout: info.AutoTimeout,
 			Point: info.Point, To: info.To, Point2: info.Point2, To2: info.To2, Path: info.Path, AlwaysAllow: g.canAlwaysAllow(info), AllowTask: canAllowTask(info),
 			Unblock: isUnblock(info), ReadOnly: askedReadOnly(info), Apps: askedApps(info)})
 	}
@@ -415,7 +416,7 @@ func (g *Gateway) Decide(needID string, d Decision, note string) error {
 			if l == nil {
 				return g.decide(needID, approval.Deny, note)
 			}
-			if err := g.answerHandoff(l, needID, approval.Deny, note); err != nil {
+			if err := g.answerHandoff(l, needID, approval.Deny, note, false); err != nil {
 				return ErrUnknownNeed
 			}
 			return nil
@@ -583,6 +584,7 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 	if byInput {
 		d.personInput = true
 	}
+	g.resetAutoHandbackLocked(d)
 	if d.inflight != nil {
 		d.inflight()
 	}
@@ -610,6 +612,23 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 		return err
 	}
 	g.mu.Lock()
+	l, handoffs := g.handBackLocked(d, note, false)
+	g.mu.Unlock()
+	for _, id := range handoffs {
+		_ = g.answerHandoff(l, id, approval.AllowOnce, note, false)
+	}
+	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
+	if l != nil {
+		g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
+	}
+	return nil
+}
+
+// handBackLocked is HandBack's state change, with g.mu held: it returns the
+// lease and the handoffs still to answer once the lock is released. auto
+// hand-back uses it too, so both clear the same takeover and quiet state.
+func (g *Gateway) handBackLocked(d *device, note string, auto bool) (*lease, []string) {
+	g.cancelAutoHandbackLocked(d)
 	d.person, d.personInput = false, false
 	// The person may have used the phone itself, which an iPhone does not
 	// report: what they left in front is not an app that came by itself
@@ -620,9 +639,7 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	l := d.lease
 	if l == nil {
 		g.wakeLocked(d)
-		g.mu.Unlock()
-		g.emit(Event{Kind: EventDevices, DeviceID: d.id})
-		return nil
+		return nil, nil
 	}
 	if l.task.ended.IsZero() {
 		l.task.state = TaskWorking
@@ -636,17 +653,11 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	}
 	if len(handoffs) == 0 {
 		// The agent's next phone_handoff returns at once, with the note.
-		l.answer = &handoffAnswer{note: note}
+		l.answer = &handoffAnswer{auto: auto, note: note}
 		l.lastUsed = time.Now()
 	}
 	g.wakeLocked(d)
-	g.mu.Unlock()
-	for _, id := range handoffs {
-		_ = g.answerHandoff(l, id, approval.AllowOnce, note)
-	}
-	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
-	g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
-	return nil
+	return l, handoffs
 }
 
 // Stop implements API: the device's lease ends, its pending actions are

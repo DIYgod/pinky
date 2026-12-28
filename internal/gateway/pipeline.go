@@ -1732,7 +1732,7 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	if p.unblock {
 		app = appLabel(p.input.Launch) // the card is about the app to open
 	}
-	info := g.approvals.Open(approval.Request{
+	info := g.openApproval(approval.Request{
 		Kind: approval.KindAction, Binding: g.binding(l, a), Rule: v.Rule, Title: approvalTitle(sa, p, v),
 		Detail: detail, App: app, Agent: l.session.agent.Name, TaskID: l.task.id,
 		DeviceName: l.dev.name(), Screenshot: shot, Target: target, Point: point, To: to, Point2: point2, To2: to2, Path: path,
@@ -2152,9 +2152,15 @@ func (g *Gateway) runApproved(ctx context.Context, l *lease, c Call, a Action, i
 	res = g.execute(ctx, l, c, a, p, cur, idx)
 	res.Note = out.Note
 	msg := "The person allowed this once."
+	if out.TimedOut {
+		msg = "Nobody answered in time, so Pinky allowed this once."
+	}
 	switch {
 	case snap.unblock:
 		msg = unblockedMessage(snap.grantApp)
+		if out.TimedOut {
+			msg = "Nobody answered in time, so Pinky " + strings.TrimPrefix(msg, "The person ")
+		}
 	case out.Decision == approval.AllowAlways && len(v.Exempted) > 0:
 		// Gateway.Decide kept the answer (always.go), so the action no
 		// longer asks.

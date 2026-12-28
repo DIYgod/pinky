@@ -20297,6 +20297,74 @@ func (msgs Messages) NeedsApproveNoApps() string {
 	return Catalog.Format(msgs.locale, "needsApproveNoApps", nil)
 }
 
+// NeedsAutoAllowIn says "No answer in {duration}: Pinky allows it automatically."
+// in the language the app shows.
+//
+// On a Needs you approval card when automatic approval handling is on and
+// will allow it after the countdown; duration is as "29 s".
+func NeedsAutoAllowIn(duration string) string { return In(i18n.Locale()).NeedsAutoAllowIn(duration) }
+
+// NeedsAutoAllowIn says "No answer in {duration}: Pinky allows it automatically."
+// in the language of msgs.
+//
+// On a Needs you approval card when automatic approval handling is on and
+// will allow it after the countdown; duration is as "29 s".
+func (msgs Messages) NeedsAutoAllowIn(duration string) string {
+	return Catalog.Format(msgs.locale, "needsAutoAllowIn", map[string]any{"duration": duration})
+}
+
+// NeedsAutoDenyIn says "No answer in {duration}: Pinky denies it automatically."
+// in the language the app shows.
+//
+// On a Needs you approval card when automatic approval handling is on and
+// will deny it after the countdown; duration is as "29 s".
+func NeedsAutoDenyIn(duration string) string { return In(i18n.Locale()).NeedsAutoDenyIn(duration) }
+
+// NeedsAutoDenyIn says "No answer in {duration}: Pinky denies it automatically."
+// in the language of msgs.
+//
+// On a Needs you approval card when automatic approval handling is on and
+// will deny it after the countdown; duration is as "29 s".
+func (msgs Messages) NeedsAutoDenyIn(duration string) string {
+	return Catalog.Format(msgs.locale, "needsAutoDenyIn", map[string]any{"duration": duration})
+}
+
+// NeedsAutoHandBackIn says "No answer in {duration}: Pinky hands control back to {agent} automatically."
+// in the language the app shows.
+//
+// On a handoff card when automatic hand-back is on and will hand back after
+// the countdown; duration is as "29 s".
+func NeedsAutoHandBackIn(duration string, agent string) string {
+	return In(i18n.Locale()).NeedsAutoHandBackIn(duration, agent)
+}
+
+// NeedsAutoHandBackIn says "No answer in {duration}: Pinky hands control back to {agent} automatically."
+// in the language of msgs.
+//
+// On a handoff card when automatic hand-back is on and will hand back after
+// the countdown; duration is as "29 s".
+func (msgs Messages) NeedsAutoHandBackIn(duration string, agent string) string {
+	return Catalog.Format(msgs.locale, "needsAutoHandBackIn", map[string]any{"duration": duration, "agent": agent})
+}
+
+// NeedsAutoDeclineIn says "No answer in {duration}: Pinky declines the handoff automatically."
+// in the language the app shows.
+//
+// On a handoff card when automatic hand-back is on and its handoff timeout
+// will decline it; duration is as "29 s".
+func NeedsAutoDeclineIn(duration string) string {
+	return In(i18n.Locale()).NeedsAutoDeclineIn(duration)
+}
+
+// NeedsAutoDeclineIn says "No answer in {duration}: Pinky declines the handoff automatically."
+// in the language of msgs.
+//
+// On a handoff card when automatic hand-back is on and its handoff timeout
+// will decline it; duration is as "29 s".
+func (msgs Messages) NeedsAutoDeclineIn(duration string) string {
+	return Catalog.Format(msgs.locale, "needsAutoDeclineIn", map[string]any{"duration": duration})
+}
+
 // NeedsDecline says "Decline"
 // in the language the app shows.
 //
@@ -21953,6 +22021,58 @@ func (msgs Messages) PanelCancel() string {
 	return Catalog.Format(msgs.locale, "panelCancel", nil)
 }
 
+// PanelAllowsIn says "Allows in {duration}"
+// in the language the app shows.
+//
+// Top right of the floating approval panel: the approval will be allowed
+// automatically when this time runs out. duration is as "42 s".
+func PanelAllowsIn(duration string) string { return In(i18n.Locale()).PanelAllowsIn(duration) }
+
+// PanelAllowsIn says "Allows in {duration}"
+// in the language of msgs.
+//
+// Top right of the floating approval panel: the approval will be allowed
+// automatically when this time runs out. duration is as "42 s".
+func (msgs Messages) PanelAllowsIn(duration string) string {
+	return Catalog.Format(msgs.locale, "panelAllowsIn", map[string]any{"duration": duration})
+}
+
+// PanelHandsBackIn says "Hands back in {duration}"
+// in the language the app shows.
+//
+// Top right of the floating approval panel for a handoff when automatic
+// hand-back is on: control will go back to the agent when this time runs
+// out. duration is as "42 s".
+func PanelHandsBackIn(duration string) string { return In(i18n.Locale()).PanelHandsBackIn(duration) }
+
+// PanelHandsBackIn says "Hands back in {duration}"
+// in the language of msgs.
+//
+// Top right of the floating approval panel for a handoff when automatic
+// hand-back is on: control will go back to the agent when this time runs
+// out. duration is as "42 s".
+func (msgs Messages) PanelHandsBackIn(duration string) string {
+	return Catalog.Format(msgs.locale, "panelHandsBackIn", map[string]any{"duration": duration})
+}
+
+// PanelDeclinesIn says "Declines in {duration}"
+// in the language the app shows.
+//
+// Top right of the floating approval panel for a handoff when its automatic
+// timeout declines it: the handoff will be declined when this time runs
+// out. duration is as "42 s".
+func PanelDeclinesIn(duration string) string { return In(i18n.Locale()).PanelDeclinesIn(duration) }
+
+// PanelDeclinesIn says "Declines in {duration}"
+// in the language of msgs.
+//
+// Top right of the floating approval panel for a handoff when its automatic
+// timeout declines it: the handoff will be declined when this time runs
+// out. duration is as "42 s".
+func (msgs Messages) PanelDeclinesIn(duration string) string {
+	return Catalog.Format(msgs.locale, "panelDeclinesIn", map[string]any{"duration": duration})
+}
+
 // PanelDeclined says "Declined"
 // in the language the app shows.
 //
@@ -22577,6 +22697,78 @@ func PhoneBackgroundUnsupported() string { return In(i18n.Locale()).PhoneBackgro
 // switch is disabled).
 func (msgs Messages) PhoneBackgroundUnsupported() string {
 	return Catalog.Format(msgs.locale, "phoneBackgroundUnsupported", nil)
+}
+
+// PhoneBannerAutoHandBack says " Hands back automatically after {duration} without input."
+// in the language the app shows.
+//
+// Appended to the banner above the mirror while the person controls a phone
+// and automatic hand-back is on; duration is as "30 s".
+func PhoneBannerAutoHandBack(duration string) string {
+	return In(i18n.Locale()).PhoneBannerAutoHandBack(duration)
+}
+
+// PhoneBannerAutoHandBack says " Hands back automatically after {duration} without input."
+// in the language of msgs.
+//
+// Appended to the banner above the mirror while the person controls a phone
+// and automatic hand-back is on; duration is as "30 s".
+func (msgs Messages) PhoneBannerAutoHandBack(duration string) string {
+	return Catalog.Format(msgs.locale, "phoneBannerAutoHandBack", map[string]any{"duration": duration})
+}
+
+// PhoneBannerAutoDeny says " Declines a waiting handoff after {duration} without input."
+// in the language the app shows.
+//
+// Appended to the banner above the mirror while the person controls a phone
+// and automatic hand-back declines waiting handoffs; duration is as "30 s".
+func PhoneBannerAutoDeny(duration string) string {
+	return In(i18n.Locale()).PhoneBannerAutoDeny(duration)
+}
+
+// PhoneBannerAutoDeny says " Declines a waiting handoff after {duration} without input."
+// in the language of msgs.
+//
+// Appended to the banner above the mirror while the person controls a phone
+// and automatic hand-back declines waiting handoffs; duration is as "30 s".
+func (msgs Messages) PhoneBannerAutoDeny(duration string) string {
+	return Catalog.Format(msgs.locale, "phoneBannerAutoDeny", map[string]any{"duration": duration})
+}
+
+// PhoneBannerHandoffAutoHandBack says " Hands back automatically in {duration} if nobody answers."
+// in the language the app shows.
+//
+// Appended to the banner above the mirror while a handoff waits and
+// automatic hand-back will hand back on timeout; duration is as "30 s".
+func PhoneBannerHandoffAutoHandBack(duration string) string {
+	return In(i18n.Locale()).PhoneBannerHandoffAutoHandBack(duration)
+}
+
+// PhoneBannerHandoffAutoHandBack says " Hands back automatically in {duration} if nobody answers."
+// in the language of msgs.
+//
+// Appended to the banner above the mirror while a handoff waits and
+// automatic hand-back will hand back on timeout; duration is as "30 s".
+func (msgs Messages) PhoneBannerHandoffAutoHandBack(duration string) string {
+	return Catalog.Format(msgs.locale, "phoneBannerHandoffAutoHandBack", map[string]any{"duration": duration})
+}
+
+// PhoneBannerHandoffAutoDeny says " Declines automatically in {duration} if nobody answers."
+// in the language the app shows.
+//
+// Appended to the banner above the mirror while a handoff waits and
+// automatic hand-back will decline on timeout; duration is as "30 s".
+func PhoneBannerHandoffAutoDeny(duration string) string {
+	return In(i18n.Locale()).PhoneBannerHandoffAutoDeny(duration)
+}
+
+// PhoneBannerHandoffAutoDeny says " Declines automatically in {duration} if nobody answers."
+// in the language of msgs.
+//
+// Appended to the banner above the mirror while a handoff waits and
+// automatic hand-back will decline on timeout; duration is as "30 s".
+func (msgs Messages) PhoneBannerHandoffAutoDeny(duration string) string {
+	return Catalog.Format(msgs.locale, "phoneBannerHandoffAutoDeny", map[string]any{"duration": duration})
 }
 
 // PhoneBannerHandBackHint says "Hand back to let agents use this phone again."
@@ -31347,6 +31539,388 @@ func SettingsSafetyReadOnlyDesc() string { return In(i18n.Locale()).SettingsSafe
 // Settings › Safety: the line under Read-only mode.
 func (msgs Messages) SettingsSafetyReadOnlyDesc() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyReadOnlyDesc", nil)
+}
+
+// SettingsSafetyAutoHandback says "Hand back automatically after you stop using the phone"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the switch that hands a phone back
+// to the agent after the person stops using it. Applies to every phone.
+func SettingsSafetyAutoHandback() string { return In(i18n.Locale()).SettingsSafetyAutoHandback() }
+
+// SettingsSafetyAutoHandback says "Hand back automatically after you stop using the phone"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the switch that hands a phone back
+// to the agent after the person stops using it. Applies to every phone.
+func (msgs Messages) SettingsSafetyAutoHandback() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandback", nil)
+}
+
+// SettingsSafetyAutoHandbackDesc says "When you take over a phone and stop using it, Pinky hands it back to the agent. Applies to every phone."
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the line under Hand back
+// automatically after you stop using the phone.
+func SettingsSafetyAutoHandbackDesc() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackDesc()
+}
+
+// SettingsSafetyAutoHandbackDesc says "When you take over a phone and stop using it, Pinky hands it back to the agent. Applies to every phone."
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the line under Hand back
+// automatically after you stop using the phone.
+func (msgs Messages) SettingsSafetyAutoHandbackDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackDesc", nil)
+}
+
+// SettingsSafetyAutoHandbackAfter says "Hand back after"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the label of the delay before an
+// idle phone is handed back automatically.
+func SettingsSafetyAutoHandbackAfter() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackAfter()
+}
+
+// SettingsSafetyAutoHandbackAfter says "Hand back after"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the label of the delay before an
+// idle phone is handed back automatically.
+func (msgs Messages) SettingsSafetyAutoHandbackAfter() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackAfter", nil)
+}
+
+// SettingsSafetyAutoHandbackAfterDesc says "How long the phone has no new input on the mirror, the phone or its keys."
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the line under Hand back after.
+func SettingsSafetyAutoHandbackAfterDesc() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackAfterDesc()
+}
+
+// SettingsSafetyAutoHandbackAfterDesc says "How long the phone has no new input on the mirror, the phone or its keys."
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the line under Hand back after.
+func (msgs Messages) SettingsSafetyAutoHandbackAfterDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackAfterDesc", nil)
+}
+
+// SettingsSafetyAutoHandbackAction says "When the timer ends"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the label of what the automatic
+// hand-back timer does.
+func SettingsSafetyAutoHandbackAction() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackAction()
+}
+
+// SettingsSafetyAutoHandbackAction says "When the timer ends"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the label of what the automatic
+// hand-back timer does.
+func (msgs Messages) SettingsSafetyAutoHandbackAction() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackAction", nil)
+}
+
+// SettingsSafetyAutoHandbackActionDesc says "Hand control back returns to the agent. Decline handoff refuses a waiting handoff and leaves the phone with you."
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the line under When the timer ends
+// for automatic hand-back.
+func SettingsSafetyAutoHandbackActionDesc() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackActionDesc()
+}
+
+// SettingsSafetyAutoHandbackActionDesc says "Hand control back returns to the agent. Decline handoff refuses a waiting handoff and leaves the phone with you."
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the line under When the timer ends
+// for automatic hand-back.
+func (msgs Messages) SettingsSafetyAutoHandbackActionDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackActionDesc", nil)
+}
+
+// SettingsSafetyAutoHandbackHandoffAfter says "Handoff waits for"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the label of how long a
+// phone_handoff waits while automatic hand-back is on.
+func SettingsSafetyAutoHandbackHandoffAfter() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackHandoffAfter()
+}
+
+// SettingsSafetyAutoHandbackHandoffAfter says "Handoff waits for"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the label of how long a
+// phone_handoff waits while automatic hand-back is on.
+func (msgs Messages) SettingsSafetyAutoHandbackHandoffAfter() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackHandoffAfter", nil)
+}
+
+// SettingsSafetyAutoHandbackHandoffAfterDesc says "While auto hand-back is on, a handoff waits this long for an answer instead of 15 minutes."
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the line under Handoff waits for.
+func SettingsSafetyAutoHandbackHandoffAfterDesc() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackHandoffAfterDesc()
+}
+
+// SettingsSafetyAutoHandbackHandoffAfterDesc says "While auto hand-back is on, a handoff waits this long for an answer instead of 15 minutes."
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the line under Handoff waits for.
+func (msgs Messages) SettingsSafetyAutoHandbackHandoffAfterDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackHandoffAfterDesc", nil)
+}
+
+// SettingsSafetyAutoHandbackHandoffAction says "When a handoff times out"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the label of what a handoff timeout
+// does while automatic hand-back is on.
+func SettingsSafetyAutoHandbackHandoffAction() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackHandoffAction()
+}
+
+// SettingsSafetyAutoHandbackHandoffAction says "When a handoff times out"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the label of what a handoff timeout
+// does while automatic hand-back is on.
+func (msgs Messages) SettingsSafetyAutoHandbackHandoffAction() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackHandoffAction", nil)
+}
+
+// SettingsSafetyAutoHandbackHandoffActionDesc says "Hand control back lets the agent continue automatically. Decline refuses the handoff and keeps the phone with you."
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the line under When a handoff times
+// out.
+func SettingsSafetyAutoHandbackHandoffActionDesc() string {
+	return In(i18n.Locale()).SettingsSafetyAutoHandbackHandoffActionDesc()
+}
+
+// SettingsSafetyAutoHandbackHandoffActionDesc says "Hand control back lets the agent continue automatically. Decline refuses the handoff and keeps the phone with you."
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the line under When a handoff times
+// out.
+func (msgs Messages) SettingsSafetyAutoHandbackHandoffActionDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoHandbackHandoffActionDesc", nil)
+}
+
+// SettingsSafetyAutoActionHandBack says "Hand control back"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the choice that hands control back
+// to the agent on timeout.
+func SettingsSafetyAutoActionHandBack() string {
+	return In(i18n.Locale()).SettingsSafetyAutoActionHandBack()
+}
+
+// SettingsSafetyAutoActionHandBack says "Hand control back"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the choice that hands control back
+// to the agent on timeout.
+func (msgs Messages) SettingsSafetyAutoActionHandBack() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoActionHandBack", nil)
+}
+
+// SettingsSafetyAutoActionDeclineHandoff says "Decline waiting handoff"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the choice that refuses a waiting
+// handoff on timeout and keeps manual control.
+func SettingsSafetyAutoActionDeclineHandoff() string {
+	return In(i18n.Locale()).SettingsSafetyAutoActionDeclineHandoff()
+}
+
+// SettingsSafetyAutoActionDeclineHandoff says "Decline waiting handoff"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the choice that refuses a waiting
+// handoff on timeout and keeps manual control.
+func (msgs Messages) SettingsSafetyAutoActionDeclineHandoff() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAutoActionDeclineHandoff", nil)
+}
+
+// SettingsSafetyApprovalAuto says "Handle approval cards automatically when they time out"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the switch that handles approval
+// cards other than handoffs automatically when nobody answers.
+func SettingsSafetyApprovalAuto() string { return In(i18n.Locale()).SettingsSafetyApprovalAuto() }
+
+// SettingsSafetyApprovalAuto says "Handle approval cards automatically when they time out"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the switch that handles approval
+// cards other than handoffs automatically when nobody answers.
+func (msgs Messages) SettingsSafetyApprovalAuto() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyApprovalAuto", nil)
+}
+
+// SettingsSafetyApprovalAutoDesc says "When nobody answers an approval card (not a handoff), Pinky handles it after the delay below instead of always denyin…"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the line under Handle approval cards
+// automatically when they time out.
+func SettingsSafetyApprovalAutoDesc() string {
+	return In(i18n.Locale()).SettingsSafetyApprovalAutoDesc()
+}
+
+// SettingsSafetyApprovalAutoDesc says "When nobody answers an approval card (not a handoff), Pinky handles it after the delay below instead of always denyin…"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the line under Handle approval cards
+// automatically when they time out.
+func (msgs Messages) SettingsSafetyApprovalAutoDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyApprovalAutoDesc", nil)
+}
+
+// SettingsSafetyApprovalAutoAfter says "Handle after"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the label of the delay before an
+// unanswered approval card is handled automatically.
+func SettingsSafetyApprovalAutoAfter() string {
+	return In(i18n.Locale()).SettingsSafetyApprovalAutoAfter()
+}
+
+// SettingsSafetyApprovalAutoAfter says "Handle after"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the label of the delay before an
+// unanswered approval card is handled automatically.
+func (msgs Messages) SettingsSafetyApprovalAutoAfter() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyApprovalAutoAfter", nil)
+}
+
+// SettingsSafetyApprovalAutoAfterDesc says "How long an approval card waits for an answer before Pinky acts."
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the line under Handle after.
+func SettingsSafetyApprovalAutoAfterDesc() string {
+	return In(i18n.Locale()).SettingsSafetyApprovalAutoAfterDesc()
+}
+
+// SettingsSafetyApprovalAutoAfterDesc says "How long an approval card waits for an answer before Pinky acts."
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the line under Handle after.
+func (msgs Messages) SettingsSafetyApprovalAutoAfterDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyApprovalAutoAfterDesc", nil)
+}
+
+// SettingsSafetyApprovalAutoAction says "When time runs out"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the label of what happens to an
+// unanswered approval card.
+func SettingsSafetyApprovalAutoAction() string {
+	return In(i18n.Locale()).SettingsSafetyApprovalAutoAction()
+}
+
+// SettingsSafetyApprovalAutoAction says "When time runs out"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the label of what happens to an
+// unanswered approval card.
+func (msgs Messages) SettingsSafetyApprovalAutoAction() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyApprovalAutoAction", nil)
+}
+
+// SettingsSafetyApprovalAutoActionDesc says "Allow once lets that action go ahead after the usual safety checks. Deny refuses it."
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the line under When time runs out
+// for approval cards.
+func SettingsSafetyApprovalAutoActionDesc() string {
+	return In(i18n.Locale()).SettingsSafetyApprovalAutoActionDesc()
+}
+
+// SettingsSafetyApprovalAutoActionDesc says "Allow once lets that action go ahead after the usual safety checks. Deny refuses it."
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the line under When time runs out
+// for approval cards.
+func (msgs Messages) SettingsSafetyApprovalAutoActionDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyApprovalAutoActionDesc", nil)
+}
+
+// SettingsSafetyApprovalActionAllowOnce says "Allow once"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the choice that allows an unanswered
+// approval once after the usual safety checks.
+func SettingsSafetyApprovalActionAllowOnce() string {
+	return In(i18n.Locale()).SettingsSafetyApprovalActionAllowOnce()
+}
+
+// SettingsSafetyApprovalActionAllowOnce says "Allow once"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the choice that allows an unanswered
+// approval once after the usual safety checks.
+func (msgs Messages) SettingsSafetyApprovalActionAllowOnce() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyApprovalActionAllowOnce", nil)
+}
+
+// SettingsSafetyApprovalActionDeny says "Deny"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: the choice that denies an unanswered
+// approval when time runs out.
+func SettingsSafetyApprovalActionDeny() string {
+	return In(i18n.Locale()).SettingsSafetyApprovalActionDeny()
+}
+
+// SettingsSafetyApprovalActionDeny says "Deny"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: the choice that denies an unanswered
+// approval when time runs out.
+func (msgs Messages) SettingsSafetyApprovalActionDeny() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyApprovalActionDeny", nil)
+}
+
+// SettingsSafetySeconds says "{count, plural, one {# second} other {# seconds}}"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: a delay in seconds, such as 30
+// seconds.
+func SettingsSafetySeconds(count int) string { return In(i18n.Locale()).SettingsSafetySeconds(count) }
+
+// SettingsSafetySeconds says "{count, plural, one {# second} other {# seconds}}"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: a delay in seconds, such as 30
+// seconds.
+func (msgs Messages) SettingsSafetySeconds(count int) string {
+	return Catalog.Format(msgs.locale, "settingsSafetySeconds", map[string]any{"count": count})
+}
+
+// SettingsSafetyMinutes says "{count, plural, one {# minute} other {# minutes}}"
+// in the language the app shows.
+//
+// Settings › Safety › Protections: a delay in whole minutes, such as 2
+// minutes.
+func SettingsSafetyMinutes(count int) string { return In(i18n.Locale()).SettingsSafetyMinutes(count) }
+
+// SettingsSafetyMinutes says "{count, plural, one {# minute} other {# minutes}}"
+// in the language of msgs.
+//
+// Settings › Safety › Protections: a delay in whole minutes, such as 2
+// minutes.
+func (msgs Messages) SettingsSafetyMinutes(count int) string {
+	return Catalog.Format(msgs.locale, "settingsSafetyMinutes", map[string]any{"count": count})
 }
 
 // SettingsSafetyUnblock says "Unblock"

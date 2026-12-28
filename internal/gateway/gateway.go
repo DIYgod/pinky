@@ -48,9 +48,13 @@ type Options struct {
 	MaxBlock        time.Duration // default 45 s, longest a tool call blocks
 	CallBudget      time.Duration // default 45 s, the time one tool call may take in all (budget.go)
 	HandoffTimeout  time.Duration // default 15 min
-	IdleTimeout     time.Duration // default 10 min without calls ends a lease
-	ReconnectGrace  time.Duration // default 60 s a lease survives a dropped device
-	ResumeGrace     time.Duration // default 2 min a resuming agent's closed session keeps its leases for its next one
+	// AutoTimeouts are Settings › Safety › Protections' automatic hand-back
+	// and approval timeout choices (auto.go). The zero value keeps the old
+	// behavior: both off, 30 s and Allow for each when turned on.
+	AutoTimeouts   AutoTimeouts
+	IdleTimeout    time.Duration // default 10 min without calls ends a lease
+	ReconnectGrace time.Duration // default 60 s a lease survives a dropped device
+	ResumeGrace    time.Duration // default 2 min a resuming agent's closed session keeps its leases for its next one
 	// LocalResumeGrace is ResumeGrace for agents on this computer
 	// (AgentInfo.Reconnect); default 60 s.
 	LocalResumeGrace time.Duration
@@ -120,6 +124,7 @@ func (o *Options) defaults() {
 	set(&o.MaxBlock, 45*time.Second)
 	set(&o.CallBudget, 45*time.Second)
 	set(&o.HandoffTimeout, 15*time.Minute)
+	o.AutoTimeouts = o.AutoTimeouts.normalized()
 	set(&o.IdleTimeout, 10*time.Minute)
 	set(&o.ReconnectGrace, 60*time.Second)
 	set(&o.ResumeGrace, 2*time.Minute)
@@ -174,6 +179,7 @@ type Gateway struct {
 
 	// Guarded by mu.
 	recordOn         bool                      // record the screen of new tasks
+	auto             AutoTimeouts              // automatic hand-back and approval timeout settings (auto.go)
 	background       map[string]bool           // the person's choice per phone: agents on a background display, or not
 	removed          map[string]bool           // phones the person removed, kept off the list while listed over the network (remove.go)
 	removedUnplugged map[string]bool           // of those, the ones seen away from their cable since the removal: unlisted, or listed over Wi-Fi; in memory only, false after a restart (remove.go)
@@ -229,6 +235,7 @@ func New(o Options) (*Gateway, error) {
 	o.defaults()
 	g := &Gateway{
 		opt:              o,
+		auto:             o.AutoTimeouts,
 		log:              o.Logger,
 		policy:           o.Policy,
 		devices:          map[string]*device{},
@@ -358,6 +365,7 @@ func (g *Gateway) Close() error {
 	var devs []driver.Device
 	var connected []string
 	for _, d := range g.devices {
+		g.cancelAutoHandbackLocked(d)
 		if d.dev != nil {
 			devs = append(devs, d.dev)
 			d.dev = nil
@@ -907,6 +915,7 @@ func (g *Gateway) setOffline(d *device, why string) {
 		g.mu.Unlock()
 		return
 	}
+	g.cancelAutoHandbackLocked(d)
 	dev := d.dev
 	d.dev = nil
 	d.online = false

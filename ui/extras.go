@@ -41,6 +41,11 @@ type (
 	readOnlySetter interface {
 		SetReadOnly(deviceID string, on bool) error
 	}
+	// autoTimeoutsSetter applies Settings › Safety › Protections' automatic
+	// hand-back and approval timeout choices to the gateway.
+	autoTimeoutsSetter interface {
+		SetAutoTimeouts(gateway.AutoTimeouts)
+	}
 	historyWiper interface {
 		WipeHistory(ctx context.Context) error
 	}

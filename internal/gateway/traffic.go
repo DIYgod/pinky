@@ -310,7 +310,7 @@ func (g *Gateway) askForTraffic(ctx context.Context, l *lease, c Call, phone, ar
 		if i := strings.TrimSpace(c.Intent); i != "" {
 			detail = s.agent.Name + " · " + i
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindAction, Binding: b, Rule: RuleTraffic, Title: title,
+		info = g.openApproval(approval.Request{Kind: approval.KindAction, Binding: b, Rule: RuleTraffic, Title: title,
 			Detail: detail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name()})
 		if res := g.afterOpen(l, info); res != nil {
 			return res

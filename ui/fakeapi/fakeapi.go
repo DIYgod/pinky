@@ -119,10 +119,11 @@ type API struct {
 	nextID    int
 	shotCache map[string]image.Image
 
-	agents     map[string]*agent
-	readOnly   map[string]bool
-	mediaDir   string            // where MediaPath writes screenshots
-	mediaFiles map[string]string // media id → file
+	agents       map[string]*agent
+	readOnly     map[string]bool
+	autoTimeouts gateway.AutoTimeouts
+	mediaDir     string            // where MediaPath writes screenshots
+	mediaFiles   map[string]string // media id → file
 
 	pairings    []*pairing
 	pairProg    driver.PairingProgress // what the open QR pairings report

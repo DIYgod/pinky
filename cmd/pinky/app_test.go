@@ -79,6 +79,57 @@ func TestSettingsReachTheGateway(t *testing.T) {
 	}
 }
 
+// Automatic hand-back and approval timeout settings reach the gateway at
+// start (startSettings) and as they change (applySettings).
+func TestAutoTimeoutSettingsReachTheGateway(t *testing.T) {
+	providers, _ := demo.World()
+	pol := policy.Default()
+	for cat, e := range demo.PolicyApps() {
+		pol.AddApps(cat, e)
+	}
+	g, err := gateway.New(gateway.Options{Providers: providers, Policy: pol})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	rg := &runningGateway{Policy: pol, G: g}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	off := ui.DefaultSettings()
+	if got := g.AutoTimeouts(); got != gateway.DefaultAutoTimeouts() {
+		t.Fatalf("start defaults: %+v", got)
+	}
+	next := off
+	next.AutoHandback = true
+	next.AutoHandbackAfterSeconds = 45
+	next.AutoHandbackAction = gateway.TimeoutDeny
+	next.AutoHandbackHandoffAfterSeconds = 90
+	next.AutoHandbackHandoffAction = gateway.TimeoutDeny
+	next.ApprovalAutoTimeout = true
+	next.ApprovalAutoTimeoutAfterSeconds = 15
+	next.ApprovalAutoTimeoutAction = gateway.TimeoutDeny
+	startSettings(rg, next, log)
+	want := next.AutoTimeouts()
+	if got := g.AutoTimeouts(); got != want {
+		t.Fatalf("start settings: %+v, want %+v", got, want)
+	}
+
+	off2 := next
+	off2.AutoHandback = false
+	off2.ApprovalAutoTimeout = false
+	applySettings(rg, next, off2, log)
+	got := g.AutoTimeouts()
+	if got.AutoHandback || got.ApprovalAutoTimeout || got.AutoHandbackAfter != 45*time.Second || got.ApprovalAutoTimeoutAfter != 15*time.Second {
+		t.Fatalf("after applySettings: %+v", got)
+	}
+	// Unchanged settings do not overwrite a value the gateway was given.
+	rg.G.SetAutoTimeouts(want)
+	applySettings(rg, off2, off2, log)
+	if g.AutoTimeouts() != want {
+		t.Fatal("unchanged settings changed the gateway")
+	}
+}
+
 // Unblocking a finance app in Settings › Safety unblocks it for agents. The
 // bundled table names Google Wallet by package and by name; a row that kept
 // only the name used to leave it blocked by its package (Wise on an iPhone).

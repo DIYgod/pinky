@@ -91,7 +91,7 @@ Each feature is tagged with the milestone that first ships it (see Roadmap). A b
 | Agent access | Leases: release, idle expiry, revoke from the device card | M1 |
 | Agent access | CLI and SDK for code mode (one script, many steps) | M4 |
 | Agent access | Live screen inside MCP hosts that support MCP Apps | M4 |
-| Safety | Default policy: commit detection, Ask categories, blocked finance apps; approval panel with Allow once, Deny and Take over; no answer in 60 s denies | M1 |
+| Safety | Default policy: commit detection, Ask categories, blocked finance apps; approval panel with Allow once, Deny and Take over; no answer in 60 s denies; opt-in automatic hand-back and approval timeouts in Settings › Safety › Protections ([notes/auto-timeouts.md](notes/auto-timeouts.md)) | M1 |
 | Safety | Emergency stop (global shortcut and Stop all); read-only mode; per-task app allow-list | M1 |
 | Safety | Typing into password and code fields refused; one-time codes masked on the screen and in notifications, and covered in screenshots; notifications from blocked apps hidden | M1 |
 | Safety | Rules editor, per-app rules, "Allow for this task" and "Always allow this kind" | M2 |
@@ -325,7 +325,7 @@ Edits of `rules.yaml` and `apps.yaml` made by hand while Pinky runs take effect 
 
 - A floating panel that never takes focus shows the screenshot with the target highlighted, the agent's `intent`, the matched rule, the task and the agent. A system notification appears too; clicking it opens the panel.
 - Choices: Allow (once) and Deny, and under More options: Allow for this task, Always allow *payments* in *Dinely*, Take over, Deny with a note.
-- The timeout runs from when the panel opens: 60 s by default, then Deny. A tool call blocks for at most 45 s and then returns `approval_pending`; a decision made while no call is open is kept for the next call with that id until the timeout. An agent's first connection waits 5 minutes, and a handoff 15. The person's Allow of a first connection and their hand-back count without a call: an agent that ended its turn, as one in a chat does, gets them whenever it comes back ([mcp.md](mcp.md#approvals)).
+- The timeout runs from when the panel opens: 60 s by default, then Deny. Settings › Safety › Protections may opt into automatic approval-card handling (Allow once or Deny after a configured delay) and automatic hand-back after a person stops using the phone, which also shortens handoffs to 30 s by default and can hand back or decline on timeout ([auto-timeouts.md](notes/auto-timeouts.md)). A tool call blocks for at most 45 s and then returns `approval_pending`; a decision made while no call is open is kept for the next call with that id until the timeout. An agent's first connection waits 5 minutes, and a handoff 15 without automatic hand-back. The person's Allow of a first connection and their hand-back count without a call: an agent that ended its turn, as one in a chat does, gets them whenever it comes back ([mcp.md](mcp.md#approvals)).
 - While an approval is open, the device accepts no other action; `phone_observe` and `phone_wait_for` still work.
 - An `approval_id` is single-use and bound to the device, lease, tool and arguments; a call with other arguments is refused.
 - On approval the gateway re-checks the target's label and position and the screen text shown in the panel (status bar excluded). Any change returns `stale`, and nothing is done.

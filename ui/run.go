@@ -198,8 +198,33 @@ type Settings struct {
 	// PhoneCredentials lets agents type passwords and one-time codes on
 	// phones, asking the person in each app (policy.File.PhoneCredentials).
 	PhoneCredentials bool
-	KeepDays         int
-	Record           bool
+	// AutoHandback hands a phone back to the agent after the person stops
+	// using it (gateway.AutoTimeouts). Applies to every phone.
+	AutoHandback bool
+	// AutoHandbackAfterSeconds is how long the person may stop using a
+	// phone they took over before Pinky hands it back; default 30.
+	AutoHandbackAfterSeconds int
+	// AutoHandbackAction is gateway.TimeoutAllow (hand control back) or
+	// gateway.TimeoutDeny (decline a waiting handoff and keep control).
+	AutoHandbackAction gateway.TimeoutAction
+	// AutoHandbackHandoffAfterSeconds is how long a phone_handoff waits for
+	// an answer while AutoHandback is on; default 30. Off, it keeps the
+	// 15-minute timeout and Deny.
+	AutoHandbackHandoffAfterSeconds int
+	// AutoHandbackHandoffAction is gateway.TimeoutAllow (hand control back)
+	// or gateway.TimeoutDeny (decline the handoff).
+	AutoHandbackHandoffAction gateway.TimeoutAction
+	// ApprovalAutoTimeout handles approval cards other than handoffs when
+	// nobody answers; off keeps the existing timeouts and Deny.
+	ApprovalAutoTimeout bool
+	// ApprovalAutoTimeoutAfterSeconds is how long a card waits for an
+	// answer before the automatic action; default 30.
+	ApprovalAutoTimeoutAfterSeconds int
+	// ApprovalAutoTimeoutAction is gateway.TimeoutAllow (AllowOnce) or
+	// gateway.TimeoutDeny.
+	ApprovalAutoTimeoutAction gateway.TimeoutAction
+	KeepDays                  int
+	Record                    bool
 	// SmallerRecordings makes each task's recording smaller when the task
 	// ends (internal/recording.Smaller); off keeps the phone's own stream.
 	SmallerRecordings bool
@@ -270,6 +295,35 @@ type Settings struct {
 	// PilotNoMemory keeps tasks from reading and suggesting the person's
 	// notes (Settings › Agents › Ask Pinky › Memory); the notes stay.
 	PilotNoMemory bool
+}
+
+// defaultAutoTimeoutSeconds is the delay Settings › Safety offers first
+// for automatic hand-back, handoffs and approval cards.
+const defaultAutoTimeoutSeconds = 30
+
+// autoTimeoutSeconds keeps a positive custom value from settings.json and
+// falls back to the default for zero or negative ones.
+func autoTimeoutSeconds(v int) int {
+	if v <= 0 {
+		return defaultAutoTimeoutSeconds
+	}
+	return v
+}
+
+// AutoTimeouts returns the gateway's automatic hand-back and approval
+// timeout settings from s.
+func (s Settings) AutoTimeouts() gateway.AutoTimeouts {
+	sec := func(v int) time.Duration { return time.Duration(autoTimeoutSeconds(v)) * time.Second }
+	return gateway.AutoTimeouts{
+		AutoHandback:              s.AutoHandback,
+		AutoHandbackAfter:         sec(s.AutoHandbackAfterSeconds),
+		AutoHandbackAction:        normalizeTimeoutAction(s.AutoHandbackAction),
+		HandoffAfter:              sec(s.AutoHandbackHandoffAfterSeconds),
+		HandoffAction:             normalizeTimeoutAction(s.AutoHandbackHandoffAction),
+		ApprovalAutoTimeout:       s.ApprovalAutoTimeout,
+		ApprovalAutoTimeoutAfter:  sec(s.ApprovalAutoTimeoutAfterSeconds),
+		ApprovalAutoTimeoutAction: normalizeTimeoutAction(s.ApprovalAutoTimeoutAction),
+	}
 }
 
 // PilotConfig is the pilot.Config of the settings.
@@ -378,6 +432,9 @@ func DefaultSettings() Settings {
 			{Name: "Northbank", Kind: "Banking"}, {Name: "Vaultly", Kind: "Passwords"}, {Name: "Coinpouch", Kind: "Wallet"},
 		},
 		UnlockFromComputer: true, HideCodes: true, KeepDays: 30, Record: true, SmallerRecordings: true, RemoteAddr: DefaultRemoteAddr,
+		AutoHandbackAfterSeconds: defaultAutoTimeoutSeconds, AutoHandbackAction: gateway.TimeoutAllow,
+		AutoHandbackHandoffAfterSeconds: defaultAutoTimeoutSeconds, AutoHandbackHandoffAction: gateway.TimeoutAllow,
+		ApprovalAutoTimeoutAfterSeconds: defaultAutoTimeoutSeconds, ApprovalAutoTimeoutAction: gateway.TimeoutAllow,
 		UsageStats:    usageStatsByDefault,
 		AutoUpdate:    true,
 		KeepAwakeAway: true,
@@ -907,6 +964,16 @@ func (a *app) applySettings() {
 	a.applyRecording(a.settings.Record)
 	a.applyRecordingSize(a.settings.SmallerRecordings)
 	a.applyRetention(a.settings.KeepDays)
+	a.applyAutoTimeouts()
+}
+
+// applyAutoTimeouts passes the automatic hand-back and approval timeout
+// settings to a gateway that takes them.
+func (a *app) applyAutoTimeouts() {
+	if at, ok := a.api.(autoTimeoutsSetter); ok {
+		t := a.settings.AutoTimeouts()
+		a.setq.push("auto-timeouts", func() { at.SetAutoTimeouts(t) })
+	}
 }
 
 // applyRecording, applyRetention and applyReadOnly pass a setting the

@@ -7676,6 +7676,50 @@
   "@needsApproveNoApps": {
     "description": "The tooltip of the disabled Allow button (needsAllow) on a first-connection card, and of the disabled Save button under an agent in Settings › Agents, when \"Only the apps I choose\" is chosen and no app is named yet."
   },
+  "needsAutoAllowIn": "No answer in {duration}: Pinky allows it automatically.",
+  "@needsAutoAllowIn": {
+    "description": "On a Needs you approval card when automatic approval handling is on and will allow it after the countdown; duration is as \"29 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "29 s"
+      }
+    }
+  },
+  "needsAutoDenyIn": "No answer in {duration}: Pinky denies it automatically.",
+  "@needsAutoDenyIn": {
+    "description": "On a Needs you approval card when automatic approval handling is on and will deny it after the countdown; duration is as \"29 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "29 s"
+      }
+    }
+  },
+  "needsAutoHandBackIn": "No answer in {duration}: Pinky hands control back to {agent} automatically.",
+  "@needsAutoHandBackIn": {
+    "description": "On a handoff card when automatic hand-back is on and will hand back after the countdown; duration is as \"29 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "29 s"
+      },
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "needsAutoDeclineIn": "No answer in {duration}: Pinky declines the handoff automatically.",
+  "@needsAutoDeclineIn": {
+    "description": "On a handoff card when automatic hand-back is on and its handoff timeout will decline it; duration is as \"29 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "29 s"
+      }
+    }
+  },
   "needsDecline": "Decline",
   "@needsDecline": {
     "description": "Button (or link) on a handoff card: tells the agent the person won't do what it asked."
@@ -8264,6 +8308,36 @@
   "@panelCancel": {
     "description": "Button in the floating approval panel's note editor: back to the approval without denying it."
   },
+  "panelAllowsIn": "Allows in {duration}",
+  "@panelAllowsIn": {
+    "description": "Top right of the floating approval panel: the approval will be allowed automatically when this time runs out. duration is as \"42 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "42 s"
+      }
+    }
+  },
+  "panelHandsBackIn": "Hands back in {duration}",
+  "@panelHandsBackIn": {
+    "description": "Top right of the floating approval panel for a handoff when automatic hand-back is on: control will go back to the agent when this time runs out. duration is as \"42 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "42 s"
+      }
+    }
+  },
+  "panelDeclinesIn": "Declines in {duration}",
+  "@panelDeclinesIn": {
+    "description": "Top right of the floating approval panel for a handoff when its automatic timeout declines it: the handoff will be declined when this time runs out. duration is as \"42 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "42 s"
+      }
+    }
+  },
   "panelDeclined": "Declined",
   "@panelDeclined": {
     "description": "The floating approval panel's confirmation title after Decline on a handoff."
@@ -8533,6 +8607,46 @@
   "phoneBackgroundUnsupported": "This phone can't give agents a second screen.",
   "@phoneBackgroundUnsupported": {
     "description": "Under Work in the background in ⋯, when the phone can't do it (the switch is disabled)."
+  },
+  "phoneBannerAutoHandBack": " Hands back automatically after {duration} without input.",
+  "@phoneBannerAutoHandBack": {
+    "description": "Appended to the banner above the mirror while the person controls a phone and automatic hand-back is on; duration is as \"30 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "30 s"
+      }
+    }
+  },
+  "phoneBannerAutoDeny": " Declines a waiting handoff after {duration} without input.",
+  "@phoneBannerAutoDeny": {
+    "description": "Appended to the banner above the mirror while the person controls a phone and automatic hand-back declines waiting handoffs; duration is as \"30 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "30 s"
+      }
+    }
+  },
+  "phoneBannerHandoffAutoHandBack": " Hands back automatically in {duration} if nobody answers.",
+  "@phoneBannerHandoffAutoHandBack": {
+    "description": "Appended to the banner above the mirror while a handoff waits and automatic hand-back will hand back on timeout; duration is as \"30 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "30 s"
+      }
+    }
+  },
+  "phoneBannerHandoffAutoDeny": " Declines automatically in {duration} if nobody answers.",
+  "@phoneBannerHandoffAutoDeny": {
+    "description": "Appended to the banner above the mirror while a handoff waits and automatic hand-back will decline on timeout; duration is as \"30 s\".",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "30 s"
+      }
+    }
   },
   "phoneBannerHandBackHint": "Hand back to let agents use this phone again.",
   "@phoneBannerHandBackHint": {
@@ -11399,6 +11513,106 @@
   "settingsSafetyReadOnlyDesc": "Agents can browse, not commit",
   "@settingsSafetyReadOnlyDesc": {
     "description": "Settings › Safety: the line under Read-only mode."
+  },
+  "settingsSafetyAutoHandback": "Hand back automatically after you stop using the phone",
+  "@settingsSafetyAutoHandback": {
+    "description": "Settings › Safety › Protections: the switch that hands a phone back to the agent after the person stops using it. Applies to every phone."
+  },
+  "settingsSafetyAutoHandbackDesc": "When you take over a phone and stop using it, Pinky hands it back to the agent. Applies to every phone.",
+  "@settingsSafetyAutoHandbackDesc": {
+    "description": "Settings › Safety › Protections: the line under Hand back automatically after you stop using the phone."
+  },
+  "settingsSafetyAutoHandbackAfter": "Hand back after",
+  "@settingsSafetyAutoHandbackAfter": {
+    "description": "Settings › Safety › Protections: the label of the delay before an idle phone is handed back automatically."
+  },
+  "settingsSafetyAutoHandbackAfterDesc": "How long the phone has no new input on the mirror, the phone or its keys.",
+  "@settingsSafetyAutoHandbackAfterDesc": {
+    "description": "Settings › Safety › Protections: the line under Hand back after."
+  },
+  "settingsSafetyAutoHandbackAction": "When the timer ends",
+  "@settingsSafetyAutoHandbackAction": {
+    "description": "Settings › Safety › Protections: the label of what the automatic hand-back timer does."
+  },
+  "settingsSafetyAutoHandbackActionDesc": "Hand control back returns to the agent. Decline handoff refuses a waiting handoff and leaves the phone with you.",
+  "@settingsSafetyAutoHandbackActionDesc": {
+    "description": "Settings › Safety › Protections: the line under When the timer ends for automatic hand-back."
+  },
+  "settingsSafetyAutoHandbackHandoffAfter": "Handoff waits for",
+  "@settingsSafetyAutoHandbackHandoffAfter": {
+    "description": "Settings › Safety › Protections: the label of how long a phone_handoff waits while automatic hand-back is on."
+  },
+  "settingsSafetyAutoHandbackHandoffAfterDesc": "While auto hand-back is on, a handoff waits this long for an answer instead of 15 minutes.",
+  "@settingsSafetyAutoHandbackHandoffAfterDesc": {
+    "description": "Settings › Safety › Protections: the line under Handoff waits for."
+  },
+  "settingsSafetyAutoHandbackHandoffAction": "When a handoff times out",
+  "@settingsSafetyAutoHandbackHandoffAction": {
+    "description": "Settings › Safety › Protections: the label of what a handoff timeout does while automatic hand-back is on."
+  },
+  "settingsSafetyAutoHandbackHandoffActionDesc": "Hand control back lets the agent continue automatically. Decline refuses the handoff and keeps the phone with you.",
+  "@settingsSafetyAutoHandbackHandoffActionDesc": {
+    "description": "Settings › Safety › Protections: the line under When a handoff times out."
+  },
+  "settingsSafetyAutoActionHandBack": "Hand control back",
+  "@settingsSafetyAutoActionHandBack": {
+    "description": "Settings › Safety › Protections: the choice that hands control back to the agent on timeout."
+  },
+  "settingsSafetyAutoActionDeclineHandoff": "Decline waiting handoff",
+  "@settingsSafetyAutoActionDeclineHandoff": {
+    "description": "Settings › Safety › Protections: the choice that refuses a waiting handoff on timeout and keeps manual control."
+  },
+  "settingsSafetyApprovalAuto": "Handle approval cards automatically when they time out",
+  "@settingsSafetyApprovalAuto": {
+    "description": "Settings › Safety › Protections: the switch that handles approval cards other than handoffs automatically when nobody answers."
+  },
+  "settingsSafetyApprovalAutoDesc": "When nobody answers an approval card (not a handoff), Pinky handles it after the delay below instead of always denying. Applies to every phone.",
+  "@settingsSafetyApprovalAutoDesc": {
+    "description": "Settings › Safety › Protections: the line under Handle approval cards automatically when they time out."
+  },
+  "settingsSafetyApprovalAutoAfter": "Handle after",
+  "@settingsSafetyApprovalAutoAfter": {
+    "description": "Settings › Safety › Protections: the label of the delay before an unanswered approval card is handled automatically."
+  },
+  "settingsSafetyApprovalAutoAfterDesc": "How long an approval card waits for an answer before Pinky acts.",
+  "@settingsSafetyApprovalAutoAfterDesc": {
+    "description": "Settings › Safety › Protections: the line under Handle after."
+  },
+  "settingsSafetyApprovalAutoAction": "When time runs out",
+  "@settingsSafetyApprovalAutoAction": {
+    "description": "Settings › Safety › Protections: the label of what happens to an unanswered approval card."
+  },
+  "settingsSafetyApprovalAutoActionDesc": "Allow once lets that action go ahead after the usual safety checks. Deny refuses it.",
+  "@settingsSafetyApprovalAutoActionDesc": {
+    "description": "Settings › Safety › Protections: the line under When time runs out for approval cards."
+  },
+  "settingsSafetyApprovalActionAllowOnce": "Allow once",
+  "@settingsSafetyApprovalActionAllowOnce": {
+    "description": "Settings › Safety › Protections: the choice that allows an unanswered approval once after the usual safety checks."
+  },
+  "settingsSafetyApprovalActionDeny": "Deny",
+  "@settingsSafetyApprovalActionDeny": {
+    "description": "Settings › Safety › Protections: the choice that denies an unanswered approval when time runs out."
+  },
+  "settingsSafetySeconds": "{count, plural, one {# second} other {# seconds}}",
+  "@settingsSafetySeconds": {
+    "description": "Settings › Safety › Protections: a delay in seconds, such as 30 seconds.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "settingsSafetyMinutes": "{count, plural, one {# minute} other {# minutes}}",
+  "@settingsSafetyMinutes": {
+    "description": "Settings › Safety › Protections: a delay in whole minutes, such as 2 minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
   },
   "settingsSafetyUnblock": "Unblock",
   "@settingsSafetyUnblock": {

@@ -5,7 +5,8 @@
 // never to agents, so a prompt-injected agent cannot approve its own action.
 // An approval:
 //
-//   - times out from when it opens (60 s by default) and then counts as Deny;
+//   - times out from when it opens (60 s by default) and then counts as Deny,
+//     or AllowOnce when the request asked for an automatic allow;
 //   - is bound to the session, device, lease, tool and arguments of the call
 //     that opened it, and a call with other arguments is refused;
 //   - is single-use: the call that receives the decision consumes it;
@@ -94,6 +95,13 @@ type Request struct {
 	Screen screen.Size
 	// Timeout overrides the center's timeout; handoffs wait longer.
 	Timeout time.Duration
+	// TimeoutDecision is what happens when nobody answers before the
+	// deadline: AllowOnce lets the call go ahead, Deny (the default) refuses
+	// it. Other decisions count as Deny.
+	TimeoutDecision Decision
+	// AutoTimeout is set when an automatic timeout setting chose Timeout and
+	// TimeoutDecision, so the client can show what will happen.
+	AutoTimeout bool
 	// Data is the gateway's own state, such as what to re-check on approval.
 	Data any
 }
@@ -182,6 +190,7 @@ type entry struct {
 	Info
 	done  chan struct{} // closed when no longer open
 	timer *time.Timer
+	gen   uint64 // invalidates a timer replaced by Retime
 }
 
 type tomb struct {
@@ -221,12 +230,21 @@ func (c *Center) Open(r Request) Info { return c.open(r, false) }
 // OpenOnce reuses a matching card while it waits for an answer or a caller to collect it.
 func (c *Center) OpenOnce(r Request) Info { return c.open(r, true) }
 
+func timeoutDecision(d Decision) Decision {
+	if d == AllowOnce {
+		return AllowOnce
+	}
+	return Deny
+}
+
 func (c *Center) open(r Request, once bool) Info {
 	now := time.Now()
 	timeout := r.Timeout
 	if timeout <= 0 {
 		timeout = c.opt.Timeout
 	}
+	r.Timeout = timeout
+	r.TimeoutDecision = timeoutDecision(r.TimeoutDecision)
 	e := &entry{Info: Info{ID: newID(), Request: r, Created: now, Deadline: now.Add(timeout), State: Open},
 		done: make(chan struct{})}
 	c.mu.Lock()
@@ -249,24 +267,65 @@ func (c *Center) open(r Request, once bool) Info {
 		}
 	}
 	c.all[e.ID] = e
-	id := e.ID
-	e.timer = time.AfterFunc(timeout, func() { c.expire(id) })
+	c.armLocked(e)
 	info := e.Info
 	c.mu.Unlock()
 	c.changed()
 	return info
 }
 
-// expire runs at the deadline: an open approval becomes Deny.
-func (c *Center) expire(id string) {
+// armLocked schedules the timeout of an open approval. Callers hold c.mu.
+func (c *Center) armLocked(e *entry) {
+	e.gen++
+	gen := e.gen
+	id := e.ID
+	delay := time.Until(e.Deadline)
+	if delay < 0 {
+		delay = 0
+	}
+	e.timer = time.AfterFunc(delay, func() { c.expire(id, gen) })
+}
+
+// Retime updates an open approval's deadline, what its timeout does and
+// whether an automatic setting chose them, as when the settings change.
+// It returns false for an approval that was answered or is gone.
+func (c *Center) Retime(id string, deadline time.Time, decision Decision, auto bool) bool {
+	decision = timeoutDecision(decision)
 	c.mu.Lock()
 	e, ok := c.all[id]
 	if !ok || e.State != Open {
 		c.mu.Unlock()
+		return false
+	}
+	if e.Deadline.Equal(deadline) && e.TimeoutDecision == decision && e.AutoTimeout == auto {
+		c.mu.Unlock()
+		return false
+	}
+	if e.timer != nil {
+		e.timer.Stop()
+	}
+	e.Request.Timeout = deadline.Sub(e.Created)
+	e.Deadline = deadline
+	e.TimeoutDecision = decision
+	e.AutoTimeout = auto
+	c.armLocked(e)
+	c.mu.Unlock()
+	c.changed()
+	return true
+}
+
+// expire runs at the deadline: an open approval becomes Deny, or AllowOnce
+// when the request asked for an automatic allow.
+func (c *Center) expire(id string, gen uint64) {
+	c.mu.Lock()
+	e, ok := c.all[id]
+	if !ok || e.State != Open || e.gen != gen {
+		c.mu.Unlock()
 		return
 	}
-	e.State, e.Decision, e.TimedOut, e.DecidedAt = Decided, Deny, true, time.Now()
-	e.Note = "No answer in " + Human(e.Deadline.Sub(e.Created)) + "."
+	decision := timeoutDecision(e.TimeoutDecision)
+	e.State, e.Decision, e.TimedOut, e.DecidedAt = Decided, decision, true, time.Now()
+	e.Note = timeoutNote(e.Kind, e.Deadline.Sub(e.Created), decision)
 	info := e.Info
 	close(e.done)
 	c.keepLocked(e)
@@ -275,6 +334,17 @@ func (c *Center) expire(id string) {
 		c.opt.OnTimeout(info)
 	}
 	c.changed()
+}
+
+func timeoutNote(kind Kind, waited time.Duration, decision Decision) string {
+	note := "No answer in " + Human(waited) + "."
+	if decision == AllowOnce {
+		if kind == KindHandoff {
+			return "No answer in " + Human(waited) + "; Pinky handed control back automatically."
+		}
+		return "No answer in " + Human(waited) + "; Pinky allowed it automatically."
+	}
+	return note
 }
 
 // Human writes a duration the way the panel and agents read it: "60 s",

@@ -349,10 +349,17 @@ func (a *app) panelView(c *mg.Context) {
 				}
 				mg.Spacer(c)
 				if !n.Deadline.IsZero() {
-					secs := time.Duration(math.Ceil(max(0, left.Seconds()))) * time.Second
-					word := locales.PanelDeniesIn(elapsed(secs))
-					if n.Kind == gateway.NeedHandoff {
-						word = locales.PanelEndsIn(elapsed(secs))
+					dur := countdown(left)
+					word := locales.PanelDeniesIn(dur)
+					switch {
+					case n.AutoTimeout && n.Kind == gateway.NeedHandoff && n.TimeoutDecision == gateway.AllowOnce:
+						word = locales.PanelHandsBackIn(dur)
+					case n.AutoTimeout && n.Kind == gateway.NeedHandoff:
+						word = locales.PanelDeclinesIn(dur)
+					case n.AutoTimeout && n.TimeoutDecision == gateway.AllowOnce:
+						word = locales.PanelAllowsIn(dur)
+					case n.Kind == gateway.NeedHandoff:
+						word = locales.PanelEndsIn(dur)
 					}
 					mg.Text(c, word).FontSize(fsSmall).TextColor(p.ink2)
 				}

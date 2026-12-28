@@ -3,6 +3,7 @@ package approval
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -76,6 +77,69 @@ func TestTimeoutDenies(t *testing.T) {
 	}
 	if out.Note == "" {
 		t.Fatal("timeout without a note")
+	}
+}
+
+// A request that opted into an automatic allow times out with AllowOnce and
+// tells OnTimeout what it decided, rather than denying like the default.
+func TestTimeoutAllowOnce(t *testing.T) {
+	timedOut := make(chan Info, 1)
+	c := New(Options{Timeout: time.Minute, OnTimeout: func(i Info) { timedOut <- i }})
+	a := c.Open(Request{Kind: KindAction, Binding: bind, Timeout: 25 * time.Millisecond, TimeoutDecision: AllowOnce, AutoTimeout: true})
+	if a.TimeoutDecision != AllowOnce || !a.AutoTimeout {
+		t.Fatalf("opened %+v", a.Request)
+	}
+	out, err := c.Wait(context.Background(), a.ID, time.Second)
+	if err != nil || out.State != Used || out.Decision != AllowOnce || !out.TimedOut {
+		t.Fatalf("timeout: %+v %v", out, err)
+	}
+	if !strings.Contains(out.Note, "allowed it automatically") {
+		t.Fatalf("note %q", out.Note)
+	}
+	select {
+	case info := <-timedOut:
+		if info.ID != a.ID || info.Decision != AllowOnce || !info.TimedOut {
+			t.Fatalf("OnTimeout %+v", info)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("OnTimeout did not run")
+	}
+}
+
+// Retime changes an open approval's deadline and timeout decision, and its
+// generation keeps the replaced timer from firing early or twice.
+func TestRetime(t *testing.T) {
+	var timeouts atomic.Int32
+	c := New(Options{Timeout: time.Minute, OnTimeout: func(Info) { timeouts.Add(1) }})
+	a := c.Open(Request{Kind: KindAction, Binding: bind, Timeout: 80 * time.Millisecond, TimeoutDecision: AllowOnce, AutoTimeout: true})
+	if !c.Retime(a.ID, a.Created.Add(25*time.Millisecond), Deny, true) {
+		t.Fatal("Retime did not update an open approval")
+	}
+	out, err := c.Wait(context.Background(), a.ID, time.Second)
+	if err != nil || out.Decision != Deny || !out.TimedOut {
+		t.Fatalf("retimed timeout: %+v %v", out, err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if n := timeouts.Load(); n != 1 {
+		t.Fatalf("OnTimeout ran %d times, want 1 (the old timer fired)", n)
+	}
+
+	// Extending the deadline keeps the old, earlier timer from expiring the
+	// approval before the new one.
+	b := c.Open(Request{Kind: KindAction, Binding: bind, Timeout: 20 * time.Millisecond, TimeoutDecision: AllowOnce, AutoTimeout: true})
+	if !c.Retime(b.ID, b.Created.Add(150*time.Millisecond), Deny, false) {
+		t.Fatal("Retime did not extend the deadline")
+	}
+	time.Sleep(45 * time.Millisecond)
+	if list := c.List(false); len(list) != 1 || list[0].ID != b.ID {
+		t.Fatalf("expired before the retimed deadline: %+v", list)
+	}
+	out, err = c.Wait(context.Background(), b.ID, time.Second)
+	if err != nil || out.Decision != Deny || !out.TimedOut || out.Waited < 100*time.Millisecond {
+		t.Fatalf("extended timeout: %+v %v", out, err)
+	}
+	if c.Retime(b.ID, time.Now(), AllowOnce, true) {
+		t.Fatal("Retime changed a decided approval")
 	}
 }
 

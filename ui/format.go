@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -138,6 +139,15 @@ func elapsedIn(m locales.Messages, d time.Duration) string {
 		return m.TimeMinutes(strconv.Itoa(s/60), fmt.Sprintf("%02d", s%60))
 	}
 	return m.TimeHours(strconv.Itoa(s/3600), fmt.Sprintf("%02d", s%3600/60))
+}
+
+// countdown formats the time left until a deadline, rounding up to the next
+// second so a countdown shows "1 s" until it actually reaches zero.
+func countdown(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	return elapsed(time.Duration(math.Ceil(d.Seconds())) * time.Second)
 }
 
 // clock formats a duration as a player shows it: "1:48".

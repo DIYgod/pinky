@@ -189,6 +189,21 @@ func (a *API) SetReadOnly(deviceID string, on bool) error {
 	return nil
 }
 
+// SetAutoTimeouts records Settings › Safety › Protections' automatic
+// hand-back and approval timeout choices; AutoTimeouts reports them.
+func (a *API) SetAutoTimeouts(t gateway.AutoTimeouts) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.autoTimeouts = t
+}
+
+// AutoTimeouts returns what SetAutoTimeouts set.
+func (a *API) AutoTimeouts() gateway.AutoTimeouts {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.autoTimeouts
+}
+
 // ReadOnly reports what SetReadOnly set for a phone, or ("") all.
 func (a *API) ReadOnly(deviceID string) bool {
 	a.mu.Lock()

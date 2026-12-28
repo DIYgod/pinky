@@ -76,6 +76,10 @@ type device struct {
 	person bool
 	// personInput is true once the person used the phone during a takeover.
 	personInput bool
+	// autoBackTimer hands the phone back after the person stops using it
+	// (auto.go); autoBackGen invalidates a timer that was cancelled or reset.
+	autoBackTimer *time.Timer
+	autoBackGen   uint64
 	// working is what the driver was last told (driver.WorkWatcher): an
 	// agent works on the phone. workSent: dev was told at all.
 	working, workSent bool
@@ -419,6 +423,7 @@ type handoffAnswer struct {
 	// was open.
 	id       string
 	declined bool
+	auto     bool
 	note     string
 }
 

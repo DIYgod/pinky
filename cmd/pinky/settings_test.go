@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/DIYgod/pinky/internal/gateway"
 	"github.com/DIYgod/pinky/ui"
 )
 
@@ -71,4 +73,45 @@ func TestUnreadableSettingsDeleteAndSendNothing(t *testing.T) {
 	// A folder in its place: a file that is there and cannot be read, on
 	// every system and for root too.
 	t.Run("not readable", func(t *testing.T) { unknown(t, t.TempDir()) })
+}
+
+// Settings files written before automatic hand-back and approval timeouts
+// existed keep the old behavior: both off, 30-second delays and Allow.
+// A positive custom delay stays when the file is saved again.
+func TestAutoTimeoutSettingsBackwardCompatibility(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	old := `{"Preset": 2, "KeepDays": 30, "Record": true}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	s := loadSettings(path, slog.New(slog.NewTextHandler(&log, nil)))
+	if log.Len() != 0 {
+		t.Fatalf("old settings warned: %s", log.String())
+	}
+	if s.AutoHandback || s.AutoHandbackAfterSeconds != 30 || s.AutoHandbackAction != gateway.TimeoutAllow ||
+		s.AutoHandbackHandoffAfterSeconds != 30 || s.AutoHandbackHandoffAction != gateway.TimeoutAllow ||
+		s.ApprovalAutoTimeout || s.ApprovalAutoTimeoutAfterSeconds != 30 || s.ApprovalAutoTimeoutAction != gateway.TimeoutAllow {
+		t.Fatalf("old file defaults: %+v", s)
+	}
+	if got := s.AutoTimeouts(); got != gateway.DefaultAutoTimeouts() {
+		t.Fatalf("old file gateway settings: %+v", got)
+	}
+
+	s.AutoHandback, s.AutoHandbackAfterSeconds, s.AutoHandbackAction = true, 45, gateway.TimeoutDeny
+	s.AutoHandbackHandoffAfterSeconds, s.AutoHandbackHandoffAction = 90, gateway.TimeoutDeny
+	s.ApprovalAutoTimeout, s.ApprovalAutoTimeoutAfterSeconds, s.ApprovalAutoTimeoutAction = true, 15, gateway.TimeoutDeny
+	if err := saveSettings(path, s); err != nil {
+		t.Fatal(err)
+	}
+	got := loadSettings(path, slog.New(slog.NewTextHandler(&log, nil)))
+	if !got.AutoHandback || got.AutoHandbackAfterSeconds != 45 || got.AutoHandbackAction != gateway.TimeoutDeny ||
+		got.AutoHandbackHandoffAfterSeconds != 90 || got.AutoHandbackHandoffAction != gateway.TimeoutDeny ||
+		!got.ApprovalAutoTimeout || got.ApprovalAutoTimeoutAfterSeconds != 15 || got.ApprovalAutoTimeoutAction != gateway.TimeoutDeny {
+		t.Fatalf("custom settings did not round-trip: %+v", got)
+	}
+	at := got.AutoTimeouts()
+	if at.AutoHandbackAfter != 45*time.Second || at.HandoffAfter != 90*time.Second || at.ApprovalAutoTimeoutAfter != 15*time.Second {
+		t.Fatalf("custom delays changed: %+v", at)
+	}
 }

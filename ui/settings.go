@@ -299,6 +299,58 @@ func (a *app) settingsSafety(c *mg.Context) {
 				a.applyReadOnly(st.ReadOnly)
 			}
 		})
+		if a.toggleRow(c, "auto-handback", locales.SettingsSafetyAutoHandback(), locales.SettingsSafetyAutoHandbackDesc(), false, &st.AutoHandback) {
+			a.applyAutoTimeouts()
+		}
+		if st.AutoHandback {
+			limitRow(c, "auto-handback-after", locales.SettingsSafetyAutoHandbackAfter(), locales.SettingsSafetyAutoHandbackAfterDesc(), false,
+				autoTimeoutChoices, autoTimeoutSeconds(st.AutoHandbackAfterSeconds), autoTimeoutLabel,
+				func(v int) {
+					st.AutoHandbackAfterSeconds = v
+					a.changed()
+					a.applyAutoTimeouts()
+				})
+			limitRow(c, "auto-handback-action", locales.SettingsSafetyAutoHandbackAction(), locales.SettingsSafetyAutoHandbackActionDesc(), false,
+				autoActionChoices, normalizeTimeoutAction(st.AutoHandbackAction), autoHandbackActionLabel,
+				func(v gateway.TimeoutAction) {
+					st.AutoHandbackAction = v
+					a.changed()
+					a.applyAutoTimeouts()
+				})
+			limitRow(c, "auto-handback-handoff-after", locales.SettingsSafetyAutoHandbackHandoffAfter(), locales.SettingsSafetyAutoHandbackHandoffAfterDesc(), false,
+				autoTimeoutChoices, autoTimeoutSeconds(st.AutoHandbackHandoffAfterSeconds), autoTimeoutLabel,
+				func(v int) {
+					st.AutoHandbackHandoffAfterSeconds = v
+					a.changed()
+					a.applyAutoTimeouts()
+				})
+			limitRow(c, "auto-handback-handoff-action", locales.SettingsSafetyAutoHandbackHandoffAction(), locales.SettingsSafetyAutoHandbackHandoffActionDesc(), false,
+				autoActionChoices, normalizeTimeoutAction(st.AutoHandbackHandoffAction), handoffTimeoutActionLabel,
+				func(v gateway.TimeoutAction) {
+					st.AutoHandbackHandoffAction = v
+					a.changed()
+					a.applyAutoTimeouts()
+				})
+		}
+		if a.toggleRow(c, "approval-auto", locales.SettingsSafetyApprovalAuto(), locales.SettingsSafetyApprovalAutoDesc(), false, &st.ApprovalAutoTimeout) {
+			a.applyAutoTimeouts()
+		}
+		if st.ApprovalAutoTimeout {
+			limitRow(c, "approval-auto-after", locales.SettingsSafetyApprovalAutoAfter(), locales.SettingsSafetyApprovalAutoAfterDesc(), false,
+				autoTimeoutChoices, autoTimeoutSeconds(st.ApprovalAutoTimeoutAfterSeconds), autoTimeoutLabel,
+				func(v int) {
+					st.ApprovalAutoTimeoutAfterSeconds = v
+					a.changed()
+					a.applyAutoTimeouts()
+				})
+			limitRow(c, "approval-auto-action", locales.SettingsSafetyApprovalAutoAction(), locales.SettingsSafetyApprovalAutoActionDesc(), false,
+				autoActionChoices, normalizeTimeoutAction(st.ApprovalAutoTimeoutAction), approvalTimeoutActionLabel,
+				func(v gateway.TimeoutAction) {
+					st.ApprovalAutoTimeoutAction = v
+					a.changed()
+					a.applyAutoTimeouts()
+				})
+		}
 		desc := locales.SettingsSafetyUnlockDescOther()
 		switch runtime.GOOS {
 		case "darwin":
@@ -318,6 +370,55 @@ func (a *app) settingsSafety(c *mg.Context) {
 		})
 	})
 	a.rulesSection(c)
+}
+
+// autoTimeoutChoices are the delays Settings › Safety offers for automatic
+// hand-back, handoff waits and approval cards, in seconds. A positive
+// custom value from settings.json is added in front by limitRow.
+var autoTimeoutChoices = []int{10, 30, 60, 120, 300}
+
+var autoActionChoices = []gateway.TimeoutAction{gateway.TimeoutAllow, gateway.TimeoutDeny}
+
+func normalizeTimeoutAction(a gateway.TimeoutAction) gateway.TimeoutAction {
+	if a == gateway.TimeoutDeny {
+		return gateway.TimeoutDeny
+	}
+	return gateway.TimeoutAllow
+}
+
+// autoTimeoutLabel names a delay in seconds: "10 seconds", "30 seconds",
+// "1 minute", "2 minutes", "5 minutes"; a custom value that is not whole
+// minutes uses elapsed's "1 min 30 s".
+func autoTimeoutLabel(seconds int) string {
+	s := autoTimeoutSeconds(seconds)
+	switch {
+	case s < 60:
+		return locales.SettingsSafetySeconds(s)
+	case s%60 == 0:
+		return locales.SettingsSafetyMinutes(s / 60)
+	}
+	return elapsed(time.Duration(s) * time.Second)
+}
+
+func autoHandbackActionLabel(a gateway.TimeoutAction) string {
+	if normalizeTimeoutAction(a) == gateway.TimeoutDeny {
+		return locales.SettingsSafetyAutoActionDeclineHandoff()
+	}
+	return locales.SettingsSafetyAutoActionHandBack()
+}
+
+func handoffTimeoutActionLabel(a gateway.TimeoutAction) string {
+	if normalizeTimeoutAction(a) == gateway.TimeoutDeny {
+		return locales.NeedsDecline()
+	}
+	return locales.SettingsSafetyAutoActionHandBack()
+}
+
+func approvalTimeoutActionLabel(a gateway.TimeoutAction) string {
+	if normalizeTimeoutAction(a) == gateway.TimeoutDeny {
+		return locales.SettingsSafetyApprovalActionDeny()
+	}
+	return locales.SettingsSafetyApprovalActionAllowOnce()
 }
 
 // withoutBlocked returns list without the row of b, the same app by id
@@ -633,6 +734,12 @@ func (a *app) settingsAgents(c *mg.Context) {
 				mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold)
 				if d := agentRequestDetail(n, canScope); d != "" {
 					mg.Text(c, d).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+				}
+				if note := autoTimeoutNote(n, time.Now()); note != "" {
+					mg.Text(c, note).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+					if time.Until(n.Deadline) > 0 {
+						c.After(time.Second)
+					}
 				}
 			})
 			a.agentRequestControls(c, n)

@@ -363,7 +363,7 @@ func (g *Gateway) askToPush(ctx context.Context, l *lease, req FilesRequest, wan
 		if c := strings.TrimSpace(req.Intent); c != "" {
 			detail = s.agent.Name + " · " + c
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindAction, Binding: b, Rule: filesRule, Title: title,
+		info = g.openApproval(approval.Request{Kind: approval.KindAction, Binding: b, Rule: filesRule, Title: title,
 			Detail: detail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name()})
 		if res := g.afterOpen(l, info); res != nil {
 			return res
