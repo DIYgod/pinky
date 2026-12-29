@@ -57,6 +57,10 @@ import (
 // lie from where they were before the keyboard was attached.
 const editorSlack = 3.0
 
+// editorNarrowed is the share of its width that an editor built anew must
+// keep where it moved to (movedEditor).
+const editorNarrowed = 0.75
+
 // refocusTiming bounds keepFocus's waits; tests shorten them.
 type refocusTiming struct {
 	watch    time.Duration // how long to watch the focus after attaching the keyboard
@@ -367,8 +371,10 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 // The very same element (its ID) may have another left edge and size too:
 // Soul's input bar makes room for a button once the keyboard is gone.
 // Another element, as when the app built the field anew, must have the same
-// left edge, width and height, an identifier or a label, and be the only one
-// of its kind, on the screen or not: position no longer tells them apart.
+// height, lie between the old left and right edges with at least
+// editorNarrowed of the old width, have an identifier or a label, and be the
+// only one of its kind, on the screen or not: position no longer tells them
+// apart.
 func movedEditor(els []raxElement, snap raxElement) (int, string) {
 	found, alike := -1, 0
 	for i, e := range els {
@@ -401,7 +407,7 @@ func movedEditor(els []raxElement, snap raxElement) (int, string) {
 	switch {
 	case down < -editorSlack || down > els[0].Frame.H/2:
 		return -1, "; one like it is too far from there"
-	case !same && (down <= 0 || !within(f.X, g.X) || !within(f.W, g.W) || !within(f.H, g.H)):
+	case !same && (down <= 0 || !within(f.H, g.H) || f.X < g.X-editorSlack || f.X+f.W > g.X+g.W+editorSlack || f.W < g.W*editorNarrowed-editorSlack):
 		return -1, "; one like it has another size or place and is another element"
 	}
 	return found, ""

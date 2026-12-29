@@ -233,21 +233,31 @@ func TestKeepFocusTapsDroppedEditor(t *testing.T) {
 }
 
 // Soul's input bar drops and makes room for a button beside it, so its width
-// changes too (GitHub issue #462): only the very same element passes.
+// changes too (GitHub issue #462). An element built anew may only narrow a
+// little.
 func TestKeepFocusTapsResizedEditor(t *testing.T) {
 	snap := focusEditor(7, "Text field", 20, 450)
-	for id, taps := range map[uint64]int{7: 1, 9: 0} {
+	for _, tc := range []struct {
+		id     uint64
+		cut, h float64 // off its width, and its height
+		taps   int
+	}{
+		{7, 40, 40, 1}, {7, 200, 60, 1}, // the very same element
+		{9, 40, 40, 1}, {9, 100, 40, 0}, {9, -20, 40, 0}, {9, 40, 60, 0},
+	} {
+		id, taps := tc.id, tc.taps
 		low := focusEditor(id, "Text field", 20, 740)
-		low.Frame.W -= 40
+		low.Frame.W -= tc.cut
+		low.Frame.H = tc.h
 		io := &fakeFocusIO{before: lostFocus, after: &low, complete: true, reads: [][]raxElement{
 			withKeyboard([]raxElement{focusApp(), snap}),
 			{focusApp(), low},
 		}}
 		_, err := keepFocus(context.Background(), io, &snap, refocusTestTimes)
 		if len(io.taps) != taps || (err == nil) != (taps == 1) {
-			t.Errorf("element %d: taps %v, err %v; want %d taps", id, io.taps, err, taps)
+			t.Errorf("%+v: taps %v, err %v", tc, io.taps, err)
 		}
-		if taps == 1 && len(io.taps) == 1 && io.taps[0] != (screen.Point{X: 502, Y: 2280}) {
+		if tc.cut == 40 && taps == 1 && len(io.taps) == 1 && io.taps[0] != (screen.Point{X: 502, Y: 2280}) {
 			t.Errorf("tapped %v, want the middle of the narrower field", io.taps[0])
 		}
 		if taps == 0 && (err == nil || !strings.Contains(err.Error(), "another size or place and is another element")) {
