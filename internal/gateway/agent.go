@@ -1847,22 +1847,27 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 }
 
 // waitChange waits until the screen differs from what the agent last saw
-// and settles, or until wait passes. It compares what the element tree says:
-// text read by OCR differs a little from read to read, and the reads here
-// leave it out, being quicker. Only a screen whose tree says next to nothing
-// is read, and compared, with OCR.
+// and settles, or until wait passes. It compares what the element tree says,
+// as text read by OCR differs a little from read to read. OCR changes the
+// rest of a read too (an iPhone's keyboard, elements only the picture shows),
+// so only reads of one kind are compared: the first here has OCR, as the
+// agent's had, and once it matches, one without, which is quicker, is what
+// the later ones are compared with. A screen whose tree says next to nothing
+// is read and compared with OCR throughout.
 func (g *Gateway) waitChange(ctx context.Context, l *lease, wait time.Duration, progress Progress) {
 	g.mu.Lock()
 	base := l.baseline
 	wake := l.dev.wake
 	g.mu.Unlock()
-	ocr := base != nil && hasOCR(base) && (sparseTree(base) || len(withoutOCR(base).Elements) == 0)
+	byText := base != nil && hasOCR(base) && (sparseTree(base) || len(withoutOCR(base).Elements) == 0 ||
+		base.AppHidden || base.TreeTooSlow || base.Unsettled)
 	same := func(view *screen.Screen) bool {
-		if ocr {
+		if byText {
 			return body(view) == body(base)
 		}
 		return body(withoutOCR(view)) == body(withoutOCR(base))
 	}
+	ocr, rebase := true, false
 	start := time.Now()
 	deadline := start.Add(wait)
 	lastProgress := start
@@ -1875,9 +1880,14 @@ func (g *Gateway) waitChange(ctx context.Context, l *lease, wait time.Duration, 
 			return
 		}
 		view, _ := g.agentView(l, cur)
-		if base == nil || !same(view) {
+		switch {
+		case rebase:
+			base, rebase = view, false
+		case base == nil || !same(view):
 			g.settle(ctx, l.dev, g.opt.SettleMax)
 			return
+		case ocr && !byText:
+			ocr, rebase = false, true
 		}
 		if progress != nil && time.Since(lastProgress) >= 5*time.Second {
 			lastProgress = time.Now()

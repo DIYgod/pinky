@@ -86,6 +86,9 @@ func TestEdgeSwipeFlings(t *testing.T) {
 			t.Errorf("%s: rests before lifting = %v", c.name, rests)
 		}
 	}
+	if edgeSwipe(screen.Point{X: 40, Y: 1000}, screen.Point{X: 900, Y: 1000}, 1668, 2420) {
+		t.Error("an iPad's left edge is wider than before")
+	}
 	if edgeSwipe(screen.Point{X: 0, Y: 10}, screen.Point{X: 500, Y: 500}, 0, 0) {
 		t.Error("an edge swipe on a screen of unknown size")
 	}

@@ -1153,7 +1153,7 @@ func swipeSteps(from, to screen.Point, dur time.Duration, w, h int) []driver.Dra
 // edgeSwipe reports whether a swipe starts within a fiftieth of the
 // screen of one of its edges and moves away from it: a system gesture. From
 // the left, one that moves mostly sideways may start within a thirty-sixth
-// of the screen's shorter side, about 12 points on an iPhone (leftBand):
+// of an iPhone screen's shorter side, about 12 points (leftBand):
 // agents start a swipe back at x 30 or so (GitHub issue #470).
 func edgeSwipe(from, to screen.Point, w, h int) bool {
 	if w <= 0 || h <= 0 {
@@ -1164,10 +1164,12 @@ func edgeSwipe(from, to screen.Point, w, h int) bool {
 		(from.X < leftBand(from, to, w, h) && to.X > from.X) || (from.X >= w-mx && to.X < from.X)
 }
 
-// leftBand is how wide the left edge is for a swipe from from to to.
+// leftBand is how wide the left edge is for a swipe from from to to. An
+// iPad's screen, less than 1.6 times as long as wide, keeps the fiftieth,
+// which is wide enough there.
 func leftBand(from, to screen.Point, w, h int) int {
 	band := max(w/50, 1)
-	if dy := to.Y - from.Y; to.X-from.X > max(dy, -dy) {
+	if dy := to.Y - from.Y; to.X-from.X > max(dy, -dy) && max(w, h)*10 >= min(w, h)*16 {
 		band = max(band, min(w, h)/36)
 	}
 	return band
