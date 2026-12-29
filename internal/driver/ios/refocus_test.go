@@ -266,11 +266,10 @@ func TestKeepFocusTapsResizedEditor(t *testing.T) {
 	}
 }
 
-// The very same element passes though another like it is there, but not far
-// from where it was, nor off the screen.
+// The very same element passes lower down, but not far from where it was, nor
+// off the screen.
 func TestKeepFocusSameElement(t *testing.T) {
 	snap := focusEditor(7, "Message", 20, 300)
-	other := focusEditor(9, "Message", 20, 100)
 	hidden := focusEditor(7, "Message", 20, 500)
 	hidden.Visible = false
 	for name, tc := range map[string]struct {
@@ -283,10 +282,24 @@ func TestKeepFocusSameElement(t *testing.T) {
 		"not visible":  {hidden, 0},
 		"now a search": {focusEditor(7, "Search", 20, 500), 0},
 	} {
-		io := &fakeFocusIO{before: lostFocus, after: &tc.field, complete: true, reads: [][]raxElement{{focusApp(), other, tc.field}}}
+		io := &fakeFocusIO{before: lostFocus, after: &tc.field, complete: true, reads: [][]raxElement{{focusApp(), tc.field}}}
 		_, err := keepFocus(context.Background(), io, &snap, refocusTestTimes)
 		if len(io.taps) != tc.taps || (err == nil) != (tc.taps == 1) {
 			t.Errorf("%s: taps %v, err %v; want %d taps", name, io.taps, err, tc.taps)
+		}
+	}
+}
+
+// A form's list may reload when the field loses its focus, and show another
+// field in the view that had it: its ID does not make it the same field.
+func TestKeepFocusReusedView(t *testing.T) {
+	for _, label := range []string{"", "Text field"} {
+		snap := focusEditor(7, label, 20, 300)
+		b := focusEditor(7, label, 20, 420)
+		io := &fakeFocusIO{before: lostFocus, after: &b, complete: true, reads: [][]raxElement{{focusApp(), focusEditor(8, label, 20, 360), b}}}
+		_, err := keepFocus(context.Background(), io, &snap, refocusTestTimes)
+		if len(io.taps) != 0 || err == nil || !strings.Contains(err.Error(), "more than one is like it") {
+			t.Errorf("label %q: taps %v, err %v; want no tap", label, io.taps, err)
 		}
 	}
 }

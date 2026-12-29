@@ -368,13 +368,15 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 // returns -1 when there is none, and what to add to the error when there
 // was one like it.
 //
+// It must be the only one of its kind, on the screen or not: position no
+// longer tells them apart, nor does the ID, as a list that reloads when
+// editing ends may show another field in the same view.
+//
 // The very same element (its ID) may have another left edge and size too:
 // Soul's input bar makes room for a button once the keyboard is gone.
 // Another element, as when the app built the field anew, must have the same
 // height, lie between the old left and right edges with at least
-// editorNarrowed of the old width, have an identifier or a label, and be the
-// only one of its kind, on the screen or not: position no longer tells them
-// apart.
+// editorNarrowed of the old width, and have an identifier or a label.
 func movedEditor(els []raxElement, snap raxElement) (int, string) {
 	found, alike := -1, 0
 	for i, e := range els {
@@ -382,10 +384,6 @@ func movedEditor(els []raxElement, snap raxElement) (int, string) {
 			continue
 		}
 		alike++
-		if e.Object.ID == snap.Object.ID {
-			found = i
-			break
-		}
 		found = i
 	}
 	if found < 0 {
@@ -394,8 +392,8 @@ func movedEditor(els []raxElement, snap raxElement) (int, string) {
 	e := els[found]
 	same := e.Object.ID == snap.Object.ID
 	switch {
-	case !same && alike > 1:
-		return -1, "; more than one is like it, and none is the same element"
+	case alike > 1:
+		return -1, "; more than one is like it"
 	case !e.Visible || !e.HasFrame || e.Frame.W <= 0 || e.Frame.H <= 0 || !els[0].HasFrame:
 		return -1, "; one like it is not on the screen"
 	case !same && snap.Ident == "" && strings.TrimSpace(snap.Label) == "":
