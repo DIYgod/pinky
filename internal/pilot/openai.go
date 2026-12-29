@@ -60,6 +60,7 @@ type oaPart struct {
 	Type     string      `json:"type"`
 	Text     string      `json:"text,omitempty"`
 	ImageURL *oaImageURL `json:"image_url,omitempty"`
+	shared   bool        // a picture the person shared, not a screenshot (clearOld)
 }
 
 type oaImageURL struct {
@@ -187,6 +188,9 @@ func (o *openAI) send(ctx context.Context, results []result, text string) (*turn
 	var shared []oaPart // pictures the person shared, with their text
 	if text != "" {
 		shared = imageParts(o.pending)
+		for i := range shared {
+			shared[i].shared = true
+		}
 		o.pending = nil
 	}
 	if o.noImages {
@@ -366,9 +370,8 @@ func (o *openAI) clearOld() {
 	if rawBytes <= keepBytes {
 		return
 	}
-	// Still over keepBytes (for instance, large screenshots or pictures
-	// shared at the start): drop older results and images one call at a
-	// time, never clearing the latest turn's results or its screenshots.
+	// Still over keepBytes, as with large screenshots: drop older results
+	// one call at a time, never the latest turn's or its screenshots.
 	for _, idx := range tools {
 		if idx > lastTurn || rawBytes <= keepBytes {
 			break
@@ -376,6 +379,10 @@ func (o *openAI) clearOld() {
 		if idx > clearedTo {
 			clearTo(idx)
 		}
+	}
+	// Last, the pictures the person shared: no call brings them back.
+	for i := 0; i < lastTurn && rawBytes > keepBytes; i++ {
+		rawBytes -= dropOAPictures(&o.history[i], true, sharedGone)
 	}
 }
 
@@ -398,22 +405,49 @@ func oaMessageBytes(m oaMessage) int {
 	return n
 }
 
+// clearOAMessage clears a tool result, or a message's screenshots, and
+// returns how many bytes went.
 func clearOAMessage(m *oaMessage) int {
+	if c, ok := m.Content.(string); ok && m.Role == "tool" {
+		m.Content = cleared
+		return len(c) - len(cleared)
+	}
+	return dropOAPictures(m, false, cleared)
+}
+
+// dropOAPictures takes the pictures the person shared, or the screenshots,
+// out of a message, leaves note in their place, and returns how many bytes
+// went.
+func dropOAPictures(m *oaMessage, shared bool, note string) int {
+	parts, ok := m.Content.([]oaPart)
+	if !ok {
+		return 0
+	}
 	before := oaMessageBytes(*m)
-	switch c := m.Content.(type) {
-	case string:
-		if m.Role == "tool" {
-			m.Content = cleared
+	var kept []oaPart
+	var texts []string
+	dropped, pictures := false, false
+	for _, p := range parts {
+		switch {
+		case p.ImageURL != nil && p.shared == shared:
+			dropped = true
+			continue
+		case p.ImageURL != nil:
+			pictures = true
+		case !shared && p.Text == shotLabel:
+			continue
+		default:
+			texts = append(texts, p.Text)
 		}
-	case []oaPart:
-		var texts []string
-		for _, p := range c {
-			if p.Type == "text" && p.Text != shotLabel {
-				texts = append(texts, p.Text)
-			}
-		}
-		texts = append(texts, cleared)
-		m.Content = strings.Join(texts, "\n")
+		kept = append(kept, p)
+	}
+	if !dropped {
+		return 0
+	}
+	if pictures {
+		m.Content = append(kept, oaPart{Type: "text", Text: note})
+	} else {
+		m.Content = strings.Join(append(texts, note), "\n")
 	}
 	return before - oaMessageBytes(*m)
 }

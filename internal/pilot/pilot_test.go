@@ -2,6 +2,7 @@ package pilot
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1196,6 +1197,70 @@ func TestClaudeClearOldKeepsLatestTurn(t *testing.T) {
 		if tr := b.(*anToolResult); len(tr.Content) != 2 {
 			t.Errorf("result %d of the latest turn was cleared", i)
 		}
+	}
+}
+
+// Pictures the person shared outlast the screenshots, as no call brings them
+// back, and go only when the history is over keepBytes without those too.
+func TestSharedPicturesGoLast(t *testing.T) {
+	shot := []image{{data: make([]byte, 250_000)}}
+	for _, tc := range []struct {
+		size int // of each of two shared pictures
+		keep bool
+	}{{400_000, true}, {1_300_000, false}} {
+		pics := []image{{data: make([]byte, tc.size)}, {data: make([]byte, tc.size)}}
+		var bodies [][]byte
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			bodies = append(bodies, b)
+			switch {
+			case strings.HasSuffix(r.URL.Path, "/chat/completions"):
+				io.WriteString(w, `{"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"c","type":"function","function":{"name":"phone_observe","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}`)
+			case strings.HasSuffix(r.URL.Path, "/responses"):
+				io.WriteString(w, `{"status":"completed","output":[{"type":"function_call","call_id":"c","name":"phone_observe","arguments":"{}"}]}`)
+			default:
+				io.WriteString(w, `{"model":"glm-5","content":[{"type":"tool_use","id":"c","name":"phone_observe","input":{}}],"stop_reason":"tool_use"}`)
+			}
+		}))
+		cfg := Config{Provider: OpenAI, Model: "m", BaseURL: srv.URL}
+		for name, m := range map[string]interface {
+			model
+			attacher
+		}{
+			"chat":      newOpenAI(cfg, "k", srv.Client(), "sys", nil),
+			"responses": newResponses(cfg, "k", srv.Client(), "sys", nil),
+			"messages":  newClaude(Config{Provider: Anthropic, Model: "glm-5", BaseURL: srv.URL}, "k", srv.Client(), "sys", nil),
+		} {
+			bodies = nil
+			m.attach(pics)
+			if _, err := m.send(context.Background(), nil, "start task"); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			for range 30 {
+				if _, err := m.send(context.Background(), []result{{id: "c", text: "settled", images: shot}}, ""); err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+			}
+			pic := base64.StdEncoding.EncodeToString(pics[0].data)
+			last := string(bodies[len(bodies)-1])
+			// A screenshot is shorter than a shared picture, all of zeros.
+			if got := strings.Count(last, pic); (got == 2) != tc.keep {
+				t.Errorf("%s, %d bytes each: %d shared pictures left, want kept %v", name, tc.size, got, tc.keep)
+			}
+			if strings.Contains(last, "They cannot be shown again") == tc.keep || !strings.Contains(last, "start task") {
+				t.Errorf("%s, %d bytes each: the message with the pictures is wrong", name, tc.size)
+			}
+			if !strings.Contains(last, "Call phone_observe to see the screen again") {
+				t.Errorf("%s, %d bytes each: no old screen was cleared", name, tc.size)
+			}
+			for i, b := range bodies {
+				// Right after the first step nothing older is left to drop.
+				if i > 1 && len(b) > 5<<20 {
+					t.Errorf("%s, %d bytes each: request %d has %d bytes", name, tc.size, i, len(b))
+				}
+			}
+		}
+		srv.Close()
 	}
 }
 

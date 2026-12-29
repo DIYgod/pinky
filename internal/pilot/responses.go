@@ -69,6 +69,7 @@ type rPart struct {
 	Type     string `json:"type"`
 	Text     string `json:"text,omitempty"`
 	ImageURL string `json:"image_url,omitempty"`
+	shared   bool   // a picture the person shared, not a screenshot (clearOld)
 }
 
 // rOutput is what Pinky reads of an item of the model's output.
@@ -153,6 +154,9 @@ func (r *responses) send(ctx context.Context, results []result, text string) (*t
 	var shared []rPart
 	if text != "" {
 		shared = rImageParts(r.pending)
+		for i := range shared {
+			shared[i].shared = true
+		}
 		r.pending = nil
 	}
 	if r.noImages {
@@ -381,6 +385,9 @@ func (r *responses) clearOld() {
 			clearTo(idx)
 		}
 	}
+	for i := 0; i < lastTurn && rawBytes > keepBytes; i++ {
+		rawBytes -= dropRPictures(&r.history[i], true, sharedGone)
+	}
 }
 
 func rItemBytes(it rItem) int {
@@ -399,23 +406,47 @@ func rItemBytes(it rItem) int {
 	return n
 }
 
+// clearRItem is clearOAMessage for an item of the Responses API.
 func clearRItem(it *rItem) int {
-	before := rItemBytes(*it)
 	if it.Type == "function_call_output" {
+		before := len(it.Output)
 		it.Output = cleared
-		return before - rItemBytes(*it)
+		return before - len(cleared)
 	}
+	return dropRPictures(it, false, cleared)
+}
+
+// dropRPictures is dropOAPictures for an item of the Responses API.
+func dropRPictures(it *rItem, shared bool, note string) int {
 	parts, ok := it.Content.([]rPart)
 	if !ok {
 		return 0
 	}
+	before := rItemBytes(*it)
+	var kept []rPart
 	var texts []string
+	dropped, pictures := false, false
 	for _, p := range parts {
-		if p.Type == "input_text" && p.Text != shotLabel {
+		switch {
+		case p.Type == "input_image" && p.shared == shared:
+			dropped = true
+			continue
+		case p.Type == "input_image":
+			pictures = true
+		case !shared && p.Text == shotLabel:
+			continue
+		default:
 			texts = append(texts, p.Text)
 		}
+		kept = append(kept, p)
 	}
-	texts = append(texts, cleared)
-	it.Content = strings.Join(texts, "\n")
+	if !dropped {
+		return 0
+	}
+	if pictures {
+		it.Content = append(kept, rPart{Type: "input_text", Text: note})
+	} else {
+		it.Content = strings.Join(append(texts, note), "\n")
+	}
 	return before - rItemBytes(*it)
 }

@@ -419,18 +419,19 @@ func (c *claude) clearOld() {
 	if rawBytes <= keepBytes {
 		return
 	}
-	// Still over keepBytes: drop shared pictures in earlier user turns,
-	// then older tool results before the latest message.
-	for i := 0; i < lastMsg && rawBytes > keepBytes; i++ {
-		if c.history[i].Role == "user" {
-			rawBytes -= clearAnImages(&c.history[i])
-		}
-	}
+	// Still over keepBytes: drop older tool results before the latest
+	// message, and last the pictures the person shared, which no call
+	// brings back.
 	for i := clearedTo; i < len(trs) && rawBytes > keepBytes; i++ {
 		if trMsg[i] >= lastMsg {
 			break
 		}
 		clearTR(trs[i])
+	}
+	for i := 0; i < lastMsg && rawBytes > keepBytes; i++ {
+		if c.history[i].Role == "user" {
+			rawBytes -= clearAnImages(&c.history[i])
+		}
 	}
 }
 
@@ -464,6 +465,8 @@ func anToolResultBytes(tr *anToolResult) int {
 	return n
 }
 
+// clearAnImages takes the pictures the person shared out of a message, and
+// returns how many bytes went.
 func clearAnImages(m *anMessage) int {
 	hasImage := false
 	for _, b := range m.Content {
@@ -483,7 +486,7 @@ func clearAnImages(m *anMessage) int {
 		}
 		out = append(out, b)
 	}
-	out = append(out, anText{Type: "text", Text: cleared})
+	out = append(out, anText{Type: "text", Text: sharedGone})
 	m.Content = out
 	return before - anMessageBytes(*m)
 }
