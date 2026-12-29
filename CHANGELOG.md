@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1229.2 (2026-12-29)
 
 - On an iPhone, Pinky can now also type into a chat's input bar that changes its width as it moves down when the on-screen keyboard hides, and it waits for the bar to stop moving first.
 
