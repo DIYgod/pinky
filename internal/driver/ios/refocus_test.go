@@ -232,6 +232,75 @@ func TestKeepFocusTapsDroppedEditor(t *testing.T) {
 	}
 }
 
+// Soul's input bar drops and makes room for a button beside it, so its width
+// changes too (GitHub issue #462): only the very same element passes.
+func TestKeepFocusTapsResizedEditor(t *testing.T) {
+	snap := focusEditor(7, "Text field", 20, 450)
+	for id, taps := range map[uint64]int{7: 1, 9: 0} {
+		low := focusEditor(id, "Text field", 20, 740)
+		low.Frame.W -= 40
+		io := &fakeFocusIO{before: lostFocus, after: &low, complete: true, reads: [][]raxElement{
+			withKeyboard([]raxElement{focusApp(), snap}),
+			{focusApp(), low},
+		}}
+		_, err := keepFocus(context.Background(), io, &snap, refocusTestTimes)
+		if len(io.taps) != taps || (err == nil) != (taps == 1) {
+			t.Errorf("element %d: taps %v, err %v; want %d taps", id, io.taps, err, taps)
+		}
+		if taps == 1 && len(io.taps) == 1 && io.taps[0] != (screen.Point{X: 502, Y: 2280}) {
+			t.Errorf("tapped %v, want the middle of the narrower field", io.taps[0])
+		}
+		if taps == 0 && (err == nil || !strings.Contains(err.Error(), "another size or place and is another element")) {
+			t.Errorf("err %v does not say why", err)
+		}
+	}
+}
+
+// The very same element passes though another like it is there, but not far
+// from where it was, nor off the screen.
+func TestKeepFocusSameElement(t *testing.T) {
+	snap := focusEditor(7, "Message", 20, 300)
+	other := focusEditor(9, "Message", 20, 100)
+	hidden := focusEditor(7, "Message", 20, 500)
+	hidden.Visible = false
+	for name, tc := range map[string]struct {
+		field raxElement
+		taps  int
+	}{
+		"lower":        {focusEditor(7, "Message", 20, 500), 1},
+		"higher":       {focusEditor(7, "Message", 20, 200), 0},
+		"too far":      {focusEditor(7, "Message", 20, 740), 0},
+		"not visible":  {hidden, 0},
+		"now a search": {focusEditor(7, "Search", 20, 500), 0},
+	} {
+		io := &fakeFocusIO{before: lostFocus, after: &tc.field, complete: true, reads: [][]raxElement{{focusApp(), other, tc.field}}}
+		_, err := keepFocus(context.Background(), io, &snap, refocusTestTimes)
+		if len(io.taps) != tc.taps || (err == nil) != (tc.taps == 1) {
+			t.Errorf("%s: taps %v, err %v; want %d taps", name, io.taps, err, tc.taps)
+		}
+	}
+}
+
+// A bar still dropping, or not dropped yet, is tapped once it stands still;
+// one that never does is not.
+func TestKeepFocusWaitsForTheBar(t *testing.T) {
+	snap := focusEditor(7, "Message", 20, 450)
+	at := func(y float64) []raxElement { return []raxElement{focusApp(), focusEditor(7, "Message", 20, y)} }
+	low := focusEditor(7, "Message", 20, 740)
+	io := &fakeFocusIO{before: lostFocus, after: &low, complete: true, reads: [][]raxElement{at(450), at(600), at(740)}}
+	if _, err := keepFocus(context.Background(), io, &snap, refocusTestTimes); err != nil || len(io.taps) != 1 || io.taps[0].Y != 2280 {
+		t.Errorf("taps %v, err %v; want one where the bar stopped", io.taps, err)
+	}
+	var reads [][]raxElement
+	for i := range 100 {
+		reads = append(reads, at(500+float64(i%2)*50))
+	}
+	io = &fakeFocusIO{before: lostFocus, after: &low, complete: true, reads: reads}
+	if _, err := keepFocus(context.Background(), io, &snap, refocusTestTimes); len(io.taps) != 0 || err == nil || !strings.Contains(err.Error(), "still moving") {
+		t.Errorf("taps %v, err %v; want none for a bar that keeps moving", io.taps, err)
+	}
+}
+
 // Without an identifier and a label, a moved field must be the same element.
 func TestKeepFocusDroppedUnlabeled(t *testing.T) {
 	snap := focusEditor(7, "", 20, 450)
@@ -260,8 +329,7 @@ func TestKeepFocusMovesAfterTap(t *testing.T) {
 	}
 }
 
-// An input bar that is still moving, or a keyboard that comes back, gets no
-// tap.
+// A keyboard that comes back gets no tap.
 func TestKeepFocusDroppedEditorUnsteady(t *testing.T) {
 	snap := focusEditor(7, "Message", 20, 450)
 	mid, low := focusEditor(7, "Message", 20, 600), focusEditor(7, "Message", 20, 740)
@@ -269,8 +337,6 @@ func TestKeepFocusDroppedEditorUnsteady(t *testing.T) {
 		first, second []raxElement
 		why           string
 	}{
-		{[]raxElement{focusApp(), mid}, []raxElement{focusApp(), low}, "still moving"},
-		{[]raxElement{focusApp(), snap}, []raxElement{focusApp(), low}, "still moving"}, // not dropped yet at first
 		{[]raxElement{focusApp(), mid}, withKeyboard([]raxElement{focusApp(), mid}), "came back"},
 	} {
 		why := tc.why

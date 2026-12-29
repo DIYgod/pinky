@@ -37,9 +37,10 @@ import (
 //     the screen, counts as the same when no other element of that read, on
 //     the screen or off it, has its type, role, identifier and label
 //     (movedEditor). One without an identifier and a label must be the very
-//     same element (its ID).
-//   - A second read must find the editor at the same place, moved or not: a
-//     bar about to drop would leave the tap to what lies under it.
+//     same element (its ID). The very same element may change its left
+//     edge and size too, as when a button appears beside it (Soul).
+//   - Two reads in a row must find the editor at the same place, moved or
+//     not: a bar about to drop would leave the tap to what lies under it.
 //   - Nothing inside the keyboard is tapped: not its keys, and not where any
 //     read of this attempt saw the keyboard, except an editor that dropped
 //     there once the keyboard had gone.
@@ -230,24 +231,29 @@ func keepFocus(ctx context.Context, io focusIO, snap *raxElement, tm refocusTimi
 		return refocusResult{Outcome: "failed"}, &refocusError{why: why}
 	}
 	// A bar may be about to drop, or still be dropping: tap the editor only
-	// where a second read finds it again.
-	if err := sleepCtx(ctx, tm.poll); err != nil {
-		return refocusResult{}, err
-	}
-	si = io.display(c)
-	els, complete, err := io.read(c)
-	if err != nil {
-		return refocusResult{Outcome: "failed"}, &refocusError{why: fmt.Sprintf("Pinky could not read the screen after that (%v)", err)}
-	}
-	if shown, _ := keyboardShown(els, si); shown {
-		return refocusResult{Outcome: "failed"}, &refocusError{why: "the on-screen keyboard came back"}
-	}
-	first := cand
-	if cand, at, why = sameEditor(els, complete, *snap, si, kbSeen); why != "" {
-		return refocusResult{Outcome: "failed"}, &refocusError{why: why}
-	}
-	if !sameEditorElement(cand, first) {
-		return refocusResult{Outcome: "failed"}, &refocusError{why: "the field was still moving"}
+	// where the next read finds it again.
+	for deadline := time.Now().Add(tm.hideWait); ; {
+		if err := sleepCtx(ctx, tm.poll); err != nil {
+			return refocusResult{}, err
+		}
+		si = io.display(c)
+		els, complete, err := io.read(c)
+		if err != nil {
+			return refocusResult{Outcome: "failed"}, &refocusError{why: fmt.Sprintf("Pinky could not read the screen after that (%v)", err)}
+		}
+		if shown, _ := keyboardShown(els, si); shown {
+			return refocusResult{Outcome: "failed"}, &refocusError{why: "the on-screen keyboard came back"}
+		}
+		last := cand
+		if cand, at, why = sameEditor(els, complete, *snap, si, kbSeen); why != "" {
+			return refocusResult{Outcome: "failed"}, &refocusError{why: why}
+		}
+		if sameEditorElement(cand, last) {
+			break
+		}
+		if !time.Now().Before(deadline) {
+			return refocusResult{Outcome: "failed"}, &refocusError{why: "the field was still moving"}
+		}
 	}
 	if el, err := io.focused(c); err == nil && el != nil {
 		return refocusResult{Outcome: "back"}, nil
@@ -331,13 +337,13 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 		}
 		found = i
 	}
-	moved := false
+	moved, hint := false, ""
 	if found < 0 {
-		found = movedEditor(els, snap)
+		found, hint = movedEditor(els, snap)
 		moved = found >= 0 && !inKeyboard[found]
 	}
 	if found < 0 || inKeyboard[found] {
-		return raxElement{}, screen.Point{}, "the screen shows no element that is confirmed to be the same field (the same kind, identifier and label, where it was)"
+		return raxElement{}, screen.Point{}, "the screen shows no element that is confirmed to be the same field (the same kind, identifier and label, where it was)" + hint
 	}
 	r := pixelRect(turned[found].Frame, scale, si.Width, si.Height)
 	if r.Empty() {
@@ -354,34 +360,51 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 }
 
 // movedEditor finds the editor snap described where it moved down to when
-// the on-screen keyboard hid: the same width, height and left edge, lower by
-// at most half the app's height. It returns -1 when there is none, or when
-// another element, on the screen or not, is of the same kind: position no
-// longer tells them apart. Without an identifier and a label the kind says
-// little, so the element must have the ID it had, too.
-func movedEditor(els []raxElement, snap raxElement) int {
-	found := -1
+// the on-screen keyboard hid, lower by at most half the app's height. It
+// returns -1 when there is none, and what to add to the error when there
+// was one like it.
+//
+// The very same element (its ID) may have another left edge and size too:
+// Soul's input bar makes room for a button once the keyboard is gone.
+// Another element, as when the app built the field anew, must have the same
+// left edge, width and height, an identifier or a label, and be the only one
+// of its kind, on the screen or not: position no longer tells them apart.
+func movedEditor(els []raxElement, snap raxElement) (int, string) {
+	found, alike := -1, 0
 	for i, e := range els {
 		if i == 0 || !sameEditorKind(e, snap) {
 			continue
 		}
-		if found >= 0 {
-			return -1
+		alike++
+		if e.Object.ID == snap.Object.ID {
+			found = i
+			break
 		}
 		found = i
 	}
-	if found < 0 || !els[found].Visible || !els[found].HasFrame || !els[0].HasFrame {
-		return -1
+	if found < 0 {
+		return -1, ""
 	}
-	if snap.Ident == "" && strings.TrimSpace(snap.Label) == "" && els[found].Object.ID != snap.Object.ID {
-		return -1
+	e := els[found]
+	same := e.Object.ID == snap.Object.ID
+	switch {
+	case !same && alike > 1:
+		return -1, "; more than one is like it, and none is the same element"
+	case !e.Visible || !e.HasFrame || e.Frame.W <= 0 || e.Frame.H <= 0 || !els[0].HasFrame:
+		return -1, "; one like it is not on the screen"
+	case !same && snap.Ident == "" && strings.TrimSpace(snap.Label) == "":
+		return -1, "; one like it has no name and is another element"
 	}
-	f, g := els[found].Frame, snap.Frame
 	within := func(a, b float64) bool { return math.Abs(a-b) <= editorSlack }
-	if !within(f.X, g.X) || !within(f.W, g.W) || !within(f.H, g.H) || f.Y <= g.Y || f.Y-g.Y > els[0].Frame.H/2 {
-		return -1
+	f, g := e.Frame, snap.Frame
+	down := f.Y - g.Y
+	switch {
+	case down < -editorSlack || down > els[0].Frame.H/2:
+		return -1, "; one like it is too far from there"
+	case !same && (down <= 0 || !within(f.X, g.X) || !within(f.W, g.W) || !within(f.H, g.H)):
+		return -1, "; one like it has another size or place and is another element"
 	}
-	return found
+	return found, ""
 }
 
 // sameEditorElement reports whether e is the element want describes, read
