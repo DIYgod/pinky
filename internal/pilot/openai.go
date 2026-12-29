@@ -321,11 +321,12 @@ func (o *openAI) dropImages() {
 }
 
 // clearOld clears old tool results and screenshots once the history grows
-// past keepChars.
+// past keepChars or keepBytes.
 func (o *openAI) clearOld() {
 	var tools []int
-	size := 0
+	size, rawBytes := 0, 0
 	for i, m := range o.history {
+		rawBytes += oaMessageBytes(m)
 		switch c := m.Content.(type) {
 		case string:
 			if m.Role == "tool" {
@@ -340,29 +341,79 @@ func (o *openAI) clearOld() {
 			}
 		}
 	}
-	if size <= keepChars {
+	if size <= keepChars && rawBytes <= keepBytes {
 		return
 	}
-	if len(tools) <= keepResults {
+	if len(tools) == 0 {
 		return
 	}
-	keep := tools[len(tools)-keepResults]
-	for i := range o.history[:keep] {
-		m := &o.history[i]
-		switch c := m.Content.(type) {
-		case string:
-			if m.Role == "tool" {
-				m.Content = cleared
-			}
-		case []oaPart:
-			var texts []string
-			for _, p := range c {
-				if p.Type == "text" && p.Text != shotLabel {
-					texts = append(texts, p.Text)
-				}
-			}
-			texts = append(texts, cleared)
-			m.Content = strings.Join(texts, "\n")
+	clearedTo := 0
+	clearTo := func(keep int) {
+		for i := clearedTo; i < keep; i++ {
+			rawBytes -= clearOAMessage(&o.history[i])
+		}
+		if keep > clearedTo {
+			clearedTo = keep
 		}
 	}
+	lastTurn := tools[len(tools)-1]
+	for lastTurn > 0 && o.history[lastTurn-1].Role == "tool" {
+		lastTurn--
+	}
+	if len(tools) > keepResults {
+		clearTo(min(tools[len(tools)-keepResults], lastTurn))
+	}
+	if rawBytes <= keepBytes {
+		return
+	}
+	// Still over keepBytes (for instance, large screenshots or pictures
+	// shared at the start): drop older results and images one call at a
+	// time, never clearing the latest turn's results or its screenshots.
+	for _, idx := range tools {
+		if idx > lastTurn || rawBytes <= keepBytes {
+			break
+		}
+		if idx > clearedTo {
+			clearTo(idx)
+		}
+	}
+}
+
+func oaMessageBytes(m oaMessage) int {
+	n := len(m.ReasoningContent)
+	switch c := m.Content.(type) {
+	case string:
+		n += len(c)
+	case []oaPart:
+		for _, p := range c {
+			n += len(p.Text)
+			if p.ImageURL != nil {
+				n += len(p.ImageURL.URL)
+			}
+		}
+	}
+	for _, tc := range m.ToolCalls {
+		n += len(tc.Function.Name) + len(tc.Function.Arguments) + len(tc.ExtraContent)
+	}
+	return n
+}
+
+func clearOAMessage(m *oaMessage) int {
+	before := oaMessageBytes(*m)
+	switch c := m.Content.(type) {
+	case string:
+		if m.Role == "tool" {
+			m.Content = cleared
+		}
+	case []oaPart:
+		var texts []string
+		for _, p := range c {
+			if p.Type == "text" && p.Text != shotLabel {
+				texts = append(texts, p.Text)
+			}
+		}
+		texts = append(texts, cleared)
+		m.Content = strings.Join(texts, "\n")
+	}
+	return before - oaMessageBytes(*m)
 }

@@ -328,11 +328,12 @@ func (r *responses) dropImages() {
 }
 
 // clearOld clears old tool results and screenshots once the history grows
-// past keepChars, as openAI's does.
+// past keepChars or keepBytes, as openAI's does.
 func (r *responses) clearOld() {
 	var outs []int
-	size := 0
+	size, rawBytes := 0, 0
 	for i, it := range r.history {
+		rawBytes += rItemBytes(it)
 		switch {
 		case it.Type == "function_call_output":
 			outs = append(outs, i)
@@ -347,27 +348,74 @@ func (r *responses) clearOld() {
 			}
 		}
 	}
-	if size <= keepChars || len(outs) <= keepResults {
+	if size <= keepChars && rawBytes <= keepBytes {
 		return
 	}
-	keep := outs[len(outs)-keepResults]
-	for i := range r.history[:keep] {
-		it := &r.history[i]
-		if it.Type == "function_call_output" {
-			it.Output = cleared
-			continue
-		}
-		parts, ok := it.Content.([]rPart)
-		if !ok {
-			continue
-		}
-		var texts []string
-		for _, p := range parts {
-			if p.Type == "input_text" && p.Text != shotLabel {
-				texts = append(texts, p.Text)
-			}
-		}
-		texts = append(texts, cleared)
-		it.Content = strings.Join(texts, "\n")
+	if len(outs) == 0 {
+		return
 	}
+	clearedTo := 0
+	clearTo := func(keep int) {
+		for i := clearedTo; i < keep; i++ {
+			rawBytes -= clearRItem(&r.history[i])
+		}
+		if keep > clearedTo {
+			clearedTo = keep
+		}
+	}
+	lastTurn := outs[len(outs)-1]
+	for lastTurn > 0 && r.history[lastTurn-1].Type == "function_call_output" {
+		lastTurn--
+	}
+	if len(outs) > keepResults {
+		clearTo(min(outs[len(outs)-keepResults], lastTurn))
+	}
+	if rawBytes <= keepBytes {
+		return
+	}
+	for _, idx := range outs {
+		if idx > lastTurn || rawBytes <= keepBytes {
+			break
+		}
+		if idx > clearedTo {
+			clearTo(idx)
+		}
+	}
+}
+
+func rItemBytes(it rItem) int {
+	if it.raw != nil {
+		return len(it.raw)
+	}
+	n := len(it.Output)
+	switch c := it.Content.(type) {
+	case string:
+		n += len(c)
+	case []rPart:
+		for _, p := range c {
+			n += len(p.Text) + len(p.ImageURL)
+		}
+	}
+	return n
+}
+
+func clearRItem(it *rItem) int {
+	before := rItemBytes(*it)
+	if it.Type == "function_call_output" {
+		it.Output = cleared
+		return before - rItemBytes(*it)
+	}
+	parts, ok := it.Content.([]rPart)
+	if !ok {
+		return 0
+	}
+	var texts []string
+	for _, p := range parts {
+		if p.Type == "input_text" && p.Text != shotLabel {
+			texts = append(texts, p.Text)
+		}
+	}
+	texts = append(texts, cleared)
+	it.Content = strings.Join(texts, "\n")
+	return before - rItemBytes(*it)
 }
