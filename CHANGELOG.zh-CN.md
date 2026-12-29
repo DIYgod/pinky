@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1229.5 (2026-12-29)
 
 - 智能体等待画面变化时，如果画面里有从图片识别出的文字（iPhone 上很常见），Pinky 不会再立刻返回。
 - 在 iPhone 上，智能体从左侧滑动返回时，起点离屏幕边缘稍远一点，现在也能识别。
