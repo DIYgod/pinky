@@ -1177,6 +1177,28 @@ func TestClearOldByBytes(t *testing.T) {
 	}
 }
 
+// However many calls the latest turn made, their results stay: the model has
+// not seen them yet.
+func TestClaudeClearOldKeepsLatestTurn(t *testing.T) {
+	c := newClaude(Config{Provider: Anthropic, Model: "glm-5", BaseURL: "http://example.invalid"}, "k", http.DefaultClient, "s", nil)
+	shot := []image{{data: make([]byte, 400_000)}}
+	c.history = append(c.history, anthropicUser(result{id: "old", text: "old", images: shot}))
+	var latest []any
+	for i := range keepResults + 3 {
+		latest = append(latest, toolResult(result{id: strconv.Itoa(i), text: "new", images: shot}))
+	}
+	c.history = append(c.history, anMessage{Role: "user", Content: latest})
+	c.clearOld()
+	if tr := c.history[0].Content[0].(*anToolResult); len(tr.Content) != 1 || tr.Content[0].(anText).Text != cleared {
+		t.Errorf("the older result was kept: %d parts", len(tr.Content))
+	}
+	for i, b := range c.history[1].Content {
+		if tr := b.(*anToolResult); len(tr.Content) != 2 {
+			t.Errorf("result %d of the latest turn was cleared", i)
+		}
+	}
+}
+
 func TestPrices(t *testing.T) {
 	for model, want := range map[string]float64{"claude-opus-5-5": 4, "claude-opus-5": 5, "claude-sonnet-5-5-20261001": 2, "claude-haiku-5-5": 0.10} {
 		// Per million tokens, counted on 10,000.

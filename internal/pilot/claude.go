@@ -406,7 +406,13 @@ func (c *claude) clearOld() {
 		tr.Content = []any{anText{Type: "text", Text: cleared}}
 		rawBytes -= before - anToolResultBytes(tr)
 	}
+	// The latest message's results stay, however many: the model has not
+	// seen them yet.
+	lastMsg := len(c.history) - 1
 	clearedTo := max(0, len(trs)-keepResults)
+	for clearedTo > 0 && trMsg[clearedTo-1] == lastMsg {
+		clearedTo--
+	}
 	for _, tr := range trs[:clearedTo] {
 		clearTR(tr)
 	}
@@ -415,7 +421,6 @@ func (c *claude) clearOld() {
 	}
 	// Still over keepBytes: drop shared pictures in earlier user turns,
 	// then older tool results before the latest message.
-	lastMsg := len(c.history) - 1
 	for i := 0; i < lastMsg && rawBytes > keepBytes; i++ {
 		if c.history[i].Role == "user" {
 			rawBytes -= clearAnImages(&c.history[i])
