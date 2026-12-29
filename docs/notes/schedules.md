@@ -22,6 +22,7 @@ If saving a new or edited schedule fails, the scheduler keeps the previous list 
 - **Condition** and **cooldown**: the agent says in finish whether the condition holds (`Run.Met`). The person is told only when it holds, and at most once per cooldown (none, an hour, a day). If the condition changes during a run, its result stays in the history and is reported under the old condition. It does not count as a match or start a cooldown for the new one.
 - **Paused**: kept, but never due. Run now still works.
 - **Starting a run**: after the host checks the phone, the store checks that the schedule still exists, is active and has not passed that time. A pause, edit, deletion or another tick during the check can therefore prevent a run or skip. If recording the start fails, the task does not run and the time stays due, keeping how long it has waited; the failure is logged.
+- **Retrying a skip**: if saving a skip fails, the next tick checks again without restarting the wait for a busy or disconnected phone. A time already missed gets no new grace period. Run `go test ./internal/schedule -run TestSkipWriteFailureKeepsTheWait` with a fake phone and a temporary file.
 - **Runs**: the last 10, newest first, each with how it ended, its summary, steps and cost. `LastMet` keeps the last run whose condition held even after it drops out of the 10.
 
 Saving a schedule moves its cursor to now, so that an edit never runs a time that was due before it.

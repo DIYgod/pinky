@@ -1060,6 +1060,48 @@ func TestStartWriteFailure(t *testing.T) {
 	}
 }
 
+func TestSkipWriteFailureKeepsTheWait(t *testing.T) {
+	for _, why := range []string{SkipOffline, SkipBusy, SkipNotRunning} {
+		t.Run(why, func(t *testing.T) {
+			st := newStore(t)
+			sc := New(st)
+			defer sc.Close()
+			h := newHost()
+			h.check = why
+			now := at(shanghai, "2026-11-13 08:00")
+			s, err := st.Save(Schedule{Task: "Weather", Repeat: Daily, Times: []string{"08:00"}}, now.Add(-time.Hour))
+			if err != nil {
+				t.Fatal(err)
+			}
+			wait := sc.Grace + retry
+			if why == SkipNotRunning {
+				h.check = "" // The phone is ready, but the time was already missed.
+			} else {
+				sc.Tick(now, h)
+				wait = sc.Wait
+				if why == SkipOffline {
+					wait = sc.Connect
+				}
+			}
+			path := st.path
+			st.path = filepath.Join(path, "not-a-directory")
+			sc.Tick(now.Add(wait), h)
+			if got, _ := st.Get(s.ID); len(got.Runs) != 0 || len(h.reports) != 0 {
+				t.Fatalf("unsaved skip: runs %v, reports %v", got.Runs, h.reports)
+			}
+			st.path = path
+			sc.Tick(now.Add(wait+retry), h)
+			if len(h.reports) != 1 || h.last().Reason != why || !h.last().Notify {
+				t.Fatalf("reports: %v, want one notification for %s", h.reports, why)
+			}
+			sc.Tick(now.Add(wait+2*retry), h)
+			if got, _ := st.Get(s.ID); len(got.Runs) != 1 || len(h.reports) != 1 {
+				t.Errorf("runs %v, reports %v", got.Runs, h.reports)
+			}
+		})
+	}
+}
+
 func TestSkipAfterStart(t *testing.T) {
 	st := newStore(t)
 	sc := New(st)
