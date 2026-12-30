@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1230.3 (2026-12-30)
 
 - When an agent hands Pinky a task and asks how it is going, the answer now says "1 step", "1 minute" and "continued once" instead of "1 steps", "1 minutes" and "continued 1 times". Thanks to @6moran.
 
