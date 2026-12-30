@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 在 Pinky 里一直开着 iPhone 的页面或独立窗口，不会再让 iPhone 的相机和麦克风一直用不了。没有任务、又有一分钟没人在 Pinky 里使用这台 iPhone 时，画面会暂停，鼠标移上去就会恢复；暂停后 iPhone 也能自动锁屏。
+
 ## 2026.1230.10 (2026-12-30)
 
 - 手机连接蓝牙耳机或键盘后，「自动交还 Android 手机」会自行恢复工作。以前要等手机重新连接 Pinky 才能恢复。
