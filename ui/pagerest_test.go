@@ -69,7 +69,9 @@ const stayLive = time.Hour
 // use, which is all that wakes a still, and keeps the view live from then on.
 func (ta *testApp) wakes(t *testing.T, what string, do func()) {
 	t.Helper()
-	before := time.Now()
+	// Compared with the last use, seconds ago, not with the time now: the
+	// clock may stand still for a moment, as on Windows.
+	before := ta.mirrors[restPhone].usedAt
 	do()
 	if m := ta.mirrors[restPhone]; !m.usedAt.After(before) {
 		t.Fatalf("%s did not count as use", what)
