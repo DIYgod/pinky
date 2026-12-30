@@ -28245,6 +28245,182 @@ func (msgs Messages) SettingsAskTimeDesc() string {
 	return Catalog.Format(msgs.locale, "settingsAskTimeDesc", nil)
 }
 
+// SettingsAskTraceAsking says "Asking Trace Engine…"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: while Pinky opens Trace Engine and
+// asks it for a key. Trace Engine is an app that runs AI models on the
+// person's own computers.
+func SettingsAskTraceAsking() string { return In(i18n.Locale()).SettingsAskTraceAsking() }
+
+// SettingsAskTraceAsking says "Asking Trace Engine…"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: while Pinky opens Trace Engine and
+// asks it for a key. Trace Engine is an app that runs AI models on the
+// person's own computers.
+func (msgs Messages) SettingsAskTraceAsking() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceAsking", nil)
+}
+
+// SettingsAskTraceCode says "Code {code}"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: the accessible name of the code Trace
+// Engine shows too, such as TULIP-42.
+func SettingsAskTraceCode(code string) string { return In(i18n.Locale()).SettingsAskTraceCode(code) }
+
+// SettingsAskTraceCode says "Code {code}"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: the accessible name of the code Trace
+// Engine shows too, such as TULIP-42.
+func (msgs Messages) SettingsAskTraceCode(code string) string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceCode", map[string]any{"code": code})
+}
+
+// SettingsAskTraceCodeDesc says "Check that Trace Engine shows this code, then approve it there."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: under API key, while a code shows
+// beside it.
+func SettingsAskTraceCodeDesc() string { return In(i18n.Locale()).SettingsAskTraceCodeDesc() }
+
+// SettingsAskTraceCodeDesc says "Check that Trace Engine shows this code, then approve it there."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: under API key, while a code shows
+// beside it.
+func (msgs Messages) SettingsAskTraceCodeDesc() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceCodeDesc", nil)
+}
+
+// SettingsAskTraceConnect says "Connect Trace"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: the button that asks Trace Engine for
+// a key. Trace is its short name.
+func SettingsAskTraceConnect() string { return In(i18n.Locale()).SettingsAskTraceConnect() }
+
+// SettingsAskTraceConnect says "Connect Trace"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: the button that asks Trace Engine for
+// a key. Trace is its short name.
+func (msgs Messages) SettingsAskTraceConnect() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceConnect", nil)
+}
+
+// SettingsAskTraceDesc says "Trace Engine gives Pinky a key once you approve it there. {keep}"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: under API key, for Trace Engine; keep
+// says where a key stays (settingsAskKeyKeepMac and the others).
+func SettingsAskTraceDesc(keep string) string { return In(i18n.Locale()).SettingsAskTraceDesc(keep) }
+
+// SettingsAskTraceDesc says "Trace Engine gives Pinky a key once you approve it there. {keep}"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: under API key, for Trace Engine; keep
+// says where a key stays (settingsAskKeyKeepMac and the others).
+func (msgs Messages) SettingsAskTraceDesc(keep string) string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceDesc", map[string]any{"keep": keep})
+}
+
+// SettingsAskTraceErr says "Couldn't connect to Trace Engine. Check that it is open, then try again."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: asking Trace Engine for a key failed.
+func SettingsAskTraceErr() string { return In(i18n.Locale()).SettingsAskTraceErr() }
+
+// SettingsAskTraceErr says "Couldn't connect to Trace Engine. Check that it is open, then try again."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: asking Trace Engine for a key failed.
+func (msgs Messages) SettingsAskTraceErr() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceErr", nil)
+}
+
+// SettingsAskTraceErrDenied says "The request was denied in Trace Engine."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: the person denied Pinky's request for
+// a key in Trace Engine.
+func SettingsAskTraceErrDenied() string { return In(i18n.Locale()).SettingsAskTraceErrDenied() }
+
+// SettingsAskTraceErrDenied says "The request was denied in Trace Engine."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: the person denied Pinky's request for
+// a key in Trace Engine.
+func (msgs Messages) SettingsAskTraceErrDenied() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceErrDenied", nil)
+}
+
+// SettingsAskTraceErrExpired says "The request wasn't approved in time. Try again."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: nobody answered Pinky's request for a
+// key in Trace Engine.
+func SettingsAskTraceErrExpired() string { return In(i18n.Locale()).SettingsAskTraceErrExpired() }
+
+// SettingsAskTraceErrExpired says "The request wasn't approved in time. Try again."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: nobody answered Pinky's request for a
+// key in Trace Engine.
+func (msgs Messages) SettingsAskTraceErrExpired() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceErrExpired", nil)
+}
+
+// SettingsAskTraceErrNotRunning says "Trace Engine isn't running. Install it from yourtraceapp.com/engine and open it, then try again."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: Trace Engine did not start, or is not
+// installed.
+func SettingsAskTraceErrNotRunning() string { return In(i18n.Locale()).SettingsAskTraceErrNotRunning() }
+
+// SettingsAskTraceErrNotRunning says "Trace Engine isn't running. Install it from yourtraceapp.com/engine and open it, then try again."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: Trace Engine did not start, or is not
+// installed.
+func (msgs Messages) SettingsAskTraceErrNotRunning() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceErrNotRunning", nil)
+}
+
+// SettingsAskTraceModel says "default is the model chosen in Trace Engine. It must read images and use tools."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: under Model, for Trace Engine; default
+// is a model's name, as it is.
+func SettingsAskTraceModel() string { return In(i18n.Locale()).SettingsAskTraceModel() }
+
+// SettingsAskTraceModel says "default is the model chosen in Trace Engine. It must read images and use tools."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: under Model, for Trace Engine; default
+// is a model's name, as it is.
+func (msgs Messages) SettingsAskTraceModel() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceModel", nil)
+}
+
+// SettingsAskTraceURL says "On this computer. Connect Trace fills it in."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: under API address, for Trace Engine;
+// settingsAskTraceConnect is the button.
+func SettingsAskTraceURL() string { return In(i18n.Locale()).SettingsAskTraceURL() }
+
+// SettingsAskTraceURL says "On this computer. Connect Trace fills it in."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: under API address, for Trace Engine;
+// settingsAskTraceConnect is the button.
+func (msgs Messages) SettingsAskTraceURL() string {
+	return Catalog.Format(msgs.locale, "settingsAskTraceURL", nil)
+}
+
 // SettingsAskURL says "API address"
 // in the language the app shows.
 //

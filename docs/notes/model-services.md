@@ -1,6 +1,6 @@
 # Model services: the presets Ask Pinky offers
 
-Settings › Agents › Ask Pinky on the computer, and Pinky's Settings on Android and iPhone, offer a list of model services: each has an API style, an address and the models to suggest. The list is `services` in `internal/pilot/services.go`, the only copy. `go generate ./internal/pilot` writes it as JSON for the phone apps (`android/companion/app/src/main/assets/model_services.json`, `ios/app/App/ModelServices.json`), since their settings screens open while the core may not run; `TestServicesFiles` fails when a file is out of date.
+Settings › Agents › Ask Pinky on the computer, and Pinky's Settings on Android and iPhone, offer a list of model services: each has an API style, an address and the models to suggest. The list is `services` in `internal/pilot/services.go`, the only copy. `go generate ./internal/pilot` writes it as JSON for the phone apps (`android/companion/app/src/main/assets/model_services.json`, `ios/app/App/ModelServices.json`), since their settings screens open while the core may not run; `TestServicesFiles` fails when a file is out of date. Trace Engine is on the computer's list only (`Service.Connect`).
 
 Everything below was checked against the service's own documentation on 2026-11-13 (OpenAI's again on 2026-11-14); the prices, and the models of OpenAI, Gemini, Qwen and Zhipu, again on 2026-12-25. Pinky speaks three APIs: Chat Completions (`<base_url>/chat/completions`, `Authorization: Bearer`), OpenAI's Responses API (`<base_url>/responses`, the same auth) and the Messages API (`<base_url>/v1/messages`). It sends `tool_choice: "auto"` on Chat Completions and Responses and never forces a tool, which is what every service below accepts (several refuse `required` or a named tool while thinking, or altogether).
 
@@ -17,6 +17,7 @@ Everything below was checked against the service's own documentation on 2026-11-
 - `region`: `china` or `global` for a service with a mainland China address and an international one. Their keys are not interchangeable (Qwen, Kimi, SiliconFlow and Zhipu each say so), so each region is its own entry with its own key.
 - `models`: the suggested models, the default first. Each reads images and calls tools through the API Pinky speaks to it (Responses for OpenAI's GPT-6 models, Chat Completions for the rest), as its service documents. The person may type any other.
 - `key_optional`, `local`: Ollama, LM Studio and Rapid-MLX run on the person's computer and need no key unless they set one up. On a phone their address is the computer's on the network, which Settings says.
+- `Connect` (not in the JSON): Trace Engine, an app on the computer that gives Pinky its key itself. Settings has Connect Trace where the others have Add (below), and the phone apps do not offer it, since it answers its own computer alone.
 - `priced_models`: the models whose prices Pinky knows on that service (`internal/pilot/price.go`), by the start of their names. With one of them the cost limit and usage are in dollars; otherwise in tokens, a million to the dollar with cached ones counted in full, which stops a long task well before it has cost the limit: a 13-step task with GPT-6.1 Sol took 268 thousand tokens and cost $0.08. So every suggested model of a service in `servicePrices` has a price (`TestServices`).
 
 Settings saved before there were services map to one (`ServiceFor`): Anthropic or OpenAI at their own address, or the custom entry for an address the person typed, even a service's own address, so the key saved for it still applies. One change in behaviour: OpenAI with no address used to need a model typed; it is now the OpenAI preset with its default model.
@@ -38,6 +39,7 @@ Settings saved before there were services map to one (`ServiceFor`): Anthropic o
 | `ollama` | Chat | `http://localhost:11434/v1` | none | n/a |
 | `lm-studio` | Chat | `http://localhost:1234/v1` | none | n/a |
 | `rapid-mlx` | Chat | `http://localhost:8000/v1` | none | n/a |
+| `trace-engine` (computer only) | Chat | `http://127.0.0.1:47631/v1` | `default` | n/a |
 | `openai-compatible` | Chat | typed | typed | none |
 | `anthropic-compatible` | Messages | typed | typed (default `claude-opus-5-5`) | Anthropic's, for Claude models |
 
@@ -107,6 +109,12 @@ Pinky speaks Chat Completions to every service that has it, even those with an A
 - Ollama https://docs.ollama.com/api/openai-compatibility: the local server ignores the key; `tool_choice` is unsupported (Pinky's `auto` is the default anyway); images as base64 only, which is how Pinky sends them.
 - LM Studio https://lmstudio.ai/docs/developer/openai-compat, tools https://lmstudio.ai/docs/developer/openai-compat/tools, auth (off by default) https://lmstudio.ai/docs/developer/core/authentication.
 - Rapid-MLX https://github.com/raullenchai/Rapid-MLX (Apple Silicon only): `rapid-mlx serve <model> --port 8000` serves Chat Completions at `http://localhost:8000/v1`; no key unless the server is started with `--api-key`. It listens on 127.0.0.1 only; for a phone on the network, start it with `--host 0.0.0.0 --api-key <key>` and give Pinky that key. Tools and images need a model that has both (Qwen3.5 does).
+
+### Trace Engine
+
+- https://github.com/YourTraceApps/trace-engine: an app that connects the Macs, Windows and Linux computers a person owns and runs models on whichever is free. It serves Chat Completions at `http://127.0.0.1:47631/v1`, to apps on the same computer. The model `default` is the one chosen in Trace Engine; it must read images and call tools, which the check on save tests.
+- Every app needs a key of its own, which Trace Engine gives (https://github.com/YourTraceApps/trace-engine/tree/main/kit). Connect Trace (`ui/traceengine.go`, `internal/traceengine`) reads its port from `gateway.json` in its folder (`~/Library/Application Support/TraceEngine`, `%APPDATA%\TraceEngine`, `~/.config/TraceEngine`), opens `traceengine://connect` first when it is not running, asks for a code, shows it, and waits until the person approves the same code in Trace Engine. The key then goes to the keychain as a typed one does, the address to the service's settings, and the model is checked.
+- The requests go to 127.0.0.1 through no proxy, follow no redirect, and an answer with an address anywhere else is refused. Cancel, leaving Ask Pinky's settings, choosing another service or closing the window ends the request, and nothing that comes of it is saved. No error or log has the key.
 
 ## Check on save
 

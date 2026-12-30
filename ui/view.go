@@ -25,8 +25,8 @@ func (a *app) view(c *mg.Context) {
 		c.Toast(msg)
 	}
 	a.toasts = nil
-	if c.Shortcut(mg.Cmd, mg.KeyW) && a.main != nil {
-		a.main.Hide()
+	if c.Shortcut(mg.Cmd, mg.KeyW) {
+		a.closeMain()
 	}
 	a.quitKey(c)
 	// Where the window shows its material, the root draws no background
@@ -63,10 +63,13 @@ func (a *app) view(c *mg.Context) {
 	a.schedDialog(c)
 	a.liteDialog(c)
 	a.sweepMirrors()
-	// A QR pairing lasts while its step shows, and a recording plays while
-	// Activity does.
+	// A QR pairing lasts while its step shows, a request to Trace Engine
+	// while its row does, and a recording plays while Activity does.
 	if (a.page != pageAddPhone || a.add.step != "qr" || a.add.pair.form) && a.add.pair.cancel != nil {
 		a.stopPairing()
+	}
+	if a.ask.trace.cancel != nil && !a.traceShows() {
+		a.stopTrace()
 	}
 	if a.page != pageActivity && a.rec.pl != nil {
 		a.closeRecording()

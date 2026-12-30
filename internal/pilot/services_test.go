@@ -48,6 +48,13 @@ func TestServices(t *testing.T) {
 			if s.BaseURL != "" {
 				t.Errorf("%s: an address of its own", s.ID)
 			}
+		case s.Connect:
+			if !strings.HasPrefix(s.BaseURL, "http://127.0.0.1:") || !s.Local || s.KeyOptional || s.Region != "" || len(s.Models) == 0 {
+				t.Errorf("%s: %+v", s.ID, s)
+			}
+			if bytes.Contains(ServicesJSON(), []byte(`"`+s.ID+`"`)) {
+				t.Errorf("%s: offered on phones, which can't reach it", s.ID)
+			}
 		case s.Local:
 			if !strings.HasPrefix(s.BaseURL, "http://localhost:") || !s.KeyOptional {
 				t.Errorf("%s: %+v", s.ID, s)

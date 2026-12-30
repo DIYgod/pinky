@@ -10444,6 +10444,62 @@
   "@settingsAskTimeDesc": {
     "description": "Settings › Agents › Ask Pinky: the line under settingsAskTime."
   },
+  "settingsAskTraceAsking": "Asking Trace Engine…",
+  "@settingsAskTraceAsking": {
+    "description": "Settings › Agents › Ask Pinky: while Pinky opens Trace Engine and asks it for a key. Trace Engine is an app that runs AI models on the person's own computers."
+  },
+  "settingsAskTraceCode": "Code {code}",
+  "@settingsAskTraceCode": {
+    "description": "Settings › Agents › Ask Pinky: the accessible name of the code Trace Engine shows too, such as TULIP-42.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "TULIP-42"
+      }
+    }
+  },
+  "settingsAskTraceCodeDesc": "Check that Trace Engine shows this code, then approve it there.",
+  "@settingsAskTraceCodeDesc": {
+    "description": "Settings › Agents › Ask Pinky: under API key, while a code shows beside it."
+  },
+  "settingsAskTraceConnect": "Connect Trace",
+  "@settingsAskTraceConnect": {
+    "description": "Settings › Agents › Ask Pinky: the button that asks Trace Engine for a key. Trace is its short name."
+  },
+  "settingsAskTraceDesc": "Trace Engine gives Pinky a key once you approve it there. {keep}",
+  "@settingsAskTraceDesc": {
+    "description": "Settings › Agents › Ask Pinky: under API key, for Trace Engine; keep says where a key stays (settingsAskKeyKeepMac and the others).",
+    "placeholders": {
+      "keep": {
+        "type": "String",
+        "example": "Kept in your Mac's Keychain and sent only to the service."
+      }
+    }
+  },
+  "settingsAskTraceErr": "Couldn't connect to Trace Engine. Check that it is open, then try again.",
+  "@settingsAskTraceErr": {
+    "description": "Settings › Agents › Ask Pinky: asking Trace Engine for a key failed."
+  },
+  "settingsAskTraceErrDenied": "The request was denied in Trace Engine.",
+  "@settingsAskTraceErrDenied": {
+    "description": "Settings › Agents › Ask Pinky: the person denied Pinky's request for a key in Trace Engine."
+  },
+  "settingsAskTraceErrExpired": "The request wasn't approved in time. Try again.",
+  "@settingsAskTraceErrExpired": {
+    "description": "Settings › Agents › Ask Pinky: nobody answered Pinky's request for a key in Trace Engine."
+  },
+  "settingsAskTraceErrNotRunning": "Trace Engine isn't running. Install it from yourtraceapp.com/engine and open it, then try again.",
+  "@settingsAskTraceErrNotRunning": {
+    "description": "Settings › Agents › Ask Pinky: Trace Engine did not start, or is not installed."
+  },
+  "settingsAskTraceModel": "default is the model chosen in Trace Engine. It must read images and use tools.",
+  "@settingsAskTraceModel": {
+    "description": "Settings › Agents › Ask Pinky: under Model, for Trace Engine; default is a model's name, as it is."
+  },
+  "settingsAskTraceURL": "On this computer. Connect Trace fills it in.",
+  "@settingsAskTraceURL": {
+    "description": "Settings › Agents › Ask Pinky: under API address, for Trace Engine; settingsAskTraceConnect is the button."
+  },
   "settingsAskURL": "API address",
   "@settingsAskURL": {
     "description": "Settings › Agents › Ask Pinky: the title of the address of the service's API."

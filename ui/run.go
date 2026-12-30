@@ -679,7 +679,7 @@ func (a *app) ready() {
 	a.main.OnClose(func(e *mygo.CloseEvent) {
 		if !a.quitting {
 			e.PreventDefault()
-			a.main.Hide()
+			a.closeMain()
 		}
 	})
 	// Hidden or minimized, the mirrors stop streaming; shown again, the
@@ -1391,6 +1391,15 @@ func (a *app) setMenu() {
 func (a *app) quitKey(c *mg.Context) {
 	if runtime.GOOS == "linux" && c.Shortcut(mg.Cmd, mg.KeyQ) {
 		a.quit()
+	}
+}
+
+// closeMain is what closing the main window does: Pinky keeps running
+// without it, so what waits for the person in it ends here.
+func (a *app) closeMain() {
+	a.stopTrace()
+	if a.main != nil {
+		a.main.Hide()
 	}
 }
 

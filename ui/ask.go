@@ -72,6 +72,8 @@ type askState struct {
 	usage     []pilot.UsageRow
 	usageAt   time.Time
 	usageBusy bool
+
+	trace traceState // Connect Trace (traceengine.go)
 }
 
 // askQuoted is what the person quoted of Pinky's reply on a phone's ended
@@ -810,6 +812,10 @@ func (a *app) askKeyRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
 		return
 	}
 	name := cfg.KeyName()
+	if svc.Connect {
+		a.askTraceRow(c, name)
+		return
+	}
 	desc := keyKeep()
 	if svc.KeyOptional {
 		desc = locales.SettingsAskKeyOptional(desc)
@@ -827,16 +833,11 @@ func (a *app) askKeyRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
 		}
 		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
 			if has {
-				mg.Row(c).Gap(6).AlignItems(mg.Center).Margin(0, sp1, 0, 0).Children(func() {
-					mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink2)
-					mg.Text(c, locales.SettingsAskKeySaved()).FontSize(fsSmall).TextColor(p.ink2)
-				})
+				keySaved(c)
 				if button(c, locales.SettingsChange(), btnOpt{small: true}).Label(locales.SettingsAskKeyChange()).Clicked() {
 					st.editing, st.value, st.verr = askEditKey, "", ""
 				}
-				if button(c, locales.SettingsAskKeyRemove(), btnOpt{small: true, kind: btnRed}).Label(locales.SettingsAskKeyRemoveLabel()).Clicked() {
-					a.removeKey(name)
-				}
+				a.keyRemove(c, name)
 				return
 			}
 			if button(c, locales.SettingsAskKeyAdd(), btnOpt{small: true, kind: btnPrimary}).Label(locales.SettingsAskKeyAddLabel()).Clicked() {
@@ -846,6 +847,22 @@ func (a *app) askKeyRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
 	})
 	if st.verr != "" && st.editing == "" {
 		mg.Text(c, st.verr).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus).Margin(0, sp4, sp2, sp4)
+	}
+}
+
+// keySaved says that a key is saved, and keyRemove is the button that
+// removes it.
+func keySaved(c *mg.Context) {
+	p := pal(c)
+	mg.Row(c).Gap(6).AlignItems(mg.Center).Margin(0, sp1, 0, 0).Children(func() {
+		mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink2)
+		mg.Text(c, locales.SettingsAskKeySaved()).FontSize(fsSmall).TextColor(p.ink2)
+	})
+}
+
+func (a *app) keyRemove(c *mg.Context, name string) {
+	if button(c, locales.SettingsAskKeyRemove(), btnOpt{small: true, kind: btnRed}).Label(locales.SettingsAskKeyRemoveLabel()).Clicked() {
+		a.removeKey(name)
 	}
 }
 
@@ -914,6 +931,8 @@ func (a *app) askModelRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
 	switch {
 	case svc.ID == pilot.Anthropic:
 		desc = locales.SettingsAskModelClaude()
+	case svc.Connect:
+		desc = locales.SettingsAskTraceModel()
 	case len(svc.Models) > 0:
 		desc = locales.SettingsAskModelSuggested()
 	case svc.Local:
@@ -968,6 +987,8 @@ func (a *app) askURLRow(c *mg.Context, cfg pilot.Config, svc pilot.Service) {
 		desc = locales.SettingsAskURLDescAnthropic()
 	case svc.ID == pilot.CustomOpenAI:
 		desc = locales.SettingsAskURLDescOpenAI()
+	case svc.Connect:
+		desc = locales.SettingsAskTraceURL()
 	case svc.Local:
 		desc = locales.SettingsAskURLDescLocal()
 	default:

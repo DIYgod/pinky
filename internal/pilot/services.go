@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -44,6 +45,11 @@ type Service struct {
 	// Local is a server that usually runs on the person's computer; on a
 	// phone its address is the computer's on the network, not localhost.
 	Local bool `json:"local,omitempty"`
+	// Connect is an app on this computer that gives Pinky its key itself,
+	// once the person approves it there (internal/traceengine). It answers
+	// this computer alone, so the phone apps do not offer it
+	// (ServicesJSON).
+	Connect bool `json:"-"`
 	// PricedModels are the models whose prices Pinky knows on this
 	// service, by the start of their names, as priceOf matches them; with
 	// one of them the cost limit is in dollars. Filled in by Services.
@@ -184,6 +190,8 @@ var services = []Service{
 	{ID: "ollama", Name: "Ollama", API: OpenAI, BaseURL: "http://localhost:11434/v1", KeyOptional: true, Local: true},
 	{ID: "lm-studio", Name: "LM Studio", API: OpenAI, BaseURL: "http://localhost:1234/v1", KeyOptional: true, Local: true},
 	{ID: "rapid-mlx", Name: "Rapid-MLX", API: OpenAI, BaseURL: "http://localhost:8000/v1", KeyOptional: true, Local: true},
+	// The model "default" is the one the person chose in Trace Engine.
+	{ID: "trace-engine", Name: "Trace Engine", API: OpenAI, BaseURL: "http://127.0.0.1:47631/v1", Models: []ServiceModel{{ID: "default"}}, Local: true, Connect: true},
 	{ID: CustomOpenAI, Name: "OpenAI-compatible", API: OpenAI, Custom: true},
 	{ID: CustomAnthropic, Name: "Anthropic-compatible", API: Anthropic, Custom: true},
 }
@@ -292,11 +300,13 @@ type servicesFile struct {
 }
 
 // ServicesJSON is Services as the phone apps read it, in the files `go
-// generate` writes (gen_services.go).
+// generate` writes (gen_services.go), without those only a computer can
+// use (Service.Connect).
 func ServicesJSON() []byte {
+	list := slices.DeleteFunc(Services(), func(s Service) bool { return s.Connect })
 	f := servicesFile{
 		Comment:  "Generated from internal/pilot/services.go by `go generate ./internal/pilot`. Do not edit.",
-		Services: Services(),
+		Services: list,
 	}
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)
