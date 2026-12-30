@@ -455,8 +455,12 @@ func (m *mirror) hold() {
 }
 
 func (m *mirror) close() {
-	logf("pinky: mirror %s: closed", m.id)
-	m.a.logInfo(fmt.Sprintf("pinky: mirror %s: closed", m.id))
+	// One that never opened a stream has nothing to say: a window nobody
+	// sees makes and drops such mirrors at every build.
+	if m.gen > 0 {
+		logf("pinky: mirror %s: closed", m.id)
+		m.a.logInfo(fmt.Sprintf("pinky: mirror %s: closed", m.id))
+	}
 	m.closed = true
 	if m.cancel != nil {
 		m.cancel()
