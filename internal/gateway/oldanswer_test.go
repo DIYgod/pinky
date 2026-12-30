@@ -72,3 +72,43 @@ func TestAnswerToAnotherHandoff(t *testing.T) {
 		})
 	}
 }
+
+// TestDroppedAnswer: once the person took over again, an answer nobody
+// collected is no hand-back any more, whether or not the approval center
+// still keeps it: the next handoff asks them, for the same or something
+// else. Its approval_id still gets it.
+func TestDroppedAnswer(t *testing.T) {
+	ctx := context.Background()
+	for _, reason := range []string{"Sign in", "Enter the delivery address"} {
+		for _, forget := range []bool{false, true} {
+			g, _ := newTestGateway(t, func(o *Options) {
+				o.MaxBlock = 20 * time.Millisecond
+				if forget {
+					o.ApprovalTimeout = 60 * time.Millisecond
+				}
+			})
+			s, _ := connect(t, g, "Lunch")
+			first := s.Handoff(ctx, HandoffRequest{Reason: "Sign in"})
+			mustStatus(t, first, StatusPending)
+			if err := g.HandBack("pixel", "signed in"); err != nil {
+				t.Fatal(err)
+			}
+			if forget {
+				forgotten(t, g, first.ApprovalID)
+			}
+			if err := g.PersonTouched("pixel"); err != nil {
+				t.Fatal(err)
+			}
+			r := s.Handoff(ctx, HandoffRequest{Reason: reason})
+			if r.Status != StatusPending || r.Note != "" || r.ApprovalID == first.ApprovalID {
+				t.Errorf("%q, forgotten %v: status %q, note %q, message %q; want a new request", reason, forget, r.Status, r.Note, r.Message)
+			}
+			if !forget {
+				old := s.Handoff(ctx, HandoffRequest{Call: Call{ApprovalID: first.ApprovalID}, Reason: "Sign in"})
+				if old.Status != StatusSettled || old.Note != "signed in" {
+					t.Errorf("with the old approval_id: %q, note %q", old.Status, old.Note)
+				}
+			}
+		}
+	}
+}

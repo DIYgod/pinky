@@ -575,7 +575,7 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 		g.noteWorkLocked(d)
 		if l != nil {
 			l.tookOverSeen = false
-			l.answer = nil
+			l.dropAnswerLocked() // the phone is the person's again
 			l.task.state = TaskPaused
 			g.recordTaskLocked(l.task)
 		}
