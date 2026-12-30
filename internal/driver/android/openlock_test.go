@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -80,5 +81,66 @@ func TestWaitBouncerSeesTheLockGo(t *testing.T) {
 	}
 	if p.dumps != 1 {
 		t.Errorf("read the screen %d times", p.dumps)
+	}
+}
+
+// LockState can identify Swipe without trying to open the phone. Only a
+// missing secure= warrants a second query, and visibility alone never does.
+func TestLockStateCredentialFallback(t *testing.T) {
+	const none = "10\n  User State:\n    User 0\n      CredentialType: PIN\n    User 10\n      CredentialType: NONE\n10\n"
+	for name, tc := range map[string]struct {
+		policy, credentials string
+		open                bool
+	}{
+		"current user":   {"showing=true\n", none, true},
+		"while unlocked": {"showing=false\n", none, true},
+		"other user":     {"showing=true\n", "0\nUser 0\nCredentialType: PIN\nUser 10\nCredentialType: NONE\n0\n", false},
+		"PIN":            {"showing=true\n", "0\nUser 0\nCredentialType: PIN\n0\n", false},
+		"pattern":        {"showing=true\n", "0\nUser 0\nCredentialType: PATTERN\n0\n", false},
+		"password":       {"showing=true\n", "0\nUser 0\nCredentialType: PASSWORD\n0\n", false},
+		"missing type":   {"showing=true\n", "0\nUser 0\nUser 10\nCredentialType: NONE\n0\n", false},
+		"unknown type":   {"showing=true\n", "0\nUser 0\nCredentialType: NONE_UNKNOWN\n0\n", false},
+		"conflict":       {"showing=true\n", "0\nUser 0\nCredentialType: NONE\nCredentialType: PIN\n0\n", false},
+		"missing user":   {"showing=true\n", "User 0\nCredentialType: NONE\n0\n", false},
+		"user changed":   {"showing=true\n", "0\nUser 0\nCredentialType: NONE\n10\n", false},
+		"unsupported":    {"showing=true\n", "", false},
+		"secure":         {"showing=true\nsecure=true\n", none, false},
+		"swipe":          {"showing=true\nsecure=false\n", "", true},
+		"disagreement":   {"showing=true\nsecure=true\nsecure=false\n", none, false},
+		"invalid secure": {"showing=true\nsecure=unknown\n", none, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := startFakeADB(t)
+			f.props = map[string]string{"pixel": pixelProps}
+			var queries atomic.Int32
+			f.run = func(_, service string) (string, bool) {
+				switch service {
+				case "shell:" + keyguardCmd:
+					return tc.policy, true
+				case "shell:" + credentialCmd:
+					queries.Add(1)
+					return tc.credentials, tc.credentials != ""
+				}
+				t.Errorf("unexpected command %q", service)
+				return "", false
+			}
+			d := &Device{client: f.config().Client, cfg: Config{Logf: t.Logf}}
+			d.info.ID = "pixel"
+			wantLocked := strings.Contains(tc.policy, "showing=true")
+			if locked, err := d.Locked(t.Context()); err != nil || locked != wantLocked || queries.Load() != 0 {
+				t.Fatalf("Locked: %v, %v, credential queries %d", locked, err, queries.Load())
+			}
+			locked, open, err := d.LockState(t.Context())
+			if err != nil || locked != wantLocked || open != tc.open {
+				t.Fatalf("LockState: %v, %v, %v, want %v, %v, nil", locked, open, err, wantLocked, tc.open)
+			}
+			var want int32
+			if !strings.Contains(tc.policy, "secure=") {
+				want = 1
+			}
+			if n := queries.Load(); n != want {
+				t.Errorf("credential queries: got %d, want %d", n, want)
+			}
+		})
 	}
 }
