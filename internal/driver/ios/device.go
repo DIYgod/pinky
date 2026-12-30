@@ -427,11 +427,7 @@ func (d *Device) startStream(ctx context.Context) error {
 	d.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), restartTimeout+time.Duration(len(ids)-1)*nextDisplayWait)
 	defer cancel()
-	stop := func(m *media) {
-		c, cc := context.WithTimeout(context.Background(), 5*time.Second)
-		m.stop(c)
-		cc()
-	}
+	stop := func(m *media) { d.stopMedia(m, "restart") }
 	d.mu.Lock()
 	old, oldHID := d.m, d.hid
 	d.m, d.hid = nil, nil
@@ -504,6 +500,7 @@ func (d *Device) startStream(ctx context.Context) error {
 	probe := multi && !d.hidProbed
 	d.hidProbed = d.hidProbed || multi
 	d.mu.Unlock()
+	d.logger().Info("iphone: screen stream started", "device", d.info.ID)
 	if multi {
 		d.log.Info("iphone: streaming display", "device", d.info.ID, "display", m.display, "tried", ids,
 			"wanted", want, "shows", shows, "picture", fmt.Sprintf("%dx%d", pw, ph), "displays", describeDisplays(ds),
@@ -1454,9 +1451,7 @@ func (d *Device) Close() error {
 		errs = append(errs, h.Close())
 	}
 	if m != nil {
-		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		errs = append(errs, m.stop(c))
-		cancel()
+		errs = append(errs, d.stopMedia(m, "closed"))
 	}
 	d.shotMu.Lock() // after a screenshot under way
 	if d.shot != nil {

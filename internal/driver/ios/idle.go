@@ -127,10 +127,29 @@ func (d *Device) stopIfIdle(now time.Time) bool {
 	if h != nil {
 		h.Close()
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	m.stop(ctx)
-	cancel()
+	d.stopMedia(m, "idle")
 	return true
+}
+
+// stopMedia stops a stream that is no longer the device's, and logs it with
+// why: "idle", "closed" (Pinky lets go of the phone) or "restart". While a
+// stream runs the phone's camera stays black, so the log has to say when
+// one ended, and when stopping it failed (GitHub issue #478). answered is
+// false when the connection closed instead of an answer, which the phone
+// often does as it stops (stopMediaStreams).
+func (d *Device) stopMedia(m *media, why string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	began := time.Now()
+	err := m.stop(ctx)
+	args := []any{"device", d.info.ID, "why", why, "ran", began.Sub(m.started).Round(time.Second),
+		"in", time.Since(began).Round(time.Millisecond)}
+	if err != nil {
+		d.logger().Warn("iphone: could not stop the screen stream", append(args, "err", err)...)
+		return err
+	}
+	d.logger().Info("iphone: screen stream stopped", append(args, "answered", !m.unheard.Load())...)
+	return nil
 }
 
 // takeIdle detaches the stream and its HID session when they are idle, for

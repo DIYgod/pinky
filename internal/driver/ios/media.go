@@ -67,6 +67,7 @@ type media struct {
 	rtcpIn   atomic.Int64 // RTCP packets received
 	done     chan struct{}
 	stopped  atomic.Bool
+	unheard  atomic.Bool // stop's connection closed instead of an answer
 	errMu    sync.Mutex
 	err      error
 
@@ -312,12 +313,13 @@ func (m *media) stop(ctx context.Context) error {
 		m.close()
 		return nil
 	}
-	err := stopMediaStreams(ctx, m.svc)
+	answered, err := stopMediaStreams(ctx, m.svc)
 	if err != nil {
 		// The start connection is gone; try a fresh one so the device does
 		// not stay "observed remotely".
-		err = stopMediaStreamsFresh(ctx, m.l.entry)
+		answered, err = stopMediaStreamsFresh(ctx, m.l.entry)
 	}
+	m.unheard.Store(err == nil && !answered)
 	m.close()
 	m.svc.Close()
 	return err
