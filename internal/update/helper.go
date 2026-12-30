@@ -290,6 +290,9 @@ func (h *helper) waitUp(p helperProc) (helperProc, string) {
 			default:
 			}
 		case now.After(deadline):
+			if lost != nil {
+				h.say("the new version could not be followed, nor stopped: it may still be running")
+			}
 			return nil, fmt.Sprintf("didn't start within %s", h.job.Wait)
 		case lost != nil:
 			// Another process than the one started: that one's end says

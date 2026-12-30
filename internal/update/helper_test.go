@@ -538,6 +538,9 @@ func TestHelperCannotFollow(t *testing.T) {
 	if got := readTree(t, w.dir); !reflect.DeepEqual(got, oldInstall) {
 		t.Errorf("never up: the folder holds %v", got)
 	}
+	if log, _ := os.ReadFile(w.job.Log); !strings.Contains(string(log), "it may still be running") {
+		t.Errorf("never up: the log says:\n%s", log)
+	}
 }
 
 // The process the helper started is followed since then: launching asks
