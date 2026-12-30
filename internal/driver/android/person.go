@@ -10,6 +10,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/DIYgod/pinky/internal/driver"
 )
 
 // The person's own input is read with `getevent` from the phone's input
@@ -41,6 +43,8 @@ var personKeys = []string{"KEY_POWER", "KEY_VOLUMEUP", "KEY_VOLUMEDOWN", "KEY_HO
 
 // inputDevices are the device nodes watched, by kind.
 type inputDevices struct {
+	known map[string]bool // all nodes seen by the probe, including ignored ones
+	held  map[string]bool // BTN_TOUCH was already down during the probe
 	touch map[string]bool // touchscreens: any touch event counts
 	keys  map[string]bool // hardware keys: a key press counts
 }
@@ -53,7 +57,10 @@ type inputDevices struct {
 // emulator's virtio touchscreens have no input properties; an .idc file
 // makes them touchscreens) uses its multi-touch devices instead.
 func classifyInputDevices(out string) inputDevices {
-	devs := inputDevices{touch: map[string]bool{}, keys: map[string]bool{}}
+	devs := inputDevices{
+		known: map[string]bool{}, held: map[string]bool{},
+		touch: map[string]bool{}, keys: map[string]bool{},
+	}
 	multi := map[string]bool{} // multi-touch devices that are not direct
 	var path, name string
 	var caps strings.Builder
@@ -61,7 +68,11 @@ func classifyInputDevices(out string) inputDevices {
 		if path == "" {
 			return
 		}
+		devs.known[path] = true
 		c := caps.String()
+		if strings.Contains(c, "BTN_TOUCH*") {
+			devs.held[path] = true
+		}
 		uinput := strings.HasPrefix(strings.ToLower(name), "uinput")
 		direct := strings.Contains(c, "INPUT_PROP_DIRECT")
 		axes := strings.Contains(c, "ABS_MT_POSITION_X") || strings.Contains(c, "ABS_X") && strings.Contains(c, "BTN_TOUCH")
@@ -181,6 +192,7 @@ type personWatch struct {
 	done   chan struct{}
 	closed bool
 	last   time.Time // the last signal sent
+	state  driver.PersonWatchState
 
 	// Touches on the phone's own touchscreen, for a background display that
 	// keeps the phone dark (dark.go): when, and a wake-up for its watch.
@@ -210,6 +222,118 @@ func (w *personWatch) touch(now time.Time) {
 	select {
 	case w.touchChan() <- struct{}{}:
 	default:
+	}
+}
+
+// PersonWatchState implements driver.PersonWatchReporter.
+func (d *Device) PersonWatchState() driver.PersonWatchState {
+	d.person.mu.Lock()
+	defer d.person.mu.Unlock()
+	return d.person.state
+}
+
+// getevent announces each device it actually opened. A successful -lp
+// probe or a running shell alone does not establish touch coverage.
+type touchStream struct {
+	open map[string]bool
+	slot map[string]int32
+	down map[contact]bool
+}
+
+type contact struct {
+	path string
+	slot int32
+}
+
+func (w *personWatch) readEvents(sc *bufio.Scanner, devs inputDevices) error {
+	defer func() {
+		w.mu.Lock()
+		w.state = driver.PersonWatchState{}
+		w.mu.Unlock()
+	}()
+	stream := touchStream{map[string]bool{}, map[string]int32{}, map[contact]bool{}}
+	for path := range devs.held {
+		if devs.touch[path] {
+			stream.down[contact{path, -1}] = true
+		}
+	}
+	// A gap invalidates idle detection until the next probe. Keep reading
+	// this stream so ordinary takeover still works without a retry delay.
+	lost := false
+	loseCoverage := func() {
+		lost = true
+		w.mu.Lock()
+		w.state.Since = time.Time{}
+		w.mu.Unlock()
+	}
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if strings.HasPrefix(line, "add device ") || strings.HasPrefix(line, "remove device ") {
+			_, path, _ := strings.Cut(line, ": ")
+			switch {
+			case strings.HasPrefix(line, "remove"):
+				delete(devs.known, path) // a later device may reuse the node
+				if devs.touch[path] {
+					loseCoverage()
+				}
+			case !devs.known[path]:
+				// A device added since the probe could be another touchscreen.
+				loseCoverage()
+			case !lost && devs.touch[path] && !stream.open[path]:
+				stream.open[path] = true
+				if len(stream.open) == len(devs.touch) {
+					w.mu.Lock()
+					w.state.Since = time.Now()
+					w.state.Touching = len(stream.down) != 0
+					w.mu.Unlock()
+				}
+			}
+			continue
+		}
+		ev, ok := parseEventLine(line)
+		if !ok {
+			continue
+		}
+		if devs.touch[ev.path] && ev.typ == 0 && ev.code == 3 { // SYN_DROPPED
+			loseCoverage()
+			continue
+		}
+		if !devs.personEvent(ev) {
+			continue
+		}
+		now := time.Now()
+		if devs.touch[ev.path] {
+			w.touch(now)
+			stream.track(ev)
+		}
+		w.mu.Lock()
+		w.state.LastInput, w.state.Touching = now, len(stream.down) != 0
+		w.mu.Unlock()
+		w.signal(now)
+	}
+	return sc.Err()
+}
+
+// track covers single-touch BTN_TOUCH and multi-touch tracking IDs.
+// A long press need not produce another event until the finger lifts.
+func (s *touchStream) track(ev inputEvent) {
+	var c contact
+	var down bool
+	switch {
+	case ev.typ == evKey && ev.code == 0x14a: // BTN_TOUCH
+		c, down = contact{ev.path, -1}, ev.value != 0
+	case ev.typ == evAbs && ev.code == 0x2f: // ABS_MT_SLOT
+		s.slot[ev.path] = ev.value
+		return
+	case ev.typ == evAbs && ev.code == 0x39: // ABS_MT_TRACKING_ID
+		c, down = contact{ev.path, s.slot[ev.path]}, ev.value >= 0
+	default:
+		return
+	}
+	if down {
+		s.down[c] = true
+	} else {
+		delete(s.down, c)
 	}
 }
 
@@ -297,7 +421,7 @@ func (d *Device) watchPersonOnce(ctx context.Context) error {
 	d.cfg.logf("android: %s: watching the person's input on %s", d.info.ID, devs)
 	// The shell prints its pid first, so getevent can be stopped on the
 	// phone when the watch ends.
-	conn, err := d.client.Dial(ctx, d.info.ID, "shell:echo pid:$$; exec getevent -q")
+	conn, err := d.client.Dial(ctx, d.info.ID, "shell:echo pid:$$; exec getevent")
 	if err != nil {
 		return wrapErr(err)
 	}
@@ -313,24 +437,14 @@ func (d *Device) watchPersonOnce(ctx context.Context) error {
 		}
 	}()
 	sc := bufio.NewScanner(conn)
-	for sc.Scan() {
-		line := sc.Text()
-		if p, ok := strings.CutPrefix(strings.TrimSpace(line), "pid:"); ok && pid == "" {
+	if sc.Scan() {
+		if p, ok := strings.CutPrefix(strings.TrimSpace(sc.Text()), "pid:"); ok {
 			if _, err := strconv.Atoi(p); err == nil {
 				pid = p
 			}
-			continue
-		}
-		ev, ok := parseEventLine(line)
-		if ok && devs.personEvent(ev) {
-			now := time.Now()
-			if devs.touch[ev.path] {
-				d.person.touch(now)
-			}
-			d.person.signal(now)
 		}
 	}
-	if err := sc.Err(); err != nil && ctx.Err() == nil {
+	if err := d.person.readEvents(sc, devs); err != nil && ctx.Err() == nil {
 		return err
 	}
 	return fmt.Errorf("getevent ended")

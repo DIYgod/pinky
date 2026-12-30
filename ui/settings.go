@@ -300,6 +300,12 @@ func (a *app) settingsSafety(c *mg.Context) {
 				a.applyReadOnly(st.ReadOnly)
 			}
 		})
+		a.toggleRow(c, "android-hand-back", locales.SettingsSafetyAndroidHandBack(), locales.SettingsSafetyAndroidHandBackDesc(), false, &st.AndroidHandBack)
+		if st.AndroidHandBack {
+			limitRow(c, "hand-back-delay", locales.SettingsSafetyHandBackAfter(), locales.SettingsSafetyHandBackAfterDesc(), false,
+				[]int{1, 2, 5}, int(st.AndroidHandBackDelay()/time.Minute), locales.AskMinutes,
+				func(v int) { st.AndroidHandBackMinutes = v; a.changed() })
+		}
 		desc := locales.SettingsSafetyUnlockDescOther()
 		switch runtime.GOOS {
 		case "darwin":

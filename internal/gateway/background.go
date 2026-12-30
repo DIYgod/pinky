@@ -149,7 +149,7 @@ func (g *Gateway) readyScreen(ctx context.Context, l *lease) {
 		using := l.bg == nil && !l.ended && d.lease == l && !d.person && time.Since(d.personAt) < personRecent
 		g.mu.Unlock()
 		if using {
-			g.takeOver(d, false)
+			g.takeOver(d, takeoverFallback)
 		}
 	}
 	g.mu.Lock()
@@ -343,7 +343,7 @@ func (g *Gateway) leaveForPhone(ctx context.Context, l *lease, why, nothing stri
 	if using {
 		// The person has been using the phone's screen, which background
 		// work left to them: they get it until they hand it over.
-		g.takeOver(d, false)
+		g.takeOver(d, takeoverFallback)
 		g.mu.Lock()
 		l.tookOverSeen = true
 		g.mu.Unlock()
@@ -394,7 +394,7 @@ func (g *Gateway) useOwnScreen(l *lease) bool {
 	g.mu.Unlock()
 	g.log.Info("task moved to the phone's own screen", "device", d.id, "task", l.task.id)
 	if using {
-		g.takeOver(d, false)
+		g.takeOver(d, takeoverFallback)
 		g.mu.Lock()
 		l.tookOverSeen = true
 		g.mu.Unlock()

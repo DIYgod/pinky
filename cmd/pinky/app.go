@@ -425,6 +425,7 @@ func startSettings(rg *runningGateway, s ui.Settings, log *slog.Logger) {
 	rg.G.SetSmallerRecordings(s.SmallerRecordings)
 	rg.G.SetRetention(s.KeepDays)
 	rg.G.SetWiFi(s.IOSWiFi)
+	rg.G.SetAndroidHandBack(s.AndroidHandBackDelay())
 	if s.RemoteAgents {
 		if err := rg.Remote.Set(true, remoteAddr(s)); err != nil {
 			log.Warn("settings: remote agents", "err", err)
@@ -555,6 +556,9 @@ func applySettings(rg *runningGateway, old, s ui.Settings, log *slog.Logger) {
 	}
 	if s.IOSWiFi != old.IOSWiFi {
 		rg.G.SetWiFi(s.IOSWiFi)
+	}
+	if s.AndroidHandBackDelay() != old.AndroidHandBackDelay() {
+		rg.G.SetAndroidHandBack(s.AndroidHandBackDelay())
 	}
 	if s.AutoAddPhones != old.AutoAddPhones {
 		rg.G.SetAutoAdd(s.AutoAddPhones)

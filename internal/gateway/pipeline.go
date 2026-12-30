@@ -455,13 +455,28 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 	if d.person {
 		first := !l.tookOverSeen
 		l.tookOverSeen = true
+		after := g.androidHandBack
+		auto := !l.handBackAt.IsZero()
 		g.mu.Unlock()
+		if auto {
+			status := StatusPaused
+			if first {
+				status = StatusTookOver
+			}
+			return g.withCurrentScreen(l, statusResult(status,
+				"The person is in control. Nothing was done. Call phone_handoff to wait. Pinky can hand control back after %s without input. Observe again before continuing.", approval.Human(after)))
+		}
 		if first {
 			return g.withCurrentScreen(l, statusResult(StatusTookOver,
 				"The person took over the phone. Nothing was done. Call phone_handoff to wait for control and their note."))
 		}
 		return g.withCurrentScreen(l, statusResult(StatusPaused,
 			"The person is in control and the agent is paused. Call phone_handoff to wait for control."))
+	}
+	if l.autoNotice {
+		// The target may belong to the screen before the takeover.
+		g.mu.Unlock()
+		return statusResult(StatusStale, "Nothing was done.")
 	}
 	if busy, ok := g.approvals.Busy(d.id); ok && busy.ID != approvalID {
 		g.mu.Unlock()

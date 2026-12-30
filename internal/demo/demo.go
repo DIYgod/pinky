@@ -649,6 +649,11 @@ func (d *Device) SetVideo(on bool) {
 	d.noVideo = !on
 }
 
+// PersonWatchState reports the demo's always available touch channel.
+func (d *Device) PersonWatchState() driver.PersonWatchState {
+	return driver.PersonWatchState{Since: time.Unix(1, 0)}
+}
+
 // PersonInput implements driver.PersonWatcher.
 func (d *Device) PersonInput() <-chan struct{} { return d.personCh() }
 

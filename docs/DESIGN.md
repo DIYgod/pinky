@@ -499,7 +499,7 @@ Device grids use lower-resolution streams.
 - Draws the frame bitmap, then the overlay with `ui.Painter`: tap ripples, swipe trails, the target box and its ref label.
 - Maps pointer down, move and up to touches in device coordinates; the wheel becomes scroll swipes; right click is Back and middle click is Home.
 - Sends key presses as keys and committed input-method text as text, so Chinese, Japanese and Korean input works without a phone keyboard.
-- Any input from the person during an agent task triggers takeover.
+- Input from the person during a foreground task triggers takeover. Settings › Safety › Protections can hand an Android phone back after 1, 2 or 5 minutes without detected input (off by default, 2 minutes when enabled). A handoff waiting for this takeover ends with it. Requests the agent initiated before takeover still wait for the person. A lock, a dark screen or loss of touch monitoring cancels automatic return.
 
 ### What we ask upstream
 

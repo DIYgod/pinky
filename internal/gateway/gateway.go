@@ -174,6 +174,7 @@ type Gateway struct {
 	slowShots  map[string]time.Time // when frameShot last logged a slow picture of a stream (frameshot.go)
 
 	// Guarded by mu.
+	androidHandBack  time.Duration             // inactivity after a direct takeover, zero for manual hand-back
 	recordOn         bool                      // record the screen of new tasks
 	background       map[string]bool           // the person's choice per phone: agents on a background display, or not
 	removed          map[string]bool           // phones the person removed, kept off the list while listed over the network (remove.go)
@@ -992,6 +993,9 @@ func (g *Gateway) setOffline(d *device, why string) {
 	dev := d.dev
 	d.dev = nil
 	d.online = false
+	if d.lease != nil {
+		d.lease.handBackAt = time.Time{}
+	}
 	d.offlineSince = time.Now()
 	g.seenNowLocked(d, d.offlineSince)
 	if why != "" {
@@ -1074,14 +1078,20 @@ func (g *Gateway) expireIdle() {
 	now := time.Now()
 	g.mu.Lock()
 	var ls []*lease
+	var due []idleCheck
 	for _, s := range g.sessions {
 		for _, l := range s.leases {
 			if l.inflight == 0 && now.Sub(l.lastUsed) > g.opt.IdleTimeout && !handoff[l.id] {
 				ls = append(ls, l)
+			} else if !l.handBackAt.IsZero() && g.idleReadyLocked(l, now) {
+				due = append(due, idleCheck{l, l.dev.dev, l.handBackAt})
 			}
 		}
 	}
 	g.mu.Unlock()
+	for _, check := range due {
+		g.handBackIdle(check)
+	}
 	for _, l := range ls {
 		g.log.Info("lease idle", "device", l.dev.id, "task", l.task.title)
 		g.endLease(l, OutcomeExpired, "")
@@ -1148,6 +1158,9 @@ func (g *Gateway) pollLocks(ctx context.Context) {
 				unwatched = append(unwatched, d)
 			}
 			continue
+		}
+		if g.androidHandBack > 0 && d.info.Platform == driver.Android && (!d.lease.handBackAt.IsZero() || d.screenOff) {
+			screens = append(screens, d)
 		}
 		if _, ok := d.dev.(driver.LockReporter); ok {
 			report = append(report, d)
@@ -1259,6 +1272,9 @@ func (g *Gateway) recordLockLocked(d *device, locked bool, ask uint64) {
 		return
 	}
 	d.locked = locked
+	if locked && d.lease != nil {
+		d.lease.handBackAt = time.Time{}
+	}
 	if locked && (d.lease == nil || d.lease.bg == nil) {
 		g.pauseVideoLocked(d)
 	}

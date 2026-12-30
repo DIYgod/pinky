@@ -531,6 +531,21 @@ type PersonWatcher interface {
 	PersonInput() <-chan struct{}
 }
 
+// PersonWatchReporter is an optional PersonWatcher that can confirm
+// continuous coverage of the phone's touchscreen. The snapshot must be
+// local and must not wait for the phone.
+type PersonWatchReporter interface {
+	PersonWatcher
+	PersonWatchState() PersonWatchState
+}
+
+// PersonWatchState describes the current touchscreen input stream.
+type PersonWatchState struct {
+	Since     time.Time // start of uninterrupted coverage, zero when unavailable
+	LastInput time.Time // includes events coalesced by PersonInput
+	Touching  bool      // a finger is still down
+}
+
 // InputNoter is an optional Device interface: a note for the agent about
 // the last input, which worked but left something unsure, such as typed
 // text that could not be read back to check it. TakeInputNote returns the

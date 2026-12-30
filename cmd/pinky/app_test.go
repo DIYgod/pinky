@@ -374,3 +374,44 @@ func TestUnlockOffEndsUnlockWindows(t *testing.T) {
 		t.Fatalf("the window stays until %v", until)
 	}
 }
+
+func TestAndroidHandBackSettings(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if err := os.WriteFile(path, []byte("{}"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	old := loadSettings(path, log)
+	if old.AndroidHandBackDelay() != 0 {
+		t.Fatal("an old file enabled automatic hand-back")
+	}
+	next := old
+	next.AndroidHandBack, next.AndroidHandBackMinutes = true, 5
+	if err := saveSettings(path, next); err != nil {
+		t.Fatal(err)
+	}
+	s := loadSettings(path, log)
+	dev := demo.NewDevice("pixel", "Pixel", driver.Android)
+	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, TrustNewAgents: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	rg := &runningGateway{G: g}
+	startSettings(rg, s, log)
+	session := g.OpenSession(gateway.AgentInfo{Name: "Test"})
+	defer session.Close()
+	if r := session.Connect(context.Background(), gateway.ConnectRequest{Task: "Lunch"}); r.Status != gateway.StatusSettled {
+		t.Fatalf("connect: %+v", r)
+	}
+	if err := g.TakeOver("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.Devices()[0].HandBackAfter; got != 5*time.Minute {
+		t.Fatalf("startup delay %v", got)
+	}
+	applySettings(rg, s, old, log)
+	if got := g.Devices()[0].HandBackAfter; got != 0 {
+		t.Fatalf("disabled delay %v", got)
+	}
+}

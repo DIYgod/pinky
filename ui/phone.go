@@ -382,6 +382,10 @@ func (a *app) controlFor(d gateway.DeviceView, t *gateway.TaskView) (want contro
 	inControl = d.Status == gateway.DeviceInControl
 	ho, handoff := a.handoffFor(d.Info.ID)
 	switch {
+	case (inControl || handoff) && agent != "" && d.HandBackAfter > 0:
+		inControl = true
+		delay := locales.AskMinutes(int(d.HandBackAfter / time.Minute))
+		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerAndroidHandBack(agent, delay)}
 	case handoff && !a.isLocked(d) && t != nil && t.State == gateway.TaskPaused:
 		// The person took over and the agent waits with phone_handoff.
 		inControl = true

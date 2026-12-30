@@ -314,6 +314,12 @@ type lease struct {
 	// tookOverSeen is set once the agent got user_took_over for the current
 	// takeover; later calls get paused.
 	tookOverSeen bool
+	// handBackAt is set only for a direct takeover of this Android task.
+	// A handoff opened during that wait follows the same deadline.
+	handBackAt    time.Time
+	watchingSince time.Time
+	mirrorDown    bool
+	autoNotice    bool // the next result must report an automatic hand-back
 	// answer is the person's answer to the task's handoff that no call
 	// picked up yet, or their hand-back while none was open: the agent's
 	// next phone_handoff returns it, also after the approval center forgot
@@ -417,10 +423,11 @@ const maxTaskSteps = 500
 type handoffAnswer struct {
 	// id is the handoff's approval id; "" for a hand-back while no handoff
 	// was open.
-	id       string
-	reason   string // what that handoff asked for
-	declined bool
-	note     string
+	id        string
+	reason    string // what that handoff asked for
+	declined  bool
+	automatic bool
+	note      string
 }
 
 // stepRef points at a step held by an approval, so the repeated call can

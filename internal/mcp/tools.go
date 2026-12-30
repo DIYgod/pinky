@@ -802,6 +802,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_handoff", Title: "Hand over to the person",
 		Description: "Ask the person to do something on the phone (sign in, enter a code, unlock, solve a captcha) and wait until they hand control back; returns their note and the screen. " +
+			"When waiting for an existing Android takeover, control can return automatically without a human reply or screen. Call phone_observe then. " +
 			"On a background display, which the person cannot reach, it first moves the apps open there to the phone's own screen, where the rest of the task runs; the result says so. " +
 			"Call it after user_took_over, paused, device_locked or device_needs_setup too; for device_needs_setup it ends by itself once the phone is ready. " +
 			"Blocks up to 45 s, then returns approval_pending with an approval_id to repeat the call with; if you end your turn meanwhile, the person's answer waits for that call.",

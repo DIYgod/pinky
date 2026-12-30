@@ -76,6 +76,7 @@ func runDaemon(args []string) error {
 	rg.G.SetSmallerRecordings(s.SmallerRecordings)
 	rg.G.SetRetention(s.KeepDays)
 	rg.G.SetWiFi(s.IOSWiFi)
+	rg.G.SetAndroidHandBack(s.AndroidHandBackDelay())
 	tctx, tstop := context.WithCancel(context.Background())
 	defer tstop()
 	tel := startTelemetry(tctx, rg, c.Crashes, s, "daemon", c.Fake, c.Log)
