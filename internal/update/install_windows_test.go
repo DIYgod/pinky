@@ -103,7 +103,10 @@ func TestProcesses(t *testing.T) {
 	if processExited(pid, 100*time.Millisecond) {
 		t.Fatal("a running process counts as exited")
 	}
-	w := watchProcess(pid)
+	w, err := watchProcess(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := w.Kill(); err != nil {
 		t.Fatal(err)
 	}
@@ -111,6 +114,9 @@ func TestProcesses(t *testing.T) {
 	case <-w.Done():
 	case <-time.After(10 * time.Second):
 		t.Fatal("the watched process did not end")
+	}
+	if got := w.Ended(); got != "exit status 0x1" {
+		t.Errorf("a killed process ended with %q", got)
 	}
 	if !processExited(pid, 10*time.Second) {
 		t.Error("an ended process does not count as exited")
@@ -123,8 +129,12 @@ func TestProcesses(t *testing.T) {
 	if !processExited(1<<30, 0) {
 		t.Error("no such process counts as running")
 	}
+	gone, err := watchProcess(1 << 30)
+	if err != nil {
+		t.Fatal(err)
+	}
 	select {
-	case <-watchProcess(1 << 30).Done():
+	case <-gone.Done():
 	default:
 		t.Error("watching no such process is not done")
 	}

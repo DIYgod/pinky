@@ -20,6 +20,7 @@ import (
 
 // fakeProc is a process of the fakes: done when closed.
 type fakeProc struct {
+	pid  int
 	done chan struct{}
 	once sync.Once
 }
@@ -28,6 +29,8 @@ func newFakeProc() *fakeProc { return &fakeProc{done: make(chan struct{})} }
 
 func (p *fakeProc) Done() <-chan struct{} { return p.done }
 func (p *fakeProc) Kill() error           { p.exit(); return nil }
+func (p *fakeProc) Pid() int              { return p.pid }
+func (p *fakeProc) Ended() string         { return "exit status 9" }
 func (p *fakeProc) exit()                 { p.once.Do(func() { close(p.done) }) }
 
 // helperWorld is an install folder of version 2026.1107.1 with a file of
@@ -40,7 +43,10 @@ type helperWorld struct {
 
 	setupErr     error  // the installer fails
 	setupVersion string // what the installer installs; "" is the job's
-	newVersion   string // how the new version behaves: "up", "crash", "exit-after-launch", "slow", "hang"
+	newVersion   string // how the new version behaves: "up", "crash", "exit-after-launch", "slow", "hang", "launch-only"
+	samePid      bool   // the process the helper started is the one that launches
+	watchErr     error  // the system does not let the helper follow a process
+	watches      int
 
 	mu       sync.Mutex
 	starts   []string // the versions started, with their arguments
@@ -141,6 +147,9 @@ func (w *helperWorld) ops() helperOps {
 			w.mu.Lock()
 			w.starts = append(w.starts, strings.Join(append([]string{v}, args...), " "))
 			p := newFakeProc()
+			if w.samePid {
+				p.pid = 4242
+			}
 			w.procs = append(w.procs, p)
 			w.mu.Unlock()
 			if !reflect.DeepEqual(env, w.job.Env) {
@@ -155,6 +164,8 @@ func (w *helperWorld) ops() helperOps {
 			case "up":
 				launched()
 				started()
+			case "launch-only":
+				launched()
 			case "slow":
 				launched()
 				time.AfterFunc(500*time.Millisecond, started)
@@ -166,13 +177,17 @@ func (w *helperWorld) ops() helperOps {
 			}
 			return p, nil
 		},
-		watch: func(pid int) helperProc {
+		watch: func(pid int) (helperProc, error) {
 			if pid != 4242 {
 				w.t.Errorf("watch %d", pid)
 			}
 			w.mu.Lock()
 			defer w.mu.Unlock()
-			return w.procs[len(w.procs)-1] // the new version launched
+			w.watches++
+			if w.watchErr != nil {
+				return nil, w.watchErr
+			}
+			return w.procs[len(w.procs)-1], nil // the new version launched
 		},
 		snapshot: func() func() error {
 			return func() error { w.mu.Lock(); w.restored++; w.mu.Unlock(); return nil }
@@ -496,5 +511,49 @@ func TestCheckSwapOfAnInstallFolder(t *testing.T) {
 	}
 	if err := sw.Confirm(); err != nil || !exists(filepath.Join(live, "started")) {
 		t.Errorf("Confirm: %v", err)
+	}
+}
+
+// A new version the helper cannot follow is not one that exited (GitHub
+// issue #479): it is given the job's wait to come up, whatever becomes of
+// the process the helper started.
+func TestHelperCannotFollow(t *testing.T) {
+	w := newHelperWorld(t)
+	w.newVersion, w.watchErr = "slow", errors.New("Access is denied.")
+	if err := w.run(); err != nil {
+		t.Fatal(err)
+	}
+	if got := readTree(t, w.dir); !reflect.DeepEqual(got, newInstall) {
+		t.Errorf("the folder holds %v", got)
+	}
+	if log, _ := os.ReadFile(w.job.Log); strings.Count(string(log), "cannot be followed: Access is denied.") != 1 {
+		t.Errorf("the log says:\n%s", log)
+	}
+
+	w = newHelperWorld(t)
+	w.newVersion, w.watchErr = "launch-only", errors.New("Access is denied.")
+	if err := w.run(); err == nil || !strings.Contains(err.Error(), "didn't start within") {
+		t.Errorf("never up: %v", err)
+	}
+	if got := readTree(t, w.dir); !reflect.DeepEqual(got, oldInstall) {
+		t.Errorf("never up: the folder holds %v", got)
+	}
+}
+
+// The process the helper started is followed since then: launching asks
+// the system for nothing more. When it exits, the log says how.
+func TestHelperFollowsWhatItStarted(t *testing.T) {
+	w := newHelperWorld(t)
+	w.newVersion, w.samePid = "slow", true
+	if err := w.run(); err != nil || w.watches != 0 {
+		t.Fatalf("run = %v after %d watches", err, w.watches)
+	}
+	w = newHelperWorld(t)
+	w.newVersion, w.samePid = "exit-after-launch", true
+	if err := w.run(); err == nil || !strings.Contains(err.Error(), "exited before it was up") {
+		t.Fatalf("run = %v", err)
+	}
+	if log, _ := os.ReadFile(w.job.Log); !strings.Contains(string(log), "(pid 4242) is gone: exit status 9") {
+		t.Errorf("the log says:\n%s", log)
 	}
 }
