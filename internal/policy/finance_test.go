@@ -32,6 +32,8 @@ func TestFieldTestFinanceApps(t *testing.T) {
 		{ID: "com.bmo.mobile", Name: "BMO"}, {ID: "com.bmo.mbanking", Name: "BMO"},
 		{ID: "com.cibc.android.mobi", Name: "CIBC"}, {ID: "com.CIBC.mobilebanking", Name: "CIBC"},
 		{ID: "ca.tangerine.clients.banking.app", Name: "Tangerine"}, {ID: "ca.tangerine.clients.banking", Name: "Tangerine"},
+		{ID: "ca.bnc.android", Name: "NBC"}, {ID: "ca.bnc.BNCMobile", Name: "NBC"},
+		{ID: "com.desjardins.mobile", Name: "Desjardins"}, {ID: "com.tdbank", Name: "TD"},
 		{Name: "OKX"}, {Name: "DBS digibank"}, {Name: "Plasma One"},
 		{ID: "com.example.mybank", Name: "Example Bank"}, {Name: "某某银行"}, {Name: "Example Wallet"},
 		{Name: "Example Pay"}, {Name: "Example Securities"}, {Name: "某某证券"}, {Name: "QuickRemit"},
@@ -46,7 +48,8 @@ func TestFieldTestFinanceApps(t *testing.T) {
 	}
 	for _, a := range []screen.App{dinely, whatsapp, {Name: "Calculator"}, {Name: "Wallpapers"}, {Name: "Paydirt"},
 		{Name: "Submit It"}, {Name: "Jupiter"}, {Name: "Trust"},
-		{ID: "com.rbc.mobile.rjj0", Name: "Avion Rewards"}, {ID: "com.tdx.example", Name: "Example"}} {
+		{ID: "com.rbc.mobile.rjj0", Name: "Avion Rewards"}, {ID: "com.tdx.example", Name: "Example"},
+		{ID: "com.desjardins.ajusto", Name: "Ajusto"}} {
 		if rule, ok := e.Blocked(a); ok {
 			t.Errorf("%+v is blocked by %q", a, rule)
 		}

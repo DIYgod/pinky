@@ -51,6 +51,8 @@ finance:
     - com.pnc.ecommerce.mobile
     - com.td                            # TD Canada (Android)
     - com.td.*                          # TD Canada (iOS), Easy Trade, MySpend
+    - com.tdbank                        # TD Bank (US)
+    - com.tdbank.*
     - com.ally.MobileBanking
     - com.sofi.mobile
     - com.chime.android
@@ -77,6 +79,9 @@ finance:
     - com.cibc.*
     - com.CIBC.*                        # CIBC (iOS)
     - ca.tangerine.*
+    - ca.bnc.*                          # National Bank of Canada
+    - com.desjardins.mobile
+    - com.desjardins.disnat             # Desjardins' brokerage (iOS)
     # Chinese banks: Android package, then iOS bundle id where they differ
     # (checked in Xiaomi's and Tencent's app stores and Apple's lookup)
     - com.icbc
