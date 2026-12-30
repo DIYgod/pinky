@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1230.10 (2026-12-30)
 
 - Handing Android phones back automatically works again by itself after you connect Bluetooth earbuds or a keyboard to the phone. Before, it stopped until the phone connected to Pinky again.
 - After an automatic hand-back, the agent can go on as soon as it has heard of it, without asking for the phone once more.
