@@ -2511,7 +2511,7 @@ func answersEarlier(r *Result, asked, reason string) *Result {
 	if asked == "" || asked == reason {
 		return r
 	}
-	r.Message = strings.TrimSpace(fmt.Sprintf("This answers your earlier request, “%s”. The person has not seen this new one: "+
+	r.Message = strings.TrimSpace(fmt.Sprintf("This is about your earlier request, “%s”. The person has not seen this new one: "+
 		"if you still need it, call phone_handoff again. %s", asked, r.Message))
 	return r
 }
@@ -2577,7 +2577,7 @@ func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id, reason string) (
 	switch {
 	case id != "":
 	case a.id == "":
-		res.Message = strings.TrimSpace(res.Message + " They did so before this request and have not seen it: " +
+		res.Message = strings.TrimSpace(res.Message + " The person handed back before this request and has not seen it: " +
 			"if it asks for more than control of the phone, call phone_handoff again.")
 	default:
 		res = answersEarlier(res, a.reason, reason)

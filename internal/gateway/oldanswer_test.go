@@ -15,7 +15,7 @@ import (
 func TestAnswerToAnotherHandoff(t *testing.T) {
 	ctx := context.Background()
 	const signIn, address = "Please sign in to Dinely", "Please enter the delivery address"
-	const says = "This answers your earlier request, “" + signIn + "”."
+	const says = "This is about your earlier request, “" + signIn + "”."
 	for _, c := range []struct {
 		name            string
 		forget, decline bool
@@ -153,7 +153,7 @@ func TestHandBackBeforeAnyHandoff(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := s.Handoff(ctx, HandoffRequest{Reason: "Enter the delivery address"})
-	if r.Status != StatusSettled || r.Note != "all yours" || !strings.Contains(r.Message, "have not seen it") {
+	if r.Status != StatusSettled || r.Note != "all yours" || !strings.Contains(r.Message, "has not seen it") {
 		t.Fatalf("status %q, note %q, message %q", r.Status, r.Note, r.Message)
 	}
 	mustStatus(t, s.Handoff(ctx, HandoffRequest{Reason: "Enter the delivery address"}), StatusPending)
