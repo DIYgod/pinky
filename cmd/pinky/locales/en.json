@@ -8620,9 +8620,9 @@
       }
     }
   },
-  "phoneHiddenKeys": "Show the phone's screen to use its keys.",
-  "@phoneHiddenKeys": {
-    "description": "The tooltip of Back, Home and Recents under a phone whose own screen is hidden, while they are off."
+  "phoneHiddenFirst": "Show the phone's screen first.",
+  "@phoneHiddenFirst": {
+    "description": "The tooltip of what is off while the phone's own screen is hidden: Back, Home and Recents under it, and Take screenshot in ⋯."
   },
   "phoneHiddenShow": "Show once",
   "@phoneHiddenShow": {
@@ -8646,9 +8646,9 @@
   "@phoneHideScreen": {
     "description": "A phone's switch in Settings › Phones and in ⋯ under the mirror, after Work in the background while that is on: this computer does not show the phone's own screen by itself."
   },
-  "phoneHideScreenDesc": "Pinky shows it only when you or a task need it, and doesn't stream it otherwise.",
+  "phoneHideScreenDesc": "Pinky's windows show and stream it only when you or a task need it.",
   "@phoneHideScreenDesc": {
-    "description": "The line under phoneHideScreen; it is the phone's own screen. Kept short: the ⋯ menu just fits the smallest window."
+    "description": "The line under phoneHideScreen; it is the phone's own screen. It names the windows as a browser may still show the screen through the web mirror. Kept short: the ⋯ menu just fits the smallest window."
   },
   "phoneKeyBack": "Back",
   "@phoneKeyBack": {

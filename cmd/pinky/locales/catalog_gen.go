@@ -22793,20 +22793,20 @@ func (msgs Messages) PhoneHiddenDetail(phone string) string {
 	return Catalog.Format(msgs.locale, "phoneHiddenDetail", map[string]any{"phone": phone})
 }
 
-// PhoneHiddenKeys says "Show the phone's screen to use its keys."
+// PhoneHiddenFirst says "Show the phone's screen first."
 // in the language the app shows.
 //
-// The tooltip of Back, Home and Recents under a phone whose own screen is
-// hidden, while they are off.
-func PhoneHiddenKeys() string { return In(i18n.Locale()).PhoneHiddenKeys() }
+// The tooltip of what is off while the phone's own screen is hidden: Back,
+// Home and Recents under it, and Take screenshot in ⋯.
+func PhoneHiddenFirst() string { return In(i18n.Locale()).PhoneHiddenFirst() }
 
-// PhoneHiddenKeys says "Show the phone's screen to use its keys."
+// PhoneHiddenFirst says "Show the phone's screen first."
 // in the language of msgs.
 //
-// The tooltip of Back, Home and Recents under a phone whose own screen is
-// hidden, while they are off.
-func (msgs Messages) PhoneHiddenKeys() string {
-	return Catalog.Format(msgs.locale, "phoneHiddenKeys", nil)
+// The tooltip of what is off while the phone's own screen is hidden: Back,
+// Home and Recents under it, and Take screenshot in ⋯.
+func (msgs Messages) PhoneHiddenFirst() string {
+	return Catalog.Format(msgs.locale, "phoneHiddenFirst", nil)
 }
 
 // PhoneHiddenShow says "Show once"
@@ -22875,18 +22875,20 @@ func (msgs Messages) PhoneHideScreen() string {
 	return Catalog.Format(msgs.locale, "phoneHideScreen", nil)
 }
 
-// PhoneHideScreenDesc says "Pinky shows it only when you or a task need it, and doesn't stream it otherwise."
+// PhoneHideScreenDesc says "Pinky's windows show and stream it only when you or a task need it."
 // in the language the app shows.
 //
-// The line under phoneHideScreen; it is the phone's own screen. Kept short:
-// the ⋯ menu just fits the smallest window.
+// The line under phoneHideScreen; it is the phone's own screen. It names
+// the windows as a browser may still show the screen through the web
+// mirror. Kept short: the ⋯ menu just fits the smallest window.
 func PhoneHideScreenDesc() string { return In(i18n.Locale()).PhoneHideScreenDesc() }
 
-// PhoneHideScreenDesc says "Pinky shows it only when you or a task need it, and doesn't stream it otherwise."
+// PhoneHideScreenDesc says "Pinky's windows show and stream it only when you or a task need it."
 // in the language of msgs.
 //
-// The line under phoneHideScreen; it is the phone's own screen. Kept short:
-// the ⋯ menu just fits the smallest window.
+// The line under phoneHideScreen; it is the phone's own screen. It names
+// the windows as a browser may still show the screen through the web
+// mirror. Kept short: the ⋯ menu just fits the smallest window.
 func (msgs Messages) PhoneHideScreenDesc() string {
 	return Catalog.Format(msgs.locale, "phoneHideScreenDesc", nil)
 }

@@ -14,6 +14,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
+	"github.com/DIYgod/pinky/internal/approval"
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
 	"github.com/DIYgod/pinky/ui/fakeapi"
@@ -226,10 +227,14 @@ func TestHideScreenMenu(t *testing.T) {
 	if len(h.mirrors) != 0 {
 		t.Errorf("mirrors %v", h.mirrors)
 	}
-	// Take screenshot has no picture to save.
-	h.saveScreenshot(nil, "Pixel 9")
-	if len(h.toasts) != 1 || h.toasts[0] != locales.PhoneNoPicture() {
-		t.Errorf("toasts %q", h.toasts)
+	// Take screenshot is off, with nothing to save, and says why.
+	shot, ok := h.tt.Access(locales.PhoneTakeScreenshot())
+	if !ok || !shot.Disabled || shot.Description != locales.PhoneHiddenFirst() {
+		t.Errorf("Take screenshot while hidden: %+v", shot)
+	}
+	clickMid(h.tt, shot.Bounds)
+	if h.frames(); len(h.toasts) != 0 || !h.more[hidePhone] {
+		t.Errorf("Take screenshot took a click: toasts %q", h.toasts)
 	}
 }
 
@@ -365,9 +370,12 @@ func TestHideScreenShowsWhenNeeded(t *testing.T) {
 			h.work("t1", gateway.TaskWaiting, false)
 			need(gateway.NeedHandoff, "t1")(h)
 		}},
-		{"an unlock", need(gateway.NeedUnlock, "")},
+		{"an unlock for a task on the phone's own screen", func(h *hideTest) {
+			h.work("t1", gateway.TaskWorking, true)
+			h.devices[0].Status = gateway.DeviceLocked
+			need(gateway.NeedUnlock, "t1")(h)
+		}},
 		{"a setup step", need(gateway.NeedSetup, "")},
-		{"an approval without a background task", need(gateway.NeedApproval, "")},
 		{"a paused task", func(h *hideTest) { h.work("t1", gateway.TaskPaused, false) }},
 		{"a task on the phone's own screen", func(h *hideTest) { h.work("t1", gateway.TaskWorking, true) }},
 	} {
@@ -386,6 +394,113 @@ func TestHideScreenShowsWhenNeeded(t *testing.T) {
 				t.Errorf("a stream stays: %v", h.mirrors)
 			}
 		})
+	}
+}
+
+// An approval of no task, as when an agent asks to use the phone again
+// after a Stop, does not show the hidden screen.
+func TestHideScreenApprovalAfterStop(t *testing.T) {
+	h := newHideTest(t, true)
+	h.openWindow()
+	h.work("t1", gateway.TaskWorking, false)
+	h.endWork()
+	h.tasks[0].State = gateway.TaskStopped
+	h.setNeeds([]gateway.NeedView{{ID: "n1", Kind: gateway.NeedApproval, Approval: approval.KindAfterStop, DeviceID: hidePhone,
+		Agent: "Claude Code", Title: "Let Claude Code use Pixel 9 again?"}})
+	h.devices[0].Status = gateway.DeviceNeedsYou
+	h.want(t, "the page", h.tt, false)
+	h.want(t, "the window", h.wt, false)
+	if n := h.api.own.Load(); n != 0 {
+		t.Errorf("%d streams of the phone's own screen", n)
+	}
+}
+
+// A locked phone's unlock card, listed until a background task's display
+// opens and maybe kept after, does not show the hidden screen. It shows once
+// the task moves to it.
+func TestHideScreenLockedBackgroundTask(t *testing.T) {
+	h := newHideTest(t, true)
+	h.openWindow()
+	unlock := []gateway.NeedView{{ID: "unlock:" + hidePhone, Kind: gateway.NeedUnlock, DeviceID: hidePhone, TaskID: "t1", Agent: "Claude Code"}}
+	// The card may come before the task it is for.
+	h.devices[0].Status = gateway.DeviceLocked
+	h.setNeeds(unlock)
+	h.want(t, "the page before the task", h.tt, false)
+	h.work("t1", gateway.TaskWorking, false)
+	h.devices[0].Status = gateway.DeviceLocked
+	h.want(t, "the page before the display opens", h.tt, false)
+	h.want(t, "the window", h.wt, false)
+
+	am := h.mirrors["agent:"+hidePhone]
+	am.state, am.err = "playing", nil // it opens; the card stays
+	h.devices[0].Status = gateway.DeviceWorking
+	h.want(t, "the window beside the agent's display", h.wt, false)
+	if _, ok := h.tt.Find(locales.MirrorAgentScreenLabel("Claude Code", "Pixel 9")); !ok {
+		t.Errorf("the page does not show the agent's display: %q", h.tt.Texts())
+	}
+	if n := h.api.own.Load(); n != 0 {
+		t.Errorf("%d streams of the phone's own screen", n)
+	}
+
+	am.state, am.err = "failed", fmt.Errorf("%w (%w)", gateway.ErrOwnScreen, driver.ErrNotFound)
+	am.ownTask = "t1"
+	h.devices[0].OwnScreen, h.devices[0].Status = true, gateway.DeviceLocked
+	h.want(t, "the page on the phone's own screen", h.tt, true)
+	h.want(t, "the window on the phone's own screen", h.wt, true)
+	if h.api.own.Load() == 0 {
+		t.Error("no stream of the phone's own screen")
+	}
+}
+
+// In the smallest window every item of ⋯ can be reached, also with the
+// lengths of Unlock without asking open: the menu scrolls.
+func TestMoreMenuInSmallWindow(t *testing.T) {
+	const w, height = 960, 620
+	for _, lang := range []string{"en", "zh-Hans", "ja"} {
+		for _, lengths := range []bool{false, true} {
+			h := newHideTest(t, true)
+			h.tt = mg.NewTester(h.view, w, height)
+			inLanguage(t, lang, h.tt)
+			h.frames()
+			if err := h.tt.Click(locales.PhoneMoreControls()); err != nil {
+				t.Fatal(err)
+			}
+			if lengths {
+				h.uw.choosing, h.uw.where = hidePhone, "menu"
+			}
+			h.frames()
+			h.tt.Advance(time.Second)
+			h.tt.Frame()
+			reach := func(name string) mg.Rect {
+				t.Helper()
+				it, ok := h.tt.Access(name)
+				if !ok || it.Bounds.H < 28 || it.Bounds.Y < 0 || it.Bounds.Y+it.Bounds.H > height {
+					t.Errorf("%s, lengths %v: %q is out of reach at %v", lang, lengths, name, it.Bounds)
+				}
+				return it.Bounds
+			}
+			top := reach(locales.PhoneTakeScreenshot())
+			h.tt.Scroll(top.X+top.W/2, height/2, 0, 1000)
+			h.tt.Advance(time.Second)
+			h.tt.Frame()
+			reach(locales.RemovePhoneMenu())
+			if dir := os.Getenv("PINKY_SCREENSHOTS"); dir != "" && lengths {
+				f, err := os.Create(filepath.Join(dir, "small-menu-"+lang+".png"))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := png.Encode(f, h.tt.Image()); err != nil {
+					t.Fatal(err)
+				}
+				f.Close()
+			}
+			if err := h.tt.Click(locales.RemovePhoneMenu()); err != nil {
+				t.Fatal(err)
+			}
+			if !h.rm.open {
+				t.Errorf("%s, lengths %v: Remove did not open its dialog", lang, lengths)
+			}
+		}
 	}
 }
 

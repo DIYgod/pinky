@@ -441,7 +441,7 @@ func (a *app) phoneWindowBar(c *mg.Context, d gateway.DeviceView, live bool, wid
 			t := a.taskOf(id)
 			off := ""
 			if a.screenHidden(d, t, onWindow) {
-				off = locales.PhoneHiddenKeys()
+				off = locales.PhoneHiddenFirst()
 			}
 			a.phoneKeys(c, d, winKey, off)
 			want, _ = a.controlFor(d, t)

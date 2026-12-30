@@ -39,19 +39,23 @@ func (a *app) hidesScreen(d gateway.DeviceView) bool {
 // whatever this says.
 func (a *app) screenHidden(d gateway.DeviceView, t *gateway.TaskView, where surface) bool {
 	id := d.Info.ID
-	if !a.hidesScreen(d) || d.Status == gateway.DeviceInControl || a.unlocks[id] {
+	if !a.hidesScreen(d) || d.Status == gateway.DeviceInControl {
 		return false
 	}
-	work := t != nil && running(t.State)
 	for _, n := range a.needs {
-		if n.DeviceID != id {
-			continue
-		}
-		// An approval of a background task is about the agent's display.
-		if n.Kind != gateway.NeedApproval || !work {
+		switch {
+		case n.DeviceID != id, n.Kind == gateway.NeedApproval:
+			// An approval of a task on the phone's own screen shows it
+			// below; any other is about the agent's display or no screen.
+		case n.Kind == gateway.NeedUnlock && !d.OwnScreen:
+			// The gateway lists one for a locked phone until a background
+			// task's display opens, which needs no unlock, and the client
+			// may keep it after.
+		default:
 			return false
 		}
 	}
+	work := t != nil && running(t.State)
 	if work {
 		if t.State == gateway.TaskPaused || d.OwnScreen || !a.backgroundTask(d, t) {
 			return false

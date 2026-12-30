@@ -13,7 +13,6 @@ import (
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
 	"github.com/DIYgod/pinky/internal/pngsrgb"
-	"github.com/DIYgod/pinky/internal/video"
 )
 
 // phonesPage shows the selected phone, or all of them, with the Needs you
@@ -361,7 +360,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 			// Keys act on the phone's own screen, not the agent's.
 			off = locales.PhoneKeysAgentScreen(agentOrTheAgent(t))
 		} else if m == nil {
-			off = locales.PhoneHiddenKeys()
+			off = locales.PhoneHiddenFirst()
 		}
 		a.phoneKeys(c, d, dockKey, off)
 		dockSeparator(c)
@@ -514,48 +513,56 @@ func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {
 	b.TextColor(col).Children(func() { mg.Icon(c, icMore).FontSize(iconLarge) })
 	mg.PopoverBase(c, b, &open, func(panel mg.Element) {
 		menuPanel(c, panel).Width(300).Margin(sp2, 0, 0, 0)
-		if menuItem(c, icCamera, locales.PhoneTakeScreenshot(), mg.Color{}).Clicked() {
-			open = false
-			a.saveScreenshot(m, d.Info.Name)
-		}
-		if menuItem(c, icWindow, locales.PhoneOpenWindow(), mg.Color{}).Clicked() {
-			open = false
-			a.openPhoneWindow(id)
-		}
-		if menuItem(c, icCheckup, locales.PhoneCheckup(), mg.Color{}).Clicked() {
-			open = false
-			a.openCheckup(d)
-		}
-		a.phoneWiFiMenu(c, d, func() { open = false })
-		menuItem(c, icVideo, locales.PhoneRecordScreen(), p.ink3).Disabled(true).Tooltip(locales.PhoneRecordScreenTooltip())
-		a.rotateMenu(c, d, func() { open = false })
-		mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
-		mg.Row(c).Gap(sp3).Padding(sp2, 10).AlignItems(mg.Center).Children(func() {
-			ink := p.ink
-			desc := locales.PhoneBackgroundDesc()
-			if !d.Features.Background {
-				ink = p.ink3
-				desc = locales.PhoneBackgroundUnsupported()
+		// MyGo keeps the panel within the room over the keys, but not what is
+		// in it: in a small window that scrolls, as with the lengths of
+		// Unlock without asking open.
+		mg.Scroll(c.Key("menu-" + id)).Children(func() {
+			if m == nil {
+				// The phone's own screen is hidden: there is no picture.
+				menuItem(c, icCamera, locales.PhoneTakeScreenshot(), p.ink3).Disabled(true).Tooltip(locales.PhoneHiddenFirst())
+			} else if menuItem(c, icCamera, locales.PhoneTakeScreenshot(), mg.Color{}).Clicked() {
+				open = false
+				a.saveScreenshot(m, d.Info.Name)
 			}
-			menuText(c, icLayer, locales.PhoneWorkInBackground(), desc, ink)
-			on := a.bg.on[id] && d.Features.Background
-			sw := toggle(c.Key("bg-pop-"+id), &on, locales.PhoneWorkInBackground()).Disabled(!d.Features.Background)
-			if sw.Changed() && d.Features.Background {
-				a.setBackground(d, on)
+			if menuItem(c, icWindow, locales.PhoneOpenWindow(), mg.Color{}).Clicked() {
+				open = false
+				a.openPhoneWindow(id)
+			}
+			if menuItem(c, icCheckup, locales.PhoneCheckup(), mg.Color{}).Clicked() {
+				open = false
+				a.openCheckup(d)
+			}
+			a.phoneWiFiMenu(c, d, func() { open = false })
+			menuItem(c, icVideo, locales.PhoneRecordScreen(), p.ink3).Disabled(true).Tooltip(locales.PhoneRecordScreenTooltip())
+			a.rotateMenu(c, d, func() { open = false })
+			mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
+			mg.Row(c).Gap(sp3).Padding(sp2, 10).AlignItems(mg.Center).Children(func() {
+				ink := p.ink
+				desc := locales.PhoneBackgroundDesc()
+				if !d.Features.Background {
+					ink = p.ink3
+					desc = locales.PhoneBackgroundUnsupported()
+				}
+				menuText(c, icLayer, locales.PhoneWorkInBackground(), desc, ink)
+				on := a.bg.on[id] && d.Features.Background
+				sw := toggle(c.Key("bg-pop-"+id), &on, locales.PhoneWorkInBackground()).Disabled(!d.Features.Background)
+				if sw.Changed() && d.Features.Background {
+					a.setBackground(d, on)
+				}
+			})
+			a.hideScreenMenuRow(c, d)
+			a.windowMenuRow(c, d)
+			if a.canPause() || a.canRemove() {
+				mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
+			}
+			a.pauseMenuItem(c, d, func() { open = false })
+			if a.canRemove() {
+				if menuItem(c, icDelete, locales.RemovePhoneMenu(), p.red).Clicked() {
+					open = false
+					a.askRemove(d)
+				}
 			}
 		})
-		a.hideScreenMenuRow(c, d)
-		a.windowMenuRow(c, d)
-		if a.canPause() || a.canRemove() {
-			mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
-		}
-		a.pauseMenuItem(c, d, func() { open = false })
-		if a.canRemove() {
-			if menuItem(c, icDelete, locales.RemovePhoneMenu(), p.red).Clicked() {
-				open = false
-				a.askRemove(d)
-			}
-		}
 	})
 	if !open && a.uw.choosing == id && a.uw.where == "menu" {
 		a.uw.choosing = "" // the menu closed before a length was picked
@@ -566,16 +573,12 @@ func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {
 // saveScreenshot writes the mirror's last picture to the Desktop (or the
 // home folder) as a PNG marked as sRGB, as the phones mark their own.
 func (a *app) saveScreenshot(m *mirror, name string) {
-	var pic *video.YUV
-	var turn int
-	if m != nil { // nil while the phone's own screen is hidden
-		pic, turn = m.lastPicture()
-	}
+	pic, turn := m.lastPicture()
+	panel := m.panel
 	if pic == nil {
 		a.toasts = append(a.toasts, locales.PhoneNoPicture())
 		return
 	}
-	panel := m.panel
 	dir, err := mygo.App.Path(mygo.PathDesktop)
 	if err != nil || dir == "" {
 		dir, _ = os.UserHomeDir()
