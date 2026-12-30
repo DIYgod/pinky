@@ -219,6 +219,11 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 		}()
 	}
 	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		// Out of time: a phone not asked is not one that does not answer,
+		// so this says nothing about any of them (GitHub issue #479).
+		return nil, err
+	}
 	p.allowWiFi(entries, out, listed)
 	p.forgetExcept(entries)
 	kept := out[:0]
