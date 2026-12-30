@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- iPhones no longer stay offline after a restart or sleep because the computer's adb server for Android phones doesn't answer. Pinky now looks for Android phones and iPhones side by side.
+- On Windows, an update is no longer undone just because Pinky couldn't look at the new version's process while it started. When a new version does quit as it starts, the update log now says how.
+
 ## 2026.1230.4 (2026-12-30)
 
 - Pinky's log now says when it starts and stops receiving an iPhone's screen, and why it stopped. The iPhone's camera stays black in between, so this helps find out why when it does not come back.
