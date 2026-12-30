@@ -1111,6 +1111,7 @@
   "mirrorNotLiveTile": "非实时画面",
   "mirrorNoPicture": "没有画面：{detail}",
   "mirrorOffline": "手机已离线。",
+  "mirrorPaused": "画面已暂停 · 鼠标移到这里恢复",
   "mirrorScreenLabel": "{phone} 的实时屏幕",
   "mirrorScreenOff": "{phone} 屏幕已关闭",
   "mirrorScreenOffTile": "屏幕已关闭",

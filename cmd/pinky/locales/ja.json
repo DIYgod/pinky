@@ -1111,6 +1111,7 @@
   "mirrorNotLiveTile": "ライブではありません",
   "mirrorNoPicture": "映像なし：{detail}",
   "mirrorOffline": "スマホはオフラインです。",
+  "mirrorPaused": "映像を一時停止中 · ポインタを合わせると再開します",
   "mirrorScreenLabel": "{phone} のライブ画面",
   "mirrorScreenOff": "{phone} の画面はオフです",
   "mirrorScreenOffTile": "画面オフ",

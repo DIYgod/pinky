@@ -455,7 +455,9 @@ type app struct {
 	hidAt  time.Time // when the main window last hid or minimized (mainHid)
 
 	mirrors map[string]*mirror
-	shots   map[string]*mg.Bitmap // approval screenshots by need ID
+	// restAfter is pageRestAfter, but in tests.
+	restAfter time.Duration
+	shots     map[string]*mg.Bitmap // approval screenshots by need ID
 	// An approval's screenshot shown larger: in viewer, a window beside
 	// the floating panel, for the need viewing; over the main window for
 	// the need shotOpen.
@@ -620,7 +622,7 @@ func newApp(api gateway.API, opt Options) *app {
 	a := &app{
 		api: api, opt: opt, ctx: ctx, end: end,
 		sel:     "",
-		mirrors: map[string]*mirror{}, shots: map[string]*mg.Bitmap{},
+		mirrors: map[string]*mirror{}, restAfter: pageRestAfter, shots: map[string]*mg.Bitmap{},
 		noting: map[string]bool{}, notes: map[string]string{}, details: map[string]bool{},
 		floats: true, notices: map[string]func(){}, seenNeed: map[string]bool{}, unlocks: map[string]bool{}, more: map[string]bool{},
 		callQueue:  map[string]chan func(){},
@@ -886,6 +888,7 @@ func (a *app) afterRefresh(first bool) {
 		}
 	}
 	a.dropHiddenScreens()
+	a.restMirrors()
 	a.loadPINs()
 	a.noteRefusedPINs()
 	a.setAwake(a.anyRunning())
@@ -1140,6 +1143,9 @@ func (a *app) needsOf(deviceID string) []gateway.NeedView {
 // language, a phone that drops fails every touch of a drag, and a
 // driver's error may quote what the person typed.
 func (a *app) call(deviceID, what string, fn func() error) {
+	if m := a.mirrors[deviceID]; m != nil {
+		m.usedAt = time.Now() // the person uses the phone (pageStill)
+	}
 	a.callMu.Lock()
 	q, ok := a.callQueue[deviceID]
 	if !ok {

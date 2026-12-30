@@ -266,6 +266,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	// screen; the agent's outline belongs on its display only.
 	var m *mirror
 	bgTask := false
+	a.pageOpened(d.Info.ID)
 	if a.pageStill(d, t) {
 		m = a.stillFor(d.Info.ID)
 	} else {
@@ -778,17 +779,29 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 // tileStill reports whether a phone's tile in All phones shows the
 // phone's last picture instead of its live screen: an iPhone that no task
 // runs on and the person does not hold. While a view of an iPhone's
-// display stream is open, iOS shows screen sharing and never locks the
-// phone by itself, so All phones, Pinky's home page, would keep an idle
-// iPhone awake for as long as it shows. An Android phone's tile stays
-// live: its stream (scrcpy, which does not turn the screen on) costs the
-// phone nothing, and the phone sleeps and locks as usual.
+// display stream is open, iOS shows screen sharing, keeps the camera and
+// microphone from apps and never locks the phone by itself, so All phones,
+// Pinky's home page, would keep an idle iPhone awake for as long as it
+// shows. An Android phone's tile stays live: its stream (scrcpy, which does
+// not turn the screen on) costs the phone nothing, and the phone sleeps and
+// locks as usual.
 func (a *app) tileStill(d gateway.DeviceView, t *gateway.TaskView) bool {
-	if d.Info.Platform != driver.IOS || d.Status == gateway.DeviceInControl {
+	if !a.idleIPhone(d, t) {
 		return false
 	}
 	if pw := a.phoneWins[d.Info.ID]; pw != nil && pw.mirror != nil {
-		return false // the phone's own window shows it live: its stream is open anyway
+		// While the phone's own window shows it live, its stream is open
+		// anyway.
+		return a.pageStill(d, t)
+	}
+	return true
+}
+
+// idleIPhone reports whether the phone is an iPhone or iPad that no task
+// runs on, the person does not hold and no handoff waits for.
+func (a *app) idleIPhone(d gateway.DeviceView, t *gateway.TaskView) bool {
+	if d.Info.Platform != driver.IOS || d.Status == gateway.DeviceInControl {
+		return false
 	}
 	if t != nil && running(t.State) {
 		return false
@@ -802,32 +815,112 @@ func (a *app) tileStill(d gateway.DeviceView, t *gateway.TaskView) bool {
 // flapping the stream on brief pointer passes.
 const pageLookFor = 10 * time.Second
 
-// pageStill reports whether the phone's page should show a still picture
-// instead of a live stream: a locked iPhone matching tileStill, with no
-// computer unlock pending and no recent pointer/input activity. This lets
-// a woken lock screen turn off instead of staying lit indefinitely.
+// pageRestAfter is how long an unlocked iPhone's page and own window stay
+// live after they were last used (mirror.usedAt).
+const pageRestAfter = time.Minute
+
+// pageStill reports whether the phone's page and its own window, which
+// share its mirror, show its last picture instead of a live stream: those of
+// an idle iPhone (idleIPhone) with no unlock under way that nobody uses. A
+// locked one's, once the pointer is off its screen for pageLookFor, so that
+// a woken lock screen turns off instead of staying lit; an unlocked one's,
+// restAfter after they were last used, so that its camera and microphone
+// work again and it can lock (GitHub issue #478). Otherwise it has the
+// mirror looked at again once that time is up.
 func (a *app) pageStill(d gateway.DeviceView, t *gateway.TaskView) bool {
-	if d.Status != gateway.DeviceLocked || a.unlocks[d.Info.ID] || !a.tileStill(d, t) {
+	id := d.Info.ID
+	if d.Info.Platform != driver.IOS {
 		return false
 	}
-	m := a.mirrors[d.Info.ID]
+	m := a.mirrors[id]
+	locked := d.Status == gateway.DeviceLocked
+	if a.unlocks[id] || a.pin.unlocking[id] || !a.idleIPhone(d, t) {
+		if m != nil {
+			m.busy = true
+		}
+		return false
+	}
 	if m == nil {
-		return true
+		return locked
 	}
-	if m.pointerOn {
-		return false
+	if m.busy {
+		m.busy, m.usedAt = false, time.Now()
 	}
-	wait := pageLookFor - time.Since(m.lookedAt)
+	var wait time.Duration
+	if locked {
+		// A pointer that rests on a still does not open it again as the
+		// phone locks.
+		if (m.pointerOn || m.windowOn) && (m.state != "still" || time.Since(m.usedAt) < a.restAfter) {
+			return false
+		}
+		wait = pageLookFor - time.Since(m.lookedAt)
+	} else {
+		since := m.usedAt
+		if m.bitmap == nil && m.state != "still" && m.openedAt.After(since) {
+			since = m.openedAt // no picture to hold yet
+		}
+		wait = a.restAfter - time.Since(since)
+	}
 	if wait <= 0 {
 		return true
 	}
-	if !m.lookDue {
-		m.lookDue = true
-		time.AfterFunc(wait, func() {
-			a.post(func() { m.lookDue = false })
-		})
-	}
+	a.lookLater(m, wait)
 	return false
+}
+
+// lookLater has restMirrors look at the mirror after wait, or sooner if an
+// earlier look is due.
+func (a *app) lookLater(m *mirror, wait time.Duration) {
+	by := time.Now().Add(wait)
+	if m.lookDue && by.After(m.lookBy.Add(-50*time.Millisecond)) {
+		return
+	}
+	m.lookDue, m.lookBy = true, by
+	time.AfterFunc(wait, func() {
+		a.post(func() {
+			if m.lookBy.Equal(by) { // else an earlier one took its place
+				m.lookDue = false
+				a.restMirrors()
+			}
+		})
+	})
+}
+
+// restMirrors holds the pictures of the iPhones whose page or own window
+// nobody uses any more (pageStill). It does not wait for a build of the
+// windows: one that is covered may build nothing, and its stream would stay
+// open.
+func (a *app) restMirrors() {
+	for _, m := range a.mirrors {
+		d := a.device(m.id)
+		if m.agent || d == nil || m.state == "still" || !a.mainShows(m.id, onPage) && !a.inWindow(m) {
+			continue
+		}
+		if !a.pageStill(*d, a.taskOf(m.id)) {
+			continue
+		}
+		if m.bitmap == nil && d.Status == gateway.DeviceLocked {
+			continue // its first picture is still to come
+		}
+		if wait := m.holdWait(); wait > 0 {
+			a.lookLater(m, wait)
+			continue
+		}
+		m.hold()
+	}
+}
+
+// pageOpened counts the phone's page as used when this build shows it and
+// the last one did not: another page did, or nothing of the window showed.
+func (a *app) pageOpened(id string) {
+	m := a.mirrors[id]
+	if m == nil || a.unseen {
+		return
+	}
+	if m.pageSeq < a.buildSeq-1 {
+		m.usedAt = time.Now()
+	}
+	m.pageSeq = a.buildSeq
 }
 
 // tileMore is the ⋯ button on a phone's tile in All phones, which shows

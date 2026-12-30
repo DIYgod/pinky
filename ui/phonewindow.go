@@ -32,7 +32,9 @@ import (
 // its one bitmap, which each window's renderer uploads for itself. Input
 // goes through mirrorInput, as on the page: a touch takes over and pauses
 // the agent. The mirror stays open while the window shows it, also with
-// the main window hidden, minimized or on another page (inWindow).
+// the main window hidden, minimized or on another page (inWindow). An idle
+// iPhone's holds its last picture once nobody uses it, as its page does
+// (pageStill).
 //
 // The screen fills the window but for the keys under it, at its own
 // aspect: the window keeps that shape, settling to it after the person
@@ -47,6 +49,7 @@ import (
 type phoneWin struct {
 	win    *mygo.Window // nil in tests, which have no windows
 	mirror *mirror      // the mirror it shows, nil while the phone is not live
+	seen   bool         // its last build showed the mirror to the person (pageStill)
 	aspect float32      // the screen's aspect the window is shaped for
 	last   [2]int       // the content size it last had the window take
 	resize int          // counts the person's resizes, to settle after the last
@@ -163,10 +166,11 @@ func (a *app) setWindowOnTop(id string, on bool) {
 // keeps it or lets it go (sweepMirrors).
 func (a *app) dropWindowMirror(pw *phoneWin) {
 	m := pw.mirror
-	pw.mirror = nil
+	pw.mirror, pw.seen = nil, false
 	if m == nil {
 		return
 	}
+	m.windowOn = false
 	if a.main != nil && a.main.IsVisible() && !a.main.IsMinimized() {
 		a.main.Invalidate()
 		return
@@ -356,7 +360,16 @@ func (a *app) phoneWindowScreen(c *mg.Context, pw *phoneWin, d gateway.DeviceVie
 			Label(locales.PhoneScreenLabel(d.Info.Name)).Children(func() { a.hiddenScreen(c, d, t, inner, onWindow) })
 		return
 	}
-	m := a.mirrorFor(id)
+	if m := a.mirrors[id]; m != nil && !a.unseen && !pw.seen {
+		m.usedAt = time.Now() // the window opened, or shows again
+	}
+	pw.seen = !a.unseen
+	var m *mirror
+	if a.pageStill(d, t) {
+		m = a.stillFor(id)
+	} else {
+		m = a.mirrorFor(id)
+	}
 	pw.mirror = m
 	// The window shows the phone's own screen. While an agent works on a
 	// background display, its steps are on that display, not here.

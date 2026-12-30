@@ -19989,6 +19989,30 @@ func (msgs Messages) MirrorOffline() string {
 	return Catalog.Format(msgs.locale, "mirrorOffline", nil)
 }
 
+// MirrorPaused says "Paused · point here to show it live"
+// in the language the app shows.
+//
+// A small pill at the bottom of an idle iPhone's screen, on the phone's
+// page and in its own window, after a minute in which nobody used it: it
+// shows the phone's last picture instead of the live screen, so that the
+// iPhone's camera and microphone work and it can lock. Moving the pointer
+// onto the picture shows it live again. The window can be 184 points wide;
+// the text wraps.
+func MirrorPaused() string { return In(i18n.Locale()).MirrorPaused() }
+
+// MirrorPaused says "Paused · point here to show it live"
+// in the language of msgs.
+//
+// A small pill at the bottom of an idle iPhone's screen, on the phone's
+// page and in its own window, after a minute in which nobody used it: it
+// shows the phone's last picture instead of the live screen, so that the
+// iPhone's camera and microphone work and it can lock. Moving the pointer
+// onto the picture shows it live again. The window can be 184 points wide;
+// the text wraps.
+func (msgs Messages) MirrorPaused() string {
+	return Catalog.Format(msgs.locale, "mirrorPaused", nil)
+}
+
 // MirrorScreenLabel says "{phone} screen, live"
 // in the language the app shows.
 //

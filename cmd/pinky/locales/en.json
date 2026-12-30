@@ -7536,6 +7536,10 @@
   "@mirrorOffline": {
     "description": "Over the mirror when the phone disconnected."
   },
+  "mirrorPaused": "Paused · point here to show it live",
+  "@mirrorPaused": {
+    "description": "A small pill at the bottom of an idle iPhone's screen, on the phone's page and in its own window, after a minute in which nobody used it: it shows the phone's last picture instead of the live screen, so that the iPhone's camera and microphone work and it can lock. Moving the pointer onto the picture shows it live again. The window can be 184 points wide; the text wraps."
+  },
   "mirrorScreenLabel": "{phone} screen, live",
   "@mirrorScreenLabel": {
     "description": "The accessibility label of the mirror, the phone's live picture, where clicks, scrolls and typing reach the phone. phone is the phone's name.",
