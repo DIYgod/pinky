@@ -141,9 +141,14 @@ func (d *Device) stopMedia(m *media, why string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	began := time.Now()
+	args := []any{"device", d.info.ID, "why", why}
+	if m.stopped.Load() {
+		args = append(args, "ended_before", m.Err()) // by itself (media.fail), which has a line of its own
+	} else {
+		args = append(args, "ran", began.Sub(m.started).Round(time.Second))
+	}
 	err := m.stop(ctx)
-	args := []any{"device", d.info.ID, "why", why, "ran", began.Sub(m.started).Round(time.Second),
-		"in", time.Since(began).Round(time.Millisecond)}
+	args = append(args, "in", time.Since(began).Round(time.Millisecond))
 	if err != nil {
 		d.logger().Warn("iphone: could not stop the screen stream", append(args, "err", err)...)
 		return err

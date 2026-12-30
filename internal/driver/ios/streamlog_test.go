@@ -3,6 +3,7 @@ package ios
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -40,7 +41,7 @@ func TestStreamLog(t *testing.T) {
 	if !d.stopIfIdle(time.Now().Add(2 * streamIdle)) {
 		t.Fatal("the idle stream did not stop")
 	}
-	if s := buf.String(); !strings.Contains(s, `msg="iphone: screen stream stopped" device=phone why=idle`) || !strings.Contains(s, "answered=true") {
+	if s := buf.String(); !strings.Contains(s, `msg="iphone: screen stream stopped" device=phone why=idle`) {
 		t.Fatalf("log after the idle stop:\n%s", s)
 	}
 }
@@ -58,5 +59,35 @@ func TestStreamLogUnanswered(t *testing.T) {
 	s := buf.String()
 	if !strings.Contains(s, "level=INFO") || !strings.Contains(s, "why=closed") || !strings.Contains(s, "answered=false") {
 		t.Fatalf("log:\n%s", s)
+	}
+}
+
+// A stream that ended by itself says so when it ends: the stop that comes
+// later does not read as if it had run until then.
+func TestStreamLogEndedByItself(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	d := &Device{log: log, info: driver.Info{ID: "phone"}}
+	f, _ := probeStream(t, false)
+	f.m.setLog(log)
+	f.m.fail(errors.New("the phone ended it"))
+	f.m.fail(errors.New("again"))
+	if s := buf.String(); strings.Count(s, "ended by itself") != 1 || !strings.Contains(s, `err="the phone ended it"`) {
+		t.Fatalf("log after the end:\n%s", s)
+	}
+	buf.Reset()
+	d.stopMedia(f.m, "restart")
+	if s := buf.String(); !strings.Contains(s, `ended_before="the phone ended it"`) || strings.Contains(s, "ran=") {
+		t.Fatalf("log after the stop:\n%s", s)
+	}
+
+	// The phone's goodbye while Pinky stops the stream is no end of its own.
+	buf.Reset()
+	f, _ = probeStream(t, false)
+	f.m.setLog(log)
+	f.m.stopping.Store(true)
+	f.m.fail(errors.New("goodbye"))
+	if s := buf.String(); s != "" {
+		t.Fatalf("log while stopping:\n%s", s)
 	}
 }

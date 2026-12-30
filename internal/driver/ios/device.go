@@ -455,7 +455,7 @@ func (d *Device) startStream(ctx context.Context) error {
 			}
 			m, err := start(ctx, d.link(), id)
 			if m != nil {
-				m.setLog(d.log)
+				m.setLog(d.logger().With("device", d.info.ID))
 				m.setProbe(&d.lastInput, hold, d.screenOffNow)
 			}
 			return m, err
