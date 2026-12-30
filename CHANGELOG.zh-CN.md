@@ -2,6 +2,10 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 智能体把任务交给 Pinky 后查询进度时，返回的英文用量说明在数量为 1 时改用单数，例如 “1 step”“continued once”，不再写成 “1 steps”“continued 1 times”。感谢 @6moran。
+
 ## 2026.1230.2 (2026-12-30)
 
 - Pinky 读取 iPhone 或 iPad 屏幕的两种方式都没有回应时，现在大约 15 秒后就会重新连接，不用再等 30 秒。感谢 @codychen123。
