@@ -2375,8 +2375,14 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		}
 	}
 	if id == "" {
+		g.mu.Lock()
+		asked := ""
+		if l.answer != nil {
+			asked = l.answer.reason
+		}
+		g.mu.Unlock()
 		if r, ok := g.takeAnswer(ctx, l, ""); ok {
-			return r
+			return answersEarlier(r, asked, reason)
 		}
 	}
 	var info approval.Info
@@ -2485,12 +2491,31 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 	g.mu.Lock()
 	l.answer = nil // this call returns it
 	g.mu.Unlock()
+	asked := info.Title
+	if req.ApprovalID == info.ID {
+		asked = "" // it asks for this very answer, in whatever words
+	}
 	if out.Decision == approval.Deny {
 		g.closeStep(info.ID, string(StatusDenied), out.Waited)
-		return g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."})
+		return answersEarlier(g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."}), asked, reason)
 	}
 	g.closeStep(info.ID, string(StatusSettled), out.Waited)
-	return g.handedBackResult(ctx, l, out.Note)
+	return answersEarlier(g.handedBackResult(ctx, l, out.Note), asked, reason)
+}
+
+// answersEarlier says in r, the person's answer to a handoff that asked
+// for asked, that a call which asks for reason got the answer to another
+// request: the person never saw this one. An agent that asked them to sign
+// in and then for an address must not take "signed in" for the address. It
+// still gets the answer, as it may have lost the approval_id and ask for
+// the same in other words.
+func answersEarlier(r *Result, asked, reason string) *Result {
+	if asked == "" || asked == reason {
+		return r
+	}
+	r.Message = strings.TrimSpace(fmt.Sprintf("This answers your earlier request, “%s”. The person has not seen this new one: "+
+		"if you still need it, call phone_handoff again. %s", asked, r.Message))
+	return r
 }
 
 // answerHandoff gives the person's answer to the lease's open handoff id:
@@ -2501,9 +2526,10 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 // Options.IdleTimeout after the answer.
 func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note string) error {
 	// Kept before the answer wakes a waiting call, which takes it back.
+	asked, _ := g.approvals.Get(id)
 	g.mu.Lock()
 	prev := l.answer
-	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), note: note}
+	l.answer = &handoffAnswer{id: id, reason: asked.Title, declined: !d.Allows(), note: note}
 	g.mu.Unlock()
 	if err := g.approvals.Decide(id, d, note); err != nil {
 		g.mu.Lock()

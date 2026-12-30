@@ -418,6 +418,7 @@ type handoffAnswer struct {
 	// id is the handoff's approval id; "" for a hand-back while no handoff
 	// was open.
 	id       string
+	reason   string // what that handoff asked for
 	declined bool
 	note     string
 }
