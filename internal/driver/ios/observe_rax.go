@@ -71,7 +71,7 @@ type raxDialTimeout struct {
 func (e *raxDialTimeout) Unwrap() error { return e.error }
 
 // raxRetryError tells the recorder when another read can actually ask
-// remoteAXService again, and keeps both causes of the failed read.
+// remoteAXService again, preserving the original read error.
 type raxRetryError struct {
 	cause error
 	wait  time.Duration
@@ -85,7 +85,12 @@ func (e *raxRetryError) Error() string {
 func (e *raxRetryError) Unwrap() error             { return e.cause }
 func (e *raxRetryError) RetryAfter() time.Duration { return e.wait }
 
-func (d *Device) webRetry(dial, cause error) error {
+// retryDial gives the first timed-out handshake one earlier retry when
+// the inspector could not name the app after a web page, or when it got
+// no answer to the first requests of a walk either. In the latter case
+// give the daemon a full stuckRetry after the walk. Never postpone a
+// retry another read already arranged.
+func (d *Device) retryDial(dial, cause error) error {
 	timeout, ok := dial.(*raxDialTimeout)
 	if !ok {
 		return cause
@@ -96,7 +101,11 @@ func (d *Device) webRetry(dial, cause error) error {
 		return cause
 	}
 	if timeout.first {
-		timeout.hold = raxWebRetry
+		hold := raxWebRetry
+		if errors.Is(cause, errAXWalk) {
+			hold = time.Since(d.raxFailedAt) + stuckRetry
+		}
+		timeout.hold = min(timeout.hold, hold)
 	}
 	wait := time.Until(d.raxFailedAt.Add(timeout.hold))
 	if wait <= 0 {

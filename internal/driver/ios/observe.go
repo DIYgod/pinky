@@ -352,7 +352,7 @@ func (d *Device) observeOnce(ctx context.Context, opt driver.ObserveOptions) (*s
 	// mends it is restarting the iPhone (axstuck.go).
 	err = d.followStuck(ctx, st, err, lerr == nil)
 	if st.Source == "picture" && st.heard && errors.Is(err, errAppUnknown) && lerr == nil && ctx.Err() == nil {
-		err = d.webRetry(st.RAXError, err)
+		err = d.retryDial(st.RAXError, err)
 	}
 	return s, st, err
 }
