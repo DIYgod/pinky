@@ -43,6 +43,8 @@ var personKeys = []string{"KEY_POWER", "KEY_VOLUMEUP", "KEY_VOLUMEDOWN", "KEY_HO
 
 // inputDevices are the device nodes watched, by kind.
 type inputDevices struct {
+	known map[string]bool // all nodes seen by the probe, including ignored ones
+	held  map[string]bool // BTN_TOUCH was already down during the probe
 	touch map[string]bool // touchscreens: any touch event counts
 	keys  map[string]bool // hardware keys: a key press counts
 }
@@ -55,7 +57,10 @@ type inputDevices struct {
 // emulator's virtio touchscreens have no input properties; an .idc file
 // makes them touchscreens) uses its multi-touch devices instead.
 func classifyInputDevices(out string) inputDevices {
-	devs := inputDevices{touch: map[string]bool{}, keys: map[string]bool{}}
+	devs := inputDevices{
+		known: map[string]bool{}, held: map[string]bool{},
+		touch: map[string]bool{}, keys: map[string]bool{},
+	}
 	multi := map[string]bool{} // multi-touch devices that are not direct
 	var path, name string
 	var caps strings.Builder
@@ -63,7 +68,11 @@ func classifyInputDevices(out string) inputDevices {
 		if path == "" {
 			return
 		}
+		devs.known[path] = true
 		c := caps.String()
+		if strings.Contains(c, "BTN_TOUCH*") {
+			devs.held[path] = true
+		}
 		uinput := strings.HasPrefix(strings.ToLower(name), "uinput")
 		direct := strings.Contains(c, "INPUT_PROP_DIRECT")
 		axes := strings.Contains(c, "ABS_MT_POSITION_X") || strings.Contains(c, "ABS_X") && strings.Contains(c, "BTN_TOUCH")
@@ -243,18 +252,39 @@ func (w *personWatch) readEvents(sc *bufio.Scanner, devs inputDevices) error {
 		w.mu.Unlock()
 	}()
 	stream := touchStream{map[string]bool{}, map[string]int32{}, map[contact]bool{}}
+	for path := range devs.held {
+		if devs.touch[path] {
+			stream.down[contact{path, -1}] = true
+		}
+	}
+	// A gap invalidates idle detection until the next probe. Keep reading
+	// this stream so ordinary takeover still works without a retry delay.
+	lost := false
+	loseCoverage := func() {
+		lost = true
+		w.mu.Lock()
+		w.state.Since = time.Time{}
+		w.mu.Unlock()
+	}
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if strings.HasPrefix(line, "add device ") || strings.HasPrefix(line, "remove device ") {
 			_, path, _ := strings.Cut(line, ": ")
-			if devs.touch[path] {
-				if strings.HasPrefix(line, "remove") {
-					return fmt.Errorf("touchscreen disconnected")
+			switch {
+			case strings.HasPrefix(line, "remove"):
+				delete(devs.known, path) // a later device may reuse the node
+				if devs.touch[path] {
+					loseCoverage()
 				}
+			case !devs.known[path]:
+				// A device added since the probe could be another touchscreen.
+				loseCoverage()
+			case !lost && devs.touch[path] && !stream.open[path]:
 				stream.open[path] = true
 				if len(stream.open) == len(devs.touch) {
 					w.mu.Lock()
 					w.state.Since = time.Now()
+					w.state.Touching = len(stream.down) != 0
 					w.mu.Unlock()
 				}
 			}
@@ -265,7 +295,8 @@ func (w *personWatch) readEvents(sc *bufio.Scanner, devs inputDevices) error {
 			continue
 		}
 		if devs.touch[ev.path] && ev.typ == 0 && ev.code == 3 { // SYN_DROPPED
-			return fmt.Errorf("touch events lost")
+			loseCoverage()
+			continue
 		}
 		if !devs.personEvent(ev) {
 			continue

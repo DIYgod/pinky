@@ -188,27 +188,39 @@ func TestClassifyEmulatorDevices(t *testing.T) {
 	}
 }
 
-// Only the stream that actually opened the touchscreen can vouch for it.
-// A key device alone is insufficient, and EOF must revoke coverage.
-func TestPersonWatchCoverage(t *testing.T) {
+func watchTestStream(t *testing.T, probe string) (*Device, func(string), func()) {
+	t.Helper()
 	d := &Device{}
+	d.person.ch = make(chan struct{}, 1)
 	r, w := io.Pipe()
-	defer w.Close()
 	done := make(chan error, 1)
 	go func() {
 		defer r.Close()
-		done <- d.person.readEvents(bufio.NewScanner(r), classifyInputDevices(geteventDevices))
+		done <- d.person.readEvents(bufio.NewScanner(r), classifyInputDevices(probe))
 	}()
+	t.Cleanup(func() { w.Close() })
 	send := func(line string) {
 		t.Helper()
-		if _, err := io.WriteString(w, line+"\n"); err != nil {
-			t.Fatal(err)
-		}
 		// Reading the next line means the previous event was handled.
-		if _, err := io.WriteString(w, "\n"); err != nil {
-			t.Fatal(err)
+		for _, part := range []string{line + "\n", "\n"} {
+			if _, err := io.WriteString(w, part); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
+	return d, send, func() {
+		w.Close()
+		if err := <-done; err != nil || !d.PersonWatchState().Since.IsZero() {
+			t.Fatalf("after EOF: %v, %+v", err, d.PersonWatchState())
+		}
+	}
+}
+
+// Only the stream that actually opened the touchscreen can vouch for it.
+// A key device alone is insufficient, and EOF must revoke coverage.
+func TestPersonWatchCoverage(t *testing.T) {
+	d, send, finish := watchTestStream(t, geteventDevices)
+	defer finish()
 	send("add device 1: /dev/input/event4")
 	if !d.PersonWatchState().Since.IsZero() {
 		t.Fatal("watching keys alone enabled hand-back")
@@ -236,18 +248,52 @@ func TestPersonWatchCoverage(t *testing.T) {
 	if s := d.PersonWatchState(); s.Touching || s.Since != start || s.LastInput.Before(start) {
 		t.Fatalf("after release: %+v", s)
 	}
-	w.Close()
-	if err := <-done; err != nil || !d.PersonWatchState().Since.IsZero() {
-		t.Fatalf("after EOF: %v, %+v", err, d.PersonWatchState())
-	}
 }
 
 func TestPersonWatchLost(t *testing.T) {
-	for _, end := range []string{"remove device 1: /dev/input/event5", "/dev/input/event5: 0000 0003 00000000"} {
-		d := &Device{}
-		sc := bufio.NewScanner(strings.NewReader("add device 1: /dev/input/event5\n" + end + "\n"))
-		if err := d.person.readEvents(sc, classifyInputDevices(geteventDevices)); err == nil || !d.PersonWatchState().Since.IsZero() {
-			t.Fatalf("watch survived %q", end)
-		}
+	for _, loss := range []string{
+		"remove device 1: /dev/input/event5",
+		"/dev/input/event5: 0000 0003 00000000", // SYN_DROPPED
+		"add device 9: /dev/input/event42",      // unknown since the probe
+	} {
+		t.Run(loss, func(t *testing.T) {
+			d, send, finish := watchTestStream(t, geteventDevices)
+			defer finish()
+			send("add device 1: /dev/input/event5")
+			send("add device 2: /dev/input/event8") // known non-touch device
+			if d.PersonWatchState().Since.IsZero() {
+				t.Fatal("expected coverage before loss")
+			}
+			send(loss)
+			if !d.PersonWatchState().Since.IsZero() {
+				t.Fatal("still claiming coverage")
+			}
+			event := "/dev/input/event5: 0001 014a 00000001"
+			if strings.HasPrefix(loss, "remove") {
+				event = "/dev/input/event4: 0001 0073 00000001" // volume up
+			}
+			send(event)
+			select {
+			case <-d.person.ch:
+			default:
+				t.Fatal("lost takeover input")
+			}
+			if !d.PersonWatchState().Since.IsZero() {
+				t.Fatal("input restored unverified coverage")
+			}
+		})
+	}
+}
+
+func TestPersonWatchAlreadyDown(t *testing.T) {
+	d, send, finish := watchTestStream(t, strings.Replace(geteventDevices, "BTN_TOUCH", "BTN_TOUCH*", 1))
+	defer finish()
+	send("add device 1: /dev/input/event5")
+	if s := d.PersonWatchState(); s.Since.IsZero() || !s.Touching {
+		t.Fatalf("finger held during probe: %+v", s)
+	}
+	send("/dev/input/event5: 0001 014a 00000000")
+	if d.PersonWatchState().Touching {
+		t.Fatal("initial touch never released")
 	}
 }

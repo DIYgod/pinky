@@ -1159,7 +1159,7 @@ func (g *Gateway) pollLocks(ctx context.Context) {
 			}
 			continue
 		}
-		if !d.lease.handBackAt.IsZero() || d.screenOff {
+		if g.androidHandBack > 0 && d.info.Platform == driver.Android && (!d.lease.handBackAt.IsZero() || d.screenOff) {
 			screens = append(screens, d)
 		}
 		if _, ok := d.dev.(driver.LockReporter); ok {

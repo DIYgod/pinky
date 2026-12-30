@@ -192,6 +192,9 @@ func TestAndroidHandBackExclusions(t *testing.T) {
 
 func checkIdleNotice(t *testing.T, r *Result) {
 	t.Helper()
+	if r.Note != "" || strings.Count(r.Message, idleReturnMessage) != 1 {
+		t.Fatalf("expected one notice and no user note: %q, %q", r.Message, r.Note)
+	}
 	for _, want := range []string{"automatically", "without input", "did not answer", "Observe"} {
 		if !strings.Contains(r.Message, want) {
 			t.Fatalf("missing %q in %q", want, r.Message)
@@ -348,5 +351,126 @@ func TestIdleHandBackScreenAndMirror(t *testing.T) {
 				t.Fatalf("person %v, deadline %v", l.dev.person, l.handBackAt)
 			}
 		})
+	}
+}
+
+func TestIdleReturnNoticeWithoutRepeatedHandoff(t *testing.T) {
+	for _, expired := range []bool{true, false} {
+		g, dev := newTestGateway(t, func(o *Options) {
+			o.MaxBlock = 20 * time.Millisecond
+			o.ApprovalTimeout = 100 * time.Millisecond
+		})
+		g.SetAndroidHandBack(time.Minute)
+		s, _ := connect(t, g, "Lunch")
+		if err := g.PersonTouched("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		mustStatus(t, launch(s, "", "Dinely"), StatusTookOver)
+		h := s.Handoff(t.Context(), HandoffRequest{Reason: "Wait for control"})
+		mustStatus(t, h, StatusPending)
+		expireTakeover(t, g)
+		if expired {
+			forgotten(t, g, h.ApprovalID)
+		}
+		r := launch(s, "", "Dinely")
+		mustStatus(t, r, StatusStale)
+		checkIdleNotice(t, r)
+		if dev.Current() != "home" {
+			t.Fatal("the action ran before the agent saw the notice")
+		}
+	}
+}
+
+func TestBatchStopsAtIdleReturnNotice(t *testing.T) {
+	g, dev := newTestGateway(t)
+	g.SetAndroidHandBack(time.Minute)
+	s, _ := connect(t, g, "Lunch")
+	if err := g.TakeOver("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	expireTakeover(t, g)
+	r := s.Batch(t.Context(), BatchRequest{Steps: []Action{
+		{Tool: "wait_for", Text: "Dinely", TimeoutMS: 200},
+		{Tool: "launch", App: "Dinely"},
+	}})
+	if len(r.Steps) != 1 || dev.Current() != "home" {
+		t.Fatalf("ran %d steps, screen %s", len(r.Steps), dev.Current())
+	}
+	checkIdleNotice(t, r.Steps[0])
+}
+
+func TestIdleReturnAfterHandoffEnds(t *testing.T) {
+	for _, how := range []string{"cancelled", "timed out"} {
+		t.Run(how, func(t *testing.T) {
+			g, _ := newTestGateway(t, func(o *Options) {
+				if how == "timed out" {
+					o.HandoffTimeout = 80 * time.Millisecond
+				}
+			})
+			g.SetAndroidHandBack(time.Minute)
+			s, _ := connect(t, g, "Lunch")
+			if err := g.TakeOver("pixel"); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			done := make(chan *Result, 1)
+			go func() { done <- s.Handoff(ctx, HandoffRequest{Reason: "Wait for control"}) }()
+			waitNeedKind(t, g, NeedHandoff)
+			if how == "cancelled" {
+				cancel()
+				if r := <-done; !r.IsError() {
+					t.Fatalf("expected cancellation, got %+v", r)
+				}
+			} else {
+				mustStatus(t, <-done, StatusDenied)
+			}
+			expireTakeover(t, g)
+			if g.Devices()[0].Status == DeviceInControl {
+				t.Fatal("a finished handoff prevented the return")
+			}
+			checkIdleNotice(t, s.Observe(t.Context(), ObserveRequest{}))
+		})
+	}
+}
+
+func TestIdleReturnFollowedByManualNote(t *testing.T) {
+	for _, pending := range []bool{false, true} {
+		g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 20 * time.Millisecond })
+		g.SetAndroidHandBack(time.Minute)
+		s, _ := connect(t, g, "Lunch")
+		if err := g.TakeOver("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		req := HandoffRequest{Reason: "Wait for control"}
+		if pending {
+			h := s.Handoff(t.Context(), req)
+			mustStatus(t, h, StatusPending)
+			req.ApprovalID = h.ApprovalID
+		}
+		expireTakeover(t, g)
+		if err := g.HandBack("pixel", "ready"); err != nil {
+			t.Fatal(err)
+		}
+		r := s.Handoff(t.Context(), req)
+		mustStatus(t, r, StatusSettled)
+		if r.Note != "ready" || strings.Contains(r.Message, idleReturnMessage) {
+			t.Fatalf("manual return: note %q, message %q", r.Note, r.Message)
+		}
+	}
+}
+
+func TestIdleReturnOffSkipsScreenPoll(t *testing.T) {
+	g, _ := newTestGateway(t)
+	connect(t, g, "Lunch")
+	g.mu.Lock()
+	d := g.devices["pixel"]
+	d.screenOff = true
+	g.mu.Unlock()
+	g.pollLocks(t.Context())
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if !d.screenOff {
+		t.Fatal("polled the active phone's display with hand-back off")
 	}
 }

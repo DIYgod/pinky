@@ -319,8 +319,7 @@ type lease struct {
 	handBackAt    time.Time
 	watchingSince time.Time
 	mirrorDown    bool
-	idleHandoff   string
-	autoNotice    bool // hand-back happened between calls
+	autoNotice    bool // the next result must report an automatic hand-back
 	// answer is the person's answer to the task's handoff that no call
 	// picked up yet, or their hand-back while none was open: the agent's
 	// next phone_handoff returns it, also after the approval center forgot

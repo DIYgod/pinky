@@ -687,27 +687,49 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 		g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 		return nil
 	}
-	var handoffs []string
-	for _, info := range g.approvals.List(false) {
-		if info.Binding.Lease == l.id && info.Kind == approval.KindHandoff &&
-			g.answerHandoffLocked(l, info.ID, approval.AllowOnce, note, false) == nil {
-			handoffs = append(handoffs, info.ID)
-		}
+	// A manual note supersedes an automatic return the agent has yet to
+	// collect, whether it comes back with the old approval_id or without it.
+	l.autoNotice = false
+	var stale []approval.Info
+	if a := l.answer; a != nil && a.automatic {
+		stale = g.approvals.Forget(func(i approval.Info) bool { return i.ID == a.id })
 	}
+	handoffs := g.answerOpenHandoffsLocked(l, note, false)
 	if len(handoffs) == 0 {
 		// The agent's next phone_handoff returns at once, with the note.
 		l.answer = &handoffAnswer{note: note}
 		l.lastUsed = time.Now()
 	}
 	g.mu.Unlock()
+	for _, info := range stale {
+		g.handoffAnswered(info)
+		g.approvalExpired(info)
+	}
+	g.handBackEvents(l, handoffs)
+	return nil
+}
+
+// Only requests still open at hand-back are answered. Cancelling a request
+// or letting it time out leaves the direct takeover's timer alone.
+func (g *Gateway) answerOpenHandoffsLocked(l *lease, note string, automatic bool) []string {
+	var handoffs []string
+	for _, info := range g.approvals.List(false) {
+		if info.Binding.Lease == l.id && info.Kind == approval.KindHandoff &&
+			g.answerHandoffLocked(l, info.ID, approval.AllowOnce, note, automatic) == nil {
+			handoffs = append(handoffs, info.ID)
+		}
+	}
+	return handoffs
+}
+
+func (g *Gateway) handBackEvents(l *lease, handoffs []string) {
 	for _, id := range handoffs {
 		if info, _ := g.approvals.Get(id); info.ID != "" {
 			g.handoffAnswered(info)
 		}
 	}
-	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
-	g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
-	return nil
+	g.emit(Event{Kind: EventDevices, DeviceID: l.dev.id})
+	g.emit(Event{Kind: EventTasks, DeviceID: l.dev.id, TaskID: l.task.id})
 }
 
 // resumeControlLocked resumes the task without answering any request.
@@ -721,7 +743,6 @@ func (g *Gateway) resumeControlLocked(d *device) {
 	g.noteWorkLocked(d)
 	if l := d.lease; l != nil {
 		l.handBackAt = time.Time{}
-		l.idleHandoff = ""
 		l.mirrorDown = false
 		if l.task.ended.IsZero() {
 			l.task.state = TaskWorking

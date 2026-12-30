@@ -152,6 +152,9 @@ type Result struct {
 	Switches   []SwitchView // phone_device
 	About      *PhoneAbout  // phone_device's read: the phone's model, system, battery and storage
 
+	// idleReturn stops a batch before it can act on a screen the person
+	// may have changed. The agent needs to see this result first.
+	idleReturn bool
 	// outOfTime: the call's budget ran out before the screen could be
 	// read (outOfTimeBeforeAction, outOfTimeAfterAction).
 	outOfTime bool
@@ -553,7 +556,8 @@ func (g *Gateway) finish(l *lease, r *Result) *Result {
 	name := l.dev.name()
 	note := l.bgNote
 	l.bgNote = ""
-	if l.autoNotice {
+	if l.autoNotice || r.idleReturn {
+		r.idleReturn = true
 		note = joinNote(note, idleReturnMessage)
 		l.autoNotice = false
 	}
@@ -2414,9 +2418,6 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		info = g.approvals.Open(approval.Request{Kind: approval.KindHandoff, Binding: b, Rule: "Handoff",
 			Title: reason, Detail: fmt.Sprintf("%s · %s", s.agent.Name, l.task.title), Agent: s.agent.Name,
 			TaskID: l.task.id, DeviceName: l.dev.name(), App: app, Timeout: g.opt.HandoffTimeout})
-		if !l.handBackAt.IsZero() {
-			l.idleHandoff = info.ID
-		}
 		g.quietLocked(l.dev, quietHandoff, true)
 		if moved != "" {
 			l.movedFor, l.movedNote = info.ID, moved
@@ -2564,9 +2565,9 @@ func (g *Gateway) answerHandoffLocked(l *lease, id string, d approval.Decision, 
 	asked, _ := g.approvals.Get(id)
 	l.answer = &handoffAnswer{id: id, reason: asked.Title, declined: !d.Allows(), note: note, automatic: automatic}
 	l.lastUsed = time.Now()
-	if l.idleHandoff == id {
+	if !d.Allows() {
+		// An explicit decline keeps control with the person.
 		l.handBackAt = time.Time{}
-		l.idleHandoff = ""
 	}
 	return nil
 }
@@ -2613,7 +2614,7 @@ func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id, reason string) (
 func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string, automatic bool) *Result {
 	if automatic {
 		// Do not wake or unlock a phone that has gone dark since the check.
-		return g.finish(l, &Result{Status: StatusSettled, Message: idleReturnMessage, Note: note})
+		return g.finish(l, &Result{Status: StatusSettled, idleReturn: true})
 	}
 	g.mu.Lock()
 	if waitingLocked(l.dev) {
@@ -2771,7 +2772,7 @@ func (s *Session) Batch(ctx context.Context, req BatchRequest) *Result {
 			longest = max(longest, time.Since(start))
 		}
 		out.Steps = append(out.Steps, r)
-		if r.IsError() || r.Status != StatusSettled || r.unchanged || r.cut || (r.Matched != nil && !*r.Matched) {
+		if r.stopBatch() || r.unchanged || r.cut || (r.Matched != nil && !*r.Matched) {
 			break
 		}
 	}
@@ -2807,6 +2808,11 @@ func (s *Session) Batch(ctx context.Context, req BatchRequest) *Result {
 		out.Message = fmt.Sprintf("Stopped at step %d of %d.", n, total)
 	}
 	return g.finish(l, out)
+}
+
+// stopBatch also applies between the individual swipes of one step.
+func (r *Result) stopBatch() bool {
+	return r.IsError() || r.Status != StatusSettled || r.idleReturn
 }
 
 // stepSpan names steps from to to: "step 3" or "steps 1-2".

@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/DIYgod/pinky/internal/approval"
 	"github.com/DIYgod/pinky/internal/driver"
 )
 
@@ -61,22 +60,19 @@ func (g *Gateway) handBackIdle(check idleCheck) {
 		g.mu.Unlock()
 		return
 	}
-	id := l.idleHandoff
-	if !ready || id != "" && g.answerHandoffLocked(l, id, approval.AllowOnce, idleReturnMessage, true) != nil {
+	if !ready {
 		l.handBackAt = time.Time{}
 		g.mu.Unlock()
 		g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 		return
 	}
+	// A handoff already open when the person took over would have kept
+	// this takeover manual. A later request waits for this same timer.
+	handoffs := g.answerOpenHandoffsLocked(l, "", true)
 	g.resumeControlLocked(d)
-	l.autoNotice = id == ""
+	// The agent might never collect the handoff, even if one was open.
+	l.autoNotice = true
 	l.lastUsed = time.Now()
 	g.mu.Unlock()
-	if id != "" {
-		if info, _ := g.approvals.Get(id); info.ID != "" {
-			g.handoffAnswered(info)
-		}
-	}
-	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
-	g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
+	g.handBackEvents(l, handoffs)
 }
