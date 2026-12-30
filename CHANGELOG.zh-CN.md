@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1230.1 (2026-12-30)
 
 - 在 Android 版 Pinky 里编辑定时任务的「任务」时，输入框现在会显示多行，可以换行，内容较长时可以滚动。感谢 @davuses。
 - 在 iPhone 或 iPad 上看过网页后，如果 Pinky 读取屏幕的连接超时，又无法判断前台是哪个应用，现在 10 秒后就会重试一次，不用再等 30 秒。感谢 @codychen123。
