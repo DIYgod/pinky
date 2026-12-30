@@ -59,7 +59,8 @@ func parseNoCredential(out string) bool {
 			current = line == "User "+user
 		case strings.HasPrefix(line, "CredentialType:"):
 			if current {
-				if found || line != "CredentialType: NONE" {
+				// Android 12 and 13 write None, later ones NONE.
+				if found || line != "CredentialType: NONE" && line != "CredentialType: None" {
 					return false
 				}
 				found = true

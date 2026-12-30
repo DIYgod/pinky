@@ -94,6 +94,8 @@ func TestLockStateCredentialFallback(t *testing.T) {
 	}{
 		"current user":   {"showing=true\n", none, true},
 		"while unlocked": {"showing=false\n", none, true},
+		"Android 13":     {"showing=true\n", "0\nUser 0\nCredentialType: None\n0\n", true},
+		"Android 13 PIN": {"showing=true\n", "0\nUser 0\nCredentialType: Pin\n0\n", false},
 		"other user":     {"showing=true\n", "0\nUser 0\nCredentialType: PIN\nUser 10\nCredentialType: NONE\n0\n", false},
 		"PIN":            {"showing=true\n", "0\nUser 0\nCredentialType: PIN\n0\n", false},
 		"pattern":        {"showing=true\n", "0\nUser 0\nCredentialType: PATTERN\n0\n", false},
