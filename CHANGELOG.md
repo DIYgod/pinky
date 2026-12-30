@@ -2,6 +2,12 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When an agent asks for your help, it no longer takes your answer to an earlier request for an answer to the new one, such as "signed in" when it asked for an address. It now hears which request you answered, and that you have not seen the new one.
+- When you take over the phone again after handing it back, an agent that missed the hand-back is no longer told that it has control.
+- A request for help that nobody answered in time no longer tells the agent that you declined it.
+
 ## 2026.1230.6 (2026-12-30)
 
 - For an Android phone with Work in the background on, you can now turn on "Hide the phone's own screen" in Settings › Phones or in the ⋯ menu under its picture. Pinky's windows then show that screen only when you or a task need it, and a card that waits for a task otherwise.
