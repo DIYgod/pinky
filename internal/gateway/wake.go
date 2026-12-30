@@ -366,10 +366,11 @@ func (g *Gateway) readLock(ctx context.Context, d *device, dev driver.Device) {
 // says "Screen off" for it, and the person wakes it from the client
 // (Wake). Pinky still never wakes a phone by itself when nobody asked.
 
-// checkScreen reads whether an idle, unlocked phone's own screen is off.
+// checkScreen watches an idle phone or a timed takeover. Keep tracking a
+// dark screen until it lights up again so the next takeover can time out.
 func (g *Gateway) checkScreen(ctx context.Context, d *device) {
 	g.mu.Lock()
-	dev, skip := d.dev, d.locked || d.lease != nil || !d.online
+	dev, skip := d.dev, d.locked || (d.lease != nil && d.lease.handBackAt.IsZero() && !d.screenOff) || !d.online
 	g.mu.Unlock()
 	w, ok := dev.(driver.Waker)
 	if !ok || skip {
@@ -395,6 +396,9 @@ func (g *Gateway) setScreenOff(d *device, off bool) {
 		return
 	}
 	d.screenOff = off
+	if off && d.lease != nil {
+		d.lease.handBackAt = time.Time{}
+	}
 	g.mu.Unlock()
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 }

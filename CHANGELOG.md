@@ -2,6 +2,23 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## 2026.1230.7 (2026-12-30)
+
+- When an agent asks for your help, it no longer takes your answer to an earlier request for an answer to the new one, such as "signed in" when it asked for an address. It now hears which request you answered, and that you have not seen the new one.
+- When you take over the phone again after handing it back, an agent that missed the hand-back is no longer told that it has control.
+- A request for help that nobody answered in time no longer tells the agent that you declined it.
+
+## 2026.1230.6 (2026-12-30)
+
+- For an Android phone with Work in the background on, you can now turn on "Hide the phone's own screen" in Settings › Phones or in the ⋯ menu under its picture. Pinky's windows then show that screen only when you or a task need it, and a card that waits for a task otherwise.
+- In a small window, the ⋯ menu under a phone's picture now scrolls, so that you can reach all of it.
+
+## 2026.1230.5 (2026-12-30)
+
+- iPhones no longer stay offline after a restart or sleep because the computer's adb server for Android phones doesn't answer. Pinky now looks for Android phones and iPhones side by side.
+- On Windows, an update is no longer undone just because Pinky couldn't look at the new version's process while it started. When a new version does quit as it starts, the update log now says how.
+- Canada's large banks, Wealthsimple and Questrade now count as finance apps: agents can't open them until you allow it for the task. Thanks to @SamuelZ12.
+
 ## 2026.1230.4 (2026-12-30)
 
 - Pinky's log now says when it starts and stops receiving an iPhone's screen, and why it stopped. The iPhone's camera stays black in between, so this helps find out why when it does not come back.

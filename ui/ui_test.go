@@ -787,6 +787,11 @@ func TestAndroidHandBackSettings(t *testing.T) {
 	if banner.rest != locales.PhoneBannerAndroidHandBack("Alex", locales.AskMinutes(5)) {
 		t.Fatalf("banner: %+v", banner)
 	}
+	ta.needs = []gateway.NeedView{{Kind: gateway.NeedHandoff, DeviceID: d.Info.ID, Agent: "Alex"}}
+	d.Status = gateway.DeviceNeedsYou
+	if wait, inControl := ta.controlFor(d, &gateway.TaskView{State: gateway.TaskWaiting, Agent: "Alex"}); !inControl || wait != banner {
+		t.Fatalf("handoff hid the timer: %+v", wait)
+	}
 	click(locales.SettingsSafetyAndroidHandBack())
 	if reported.AndroidHandBackDelay() != 0 {
 		t.Fatal("turning off did not reach OnSettings")

@@ -65,6 +65,7 @@ func (g *Gateway) Devices() []DeviceView {
 			if !d.lease.handBackAt.IsZero() {
 				v.HandBackAfter = g.androidHandBack
 			}
+			v.OwnScreen = !d.lease.background()
 		}
 		v.LeaseGen, v.LeaseEnded = d.leaseGen, d.leaseEnded
 		if w := g.windows[d.id]; w != nil && time.Now().Before(w.until) {
@@ -610,21 +611,29 @@ func (g *Gateway) takeOver(d *device, source takeoverSource) {
 		return
 	}
 	changed := !d.person
+	var stale []approval.Info
 	if changed {
 		d.person = true
 		g.quietLocked(d, quietPerson, true)
 		g.noteWorkLocked(d)
 		if l != nil {
 			l.tookOverSeen = false
+			l.autoNotice = false
 			if g.androidHandBack > 0 && source != takeoverFallback && d.info.Platform == driver.Android &&
-				d.online && !l.background() && !g.hasOpenHandoffLocked(l) {
-				l.handBackAt = d.inputAt.Add(g.androidHandBack)
+				d.online && !d.locked && !d.screenOff && !l.background() && !g.hasOpenHandoffLocked(l) {
+				if w, ok := d.dev.(driver.PersonWatchReporter); ok {
+					if since := w.PersonWatchState().Since; !since.IsZero() {
+						l.watchingSince = since
+						l.handBackAt = d.inputAt.Add(g.androidHandBack)
+					}
+				}
 			}
-			// Keep a real answer for pickup across an automatic hand-back.
-			// An earlier unsolicited hand-back no longer applies.
-			if l.handBackAt.IsZero() || (l.answer != nil && l.answer.id == "") {
-				l.answer = nil
-			}
+			// The phone is the person's again: an earlier hand-back or a
+			// handoff that ran out of time says nothing any more.
+			l.answer = nil
+			stale = g.approvals.Forget(func(i approval.Info) bool {
+				return i.Kind == approval.KindHandoff && i.Binding.Lease == l.id
+			})
 			l.task.state = TaskPaused
 			g.recordTaskLocked(l.task)
 		}
@@ -640,6 +649,14 @@ func (g *Gateway) takeOver(d *device, source takeoverSource) {
 		d.inflight()
 	}
 	g.mu.Unlock()
+	for _, info := range stale {
+		if !info.TimedOut {
+			// The person's answer shows on its step, also when they took
+			// over again before answerHandoff got to note it.
+			g.handoffAnswered(info)
+		}
+		g.approvalExpired(info)
+	}
 	// Withdraw open approvals even when the person was already in control:
 	// one may have opened in the meantime. A Recordings card stays: it asks
 	// about files on this computer, not about the phone.
@@ -672,7 +689,8 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	}
 	var handoffs []string
 	for _, info := range g.approvals.List(false) {
-		if info.Binding.Lease == l.id && info.Kind == approval.KindHandoff {
+		if info.Binding.Lease == l.id && info.Kind == approval.KindHandoff &&
+			g.answerHandoffLocked(l, info.ID, approval.AllowOnce, note, false) == nil {
 			handoffs = append(handoffs, info.ID)
 		}
 	}
@@ -683,7 +701,9 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	}
 	g.mu.Unlock()
 	for _, id := range handoffs {
-		_ = g.answerHandoff(l, id, approval.AllowOnce, note)
+		if info, _ := g.approvals.Get(id); info.ID != "" {
+			g.handoffAnswered(info)
+		}
 	}
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
@@ -691,7 +711,6 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 }
 
 // resumeControlLocked resumes the task without answering any request.
-// Only an explicit HandBack supplies an answer to phone_handoff.
 func (g *Gateway) resumeControlLocked(d *device) {
 	d.person, d.personInput = false, false
 	// The person may have used the phone itself, which an iPhone does not
@@ -702,6 +721,8 @@ func (g *Gateway) resumeControlLocked(d *device) {
 	g.noteWorkLocked(d)
 	if l := d.lease; l != nil {
 		l.handBackAt = time.Time{}
+		l.idleHandoff = ""
+		l.mirrorDown = false
 		if l.task.ended.IsZero() {
 			l.task.state = TaskWorking
 			g.recordTaskLocked(l.task)
@@ -771,7 +792,7 @@ func (g *Gateway) Stream(ctx context.Context, deviceID string, opt driver.Stream
 
 // Touch implements API. The person's input pauses the agent.
 func (g *Gateway) Touch(deviceID string, a driver.TouchAction, p screen.Point) error {
-	d, dev, err := g.personInput(deviceID)
+	d, dev, err := g.mirrorTouch(deviceID, a)
 	if err != nil {
 		return err
 	}
@@ -884,6 +905,19 @@ func (g *Gateway) wakeKey(deviceID string) (driver.Device, error) {
 	}
 	g.inputLocked(d) // the lock screen lights up
 	return dev, nil
+}
+
+// A stationary press on the mirror can outlast the idle delay.
+func (g *Gateway) mirrorTouch(id string, a driver.TouchAction) (*device, driver.Device, error) {
+	d, dev, err := g.personInput(id)
+	if err == nil {
+		g.mu.Lock()
+		if l := d.lease; l != nil && !l.handBackAt.IsZero() {
+			l.mirrorDown = a != driver.TouchUp
+		}
+		g.mu.Unlock()
+	}
+	return d, dev, err
 }
 
 // personInput takes over for the person and returns the driver.

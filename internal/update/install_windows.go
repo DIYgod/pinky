@@ -261,33 +261,44 @@ func startPinky(exe string, args, env []string) (helperProc, error) {
 		return nil, err
 	}
 	w := &winProc{pid: p.Pid, done: make(chan struct{}), kill: p.Kill}
-	go func() { cmd.Wait(); close(w.done) }()
+	go func() { cmd.Wait(); w.ended = cmd.ProcessState.String(); close(w.done) }()
 	return w, nil
 }
 
 // watchProcess follows a process by its pid; one that is gone is done.
-func watchProcess(pid int) helperProc {
+func watchProcess(pid int) (helperProc, error) {
 	w := &winProc{pid: pid, done: make(chan struct{})}
-	h, err := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_TERMINATE, false, uint32(pid))
-	if err != nil {
+	h, err := windows.OpenProcess(windows.SYNCHRONIZE|windows.PROCESS_TERMINATE|windows.PROCESS_QUERY_LIMITED_INFORMATION, false, uint32(pid))
+	if errors.Is(err, windows.ERROR_INVALID_PARAMETER) { // no such process
 		close(w.done)
 		w.kill = func() error { return nil }
-		return w
+		return w, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	w.kill = func() error { return windows.TerminateProcess(h, 1) }
 	go func() {
 		// The handle stays open for Kill: the helper is short-lived.
 		windows.WaitForSingleObject(h, windows.INFINITE)
+		var code uint32
+		if windows.GetExitCodeProcess(h, &code) == nil {
+			w.ended = fmt.Sprintf("exit status %#x", code)
+		}
 		close(w.done)
 	}()
-	return w
+	return w, nil
 }
 
 type winProc struct {
-	pid  int
-	done chan struct{}
-	kill func() error
+	pid   int
+	done  chan struct{}
+	ended string // set before done closes
+	kill  func() error
 }
+
+func (w *winProc) Pid() int      { return w.pid }
+func (w *winProc) Ended() string { <-w.done; return w.ended }
 
 func (w *winProc) Done() <-chan struct{} { return w.done }
 func (w *winProc) Kill() error           { return w.kill() }

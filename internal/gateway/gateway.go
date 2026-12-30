@@ -161,6 +161,7 @@ type Gateway struct {
 	// listMu makes discovery passes take turns at listing the phones and
 	// applying what they listed (discover). It is taken before mu.
 	listMu sync.Mutex
+	lists  []listState // by provider, as in opt.Providers; listMu guards it
 
 	subMu sync.Mutex
 	subs  map[chan Event]struct{}
@@ -414,11 +415,11 @@ func (g *Gateway) discoverLoop() {
 			return
 		case <-t.C:
 		}
-		ctx, cancel := context.WithTimeout(g.ctx, 30*time.Second)
+		ctx, cancel := context.WithTimeout(g.ctx, loopTimeout)
 		// Without waiting for the phones it opens: a Simulator that just
 		// booted takes half a minute, and meanwhile other phones come and
 		// go, and lock.
-		g.look(ctx)
+		g.look(ctx, true)
 		g.restartLost(ctx, nil)
 		g.pollLocks(ctx)
 		cancel()
@@ -462,7 +463,7 @@ const openTimeout = 90 * time.Second
 // discover runs one discovery pass and waits for the phones it opens, as
 // long as ctx lasts; an open that takes longer goes on without it.
 func (g *Gateway) discover(ctx context.Context) {
-	opens := g.look(ctx)
+	opens := g.look(ctx, false)
 	opened := make(chan struct{})
 	go func() {
 		opens.Wait()
@@ -475,9 +476,61 @@ func (g *Gateway) discover(ctx context.Context) {
 	g.restartLost(ctx, nil)
 }
 
+// listTimeout bounds one provider's listing; an iPhone half asleep on Wi-Fi
+// may take most of it. While a provider gets no answer (an adb server that
+// takes connections and says nothing), the loop's passes leave it out for
+// stuckListHold after each try that ran out of this time, and then give it
+// stuckListTimeout, so that they go on for the other providers' phones.
+// Passes the person or a change asked for try it in full. Variables for
+// tests.
+var (
+	listTimeout      = 30 * time.Second
+	stuckListTimeout = 10 * time.Second
+	stuckListHold    = 30 * time.Second
+)
+
+// loopTimeout bounds a pass of the loop: longer than listTimeout, which
+// tells a stuck provider from a pass that ended.
+const loopTimeout = 35 * time.Second
+
+// listState is how a provider's last listing went. listMu guards it.
+type listState struct {
+	failed    string    // its error as logged; "" after one that worked
+	stuck     bool      // it ran out of its own time
+	holdUntil time.Time // while stuck: the loop asks again from then on
+}
+
+// noteListLocked logs a provider's failed listing once, not at every pass,
+// and that it works again. stuck says it ran out of its own time, not the
+// pass's. Callers hold listMu.
+func (g *Gateway) noteListLocked(i int, err error, stuck bool) {
+	st, platform := &g.lists[i], g.opt.Providers[i].Platform()
+	st.stuck, st.holdUntil = stuck, time.Time{}
+	if err == nil {
+		if st.failed != "" {
+			g.log.Info("list devices: works again", "platform", platform)
+		}
+		st.failed = ""
+		return
+	}
+	if stuck {
+		st.holdUntil = time.Now().Add(stuckListHold)
+	}
+	if st.failed != err.Error() {
+		st.failed = err.Error()
+		g.log.Warn("list devices", "platform", platform, "err", err)
+	}
+}
+
 // look lists the phones and begins to open those that are there. It returns
-// the opens it began, which run for up to openTimeout each.
-func (g *Gateway) look(ctx context.Context) *sync.WaitGroup {
+// the opens it began, which run for up to openTimeout each. loop says the
+// pass is one of the loop's (stuckListHold).
+//
+// The providers list side by side, each with time of its own, and what one
+// lists is applied as it comes: one after another on the pass's time, an
+// adb server that did not answer used all of it up, and every iPhone read
+// as offline (GitHub issue #479).
+func (g *Gateway) look(ctx context.Context, loop bool) *sync.WaitGroup {
 	var opens sync.WaitGroup
 	// Passes start at any time (the loop, discoverSoon, pairings, a change
 	// of connection) and take turns, so that one whose listing is older
@@ -491,10 +544,39 @@ func (g *Gateway) look(ctx context.Context) *sync.WaitGroup {
 	g.listMu.Lock()
 	seenAll := map[string]bool{}
 	listFailed := false
-	for _, p := range g.opt.Providers {
-		infos, err := p.List(ctx)
-		if err != nil {
-			g.log.Warn("list devices", "platform", p.Platform(), "err", err)
+	if g.lists == nil {
+		g.lists = make([]listState, len(g.opt.Providers))
+	}
+	type listing struct {
+		i     int
+		infos []driver.Info
+		err   error
+		stuck bool
+	}
+	listings := make(chan listing, len(g.opt.Providers))
+	asked := 0
+	for i, p := range g.opt.Providers {
+		if loop && time.Now().Before(g.lists[i].holdUntil) {
+			listFailed = true
+			continue
+		}
+		asked++
+		limit := listTimeout
+		if loop && g.lists[i].stuck {
+			limit = stuckListTimeout
+		}
+		go func() {
+			lctx, cancel := context.WithTimeout(ctx, limit)
+			defer cancel()
+			infos, err := p.List(lctx)
+			listings <- listing{i, infos, err, err != nil && lctx.Err() != nil && ctx.Err() == nil}
+		}()
+	}
+	for range asked {
+		l := <-listings
+		p, infos := g.opt.Providers[l.i], l.infos
+		g.noteListLocked(l.i, l.err, l.stuck)
+		if l.err != nil {
 			listFailed = true
 			continue
 		}
@@ -996,24 +1078,20 @@ func (g *Gateway) expireIdle() {
 	now := time.Now()
 	g.mu.Lock()
 	var ls []*lease
+	var due []idleCheck
 	for _, s := range g.sessions {
 		for _, l := range s.leases {
 			if l.inflight == 0 && now.Sub(l.lastUsed) > g.opt.IdleTimeout && !handoff[l.id] {
 				ls = append(ls, l)
-			} else if !l.handBackAt.IsZero() && !now.Before(l.handBackAt) {
-				// A decided handoff still keeps the lease alive above, but
-				// its uncollected answer must not stall a new takeover.
-				d := l.dev
-				if d.lease == l && d.person && d.online && !g.paused[d.id] && !l.background() && !g.closed {
-					g.resumeControlLocked(d)
-					l.lastUsed = now
-					g.emit(Event{Kind: EventDevices, DeviceID: d.id})
-					g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
-				}
+			} else if !l.handBackAt.IsZero() && g.idleReadyLocked(l, now) {
+				due = append(due, idleCheck{l, l.dev.dev, l.handBackAt})
 			}
 		}
 	}
 	g.mu.Unlock()
+	for _, check := range due {
+		g.handBackIdle(check)
+	}
 	for _, l := range ls {
 		g.log.Info("lease idle", "device", l.dev.id, "task", l.task.title)
 		g.endLease(l, OutcomeExpired, "")
@@ -1080,6 +1158,9 @@ func (g *Gateway) pollLocks(ctx context.Context) {
 				unwatched = append(unwatched, d)
 			}
 			continue
+		}
+		if !d.lease.handBackAt.IsZero() || d.screenOff {
+			screens = append(screens, d)
 		}
 		if _, ok := d.dev.(driver.LockReporter); ok {
 			report = append(report, d)
@@ -1191,6 +1272,9 @@ func (g *Gateway) recordLockLocked(d *device, locked bool, ask uint64) {
 		return
 	}
 	d.locked = locked
+	if locked && d.lease != nil {
+		d.lease.handBackAt = time.Time{}
+	}
 	if locked && (d.lease == nil || d.lease.bg == nil) {
 		g.pauseVideoLocked(d)
 	}

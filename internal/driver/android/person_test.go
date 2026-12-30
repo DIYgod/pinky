@@ -1,6 +1,8 @@
 package android
 
 import (
+	"bufio"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -183,5 +185,69 @@ func TestClassifyEmulatorDevices(t *testing.T) {
 `)
 	if got := devs.String(); got != "touchscreens [event9] and keys [event0]" {
 		t.Errorf("with a direct touchscreen: %s", got)
+	}
+}
+
+// Only the stream that actually opened the touchscreen can vouch for it.
+// A key device alone is insufficient, and EOF must revoke coverage.
+func TestPersonWatchCoverage(t *testing.T) {
+	d := &Device{}
+	r, w := io.Pipe()
+	defer w.Close()
+	done := make(chan error, 1)
+	go func() {
+		defer r.Close()
+		done <- d.person.readEvents(bufio.NewScanner(r), classifyInputDevices(geteventDevices))
+	}()
+	send := func(line string) {
+		t.Helper()
+		if _, err := io.WriteString(w, line+"\n"); err != nil {
+			t.Fatal(err)
+		}
+		// Reading the next line means the previous event was handled.
+		if _, err := io.WriteString(w, "\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("add device 1: /dev/input/event4")
+	if !d.PersonWatchState().Since.IsZero() {
+		t.Fatal("watching keys alone enabled hand-back")
+	}
+	send("add device 2: /dev/input/event5")
+	start := d.PersonWatchState().Since
+	if start.IsZero() {
+		t.Fatal("missing touchscreen")
+	}
+	const path = "/dev/input/event5: "
+	send(path + "0001 014a 00000001")
+	if !d.PersonWatchState().Touching {
+		t.Fatal("missed BTN_TOUCH")
+	}
+	send(path + "0001 014a 00000000")
+	send(path + "0003 0039 00000001")
+	send(path + "0003 002f 00000001")
+	send(path + "0003 0039 00000002")
+	send(path + "0003 0039 ffffffff")
+	if !d.PersonWatchState().Touching {
+		t.Fatal("the first finger is still down")
+	}
+	send(path + "0003 002f 00000000")
+	send(path + "0003 0039 ffffffff")
+	if s := d.PersonWatchState(); s.Touching || s.Since != start || s.LastInput.Before(start) {
+		t.Fatalf("after release: %+v", s)
+	}
+	w.Close()
+	if err := <-done; err != nil || !d.PersonWatchState().Since.IsZero() {
+		t.Fatalf("after EOF: %v, %+v", err, d.PersonWatchState())
+	}
+}
+
+func TestPersonWatchLost(t *testing.T) {
+	for _, end := range []string{"remove device 1: /dev/input/event5", "/dev/input/event5: 0000 0003 00000000"} {
+		d := &Device{}
+		sc := bufio.NewScanner(strings.NewReader("add device 1: /dev/input/event5\n" + end + "\n"))
+		if err := d.person.readEvents(sc, classifyInputDevices(geteventDevices)); err == nil || !d.PersonWatchState().Since.IsZero() {
+			t.Fatalf("watch survived %q", end)
+		}
 	}
 }

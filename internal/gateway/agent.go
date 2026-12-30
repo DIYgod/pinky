@@ -553,6 +553,10 @@ func (g *Gateway) finish(l *lease, r *Result) *Result {
 	name := l.dev.name()
 	note := l.bgNote
 	l.bgNote = ""
+	if l.autoNotice {
+		note = joinNote(note, idleReturnMessage)
+		l.autoNotice = false
+	}
 	if r.Screen != nil {
 		if n := g.unplacedNoteLocked(l, r.Screen); n != "" {
 			r.unplaced = n
@@ -2358,7 +2362,7 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 			// The approval center forgot the answer, or keeps it for the
 			// session before a newer one that continues the task: the lease
 			// has it.
-			if r, ok := g.takeAnswer(ctx, l, id); ok {
+			if r, ok := g.takeAnswer(ctx, l, id, reason); ok {
 				return r
 			}
 			if res.Error != "" {
@@ -2375,7 +2379,7 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		}
 	}
 	if id == "" {
-		if r, ok := g.takeAnswer(ctx, l, ""); ok {
+		if r, ok := g.takeAnswer(ctx, l, "", reason); ok {
 			return r
 		}
 	}
@@ -2403,14 +2407,16 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 				return g.finish(l, res)
 			}
 		}
-		// An explicit request for help always waits for the person. Open it
-		// under the same lock as takeover and the idle check.
+		// A request opened during a timed takeover waits for its return.
+		// If the agent asked first, the person must hand back manually.
 		app := g.appName(l.dev)
 		g.mu.Lock()
-		l.handBackAt = time.Time{}
 		info = g.approvals.Open(approval.Request{Kind: approval.KindHandoff, Binding: b, Rule: "Handoff",
 			Title: reason, Detail: fmt.Sprintf("%s · %s", s.agent.Name, l.task.title), Agent: s.agent.Name,
 			TaskID: l.task.id, DeviceName: l.dev.name(), App: app, Timeout: g.opt.HandoffTimeout})
+		if !l.handBackAt.IsZero() {
+			l.idleHandoff = info.ID
+		}
 		g.quietLocked(l.dev, quietHandoff, true)
 		if moved != "" {
 			l.movedFor, l.movedNote = info.ID, moved
@@ -2482,19 +2488,52 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 	case out.State == approval.Withdrawn:
 		g.closeStep(info.ID, string(StatusDenied), 0)
 		tell(true)
+		g.mu.Lock()
+		if out.Reason == "expired" && l.dev.person {
+			// They handed back, and took over again before this call heard
+			// of it (takeOver forgot the answer): nobody refused anything.
+			out.Reason = reasonTookOver
+		}
+		g.mu.Unlock()
 		return g.finish(l, g.withdrawnResult(l, out))
 	}
 	g.recordDecision(info, out)
 	tell(true)
 	g.mu.Lock()
-	l.answer = nil // this call returns it
+	automatic := false
+	if l.answer != nil && l.answer.id == info.ID {
+		automatic, l.answer = l.answer.automatic, nil
+	}
 	g.mu.Unlock()
+	asked := info.Title
+	if req.ApprovalID == info.ID {
+		asked = "" // it asks for this very answer, in whatever words
+	}
 	if out.Decision == approval.Deny {
 		g.closeStep(info.ID, string(StatusDenied), out.Waited)
-		return g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."})
+		msg := "The person declined the handoff."
+		if out.TimedOut {
+			msg = "The handoff ended without an answer."
+		}
+		return answersEarlier(g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: msg}), asked, reason)
 	}
 	g.closeStep(info.ID, string(StatusSettled), out.Waited)
-	return g.handedBackResult(ctx, l, out.Note)
+	return answersEarlier(g.handedBackResult(ctx, l, out.Note, automatic), asked, reason)
+}
+
+// answersEarlier says in r, the person's answer to a handoff that asked
+// for asked, that a call which asks for reason got the answer to another
+// request: the person never saw this one. An agent that asked them to sign
+// in and then for an address must not take "signed in" for the address. It
+// still gets the answer, as it may have lost the approval_id and ask for
+// the same in other words.
+func answersEarlier(r *Result, asked, reason string) *Result {
+	if asked == "" || asked == reason {
+		return r
+	}
+	r.Message = strings.TrimSpace(fmt.Sprintf("This is about your earlier request, “%s”. The person has not seen this new one: "+
+		"if you still need it, call phone_handoff again. %s", asked, r.Message))
+	return r
 }
 
 // answerHandoff gives the person's answer to the lease's open handoff id:
@@ -2504,24 +2543,30 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 // (lease.answer), for as long as the lease lasts: an idle lease ends
 // Options.IdleTimeout after the answer.
 func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note string) error {
-	// Kept before the answer wakes a waiting call, which takes it back.
 	g.mu.Lock()
-	prev := l.answer
-	l.answer = &handoffAnswer{id: id, declined: !d.Allows(), note: note}
+	err := g.answerHandoffLocked(l, id, d, note, false)
 	g.mu.Unlock()
-	if err := g.approvals.Decide(id, d, note); err != nil {
-		g.mu.Lock()
-		if l.answer != nil && l.answer.id == id {
-			l.answer = prev
-		}
-		g.mu.Unlock()
+	if err != nil {
 		return err
 	}
-	g.mu.Lock()
-	l.lastUsed = time.Now()
-	g.mu.Unlock()
 	if info, _ := g.approvals.Get(id); info.ID != "" {
 		g.handoffAnswered(info)
+	}
+	return nil
+}
+
+// Serialize the decision, its origin and the control change with takeover.
+// A waiting call must acquire g.mu before it can collect the answer.
+func (g *Gateway) answerHandoffLocked(l *lease, id string, d approval.Decision, note string, automatic bool) error {
+	if err := g.approvals.Decide(id, d, note); err != nil {
+		return err
+	}
+	asked, _ := g.approvals.Get(id)
+	l.answer = &handoffAnswer{id: id, reason: asked.Title, declined: !d.Allows(), note: note, automatic: automatic}
+	l.lastUsed = time.Now()
+	if l.idleHandoff == id {
+		l.handBackAt = time.Time{}
+		l.idleHandoff = ""
 	}
 	return nil
 }
@@ -2529,8 +2574,9 @@ func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note s
 // takeAnswer returns, with ok, the person's answer to a handoff that no
 // call picked up (lease.answer), to a phone_handoff that asks for it: one
 // with that handoff's approval_id, or without one. An answer given while
-// no handoff was open goes to either.
-func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id string) (res *Result, ok bool) {
+// no handoff was open goes to either. A call without the id, which asks
+// for reason, hears when the person answered without having seen it.
+func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id, reason string) (res *Result, ok bool) {
 	g.mu.Lock()
 	a := l.answer
 	if a == nil || (id != "" && a.id != "" && a.id != id) {
@@ -2549,12 +2595,26 @@ func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id string) (res *Res
 		}
 	}
 	if a.declined {
-		return g.finish(l, &Result{Status: StatusDenied, Note: a.note, Message: "The person declined the handoff."}), true
+		res = g.finish(l, &Result{Status: StatusDenied, Note: a.note, Message: "The person declined the handoff."})
+	} else {
+		res = g.handedBackResult(ctx, l, a.note, a.automatic)
 	}
-	return g.handedBackResult(ctx, l, a.note), true
+	switch {
+	case id != "":
+	case a.id == "":
+		res.Message = strings.TrimSpace(res.Message + " The person handed back before this request and has not seen it: " +
+			"if it asks for more than control of the phone, call phone_handoff again.")
+	default:
+		res = answersEarlier(res, a.reason, reason)
+	}
+	return res, true
 }
 
-func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string) *Result {
+func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string, automatic bool) *Result {
+	if automatic {
+		// Do not wake or unlock a phone that has gone dark since the check.
+		return g.finish(l, &Result{Status: StatusSettled, Message: idleReturnMessage, Note: note})
+	}
 	g.mu.Lock()
 	if waitingLocked(l.dev) {
 		res := setupResultLocked(l.dev, fmt.Sprintf("The person handed control back, but %s still waits for a step before Pinky can use it.", l.dev.name()))

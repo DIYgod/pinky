@@ -291,27 +291,32 @@ func startPinky(exe string, args, env []string) (helperProc, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	p := &unixProc{done: make(chan struct{}), kill: cmd.Process.Kill}
-	go func() { cmd.Wait(); close(p.done) }()
+	p := &unixProc{pid: cmd.Process.Pid, done: make(chan struct{}), kill: cmd.Process.Kill}
+	go func() { cmd.Wait(); p.ended = cmd.ProcessState.String(); close(p.done) }()
 	return p, nil
 }
 
 // watchProcess follows a process by its pid; one that is gone is done.
-func watchProcess(pid int) helperProc {
-	p := &unixProc{done: make(chan struct{}), kill: func() error { return unix.Kill(pid, unix.SIGKILL) }}
+func watchProcess(pid int) (helperProc, error) {
+	p := &unixProc{pid: pid, done: make(chan struct{}), kill: func() error { return unix.Kill(pid, unix.SIGKILL) }}
 	go func() {
 		for alive(pid) {
 			time.Sleep(100 * time.Millisecond)
 		}
 		close(p.done)
 	}()
-	return p
+	return p, nil
 }
 
 type unixProc struct {
-	done chan struct{}
-	kill func() error
+	pid   int
+	done  chan struct{}
+	ended string // set before done closes
+	kill  func() error
 }
+
+func (p *unixProc) Pid() int      { return p.pid }
+func (p *unixProc) Ended() string { <-p.done; return p.ended }
 
 func (p *unixProc) Done() <-chan struct{} { return p.done }
 func (p *unixProc) Kill() error           { return p.kill() }

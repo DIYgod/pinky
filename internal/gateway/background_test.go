@@ -31,7 +31,7 @@ func TestBackgroundDisplay(t *testing.T) {
 	if bg.Current() != "dinely" || x.Current() != "home" {
 		t.Fatalf("the launch reached the phone's screen: background %q, phone %q", bg.Current(), x.Current())
 	}
-	if d := g.Devices()[0]; !strings.Contains(d.StatusLine, "in the background") || !d.Features.Background {
+	if d := g.Devices()[0]; !strings.Contains(d.StatusLine, "in the background") || !d.Features.Background || d.OwnScreen {
 		t.Fatalf("device %+v", d)
 	}
 
@@ -95,6 +95,9 @@ func TestBackgroundRefusedFallsBack(t *testing.T) {
 	if !x.backgrounds()[0].isClosed() {
 		t.Fatal("the background display stayed open")
 	}
+	if !g.Devices()[0].OwnScreen {
+		t.Fatal("the view does not say that the task works on the phone's own screen")
+	}
 	// The rest of the task stays on the phone's screen.
 	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "key", Key: "home"}), StatusSettled)
 	if x.Current() != "home" || len(x.backgrounds()) != 1 {
@@ -127,6 +130,9 @@ func TestBackgroundCannotOpen(t *testing.T) {
 	mustStatus(t, res, StatusSettled)
 	if !strings.Contains(res.Message, "could not open a background display") {
 		t.Fatalf("message %q", res.Message)
+	}
+	if !g.Devices()[0].OwnScreen {
+		t.Fatal("the view does not say that the task works on the phone's own screen")
 	}
 	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
 	if x.Current() != "dinely" {

@@ -22795,6 +22795,122 @@ func (msgs Messages) PhoneHelperPasscode(phone string) string {
 	return Catalog.Format(msgs.locale, "phoneHelperPasscode", map[string]any{"phone": phone})
 }
 
+// PhoneHiddenDetail says "{phone}'s own screen is hidden."
+// in the language the app shows.
+//
+// Under phoneHiddenTitle, on a phone's page and in its own window. phone is
+// the phone's name.
+func PhoneHiddenDetail(phone string) string { return In(i18n.Locale()).PhoneHiddenDetail(phone) }
+
+// PhoneHiddenDetail says "{phone}'s own screen is hidden."
+// in the language of msgs.
+//
+// Under phoneHiddenTitle, on a phone's page and in its own window. phone is
+// the phone's name.
+func (msgs Messages) PhoneHiddenDetail(phone string) string {
+	return Catalog.Format(msgs.locale, "phoneHiddenDetail", map[string]any{"phone": phone})
+}
+
+// PhoneHiddenFirst says "Show the phone's screen first."
+// in the language the app shows.
+//
+// The tooltip of what is off while the phone's own screen is hidden: Back,
+// Home and Recents under it, and Take screenshot in ⋯.
+func PhoneHiddenFirst() string { return In(i18n.Locale()).PhoneHiddenFirst() }
+
+// PhoneHiddenFirst says "Show the phone's screen first."
+// in the language of msgs.
+//
+// The tooltip of what is off while the phone's own screen is hidden: Back,
+// Home and Recents under it, and Take screenshot in ⋯.
+func (msgs Messages) PhoneHiddenFirst() string {
+	return Catalog.Format(msgs.locale, "phoneHiddenFirst", nil)
+}
+
+// PhoneHiddenShow says "Show once"
+// in the language the app shows.
+//
+// The button on the card in place of a hidden phone screen: shows the
+// screen until the person leaves the page or window, or a task starts.
+func PhoneHiddenShow() string { return In(i18n.Locale()).PhoneHiddenShow() }
+
+// PhoneHiddenShow says "Show once"
+// in the language of msgs.
+//
+// The button on the card in place of a hidden phone screen: shows the
+// screen until the person leaves the page or window, or a task starts.
+func (msgs Messages) PhoneHiddenShow() string {
+	return Catalog.Format(msgs.locale, "phoneHiddenShow", nil)
+}
+
+// PhoneHiddenShowLabel says "Show {phone}'s screen once"
+// in the language the app shows.
+//
+// The accessible name of phoneHiddenShow. phone is the phone's name.
+func PhoneHiddenShowLabel(phone string) string { return In(i18n.Locale()).PhoneHiddenShowLabel(phone) }
+
+// PhoneHiddenShowLabel says "Show {phone}'s screen once"
+// in the language of msgs.
+//
+// The accessible name of phoneHiddenShow. phone is the phone's name.
+func (msgs Messages) PhoneHiddenShowLabel(phone string) string {
+	return Catalog.Format(msgs.locale, "phoneHiddenShowLabel", map[string]any{"phone": phone})
+}
+
+// PhoneHiddenTitle says "Waiting for a task"
+// in the language the app shows.
+//
+// The card in place of the phone's own screen, hidden with phoneHideScreen,
+// while no task runs: on its page, its tile in All phones (about 150 points
+// wide) and in its own window.
+func PhoneHiddenTitle() string { return In(i18n.Locale()).PhoneHiddenTitle() }
+
+// PhoneHiddenTitle says "Waiting for a task"
+// in the language of msgs.
+//
+// The card in place of the phone's own screen, hidden with phoneHideScreen,
+// while no task runs: on its page, its tile in All phones (about 150 points
+// wide) and in its own window.
+func (msgs Messages) PhoneHiddenTitle() string {
+	return Catalog.Format(msgs.locale, "phoneHiddenTitle", nil)
+}
+
+// PhoneHideScreen says "Hide the phone's own screen"
+// in the language the app shows.
+//
+// A phone's switch in Settings › Phones and in ⋯ under the mirror,
+// after Work in the background while that is on: this computer does not
+// show the phone's own screen by itself.
+func PhoneHideScreen() string { return In(i18n.Locale()).PhoneHideScreen() }
+
+// PhoneHideScreen says "Hide the phone's own screen"
+// in the language of msgs.
+//
+// A phone's switch in Settings › Phones and in ⋯ under the mirror,
+// after Work in the background while that is on: this computer does not
+// show the phone's own screen by itself.
+func (msgs Messages) PhoneHideScreen() string {
+	return Catalog.Format(msgs.locale, "phoneHideScreen", nil)
+}
+
+// PhoneHideScreenDesc says "Pinky's windows show and stream it only when you or a task need it."
+// in the language the app shows.
+//
+// The line under phoneHideScreen; it is the phone's own screen. It names
+// the windows as a browser may still show the screen through the web
+// mirror. Kept short: the ⋯ menu just fits the smallest window.
+func PhoneHideScreenDesc() string { return In(i18n.Locale()).PhoneHideScreenDesc() }
+
+// PhoneHideScreenDesc says "Pinky's windows show and stream it only when you or a task need it."
+// in the language of msgs.
+//
+// The line under phoneHideScreen; it is the phone's own screen. It names
+// the windows as a browser may still show the screen through the web
+// mirror. Kept short: the ⋯ menu just fits the smallest window.
+func (msgs Messages) PhoneHideScreenDesc() string {
+	return Catalog.Format(msgs.locale, "phoneHideScreenDesc", nil)
+}
+
 // PhoneKeyBack says "Back"
 // in the language the app shows.
 //
@@ -31351,7 +31467,7 @@ func (msgs Messages) SettingsSafetyAndroidHandBack() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAndroidHandBack", nil)
 }
 
-// SettingsSafetyAndroidHandBackDesc says "After you take over and stop using the phone, the agent can resume. Requests for your help still wait for you."
+// SettingsSafetyAndroidHandBackDesc says "If you take over first, the agent can resume after you stop. If the agent asks for help first, you hand back manually."
 // in the language the app shows.
 //
 // Under the Android hand-back switch, distinguishing a takeover from a
@@ -31360,7 +31476,7 @@ func SettingsSafetyAndroidHandBackDesc() string {
 	return In(i18n.Locale()).SettingsSafetyAndroidHandBackDesc()
 }
 
-// SettingsSafetyAndroidHandBackDesc says "After you take over and stop using the phone, the agent can resume. Requests for your help still wait for you."
+// SettingsSafetyAndroidHandBackDesc says "If you take over first, the agent can resume after you stop. If the agent asks for help first, you hand back manually."
 // in the language of msgs.
 //
 // Under the Android hand-back switch, distinguishing a takeover from a
@@ -31383,7 +31499,7 @@ func (msgs Messages) SettingsSafetyHandBackAfter() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyHandBackAfter", nil)
 }
 
-// SettingsSafetyHandBackAfterDesc says "Each input detected on the phone or mirror restarts the wait."
+// SettingsSafetyHandBackAfterDesc says "Input on the phone or mirror restarts the wait. Locking the phone, turning the screen off or losing touch detection c…"
 // in the language the app shows.
 //
 // Under the hand-back delay, explaining which input restarts it.
@@ -31391,7 +31507,7 @@ func SettingsSafetyHandBackAfterDesc() string {
 	return In(i18n.Locale()).SettingsSafetyHandBackAfterDesc()
 }
 
-// SettingsSafetyHandBackAfterDesc says "Each input detected on the phone or mirror restarts the wait."
+// SettingsSafetyHandBackAfterDesc says "Input on the phone or mirror restarts the wait. Locking the phone, turning the screen off or losing touch detection c…"
 // in the language of msgs.
 //
 // Under the hand-back delay, explaining which input restarts it.

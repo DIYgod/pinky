@@ -8624,6 +8624,46 @@
   "@phoneHelperPasscode": {
     "description": "A toast after the person turned the screen (Rotate in ⋯ under the mirror) of an iPhone or iPad over CoreDevice: Pinky moved it to Pinky on the iPhone to turn it, and iOS asks on the phone for its passcode before Pinky on the iPhone starts. phone is the phone's name. WebDriverAgent is a name."
   },
+  "phoneHiddenDetail": "{phone}'s own screen is hidden.",
+  "@phoneHiddenDetail": {
+    "description": "Under phoneHiddenTitle, on a phone's page and in its own window. phone is the phone's name.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "phoneHiddenFirst": "Show the phone's screen first.",
+  "@phoneHiddenFirst": {
+    "description": "The tooltip of what is off while the phone's own screen is hidden: Back, Home and Recents under it, and Take screenshot in ⋯."
+  },
+  "phoneHiddenShow": "Show once",
+  "@phoneHiddenShow": {
+    "description": "The button on the card in place of a hidden phone screen: shows the screen until the person leaves the page or window, or a task starts."
+  },
+  "phoneHiddenShowLabel": "Show {phone}'s screen once",
+  "@phoneHiddenShowLabel": {
+    "description": "The accessible name of phoneHiddenShow. phone is the phone's name.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "phoneHiddenTitle": "Waiting for a task",
+  "@phoneHiddenTitle": {
+    "description": "The card in place of the phone's own screen, hidden with phoneHideScreen, while no task runs: on its page, its tile in All phones (about 150 points wide) and in its own window."
+  },
+  "phoneHideScreen": "Hide the phone's own screen",
+  "@phoneHideScreen": {
+    "description": "A phone's switch in Settings › Phones and in ⋯ under the mirror, after Work in the background while that is on: this computer does not show the phone's own screen by itself."
+  },
+  "phoneHideScreenDesc": "Pinky's windows show and stream it only when you or a task need it.",
+  "@phoneHideScreenDesc": {
+    "description": "The line under phoneHideScreen; it is the phone's own screen. It names the windows as a browser may still show the screen through the web mirror. Kept short: the ⋯ menu just fits the smallest window."
+  },
   "phoneKeyBack": "Back",
   "@phoneKeyBack": {
     "description": "Android's Back key, a button under the mirror (accessibility label and tooltip)."
@@ -11410,7 +11450,7 @@
   "@settingsSafetyAndroidHandBack": {
     "description": "Settings › Safety switch for direct takeovers on Android."
   },
-  "settingsSafetyAndroidHandBackDesc": "After you take over and stop using the phone, the agent can resume. Requests for your help still wait for you.",
+  "settingsSafetyAndroidHandBackDesc": "If you take over first, the agent can resume after you stop. If the agent asks for help first, you hand back manually.",
   "@settingsSafetyAndroidHandBackDesc": {
     "description": "Under the Android hand-back switch, distinguishing a takeover from a request for help."
   },
@@ -11418,7 +11458,7 @@
   "@settingsSafetyHandBackAfter": {
     "description": "Settings › Safety delay for automatic hand-back."
   },
-  "settingsSafetyHandBackAfterDesc": "Each input detected on the phone or mirror restarts the wait.",
+  "settingsSafetyHandBackAfterDesc": "Input on the phone or mirror restarts the wait. Locking the phone, turning the screen off or losing touch detection cancels it.",
   "@settingsSafetyHandBackAfterDesc": {
     "description": "Under the hand-back delay, explaining which input restarts it."
   },

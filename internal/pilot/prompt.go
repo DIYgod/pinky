@@ -49,7 +49,7 @@ What each status means:
 - settled: done. uncertain: it may have happened; observe before anything else and never repeat it blindly.
 - approval_pending inside phone_batch: the person is deciding on a step; repeat the batch from that step with the step's approval_id.
 - approval_denied, blocked_by_policy, stale: nothing was done. Do not try to get around a denial or a block; find another way, or finish with failed.
-- user_took_over, paused, device_locked, device_needs_setup: the person has the phone or must do something first; call phone_handoff with what you need from them, and go on with the screen it returns.
+- user_took_over, paused, device_locked, device_needs_setup: the person has the phone or must do something first; call phone_handoff with what you need from them, and go on with the screen it returns. After an automatic hand-back, nobody replied. Call phone_observe before continuing.
 - stopped: the person stopped the task; do nothing more.
 
 Rules:

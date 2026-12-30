@@ -18,9 +18,10 @@ import (
 
 // bgState is the background displays' part of the client.
 type bgState struct {
-	on    map[string]bool   // Background(id), read with the devices
-	busy  map[string]bool   // a SetBackground is under way
-	phone map[string]string // the task during which the person chose the phone's own screen, by phone
+	on    map[string]bool     // Background(id), read with the devices
+	busy  map[string]bool     // a SetBackground is under way
+	phone map[string]string   // the task during which the person chose the phone's own screen, by phone
+	once  map[screenAt]string // where the person shows a hidden screen once (hidescreen.go)
 }
 
 // readBackground asks the gateway which phones work in the background, off
@@ -118,17 +119,29 @@ func (a *app) agentMirrorFor(id, task string) *mirror {
 // display while it works in the background, unless the person chose the
 // phone's own screen for this task, holds the phone (took over, or the
 // agent handed it to them, which the person does on the phone's screen),
-// or the gateway has no such display open.
+// or the gateway has no such display open. m is nil where the phone's own
+// screen would show and the person has it hidden (screenHidden).
 func (a *app) screenFor(d gateway.DeviceView, t *gateway.TaskView, tile bool) (m *mirror, bg bool) {
+	where := onPage
+	if tile {
+		where = onTile
+	}
+	own := func() *mirror {
+		if a.screenHidden(d, t, where) {
+			return nil
+		}
+		return a.mirrorFor(d.Info.ID)
+	}
 	if !a.backgroundTask(d, t) {
-		return a.mirrorFor(d.Info.ID), false
+		return own(), false
 	}
 	_, handoff := a.handoffFor(d.Info.ID)
 	holds := d.Status == gateway.DeviceInControl || handoff || t.State == gateway.TaskPaused
 	if !holds && (!a.phoneChosen(d.Info.ID, t) || tile) {
 		if am := a.agentMirrorFor(d.Info.ID, t.ID); !am.missing() {
+			delete(a.bg.once, screenAt{d.Info.ID, where}) // the task shows
 			return am, true
 		}
 	}
-	return a.mirrorFor(d.Info.ID), true
+	return own(), true
 }

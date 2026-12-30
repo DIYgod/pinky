@@ -277,7 +277,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	// click there. It comes and goes between the person's gestures on the
 	// mirror, as a touch starts the takeover that shows it: a mirror
 	// moving under a finger still down would end the touch elsewhere.
-	if !m.down && !m.scrolling {
+	if m == nil || !m.down && !m.scrolling {
 		a.control[d.Info.ID] = want
 	}
 	banner := a.control[d.Info.ID]
@@ -299,12 +299,15 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	if strip {
 		availH -= windowStripHeight + stageGap
 	}
-	watching := m.agent
+	watching := m != nil && m.agent
 	shown := t
 	if bgTask && !watching {
 		shown = nil
 	}
-	aspect := m.aspect(d)
+	aspect := bezelOf(d).defaultAspect()
+	if m != nil {
+		aspect = m.aspect(d)
+	}
 	const bezel = 9
 	ph := min(availH, (availW-2*bezel)/aspect+2*bezel)
 	ph = max(ph, phoneFloor)
@@ -323,6 +326,10 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		fig.Shadow(0, 0, 0, 1, p.rim)
 	}
 	fig.Label(locales.PhoneScreenLabel(d.Info.Name)).Children(func() {
+		if m == nil {
+			a.hiddenScreen(c, d, t, inner, onPage)
+			return
+		}
 		a.mirrorView(c, m, d, shown, inner, onPage)
 	})
 
@@ -352,6 +359,8 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		if watching {
 			// Keys act on the phone's own screen, not the agent's.
 			off = locales.PhoneKeysAgentScreen(agentOrTheAgent(t))
+		} else if m == nil {
+			off = locales.PhoneHiddenFirst()
 		}
 		a.phoneKeys(c, d, dockKey, off)
 		dockSeparator(c)
@@ -373,6 +382,10 @@ func (a *app) controlFor(d gateway.DeviceView, t *gateway.TaskView) (want contro
 	inControl = d.Status == gateway.DeviceInControl
 	ho, handoff := a.handoffFor(d.Info.ID)
 	switch {
+	case (inControl || handoff) && agent != "" && d.HandBackAfter > 0:
+		inControl = true
+		delay := locales.AskMinutes(int(d.HandBackAfter / time.Minute))
+		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerAndroidHandBack(agent, delay)}
 	case handoff && !a.isLocked(d) && t != nil && t.State == gateway.TaskPaused:
 		// The person took over and the agent waits with phone_handoff.
 		inControl = true
@@ -383,9 +396,6 @@ func (a *app) controlFor(d gateway.DeviceView, t *gateway.TaskView) (want contro
 		inControl = true
 		reason := strings.TrimSuffix(strings.TrimSuffix(needTitle(ho), "."), "\u3002") // the agent's words, without the final period
 		want = controlText{locales.PhoneBannerYourTurn(), locales.PhoneBannerWaits(agentOf(ho), lowerFirst(reason))}
-	case inControl && agent != "" && d.HandBackAfter > 0:
-		delay := locales.AskMinutes(int(d.HandBackAfter / time.Minute))
-		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerAndroidHandBack(agent, delay)}
 	case inControl && agent != "":
 		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerPaused(agent)}
 	case inControl:
@@ -507,47 +517,56 @@ func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {
 	b.TextColor(col).Children(func() { mg.Icon(c, icMore).FontSize(iconLarge) })
 	mg.PopoverBase(c, b, &open, func(panel mg.Element) {
 		menuPanel(c, panel).Width(300).Margin(sp2, 0, 0, 0)
-		if menuItem(c, icCamera, locales.PhoneTakeScreenshot(), mg.Color{}).Clicked() {
-			open = false
-			a.saveScreenshot(m, d.Info.Name)
-		}
-		if menuItem(c, icWindow, locales.PhoneOpenWindow(), mg.Color{}).Clicked() {
-			open = false
-			a.openPhoneWindow(id)
-		}
-		if menuItem(c, icCheckup, locales.PhoneCheckup(), mg.Color{}).Clicked() {
-			open = false
-			a.openCheckup(d)
-		}
-		a.phoneWiFiMenu(c, d, func() { open = false })
-		menuItem(c, icVideo, locales.PhoneRecordScreen(), p.ink3).Disabled(true).Tooltip(locales.PhoneRecordScreenTooltip())
-		a.rotateMenu(c, d, func() { open = false })
-		mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
-		mg.Row(c).Gap(sp3).Padding(sp2, 10).AlignItems(mg.Center).Children(func() {
-			ink := p.ink
-			desc := locales.PhoneBackgroundDesc()
-			if !d.Features.Background {
-				ink = p.ink3
-				desc = locales.PhoneBackgroundUnsupported()
+		// MyGo keeps the panel within the room over the keys, but not what is
+		// in it: in a small window that scrolls, as with the lengths of
+		// Unlock without asking open.
+		mg.Scroll(c.Key("menu-" + id)).Children(func() {
+			if m == nil {
+				// The phone's own screen is hidden: there is no picture.
+				menuItem(c, icCamera, locales.PhoneTakeScreenshot(), p.ink3).Disabled(true).Tooltip(locales.PhoneHiddenFirst())
+			} else if menuItem(c, icCamera, locales.PhoneTakeScreenshot(), mg.Color{}).Clicked() {
+				open = false
+				a.saveScreenshot(m, d.Info.Name)
 			}
-			menuText(c, icLayer, locales.PhoneWorkInBackground(), desc, ink)
-			on := a.bg.on[id] && d.Features.Background
-			sw := toggle(c.Key("bg-pop-"+id), &on, locales.PhoneWorkInBackground()).Disabled(!d.Features.Background)
-			if sw.Changed() && d.Features.Background {
-				a.setBackground(d, on)
+			if menuItem(c, icWindow, locales.PhoneOpenWindow(), mg.Color{}).Clicked() {
+				open = false
+				a.openPhoneWindow(id)
+			}
+			if menuItem(c, icCheckup, locales.PhoneCheckup(), mg.Color{}).Clicked() {
+				open = false
+				a.openCheckup(d)
+			}
+			a.phoneWiFiMenu(c, d, func() { open = false })
+			menuItem(c, icVideo, locales.PhoneRecordScreen(), p.ink3).Disabled(true).Tooltip(locales.PhoneRecordScreenTooltip())
+			a.rotateMenu(c, d, func() { open = false })
+			mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
+			mg.Row(c).Gap(sp3).Padding(sp2, 10).AlignItems(mg.Center).Children(func() {
+				ink := p.ink
+				desc := locales.PhoneBackgroundDesc()
+				if !d.Features.Background {
+					ink = p.ink3
+					desc = locales.PhoneBackgroundUnsupported()
+				}
+				menuText(c, icLayer, locales.PhoneWorkInBackground(), desc, ink)
+				on := a.bg.on[id] && d.Features.Background
+				sw := toggle(c.Key("bg-pop-"+id), &on, locales.PhoneWorkInBackground()).Disabled(!d.Features.Background)
+				if sw.Changed() && d.Features.Background {
+					a.setBackground(d, on)
+				}
+			})
+			a.hideScreenMenuRow(c, d)
+			a.windowMenuRow(c, d)
+			if a.canPause() || a.canRemove() {
+				mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
+			}
+			a.pauseMenuItem(c, d, func() { open = false })
+			if a.canRemove() {
+				if menuItem(c, icDelete, locales.RemovePhoneMenu(), p.red).Clicked() {
+					open = false
+					a.askRemove(d)
+				}
 			}
 		})
-		a.windowMenuRow(c, d)
-		if a.canPause() || a.canRemove() {
-			mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
-		}
-		a.pauseMenuItem(c, d, func() { open = false })
-		if a.canRemove() {
-			if menuItem(c, icDelete, locales.RemovePhoneMenu(), p.red).Clicked() {
-				open = false
-				a.askRemove(d)
-			}
-		}
 	})
 	if !open && a.uw.choosing == id && a.uw.where == "menu" {
 		a.uw.choosing = "" // the menu closed before a length was picked
@@ -655,6 +674,7 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 			if offline {
 				tile.Background(p.group)
 			}
+			hidden := false // its own screen is, and the tile shows a card
 			tile.ContextMenu(func(m *mg.Menu) { a.phoneMenu(m, d) })
 			tile.Children(func() {
 				sel := mg.ButtonBase(c).Column().AlignItems(mg.Stretch).Justify(mg.Start).FillWidth().Padding(14).Gap(sp3).Radius(rCard).Label(locales.PhoneShow(d.Info.Name))
@@ -688,10 +708,19 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 						} else {
 							m, bgTask = a.screenFor(d, t, true)
 						}
-						pw, ph, sw, sh := fitBezel(m.aspect(d), slotW, tileSlotHeight, 5)
+						hidden = m == nil
+						aspect := kind.defaultAspect()
+						if !hidden {
+							aspect = m.aspect(d)
+						}
+						pw, ph, sw, sh := fitBezel(aspect, slotW, tileSlotHeight, 5)
 						radius, inner := bezelRadius(kind, sw, sh, 5)
 						slot.Children(func() {
 							mg.Box(c.Key("mini-"+d.Info.ID)).Size(pw, ph).Shrink(0).Radius(radius).Background(p.phone).Padding(5).Children(func() {
+								if hidden {
+									a.hiddenScreen(c, d, t, inner, onTile)
+									return
+								}
 								shown := t
 								if bgTask && !m.agent {
 									shown = nil
@@ -712,6 +741,12 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 						mg.Text(c, statusLine(d)).FontSize(fsCaption).TextColor(p.ink2).Padding(0, 0, 0, 16).SingleLine()
 					})
 				})
+				if hidden {
+					// Over the tile's own button, under the card's words.
+					mg.Row(c).Absolute().Left(0).Right(0).Top(14 + tileSlotHeight/2 + 40).Justify(mg.Center).Children(func() {
+						a.showOnceButton(c, d, t, onTile)
+					})
+				}
 				run := t != nil && running(t.State)
 				_, handoff := a.handoffFor(d.Info.ID)
 				inControl := d.Status == gateway.DeviceInControl || (handoff && !a.isLocked(d))

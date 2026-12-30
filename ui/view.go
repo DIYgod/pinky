@@ -62,6 +62,8 @@ func (a *app) view(c *mg.Context) {
 	a.phoneWiFiDialog(c)
 	a.schedDialog(c)
 	a.liteDialog(c)
+	a.leaveHiddenScreens(false)
+	a.dropHiddenScreens()
 	a.sweepMirrors()
 	// A QR pairing lasts while its step shows, and a recording plays while
 	// Activity does.
