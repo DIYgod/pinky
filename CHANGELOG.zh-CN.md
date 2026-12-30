@@ -2,6 +2,11 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- Pinky 读取 iPhone 或 iPad 屏幕的两种方式都没有回应时，现在大约 15 秒后就会重新连接，不用再等 30 秒。感谢 @codychen123。
+- Pinky 等待重试期间，任务录屏不会再去读取屏幕。如果任务恰好在这时结束，录像末尾还没经过读屏确认的画面不会保存。感谢 @codychen123。
+
 ## 2026.1230.1 (2026-12-30)
 
 - 在 Android 版 Pinky 里编辑定时任务的「任务」时，输入框现在会显示多行，可以换行，内容较长时可以滚动。感谢 @davuses。

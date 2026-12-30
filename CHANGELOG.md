@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When an iPhone or iPad answers neither of the two ways Pinky reads its screen, Pinky now tries to connect again after about 15 seconds instead of 30. Thanks to @codychen123.
+- A task's recording no longer reads the screen while Pinky waits to try again. If the task ends during that wait, the recording leaves out its last pictures that no screen read has checked. Thanks to @codychen123.
+
 ## 2026.1230.1 (2026-12-30)
 
 - In Pinky on Android, the box for a scheduled task's text now shows several lines, takes line breaks and scrolls when the text is long. Thanks to @davuses.
