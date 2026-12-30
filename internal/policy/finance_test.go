@@ -24,6 +24,14 @@ func TestFieldTestFinanceApps(t *testing.T) {
 		{ID: "to.plasma.one.application", Name: "Plasma One"},
 		{ID: "ag.jup.jupiter.ios", Name: "Jupiter"},
 		{ID: "com.panda.exchangerate", Name: "Panda Remit"},
+		// GitHub issue #450: Canada's banks and brokers.
+		{ID: "com.td", Name: "TD Canada"}, {ID: "com.td.tdiphoneapp", Name: "TD Canada"}, {ID: "com.td.wealth", Name: "Easy Trade"},
+		{ID: "com.wealthsimple.trade", Name: "Wealthsimple"}, {ID: "com.questrade.questmobile", Name: "Questrade"},
+		{ID: "com.rbc.mobile.android", Name: "RBC Mobile"}, {ID: "com.rbc.mobilebanking", Name: "RBC Mobile"},
+		{ID: "com.scotiabank.banking", Name: "Scotia"}, {ID: "com.scotiabank.locator", Name: "Scotia"},
+		{ID: "com.bmo.mobile", Name: "BMO"}, {ID: "com.bmo.mbanking", Name: "BMO"},
+		{ID: "com.cibc.android.mobi", Name: "CIBC"}, {ID: "com.CIBC.mobilebanking", Name: "CIBC"},
+		{ID: "ca.tangerine.clients.banking.app", Name: "Tangerine"}, {ID: "ca.tangerine.clients.banking", Name: "Tangerine"},
 		{Name: "OKX"}, {Name: "DBS digibank"}, {Name: "Plasma One"},
 		{ID: "com.example.mybank", Name: "Example Bank"}, {Name: "某某银行"}, {Name: "Example Wallet"},
 		{Name: "Example Pay"}, {Name: "Example Securities"}, {Name: "某某证券"}, {Name: "QuickRemit"},
@@ -37,7 +45,8 @@ func TestFieldTestFinanceApps(t *testing.T) {
 		t.Errorf("Singpass: blocked %v by %q", ok, rule)
 	}
 	for _, a := range []screen.App{dinely, whatsapp, {Name: "Calculator"}, {Name: "Wallpapers"}, {Name: "Paydirt"},
-		{Name: "Submit It"}, {Name: "Jupiter"}, {Name: "Trust"}} {
+		{Name: "Submit It"}, {Name: "Jupiter"}, {Name: "Trust"},
+		{ID: "com.rbc.mobile.rjj0", Name: "Avion Rewards"}, {ID: "com.tdx.example", Name: "Example"}} {
 		if rule, ok := e.Blocked(a); ok {
 			t.Errorf("%+v is blocked by %q", a, rule)
 		}
