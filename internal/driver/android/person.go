@@ -304,6 +304,22 @@ func (s *touchStream) hold(devs inputDevices) {
 	}
 }
 
+// keep has the devices of an earlier probe that this one does not list go
+// on counting as the person's: one that comes back at its node takes the
+// phone over at once, not only after the next probe.
+func (d inputDevices) keep(earlier inputDevices) {
+	for path := range earlier.touch {
+		if !d.known[path] {
+			d.touch[path] = true
+		}
+	}
+	for path := range earlier.keys {
+		if !d.known[path] {
+			d.keys[path] = true
+		}
+	}
+}
+
 func (s *touchStream) covers(touch map[string]bool) bool {
 	for path := range touch {
 		if !s.open[path] {
@@ -467,13 +483,22 @@ func (w *personWatch) accept(s *touchStream, devs inputDevices, changes, touches
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	defer w.publishLocked(s)
-	if s.changes != changes || len(devs.touch) == 0 {
+	if s.changes != changes || len(devs.known) == 0 {
 		return probeStale
 	}
 	for path := range s.open {
 		if !devs.known[path] {
 			return probeStale // gone by now, or the list is cut short
 		}
+	}
+	if len(devs.touch) == 0 {
+		if len(s.devs.touch) != 0 {
+			return probeStale // its screen went away: look for it again
+		}
+		// A phone without a touchscreen, such as a TV, has none to cover.
+		devs.keep(s.devs)
+		s.devs, s.lost = devs, false
+		return probeAccepted
 	}
 	if !s.covers(devs.touch) {
 		s.lose()
@@ -490,6 +515,7 @@ func (w *personWatch) accept(s *touchStream, devs inputDevices, changes, touches
 		}
 	}
 	s.hold(devs)
+	devs.keep(s.devs)
 	s.devs, s.lost, s.unsure = devs, false, false
 	now := time.Now()
 	if s.since.IsZero() {
@@ -510,6 +536,7 @@ func (w *personWatch) adopt(old, next *touchStream) bool {
 		return false
 	}
 	if old != nil {
+		next.devs.keep(old.devs)
 		// next hears of a finger that is down already only once it lifts.
 		for c := range old.down {
 			if next.devs.touch[c.path] {

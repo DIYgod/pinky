@@ -20,6 +20,10 @@ type inputPhone struct {
 	t       *testing.T
 	d       *Device
 	streams chan *inputStream // each getevent started
+	// begun closes once the first stream has announced something: a probe
+	// answered before would find it without its screens.
+	begun chan struct{}
+	once  sync.Once
 
 	mu     sync.Mutex
 	list   func() (string, error)
@@ -30,6 +34,7 @@ type inputPhone struct {
 
 type inputStream struct {
 	t      *testing.T
+	begin  func()
 	pid    string
 	conn   net.Conn
 	closed chan struct{} // the driver hung up
@@ -44,10 +49,11 @@ func (s *inputStream) send(lines ...string) {
 			s.t.Fatalf("send %q: %v", l, err)
 		}
 	}
+	s.begin()
 }
 
 func newInputPhone(t *testing.T, list string) *inputPhone {
-	p := &inputPhone{t: t, d: &Device{}, streams: make(chan *inputStream, 8)}
+	p := &inputPhone{t: t, d: &Device{}, streams: make(chan *inputStream, 8), begun: make(chan struct{})}
 	p.lists(list)
 	p.d.info.ID = "pixel"
 	p.d.client = &adb.Client{Direct: p.dial}
@@ -74,16 +80,22 @@ func (p *inputPhone) dial(ctx context.Context, _, service string) (net.Conn, err
 	switch {
 	case service == "shell:getevent -lp":
 		p.probes = append(p.probes, time.Now())
-		list := p.list
+		first := len(p.probes) == 1
 		go func() {
 			defer far.Close()
+			if !first {
+				<-p.begun
+			}
+			p.mu.Lock()
+			list := p.list
+			p.mu.Unlock()
 			if out, err := list(); err == nil {
 				_, _ = io.WriteString(far, out)
 			}
 		}()
 	case strings.Contains(service, "exec getevent"):
 		p.opened++
-		s := &inputStream{t: p.t, pid: fmt.Sprint(100 + p.opened), conn: far, closed: make(chan struct{})}
+		s := &inputStream{t: p.t, begin: func() { p.once.Do(func() { close(p.begun) }) }, pid: fmt.Sprint(100 + p.opened), conn: far, closed: make(chan struct{})}
 		go func() {
 			_, _ = io.WriteString(far, "pid:"+s.pid+"\n")
 			p.streams <- s
@@ -397,4 +409,75 @@ func TestPersonWatchAdoptNeedsCoverage(t *testing.T) {
 	if !w.adopt(old, next) || w.cur != next {
 		t.Fatal("did not adopt a stream that covers the screen")
 	}
+}
+
+// A touchscreen or key device that went away and comes back at its node
+// takes the phone over at once, not only after another probe, whether the
+// stream was kept or replaced meanwhile.
+func TestPersonWatchDeviceReturns(t *testing.T) {
+	const thirdScreen = `add device 10: /dev/input/event43
+  name:     "third"
+  events:
+    KEY (0001): BTN_TOUCH
+    ABS (0003): ABS_MT_POSITION_X     : value 0, min 0, max 1079, fuzz 0, flat 0, resolution 0
+  input props:
+    INPUT_PROP_DIRECT
+`
+	const remote = `add device 9: /dev/input/event42
+  name:     "remote"
+  events:
+    KEY (0001): KEY_VOLUMEUP
+`
+	for name, tc := range map[string]struct {
+		device, input string
+		replaced      bool
+	}{
+		"screen":           {secondScreen, "/dev/input/event42: 0001 014a 00000001", false},
+		"screen, replaced": {secondScreen, "/dev/input/event42: 0001 014a 00000001", true},
+		"key":              {remote, "/dev/input/event42: 0001 0073 00000001", false},
+		"key, replaced":    {remote, "/dev/input/event42: 0001 0073 00000001", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newInputPhone(t, geteventDevices+tc.device)
+			s := p.stream()
+			s.send(screenNode, "add device 2: /dev/input/event42")
+			p.until("coverage", p.covered)
+			before := p.d.PersonWatchState().Since
+			list := geteventDevices
+			if tc.replaced {
+				list += thirdScreen
+			}
+			p.lists(list)
+			s.send("remove device 2: /dev/input/event42", syncDropped)
+			if tc.replaced {
+				s = p.stream()
+				s.send(screenNode, "add device 3: /dev/input/event43")
+			}
+			p.until("coverage again", func() bool { return p.d.PersonWatchState().Since.After(before) })
+			p.gate(geteventDevices + tc.device) // no probe helps from here on
+			s.send("add device 2: /dev/input/event42", tc.input)
+			p.await(p.d.person.ch, "input on the device that came back")
+		})
+	}
+}
+
+// A device without a touchscreen does not go on listing its devices.
+func TestPersonWatchNoTouchscreenSettles(t *testing.T) {
+	const keys = `add device 1: /dev/input/event4
+  name:     "keys"
+  events:
+    KEY (0001): KEY_VOLUMEUP
+`
+	p := newInputPhone(t, keys)
+	s := p.stream()
+	s.send("add device 1: /dev/input/event4")
+	p.lists(keys + earbuds)
+	s.send("add device 9: /dev/input/event42")
+	p.until("another probe", func() bool { n, _ := p.count(); return n == 2 })
+	time.Sleep(300 * time.Millisecond) // several pauses
+	if n, _ := p.count(); n != 2 || p.covered() {
+		t.Fatalf("%d probes, covered %v", n, p.covered())
+	}
+	s.send("/dev/input/event4: 0001 0073 00000001")
+	p.await(p.d.person.ch, "a key")
 }
