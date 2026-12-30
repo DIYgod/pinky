@@ -205,7 +205,7 @@ type Device struct {
 	axMu        sync.Mutex
 	ax          *axSession
 	rax         *raxSession
-	raxErr      error // why rax could not connect, held for raxRecheckFailures or raxWebRetry
+	raxErr      error // why rax could not connect, held for raxRecheckFailures or less (retryDial)
 	raxFailedAt time.Time
 
 	raxDialMu sync.Mutex // one remoteAXService dial at a time (raxReady)
