@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When you take over an Android phone from an agent, Pinky can now hand it back by itself once you have stopped using it for 1, 2 or 5 minutes. It is off at first: turn on "Hand Android phones back automatically" in Settings › Safety. When the agent asked for your help, or the phone is locked or its screen is off, you still hand it back yourself. Thanks to @Shinku-Chen.
+
 ## 2026.1230.8 (2026-12-30)
 
 - On Android phones whose system doesn't say directly whether a PIN is set, as with some LineageOS versions, Pinky now also looks at the lock settings. When they say that there is none, it opens the lock screen without a PIN. Thanks to @Shinku-Chen.
