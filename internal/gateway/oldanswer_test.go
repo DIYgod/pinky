@@ -112,3 +112,33 @@ func TestDroppedAnswer(t *testing.T) {
 		}
 	}
 }
+
+// TestHandBackBeforeAnyHandoff: a hand-back while no handoff was open goes
+// to the next one, which says that the person never saw what it asks for.
+func TestHandBackBeforeAnyHandoff(t *testing.T) {
+	ctx := context.Background()
+	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 20 * time.Millisecond })
+	s, _ := connect(t, g, "Lunch")
+	if err := g.PersonTouched("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.HandBack("pixel", "all yours"); err != nil {
+		t.Fatal(err)
+	}
+	r := s.Handoff(ctx, HandoffRequest{Reason: "Enter the delivery address"})
+	if r.Status != StatusSettled || r.Note != "all yours" || !strings.Contains(r.Message, "have not seen it") {
+		t.Fatalf("status %q, note %q, message %q", r.Status, r.Note, r.Message)
+	}
+	mustStatus(t, s.Handoff(ctx, HandoffRequest{Reason: "Enter the delivery address"}), StatusPending)
+}
+
+// TestHandoffWithoutAnswer: nobody declined a handoff that ran out of time.
+func TestHandoffWithoutAnswer(t *testing.T) {
+	ctx := context.Background()
+	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 5 * time.Second; o.HandoffTimeout = 50 * time.Millisecond })
+	s, _ := connect(t, g, "Lunch")
+	r := s.Handoff(ctx, HandoffRequest{Reason: "Sign in"})
+	if r.Status != StatusDenied || !strings.HasPrefix(r.Note, "No answer") || r.Message != "The handoff ended without an answer." {
+		t.Fatalf("status %q, note %q, message %q", r.Status, r.Note, r.Message)
+	}
+}

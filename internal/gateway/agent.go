@@ -2358,7 +2358,7 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 			// The approval center forgot the answer, or keeps it for the
 			// session before a newer one that continues the task: the lease
 			// has it.
-			if r, ok := g.takeAnswer(ctx, l, id); ok {
+			if r, ok := g.takeAnswer(ctx, l, id, reason); ok {
 				return r
 			}
 			if res.Error != "" {
@@ -2378,14 +2378,8 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		g.mu.Unlock()
 	}
 	if id == "" {
-		g.mu.Lock()
-		asked := ""
-		if l.answer != nil {
-			asked = l.answer.reason
-		}
-		g.mu.Unlock()
-		if r, ok := g.takeAnswer(ctx, l, ""); ok {
-			return answersEarlier(r, asked, reason)
+		if r, ok := g.takeAnswer(ctx, l, "", reason); ok {
+			return r
 		}
 	}
 	var info approval.Info
@@ -2500,7 +2494,11 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 	}
 	if out.Decision == approval.Deny {
 		g.closeStep(info.ID, string(StatusDenied), out.Waited)
-		return answersEarlier(g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: "The person declined the handoff."}), asked, reason)
+		msg := "The person declined the handoff."
+		if out.TimedOut {
+			msg = "The handoff ended without an answer."
+		}
+		return answersEarlier(g.finish(l, &Result{Status: StatusDenied, Note: denyNote(out), Message: msg}), asked, reason)
 	}
 	g.closeStep(info.ID, string(StatusSettled), out.Waited)
 	return answersEarlier(g.handedBackResult(ctx, l, out.Note), asked, reason)
@@ -2554,8 +2552,9 @@ func (g *Gateway) answerHandoff(l *lease, id string, d approval.Decision, note s
 // takeAnswer returns, with ok, the person's answer to a handoff that no
 // call picked up (lease.answer), to a phone_handoff that asks for it: one
 // with that handoff's approval_id, or without one. An answer given while
-// no handoff was open goes to either.
-func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id string) (res *Result, ok bool) {
+// no handoff was open goes to either. A call without the id, which asks
+// for reason, hears when the person answered without having seen it.
+func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id, reason string) (res *Result, ok bool) {
 	g.mu.Lock()
 	a := l.answer
 	if a == nil || (id != "" && a.id != "" && a.id != id) {
@@ -2574,9 +2573,19 @@ func (g *Gateway) takeAnswer(ctx context.Context, l *lease, id string) (res *Res
 		}
 	}
 	if a.declined {
-		return g.finish(l, &Result{Status: StatusDenied, Note: a.note, Message: "The person declined the handoff."}), true
+		res = g.finish(l, &Result{Status: StatusDenied, Note: a.note, Message: "The person declined the handoff."})
+	} else {
+		res = g.handedBackResult(ctx, l, a.note)
 	}
-	return g.handedBackResult(ctx, l, a.note), true
+	switch {
+	case id != "":
+	case a.id == "":
+		res.Message = strings.TrimSpace(res.Message + " They did so before this request and have not seen it: " +
+			"if it asks for more than control of the phone, call phone_handoff again.")
+	default:
+		res = answersEarlier(res, a.reason, reason)
+	}
+	return res, true
 }
 
 func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string) *Result {
