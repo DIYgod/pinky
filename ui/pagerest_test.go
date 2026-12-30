@@ -131,6 +131,7 @@ func TestPageRests(t *testing.T) {
 	if got := ta.api.Inputs()[n:]; len(got) > 0 {
 		t.Errorf("a click on the paused picture reached the phone: %+v", got)
 	}
+	ta.frameUntil(t, tt, "the live picture seen", func() bool { return time.Since(ta.mirrors[restPhone].wokeAt) > wakeLook })
 	tt.Press(x+3, y)
 	tt.Release(x+3, y)
 	ta.waitFor(t, "a click on the live picture", func() bool { return len(ta.api.Inputs()) > n })
@@ -399,5 +400,333 @@ func TestPausedPillFits(t *testing.T) {
 		ta.openPhoneWindow(restPhone)
 		check("window", windowTester(ta, restPhone, 300, 640))
 		check("narrow", windowTester(ta, restPhone, winMinW, 450))
+	}
+}
+
+// wakeRig feeds input to an iPhone's mirror whose picture wakes when the
+// test says so. Its clock is the mirror's times, moved back.
+type wakeRig struct {
+	ta *testApp
+	m  *mirror
+	d  gateway.DeviceView
+	n  int // the inputs got has returned
+}
+
+func newWakeRig(t *testing.T) *wakeRig {
+	t.Helper()
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.sync()
+	if err := ta.api.Stop("pixel-9"); err != nil {
+		t.Fatal(err)
+	}
+	ta.sync()
+	d := ta.devices[0]
+	d.Info.Platform, d.Status = driver.IOS, gateway.DeviceIdle
+	img := image.NewRGBA(image.Rect(0, 0, 100, 200))
+	m := stillMirror(ta, "pixel-9", img)
+	m.boxW, m.boxH = 100, 200
+	r := &wakeRig{ta: ta, m: m, d: d}
+	r.sleep()
+	return r
+}
+
+// sleep has the still's stream open, without a picture yet.
+func (r *wakeRig) sleep() {
+	r.m.state, r.m.waking, r.m.openedAt = "connecting", true, time.Now()
+}
+
+// wake is the first new picture.
+func (r *wakeRig) wake() { r.m.state, r.m.waking, r.m.wokeAt = "playing", false, time.Now() }
+
+// pass lets d go by.
+func (r *wakeRig) pass(d time.Duration) {
+	for _, at := range []*time.Time{&r.m.wokeAt, &r.m.droppedAt} {
+		if !at.IsZero() {
+			*at = at.Add(-d)
+		}
+	}
+}
+
+func (r *wakeRig) send(evs ...mg.InputEvent) {
+	for _, ev := range evs {
+		r.ta.mirrorInput(r.m, r.d, ev)
+	}
+}
+
+func (r *wakeRig) text(s string) {
+	for _, c := range s {
+		r.send(mg.InputEvent{Kind: mg.InputText, Text: string(c)})
+	}
+}
+
+// got is what reached the phone since the last call: text as it is, keys
+// and touches by name.
+func (r *wakeRig) got() string {
+	done := make(chan struct{})
+	r.ta.call("pixel-9", "", func() error { close(done); return nil })
+	<-done
+	out := ""
+	for _, in := range r.ta.api.Inputs()[r.n:] {
+		switch in.Kind {
+		case "text":
+			out += in.Text
+		case "key":
+			out += "<" + string(in.Key) + ">"
+		default:
+			out += "<" + in.Kind + ">"
+		}
+	}
+	r.n = len(r.ta.api.Inputs())
+	return out
+}
+
+func (r *wakeRig) want(t *testing.T, what, want string) {
+	t.Helper()
+	if got := r.got(); got != want {
+		t.Errorf("%s: %q reached the phone, want %q", what, got, want)
+	}
+}
+
+// TestWakingInputTail: what began on a picture that was not live does not
+// reach the phone in part: not the end of a word, a composition or a
+// scroll, nor the second click of a double click.
+func TestWakingInputTail(t *testing.T) {
+	enter := mg.InputEvent{Kind: mg.InputKeyDown, Key: mg.KeyEnter}
+	down := mg.InputEvent{Kind: mg.InputPointerDown, X: 50, Y: 50}
+	move := mg.InputEvent{Kind: mg.InputPointerMove, X: 60, Y: 60}
+	up := mg.InputEvent{Kind: mg.InputPointerUp, X: 60, Y: 60}
+	scroll := mg.InputEvent{Kind: mg.InputScroll, X: 50, Y: 50, DY: 20, Precise: true}
+	momentum := scroll
+	momentum.Momentum = true
+	const beat = 150 * time.Millisecond // between two keys
+
+	t.Run("typing", func(t *testing.T) {
+		r := newWakeRig(t)
+		r.text("hel")
+		r.wake()
+		for _, c := range "lo" {
+			r.pass(beat)
+			r.text(string(c))
+		}
+		r.pass(beat)
+		r.send(enter)
+		r.want(t, "the rest of hello and Enter", "")
+		r.pass(wakeQuiet)
+		r.text("hi")
+		r.send(enter)
+		r.want(t, "after a pause", "hi<"+string(driver.KeyEnter)+">")
+	})
+	t.Run("typed long before the picture", func(t *testing.T) {
+		r := newWakeRig(t)
+		r.text("hel")
+		r.pass(2 * time.Second)
+		r.wake()
+		r.pass(beat)
+		r.text("lo")
+		r.want(t, "right after the picture", "")
+	})
+	t.Run("pointer only", func(t *testing.T) {
+		r := newWakeRig(t)
+		r.send(mg.InputEvent{Kind: mg.InputPointerMove, X: 50, Y: 50, Button: -1})
+		r.wake()
+		r.pass(beat)
+		r.text("a")
+		r.want(t, "typing with nothing dropped", "a")
+		r.pass(wakeLook)
+		r.send(down, up)
+		r.want(t, "a click on the picture seen", "<touch><touch>")
+	})
+	t.Run("double click", func(t *testing.T) {
+		r := newWakeRig(t)
+		r.send(down, up)
+		r.wake()
+		r.pass(beat)
+		r.send(down, move)
+		r.pass(time.Second) // held past every wait
+		r.send(move, up)
+		r.want(t, "the second click, a drag", "")
+		r.send(down, up)
+		r.want(t, "the next click", "<touch><touch>")
+	})
+	t.Run("scroll", func(t *testing.T) {
+		r := newWakeRig(t)
+		r.send(scroll)
+		r.wake()
+		for range 40 { // six seconds, past wakeBound
+			r.pass(beat)
+			r.send(momentum)
+		}
+		r.want(t, "the momentum of the scroll", "")
+		r.pass(beat)
+		r.send(scroll)
+		if got := r.got(); got == "" {
+			t.Error("a scroll that never pauses stays locked out")
+		}
+	})
+	t.Run("never pausing", func(t *testing.T) {
+		r := newWakeRig(t)
+		r.text("hel")
+		r.wake()
+		for range 30 {
+			r.pass(beat)
+			r.text("x ")
+		}
+		r.want(t, "typing on and on", "")
+		held := enter
+		held.Repeat = true
+		r.send(held)
+		r.text("a")
+		r.want(t, "after a held Enter", "")
+		r.send(enter)
+		r.text("next")
+		r.want(t, "after the message's Enter", "next")
+	})
+	t.Run("Android", func(t *testing.T) {
+		r := newWakeRig(t)
+		r.d.Info.Platform = driver.Android
+		r.text("a")
+		r.wake()
+		r.text("b")
+		r.send(down, up)
+		r.want(t, "all of it", "ab<touch><touch>")
+	})
+}
+
+// TestDroppedInputShows: while what the person types goes nowhere a pill
+// says so, and a composition shows only when its text would reach the phone.
+func TestDroppedInputShows(t *testing.T) {
+	r := newWakeRig(t)
+	ta, m := r.ta, r.m
+	tt := mg.NewTester(func(c *mg.Context) {
+		mg.Box(c).Size(300, 600).Children(func() { ta.mirrorView(c, m, r.d, nil, 0, onPage) })
+	}, 300, 600)
+	compose := func(s string) { r.send(mg.InputEvent{Kind: mg.InputCompose, Text: s}) }
+	shows := func(what string, pill, comp bool) {
+		t.Helper()
+		tt.Frame()
+		if got := hasText(tt, locales.MirrorInputDropped()); got != pill {
+			t.Errorf("%s: the pill shows %v, want %v", what, got, pill)
+		}
+		if got := hasText(tt, "nihao"); got != comp {
+			t.Errorf("%s: the composition shows %v, want %v", what, got, comp)
+		}
+	}
+	// It composes as the picture pauses.
+	r.wake()
+	r.pass(time.Second)
+	compose("nihao")
+	shows("live", false, true)
+	m.state = "still"
+	shows("paused", false, false)
+	r.text("好")
+	if m.compose != "" {
+		t.Errorf("the dropped text left %q composing", m.compose)
+	}
+	shows("dropped text", true, false)
+
+	r.sleep()
+	compose("nihao")
+	shows("composing while it wakes", true, false)
+	r.wake()
+	shows("right after the picture", true, false)
+	r.pass(wakeQuiet)
+	shows("after a pause", false, true)
+	compose("")
+	if m.compose != "" {
+		t.Errorf("the canceled composition stays: %q", m.compose)
+	}
+	r.want(t, "all of it", "")
+
+	// A click alone says nothing about typing.
+	r.sleep()
+	m.droppedAt = time.Time{}
+	r.send(mg.InputEvent{Kind: mg.InputPointerDown, X: 5, Y: 5}, mg.InputEvent{Kind: mg.InputPointerUp, X: 5, Y: 5})
+	shows("a click", false, false)
+}
+
+// TestHeldFingerKeepsLive: a finger held on the picture keeps it live, with
+// a timer to look again, as its lift may bring no build.
+func TestHeldFingerKeepsLive(t *testing.T) {
+	for name, hold := range map[string]func(*mirror){
+		"touch":  func(m *mirror) { m.down = true },
+		"scroll": func(m *mirror) { m.scrolling = true },
+		"pinch":  func(m *mirror) { m.pinch = &mirrorPinch{} },
+	} {
+		r := newWakeRig(t)
+		r.wake()
+		m := r.m
+		m.usedAt = time.Now().Add(-time.Hour)
+		hold(m)
+		if r.ta.pageStill(r.d, nil) || !m.lookDue {
+			t.Errorf("%s: held under the finger, or no timer (%v)", name, m.lookDue)
+		}
+		m.down, m.scrolling, m.pinch = false, false, nil
+		if r.ta.pageStill(r.d, nil) {
+			t.Errorf("%s: still right after the lift", name)
+		}
+	}
+}
+
+// TestUnlockedByHandStaysLive: an iPhone unlocked on its live picture, under
+// a pointer that rested there, gets its minute; one unlocked in the
+// person's hands while Pinky shows a still keeps its camera.
+func TestUnlockedByHandStaysLive(t *testing.T) {
+	for state, want := range map[string]bool{"playing": false, "still": true} {
+		r := newWakeRig(t)
+		m := r.m
+		m.state, m.waking, m.pointerOn = state, false, true
+		m.usedAt = time.Now().Add(-time.Hour)
+		m.lookedAt = m.usedAt
+		locked := r.d
+		locked.Status = gateway.DeviceLocked
+		if got := r.ta.pageStill(locked, nil); got != want {
+			t.Fatalf("%s, locked: pageStill = %v, want %v", state, got, want)
+		}
+		if got := r.ta.pageStill(r.d, nil); got != want {
+			t.Errorf("%s, unlocked: pageStill = %v, want %v", state, got, want)
+		}
+	}
+}
+
+// TestLockedWithoutPictureGivesUp: a locked iPhone's stream that has sent no
+// picture when its window gets covered closes after stillGiveUp, with no
+// more builds, and a window that goes on building does not open it at once
+// again; the pointer does.
+func TestLockedWithoutPictureGivesUp(t *testing.T) {
+	ta := newTestApp(t, fakeapi.ThreePhones)
+	ta.sync()
+	if err := ta.api.Stop(restPhone); err != nil {
+		t.Fatal(err)
+	}
+	ta.sync()
+	ta.selectPhone(restPhone)
+	d := ta.device(restPhone)
+	d.Status = gateway.DeviceLocked
+	closed := false
+	m := &mirror{a: ta.app, id: restPhone, state: "connecting", opening: true, gen: 1, openedAt: time.Now(),
+		cancel: func() { closed = true }}
+	ta.mirrors[restPhone] = m
+	ta.stillFor(restPhone) // the page's last build
+	if left := time.Until(m.lookBy); !m.lookDue || left < stillGiveUp-time.Second || left > stillGiveUp {
+		t.Fatalf("no timer to give up: due %v, in %v", m.lookDue, left)
+	}
+	m.lookDue = false
+	m.openedAt = time.Now().Add(300*time.Millisecond - stillGiveUp)
+	ta.restMirrors()
+	if closed || !m.lookDue {
+		t.Fatalf("closed early (%v) or no timer (%v)", closed, m.lookDue)
+	}
+	for end := time.Now().Add(10 * time.Second); !closed; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the stream stays open")
+		}
+		ta.drain()
+	}
+	if ta.stillFor(restPhone); m.state != "still" {
+		t.Errorf("the next build opened it again: %s", m.state)
+	}
+	m.pointerOn, m.usedAt = true, time.Now()
+	if ta.pageStill(*d, nil) {
+		t.Error("the pointer does not open it")
 	}
 }

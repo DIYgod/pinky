@@ -7504,6 +7504,10 @@
       }
     }
   },
+  "mirrorInputDropped": "Not sent to the phone · pause a moment",
+  "@mirrorInputDropped": {
+    "description": "A small pill at the bottom of an iPhone's screen, on its page and in its own window, while what the person types or scrolls there does not reach the phone: they began while the picture was paused, and Pinky waits until they stop for half a second so that the phone does not get the end of a word. The window can be 184 points wide; the text wraps."
+  },
   "mirrorLocked": "{phone} is locked",
   "@mirrorLocked": {
     "description": "A pill over the dimmed mirror of a locked phone. phone is the phone's name. One line over the phone's picture: keep it short.",

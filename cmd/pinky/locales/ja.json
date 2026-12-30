@@ -1106,6 +1106,7 @@
   "mirrorConnecting": "接続中…",
   "mirrorDecoderSoftware": "ソフトウェアデコード",
   "mirrorDecoderStats": "{line}。{device}：{decoder}、{fps} fps、パケットから画面まで {latency}",
+  "mirrorInputDropped": "スマホに送られていません · 少し待ってください",
   "mirrorLocked": "{phone} はロック中です",
   "mirrorLockedTile": "ロック中",
   "mirrorNotLiveTile": "ライブではありません",

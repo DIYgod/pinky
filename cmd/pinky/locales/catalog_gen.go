@@ -19907,6 +19907,28 @@ func (msgs Messages) MirrorDecoderStats(line string, device string, decoder stri
 	return Catalog.Format(msgs.locale, "mirrorDecoderStats", map[string]any{"line": line, "device": device, "decoder": decoder, "fps": fps, "latency": latency})
 }
 
+// MirrorInputDropped says "Not sent to the phone · pause a moment"
+// in the language the app shows.
+//
+// A small pill at the bottom of an iPhone's screen, on its page and in its
+// own window, while what the person types or scrolls there does not reach
+// the phone: they began while the picture was paused, and Pinky waits until
+// they stop for half a second so that the phone does not get the end of a
+// word. The window can be 184 points wide; the text wraps.
+func MirrorInputDropped() string { return In(i18n.Locale()).MirrorInputDropped() }
+
+// MirrorInputDropped says "Not sent to the phone · pause a moment"
+// in the language of msgs.
+//
+// A small pill at the bottom of an iPhone's screen, on its page and in its
+// own window, while what the person types or scrolls there does not reach
+// the phone: they began while the picture was paused, and Pinky waits until
+// they stop for half a second so that the phone does not get the end of a
+// word. The window can be 184 points wide; the text wraps.
+func (msgs Messages) MirrorInputDropped() string {
+	return Catalog.Format(msgs.locale, "mirrorInputDropped", nil)
+}
+
 // MirrorLocked says "{phone} is locked"
 // in the language the app shows.
 //

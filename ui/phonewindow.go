@@ -361,7 +361,7 @@ func (a *app) phoneWindowScreen(c *mg.Context, pw *phoneWin, d gateway.DeviceVie
 		return
 	}
 	if m := a.mirrors[id]; m != nil && !a.unseen && !pw.seen {
-		m.usedAt = time.Now() // the window opened, or shows again
+		m.usedAt, m.gaveUp = time.Now(), time.Time{} // the window opened, or shows again
 	}
 	pw.seen = !a.unseen
 	var m *mirror

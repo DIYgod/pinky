@@ -843,6 +843,19 @@ func (a *app) pageStill(d gateway.DeviceView, t *gateway.TaskView) bool {
 	if m == nil {
 		return locked
 	}
+	if m.wasLocked && !locked && m.state != "still" {
+		// Unlocked by hand on the live picture. On a still, the person has
+		// the phone itself in their hands, and may want its camera.
+		m.usedAt = time.Now()
+	}
+	m.wasLocked = locked
+	if m.down || m.scrolling || m.pinch != nil {
+		// A finger is down on the phone. Its lift may bring no build and no
+		// news from the gateway: look again.
+		m.busy = true
+		a.lookLater(m, min(a.restAfter, pageLookFor))
+		return false
+	}
 	if m.busy {
 		m.busy, m.usedAt = false, time.Now()
 	}
@@ -899,12 +912,16 @@ func (a *app) restMirrors() {
 		if !a.pageStill(*d, a.taskOf(m.id)) {
 			continue
 		}
-		if m.bitmap == nil && d.Status == gateway.DeviceLocked {
-			continue // its first picture is still to come
+		if m.state == "failed" && d.Status == gateway.DeviceLocked && m.bitmap == nil {
+			a.lookLater(m, stillGiveUp) // no stream now, but it tries again (retryLater)
+			continue
 		}
 		if wait := m.holdWait(); wait > 0 {
 			a.lookLater(m, wait)
 			continue
+		}
+		if m.bitmap == nil && d.Status == gateway.DeviceLocked {
+			m.gaveUp = time.Now()
 		}
 		m.hold()
 	}
@@ -918,7 +935,7 @@ func (a *app) pageOpened(id string) {
 		return
 	}
 	if m.pageSeq < a.buildSeq-1 {
-		m.usedAt = time.Now()
+		m.usedAt, m.gaveUp = time.Now(), time.Time{}
 	}
 	m.pageSeq = a.buildSeq
 }
