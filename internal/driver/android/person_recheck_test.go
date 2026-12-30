@@ -384,3 +384,17 @@ func TestPersonWatchLastFingerLifts(t *testing.T) {
 		t.Fatalf("still down: %v", s.down)
 	}
 }
+
+// A second stream that never covered the screens in time, or lost them
+// again, does not take over.
+func TestPersonWatchAdoptNeedsCoverage(t *testing.T) {
+	w := &personWatch{}
+	old, next := newTouchStream(classifyInputDevices(geteventDevices)), newTouchStream(classifyInputDevices(geteventDevices))
+	if !w.adopt(nil, old) || w.adopt(old, next) {
+		t.Fatal("adopted a stream that announced nothing")
+	}
+	next.announce(screenNode)
+	if !w.adopt(old, next) || w.cur != next {
+		t.Fatal("did not adopt a stream that covers the screen")
+	}
+}
