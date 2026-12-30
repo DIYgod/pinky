@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- In Pinky on Android, the box for a scheduled task's text now shows several lines, takes line breaks and scrolls when the text is long. Thanks to @davuses.
+- On an iPhone or iPad, when Pinky's connection for reading the screen times out after a web page and it can't tell which app is in front, it now tries again after 10 seconds instead of 30. Thanks to @codychen123.
+
 ## 2026.1229.7 (2026-12-29)
 
 - In Ask Pinky's usage, on the computer and in the phone apps, a cost just under a dollar now shows as US$1.00 instead of US$1.000. Thanks to @6moran.
