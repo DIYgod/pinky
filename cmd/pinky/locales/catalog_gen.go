@@ -22777,6 +22777,120 @@ func (msgs Messages) PhoneHelperPasscode(phone string) string {
 	return Catalog.Format(msgs.locale, "phoneHelperPasscode", map[string]any{"phone": phone})
 }
 
+// PhoneHiddenDetail says "{phone}'s own screen is hidden."
+// in the language the app shows.
+//
+// Under phoneHiddenTitle, on a phone's page and in its own window. phone is
+// the phone's name.
+func PhoneHiddenDetail(phone string) string { return In(i18n.Locale()).PhoneHiddenDetail(phone) }
+
+// PhoneHiddenDetail says "{phone}'s own screen is hidden."
+// in the language of msgs.
+//
+// Under phoneHiddenTitle, on a phone's page and in its own window. phone is
+// the phone's name.
+func (msgs Messages) PhoneHiddenDetail(phone string) string {
+	return Catalog.Format(msgs.locale, "phoneHiddenDetail", map[string]any{"phone": phone})
+}
+
+// PhoneHiddenKeys says "Show the phone's screen to use its keys."
+// in the language the app shows.
+//
+// The tooltip of Back, Home and Recents under a phone whose own screen is
+// hidden, while they are off.
+func PhoneHiddenKeys() string { return In(i18n.Locale()).PhoneHiddenKeys() }
+
+// PhoneHiddenKeys says "Show the phone's screen to use its keys."
+// in the language of msgs.
+//
+// The tooltip of Back, Home and Recents under a phone whose own screen is
+// hidden, while they are off.
+func (msgs Messages) PhoneHiddenKeys() string {
+	return Catalog.Format(msgs.locale, "phoneHiddenKeys", nil)
+}
+
+// PhoneHiddenShow says "Show once"
+// in the language the app shows.
+//
+// The button on the card in place of a hidden phone screen: shows the
+// screen until the person leaves the page or window, or a task starts.
+func PhoneHiddenShow() string { return In(i18n.Locale()).PhoneHiddenShow() }
+
+// PhoneHiddenShow says "Show once"
+// in the language of msgs.
+//
+// The button on the card in place of a hidden phone screen: shows the
+// screen until the person leaves the page or window, or a task starts.
+func (msgs Messages) PhoneHiddenShow() string {
+	return Catalog.Format(msgs.locale, "phoneHiddenShow", nil)
+}
+
+// PhoneHiddenShowLabel says "Show {phone}'s screen once"
+// in the language the app shows.
+//
+// The accessible name of phoneHiddenShow. phone is the phone's name.
+func PhoneHiddenShowLabel(phone string) string { return In(i18n.Locale()).PhoneHiddenShowLabel(phone) }
+
+// PhoneHiddenShowLabel says "Show {phone}'s screen once"
+// in the language of msgs.
+//
+// The accessible name of phoneHiddenShow. phone is the phone's name.
+func (msgs Messages) PhoneHiddenShowLabel(phone string) string {
+	return Catalog.Format(msgs.locale, "phoneHiddenShowLabel", map[string]any{"phone": phone})
+}
+
+// PhoneHiddenTitle says "Waiting for a task"
+// in the language the app shows.
+//
+// The card in place of the phone's own screen, hidden with phoneHideScreen,
+// while no task runs: on its page, its tile in All phones (about 150 points
+// wide) and in its own window.
+func PhoneHiddenTitle() string { return In(i18n.Locale()).PhoneHiddenTitle() }
+
+// PhoneHiddenTitle says "Waiting for a task"
+// in the language of msgs.
+//
+// The card in place of the phone's own screen, hidden with phoneHideScreen,
+// while no task runs: on its page, its tile in All phones (about 150 points
+// wide) and in its own window.
+func (msgs Messages) PhoneHiddenTitle() string {
+	return Catalog.Format(msgs.locale, "phoneHiddenTitle", nil)
+}
+
+// PhoneHideScreen says "Hide the phone's own screen"
+// in the language the app shows.
+//
+// A phone's switch in Settings › Phones and in ⋯ under the mirror,
+// after Work in the background while that is on: this computer does not
+// show the phone's own screen by itself.
+func PhoneHideScreen() string { return In(i18n.Locale()).PhoneHideScreen() }
+
+// PhoneHideScreen says "Hide the phone's own screen"
+// in the language of msgs.
+//
+// A phone's switch in Settings › Phones and in ⋯ under the mirror,
+// after Work in the background while that is on: this computer does not
+// show the phone's own screen by itself.
+func (msgs Messages) PhoneHideScreen() string {
+	return Catalog.Format(msgs.locale, "phoneHideScreen", nil)
+}
+
+// PhoneHideScreenDesc says "Pinky shows it only when you or a task need it, and doesn't stream it otherwise."
+// in the language the app shows.
+//
+// The line under phoneHideScreen; it is the phone's own screen. Kept short:
+// the ⋯ menu just fits the smallest window.
+func PhoneHideScreenDesc() string { return In(i18n.Locale()).PhoneHideScreenDesc() }
+
+// PhoneHideScreenDesc says "Pinky shows it only when you or a task need it, and doesn't stream it otherwise."
+// in the language of msgs.
+//
+// The line under phoneHideScreen; it is the phone's own screen. Kept short:
+// the ⋯ menu just fits the smallest window.
+func (msgs Messages) PhoneHideScreenDesc() string {
+	return Catalog.Format(msgs.locale, "phoneHideScreenDesc", nil)
+}
+
 // PhoneKeyBack says "Back"
 // in the language the app shows.
 //

@@ -73,6 +73,10 @@ type DeviceView struct {
 	Status     DeviceStatus
 	StatusLine string // plain words: "Claude Code · Reorder lunch", "Idle", "Screen off", "Locked", "Needs setup", "Camera or microphone in use", "Offline"
 	TaskID     string // the running task, if any
+	// OwnScreen is set while the running task works on the phone's own
+	// screen: it began there, or left its background display. A task with
+	// a background display, open or about to open, leaves it false.
+	OwnScreen bool
 	// LeaseGen changes whenever an agent's task starts or ends on the
 	// phone, and LeaseEnded is when the last one ended (zero when none
 	// has).

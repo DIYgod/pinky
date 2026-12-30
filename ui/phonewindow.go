@@ -95,6 +95,7 @@ func (a *app) openPhoneWindow(id string) {
 		pw.aspect = m.aspect(*d)
 	}
 	a.phoneWins[id] = pw
+	delete(a.bg.once, screenAt{id, onWindow}) // the last window's
 	if a.main == nil {
 		return // tests have no windows
 	}
@@ -346,9 +347,17 @@ func (a *app) phoneWindowView(c *mg.Context, id string) {
 func (a *app) phoneWindowScreen(c *mg.Context, pw *phoneWin, d gateway.DeviceView, room [2]float32) {
 	p := pal(c)
 	id := d.Info.ID
+	t := a.taskOf(id)
+	if a.screenHidden(d, t, onWindow) {
+		a.dropHiddenScreens()
+		_, _, sw, sh := fitBezel(pw.aspect, room[0], room[1], 0)
+		_, inner := bezelRadius(bezelOf(d), sw, sh, 0)
+		mg.Box(c.Key("win-hidden-"+id)).Size(sw, sh).Shrink(0).Radius(inner).Border(1, p.line2).
+			Label(locales.PhoneScreenLabel(d.Info.Name)).Children(func() { a.hiddenScreen(c, d, t, inner, onWindow) })
+		return
+	}
 	m := a.mirrorFor(id)
 	pw.mirror = m
-	t := a.taskOf(id)
 	// The window shows the phone's own screen. While an agent works on a
 	// background display, its steps are on that display, not here.
 	shown := t
@@ -429,8 +438,13 @@ func (a *app) phoneWindowBar(c *mg.Context, d gateway.DeviceView, live bool, wid
 		var want controlText
 		pin := true // Keep on top, which a bar short of room leaves out
 		if live {
-			a.phoneKeys(c, d, winKey, "")
-			want, _ = a.controlFor(d, a.taskOf(id))
+			t := a.taskOf(id)
+			off := ""
+			if a.screenHidden(d, t, onWindow) {
+				off = locales.PhoneHiddenKeys()
+			}
+			a.phoneKeys(c, d, winKey, off)
+			want, _ = a.controlFor(d, t)
 		}
 		if want != (controlText{}) {
 			// The banner's bold start says who has the phone, where the bar

@@ -72,3 +72,24 @@ func TestUnreadableSettingsDeleteAndSendNothing(t *testing.T) {
 	// every system and for root too.
 	t.Run("not readable", func(t *testing.T) { unknown(t, t.TempDir()) })
 }
+
+// The phones whose own screen the person hides stay hidden after a restart,
+// and a settings file from before the switch hides none.
+func TestHiddenScreensAreSaved(t *testing.T) {
+	log := slog.New(slog.DiscardHandler)
+	path := filepath.Join(t.TempDir(), "settings.json")
+	s := ui.DefaultSettings()
+	if err := saveSettings(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadSettings(path, log); len(got.HidePhoneScreen) != 0 {
+		t.Fatalf("hidden at first: %v", got.HidePhoneScreen)
+	}
+	s.HidePhoneScreen = map[string]bool{"pixel": true}
+	if err := saveSettings(path, s); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadSettings(path, log); len(got.HidePhoneScreen) != 1 || !got.HidePhoneScreen["pixel"] {
+		t.Fatalf("after a save and load: %v", got.HidePhoneScreen)
+	}
+}

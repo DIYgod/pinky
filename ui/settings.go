@@ -68,6 +68,7 @@ func (s Settings) clone() Settings {
 	s.BlockedApps = append([]BlockedApp(nil), s.BlockedApps...)
 	s.PilotModels = maps.Clone(s.PilotModels)
 	s.PilotURLs = maps.Clone(s.PilotURLs)
+	s.HidePhoneScreen = maps.Clone(s.HidePhoneScreen)
 	return s
 }
 
@@ -437,6 +438,7 @@ func (a *app) settingsPhones(c *mg.Context) {
 				a.windowSettingsRow(c, d)
 				if d.Features.Background {
 					a.backgroundRow(c, d, false)
+					a.hideScreenRow(c, d)
 				}
 				a.trafficRow(c, d, false)
 				a.connectionRows(c, d)

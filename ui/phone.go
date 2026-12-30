@@ -13,6 +13,7 @@ import (
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
 	"github.com/DIYgod/pinky/internal/pngsrgb"
+	"github.com/DIYgod/pinky/internal/video"
 )
 
 // phonesPage shows the selected phone, or all of them, with the Needs you
@@ -277,7 +278,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	// click there. It comes and goes between the person's gestures on the
 	// mirror, as a touch starts the takeover that shows it: a mirror
 	// moving under a finger still down would end the touch elsewhere.
-	if !m.down && !m.scrolling {
+	if m == nil || !m.down && !m.scrolling {
 		a.control[d.Info.ID] = want
 	}
 	banner := a.control[d.Info.ID]
@@ -299,12 +300,15 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	if strip {
 		availH -= windowStripHeight + stageGap
 	}
-	watching := m.agent
+	watching := m != nil && m.agent
 	shown := t
 	if bgTask && !watching {
 		shown = nil
 	}
-	aspect := m.aspect(d)
+	aspect := bezelOf(d).defaultAspect()
+	if m != nil {
+		aspect = m.aspect(d)
+	}
 	const bezel = 9
 	ph := min(availH, (availW-2*bezel)/aspect+2*bezel)
 	ph = max(ph, phoneFloor)
@@ -323,6 +327,10 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		fig.Shadow(0, 0, 0, 1, p.rim)
 	}
 	fig.Label(locales.PhoneScreenLabel(d.Info.Name)).Children(func() {
+		if m == nil {
+			a.hiddenScreen(c, d, t, inner, onPage)
+			return
+		}
 		a.mirrorView(c, m, d, shown, inner, onPage)
 	})
 
@@ -352,6 +360,8 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		if watching {
 			// Keys act on the phone's own screen, not the agent's.
 			off = locales.PhoneKeysAgentScreen(agentOrTheAgent(t))
+		} else if m == nil {
+			off = locales.PhoneHiddenKeys()
 		}
 		a.phoneKeys(c, d, dockKey, off)
 		dockSeparator(c)
@@ -534,6 +544,7 @@ func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {
 				a.setBackground(d, on)
 			}
 		})
+		a.hideScreenMenuRow(c, d)
 		a.windowMenuRow(c, d)
 		if a.canPause() || a.canRemove() {
 			mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
@@ -555,12 +566,16 @@ func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {
 // saveScreenshot writes the mirror's last picture to the Desktop (or the
 // home folder) as a PNG marked as sRGB, as the phones mark their own.
 func (a *app) saveScreenshot(m *mirror, name string) {
-	pic, turn := m.lastPicture()
-	panel := m.panel
+	var pic *video.YUV
+	var turn int
+	if m != nil { // nil while the phone's own screen is hidden
+		pic, turn = m.lastPicture()
+	}
 	if pic == nil {
 		a.toasts = append(a.toasts, locales.PhoneNoPicture())
 		return
 	}
+	panel := m.panel
 	dir, err := mygo.App.Path(mygo.PathDesktop)
 	if err != nil || dir == "" {
 		dir, _ = os.UserHomeDir()
@@ -652,6 +667,7 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 			if offline {
 				tile.Background(p.group)
 			}
+			hidden := false // its own screen is, and the tile shows a card
 			tile.ContextMenu(func(m *mg.Menu) { a.phoneMenu(m, d) })
 			tile.Children(func() {
 				sel := mg.ButtonBase(c).Column().AlignItems(mg.Stretch).Justify(mg.Start).FillWidth().Padding(14).Gap(sp3).Radius(rCard).Label(locales.PhoneShow(d.Info.Name))
@@ -685,10 +701,19 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 						} else {
 							m, bgTask = a.screenFor(d, t, true)
 						}
-						pw, ph, sw, sh := fitBezel(m.aspect(d), slotW, tileSlotHeight, 5)
+						hidden = m == nil
+						aspect := kind.defaultAspect()
+						if !hidden {
+							aspect = m.aspect(d)
+						}
+						pw, ph, sw, sh := fitBezel(aspect, slotW, tileSlotHeight, 5)
 						radius, inner := bezelRadius(kind, sw, sh, 5)
 						slot.Children(func() {
 							mg.Box(c.Key("mini-"+d.Info.ID)).Size(pw, ph).Shrink(0).Radius(radius).Background(p.phone).Padding(5).Children(func() {
+								if hidden {
+									a.hiddenScreen(c, d, t, inner, onTile)
+									return
+								}
 								shown := t
 								if bgTask && !m.agent {
 									shown = nil
@@ -709,6 +734,12 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 						mg.Text(c, statusLine(d)).FontSize(fsCaption).TextColor(p.ink2).Padding(0, 0, 0, 16).SingleLine()
 					})
 				})
+				if hidden {
+					// Over the tile's own button, under the card's words.
+					mg.Row(c).Absolute().Left(0).Right(0).Top(14 + tileSlotHeight/2 + 40).Justify(mg.Center).Children(func() {
+						a.showOnceButton(c, d, t, onTile)
+					})
+				}
 				run := t != nil && running(t.State)
 				_, handoff := a.handoffFor(d.Info.ID)
 				inControl := d.Status == gateway.DeviceInControl || (handoff && !a.isLocked(d))

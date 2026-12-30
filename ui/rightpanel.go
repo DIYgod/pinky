@@ -188,6 +188,12 @@ func (a *app) cardShot(n gateway.NeedView) bool {
 	if d := a.device(n.DeviceID); d != nil && a.isLocked(*d) {
 		return true
 	}
+	if d := a.device(n.DeviceID); d != nil && a.screenHidden(*d, a.taskOf(n.DeviceID), onPage) {
+		// The middle shows the agent's display, or the card of a hidden
+		// screen until that opens.
+		am := a.mirrors["agent:"+n.DeviceID]
+		return am == nil || am.missing()
+	}
 	m := a.mirrors[n.DeviceID]
 	return m != nil && m.state == "failed"
 }

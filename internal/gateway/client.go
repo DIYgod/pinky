@@ -62,6 +62,7 @@ func (g *Gateway) Devices() []DeviceView {
 		}
 		if d.lease != nil {
 			v.TaskID = d.lease.task.id
+			v.OwnScreen = !d.lease.background()
 		}
 		v.LeaseGen, v.LeaseEnded = d.leaseGen, d.leaseEnded
 		if w := g.windows[d.id]; w != nil && time.Now().Before(w.until) {

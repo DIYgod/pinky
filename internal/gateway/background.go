@@ -136,6 +136,7 @@ func (g *Gateway) readyScreen(ctx context.Context, l *lease) {
 			g.mu.Lock()
 			l.bgOff = true
 			g.mu.Unlock()
+			g.emit(Event{Kind: EventDevices, DeviceID: d.id}) // DeviceView.OwnScreen
 		}
 	}
 	if (want && dev != nil) || left {
@@ -218,6 +219,7 @@ func (g *Gateway) openBackground(ctx context.Context, l *lease, b driver.Backgro
 		l.bgOff = true
 		l.bgNote = joinNote(l.bgNote, fmt.Sprintf("Pinky could not open a background display on %s (%v), so the task runs on the phone's own screen.", d.name(), err))
 		g.log.Warn("background display", "device", d.id, "err", err)
+		g.emit(Event{Kind: EventDevices, DeviceID: d.id}) // DeviceView.OwnScreen
 		// A recording of the display that closed (or went with the
 		// phone) goes on with the phone's own screen.
 		if v := d.video; v != nil {
@@ -385,6 +387,7 @@ func (g *Gateway) useOwnScreen(l *lease) bool {
 		g.leaveBackgroundLocked(l, "")
 	} else {
 		l.bgOff = true
+		g.emit(Event{Kind: EventDevices, DeviceID: d.id}) // DeviceView.OwnScreen
 	}
 	l.bgNote = joinNote(l.bgNote, "As asked, this task works on the phone's own screen, not on a background display.")
 	using := !d.person && time.Since(d.personAt) < personRecent

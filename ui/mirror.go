@@ -214,6 +214,7 @@ const hideSettle = time.Second
 func (a *app) mainHid() {
 	a.hidAt = time.Now()
 	a.closeMirrors()
+	a.leaveHiddenScreens(true)
 	time.AfterFunc(hideSettle, func() { a.post(func() {}) })
 }
 
