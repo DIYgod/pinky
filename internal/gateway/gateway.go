@@ -414,7 +414,7 @@ func (g *Gateway) discoverLoop() {
 			return
 		case <-t.C:
 		}
-		ctx, cancel := context.WithTimeout(g.ctx, 30*time.Second)
+		ctx, cancel := context.WithTimeout(g.ctx, loopTimeout)
 		// Without waiting for the phones it opens: a Simulator that just
 		// booted takes half a minute, and meanwhile other phones come and
 		// go, and lock.
@@ -475,27 +475,36 @@ func (g *Gateway) discover(ctx context.Context) {
 	g.restartLost(ctx, nil)
 }
 
-// listTimeout bounds one provider's listing. While one gets no answer (an
-// adb server that takes connections and says nothing), the loop's passes
-// leave it out for stuckListHold after each try that ran out of time, so that
-// they go on for the other providers' phones; passes the person or a change
-// asked for try it too. Variables for tests.
+// listTimeout bounds one provider's listing; an iPhone half asleep on Wi-Fi
+// may take most of it. While a provider gets no answer (an adb server that
+// takes connections and says nothing), the loop's passes leave it out for
+// stuckListHold after each try that ran out of this time, and then give it
+// stuckListTimeout, so that they go on for the other providers' phones.
+// Passes the person or a change asked for try it in full. Variables for
+// tests.
 var (
-	listTimeout   = 20 * time.Second
-	stuckListHold = 30 * time.Second
+	listTimeout      = 30 * time.Second
+	stuckListTimeout = 10 * time.Second
+	stuckListHold    = 30 * time.Second
 )
+
+// loopTimeout bounds a pass of the loop: longer than listTimeout, which
+// tells a stuck provider from a pass that ended.
+const loopTimeout = 35 * time.Second
 
 // listState is how a provider's last listing went. listMu guards it.
 type listState struct {
 	failed    string    // its error as logged; "" after one that worked
-	holdUntil time.Time // it ran out of time: the loop asks again from then on
+	stuck     bool      // it ran out of its own time
+	holdUntil time.Time // while stuck: the loop asks again from then on
 }
 
 // noteListLocked logs a provider's failed listing once, not at every pass,
-// and that it works again. Callers hold listMu.
-func (g *Gateway) noteListLocked(i int, err error) {
+// and that it works again. stuck says it ran out of its own time, not the
+// pass's. Callers hold listMu.
+func (g *Gateway) noteListLocked(i int, err error, stuck bool) {
 	st, platform := &g.lists[i], g.opt.Providers[i].Platform()
-	st.holdUntil = time.Time{}
+	st.stuck, st.holdUntil = stuck, time.Time{}
 	if err == nil {
 		if st.failed != "" {
 			g.log.Info("list devices: works again", "platform", platform)
@@ -503,7 +512,7 @@ func (g *Gateway) noteListLocked(i int, err error) {
 		st.failed = ""
 		return
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
+	if stuck {
 		st.holdUntil = time.Now().Add(stuckListHold)
 	}
 	if st.failed != err.Error() {
@@ -541,6 +550,7 @@ func (g *Gateway) look(ctx context.Context, loop bool) *sync.WaitGroup {
 		i     int
 		infos []driver.Info
 		err   error
+		stuck bool
 	}
 	listings := make(chan listing, len(g.opt.Providers))
 	asked := 0
@@ -550,17 +560,21 @@ func (g *Gateway) look(ctx context.Context, loop bool) *sync.WaitGroup {
 			continue
 		}
 		asked++
+		limit := listTimeout
+		if loop && g.lists[i].stuck {
+			limit = stuckListTimeout
+		}
 		go func() {
-			lctx, cancel := context.WithTimeout(ctx, listTimeout)
+			lctx, cancel := context.WithTimeout(ctx, limit)
 			defer cancel()
 			infos, err := p.List(lctx)
-			listings <- listing{i, infos, err}
+			listings <- listing{i, infos, err, err != nil && lctx.Err() != nil && ctx.Err() == nil}
 		}()
 	}
 	for range asked {
 		l := <-listings
 		p, infos := g.opt.Providers[l.i], l.infos
-		g.noteListLocked(l.i, l.err)
+		g.noteListLocked(l.i, l.err, l.stuck)
 		if l.err != nil {
 			listFailed = true
 			continue

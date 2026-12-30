@@ -105,3 +105,20 @@ func TestStuckListingLeavesOthersAlone(t *testing.T) {
 		t.Fatal("a listing without an answer took a phone offline")
 	}
 }
+
+// TestPassOutOfTimeHoldsNothing: a pass that ran out of time itself, as
+// the short first one may, does not make the loop leave the provider out.
+func TestPassOutOfTimeHoldsNothing(t *testing.T) {
+	p := &mutedProvider{Provider: demo.NewProvider(driver.Android, demo.NewDevice("pixel", "Pixel 9", driver.Android))}
+	g, _ := newTestGateway(t, func(o *Options) { o.Providers = []driver.Provider{p}; o.DiscoverEvery = time.Hour })
+	p.muted.Store(true)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	g.look(ctx, true)
+	n := p.lists.Load()
+	p.muted.Store(false)
+	g.look(t.Context(), true)
+	if p.lists.Load() != n+1 {
+		t.Fatal("the loop left the provider out after a pass that ran out of time")
+	}
+}
