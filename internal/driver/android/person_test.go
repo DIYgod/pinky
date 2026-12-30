@@ -192,11 +192,13 @@ func watchTestStream(t *testing.T, probe string) (*Device, func(string), func())
 	t.Helper()
 	d := &Device{}
 	d.person.ch = make(chan struct{}, 1)
+	stream := newTouchStream(classifyInputDevices(probe))
+	d.person.adopt(nil, stream)
 	r, w := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
 		defer r.Close()
-		done <- d.person.readEvents(bufio.NewScanner(r), classifyInputDevices(probe))
+		done <- d.person.readEvents(bufio.NewScanner(r), stream)
 	}()
 	t.Cleanup(func() { w.Close() })
 	send := func(line string) {
