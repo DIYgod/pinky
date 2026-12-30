@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/DIYgod/pinky/internal/approval"
 )
 
 // TestAnswerToAnotherHandoff: an answer nobody collected goes to the
@@ -168,4 +170,55 @@ func TestHandoffWithoutAnswer(t *testing.T) {
 	if r.Status != StatusDenied || !strings.HasPrefix(r.Note, "No answer") || r.Message != "The handoff ended without an answer." {
 		t.Fatalf("status %q, note %q, message %q", r.Status, r.Note, r.Message)
 	}
+}
+
+// TestTakeOverRightAfterHandBack: the person hands back and touches the
+// phone again at once, while the agent's call waits. The call says that
+// they took over, or that they handed back when it was quicker, never that
+// the request was refused; the step shows their answer either way.
+func TestTakeOverRightAfterHandBack(t *testing.T) {
+	ctx := context.Background()
+	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 5 * time.Second })
+	s, _ := connect(t, g, "Lunch")
+	for range 20 {
+		res := make(chan *Result, 1)
+		go func() { res <- s.Handoff(ctx, HandoffRequest{Reason: "Sign in"}) }()
+		waitUntil(t, "the handoff to open", func() bool { return len(g.approvals.List(false)) == 1 })
+		if err := g.HandBack("pixel", "signed in"); err != nil {
+			t.Fatal(err)
+		}
+		if err := g.PersonTouched("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		r := <-res
+		if r.Status != StatusTookOver && (r.Status != StatusSettled || r.Note != "signed in") {
+			t.Fatalf("status %q, note %q, message %q", r.Status, r.Note, r.Message)
+		}
+		if err := g.HandBack("pixel", ""); err != nil {
+			t.Fatal(err)
+		}
+		// Goes on without that hand-back, which the next request would get.
+		mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+	}
+	for _, step := range handoffSteps(g) {
+		if step.Status != string(StatusSettled) {
+			t.Errorf("a step the person answered reads %q", step.Status)
+		}
+	}
+}
+
+// TestTakeOverBeforeTheAnswerIsNoted: a takeover between the person's
+// answer and its note on the step does not turn the step into an expired one.
+func TestTakeOverBeforeTheAnswerIsNoted(t *testing.T) {
+	g, _ := newTestGateway(t, func(o *Options) { o.MaxBlock = 20 * time.Millisecond })
+	s, _ := connect(t, g, "Lunch")
+	first := s.Handoff(context.Background(), HandoffRequest{Reason: "Sign in"})
+	mustStatus(t, first, StatusPending)
+	if err := g.approvals.Decide(first.ApprovalID, approval.AllowOnce, "signed in"); err != nil { // as answerHandoff begins
+		t.Fatal(err)
+	}
+	if err := g.PersonTouched("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	handoffStatus(t, g, StatusSettled)
 }

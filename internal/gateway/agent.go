@@ -2478,6 +2478,13 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 	case out.State == approval.Withdrawn:
 		g.closeStep(info.ID, string(StatusDenied), 0)
 		tell(true)
+		g.mu.Lock()
+		if out.Reason == "expired" && l.dev.person {
+			// They handed back, and took over again before this call heard
+			// of it (takeOver forgot the answer): nobody refused anything.
+			out.Reason = reasonTookOver
+		}
+		g.mu.Unlock()
 		return g.finish(l, g.withdrawnResult(l, out))
 	}
 	g.recordDecision(info, out)

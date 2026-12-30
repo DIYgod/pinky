@@ -595,6 +595,11 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 	}
 	g.mu.Unlock()
 	for _, info := range stale {
+		if !info.TimedOut {
+			// The person's answer shows on its step, also when they took
+			// over again before answerHandoff got to note it.
+			g.handoffAnswered(info)
+		}
 		g.approvalExpired(info)
 	}
 	// Withdraw open approvals even when the person was already in control:
