@@ -90,6 +90,7 @@ type mirror struct {
 	wheelTick bool         // wheel's finger is gliding, a tick to come
 	pinch     *mirrorPinch // two fingers are down (mirrorpinch.go)
 	compose   string       // an input method's composition
+	downAt    screen.Point // where the finger of down is, for liftFinger
 
 	// What the person does with the phone's page and its own window, for
 	// pageStill: whether the pointer is on the screen of each; lookedAt,
@@ -1055,6 +1056,11 @@ func (a *app) dropInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) (take
 	late := !asleep && now.Sub(m.wokeAt) > wakeBound
 	compose := m.compose
 	last := false
+	if !drop {
+		// Input reaches the phone again: a picture that comes only now does
+		// not bring back what an earlier one dropped.
+		m.droppedAt, m.dropTyped = time.Time{}, false
+	}
 	switch ev.Kind {
 	case mg.InputPointerDown:
 		seen := d.Info.Platform != driver.IOS || a.isLocked(d) || now.Sub(m.wokeAt) >= wakeLook
@@ -1228,6 +1234,18 @@ func drawOverlay(pt *mg.Painter, r mg.Rect, p *palette, s gateway.StepView, kind
 	pt.AnimationFrame()
 }
 
+// liftFinger lifts the fingers that are down on the phone, for a view that
+// goes away under the pointer: its release comes no more.
+func (a *app) liftFinger(m *mirror) {
+	a.endPinch(m, m.id)
+	if !m.down {
+		return
+	}
+	m.down = false
+	id, pt := m.id, m.toPicture(m.downAt)
+	a.call(id, locales.MirrorCallTouch(), func() error { return a.api.Touch(id, driver.TouchUp, pt) })
+}
+
 // mirrorInput turns the person's pointer, wheel, pinches and keys on the
 // mirror into touches, keys and text in device pixels. The gateway pauses
 // the agent on any of them.
@@ -1277,8 +1295,8 @@ func (a *app) mirrorInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) boo
 				a.mirrorDrag(m, id, driver.TouchDown, toDevice(ev.X, ev.Y))
 				return true
 			}
-			m.down = true
-			touch(driver.TouchDown, toDevice(ev.X, ev.Y))
+			m.down, m.downAt = true, toDevice(ev.X, ev.Y)
+			touch(driver.TouchDown, m.downAt)
 		case 1:
 			key(driver.KeyBack) // right click is Back
 		case 2:
@@ -1294,9 +1312,10 @@ func (a *app) mirrorInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) boo
 			return true
 		}
 		if m.down && ev.Button == 0 {
+			m.downAt = toDevice(ev.X, ev.Y)
 			if time.Since(m.lastMove) >= 8*time.Millisecond {
 				m.lastMove = time.Now()
-				touch(driver.TouchMove, toDevice(ev.X, ev.Y))
+				touch(driver.TouchMove, m.downAt)
 			}
 			return true
 		}

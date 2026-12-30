@@ -848,6 +848,9 @@ func (a *app) pageStill(d gateway.DeviceView, t *gateway.TaskView) bool {
 		// the phone itself in their hands, and may want its camera.
 		m.usedAt = time.Now()
 	}
+	if !locked {
+		m.gaveUp = time.Time{} // unlocked, it has a picture to give
+	}
 	m.wasLocked = locked
 	if m.down || m.scrolling || m.pinch != nil {
 		// A finger is down on the phone. Its lift may bring no build and no

@@ -171,6 +171,9 @@ func (a *app) dropWindowMirror(pw *phoneWin) {
 		return
 	}
 	m.windowOn = false
+	if m.inputOn == onWindow {
+		a.liftFinger(m)
+	}
 	if a.main != nil && a.main.IsVisible() && !a.main.IsMinimized() {
 		a.main.Invalidate()
 		return

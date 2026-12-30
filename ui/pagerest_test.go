@@ -730,3 +730,66 @@ func TestLockedWithoutPictureGivesUp(t *testing.T) {
 		t.Error("the pointer does not open it")
 	}
 }
+
+// TestLatePictureDropsNothingMore: a first picture that comes long after
+// the stream opened, when input went to the phone again, does not cut off
+// what is being typed.
+func TestLatePictureDropsNothingMore(t *testing.T) {
+	r := newWakeRig(t)
+	r.text("x")
+	r.want(t, "typing while it wakes", "")
+	r.pass(stillGiveUp)
+	r.m.openedAt = r.m.openedAt.Add(-stillGiveUp)
+	r.text("hel")
+	r.wake()
+	r.text("lo")
+	r.send(mg.InputEvent{Kind: mg.InputKeyDown, Key: mg.KeyEnter})
+	r.want(t, "typing across a late picture", "hello<"+string(driver.KeyEnter)+">")
+}
+
+// TestUnlockedAfterGivingUpOpens: an iPhone whose lock screen gave no
+// picture shows one once it is unlocked.
+func TestUnlockedAfterGivingUpOpens(t *testing.T) {
+	ta := newTestApp(t, fakeapi.ThreePhones)
+	ta.sync()
+	if err := ta.api.Stop(restPhone); err != nil {
+		t.Fatal(err)
+	}
+	ta.sync()
+	ta.selectPhone(restPhone)
+	d := ta.device(restPhone)
+	d.Status = gateway.DeviceLocked
+	m := &mirror{a: ta.app, id: restPhone, state: "still", gen: 1, gaveUp: time.Now(), wasLocked: true}
+	ta.mirrors[restPhone] = m
+	if !ta.pageStill(*d, nil) || ta.stillFor(restPhone).state != "still" {
+		t.Fatal("opened again while locked")
+	}
+	d.Status = gateway.DeviceIdle
+	if !ta.pageStill(*d, nil) {
+		t.Fatal("unlocking on a still counts as use")
+	}
+	if ta.stillFor(restPhone).state == "still" {
+		t.Fatal("no stream for a picture once it is unlocked")
+	}
+}
+
+// TestWindowClosesUnderAFinger: closing the phone's own window while the
+// button is down lifts the finger, which would hold the stream open.
+func TestWindowClosesUnderAFinger(t *testing.T) {
+	r := newWakeRig(t)
+	r.wake()
+	r.pass(time.Minute)
+	r.m.inputOn = onWindow
+	pw := &phoneWin{mirror: r.m}
+	r.ta.phoneWins["pixel-9"] = pw
+	r.send(mg.InputEvent{Kind: mg.InputPointerDown, X: 50, Y: 50}, mg.InputEvent{Kind: mg.InputPointerMove, X: 60, Y: 60})
+	r.ta.closePhoneWindow("pixel-9")
+	if r.m.down {
+		t.Error("the finger is still down")
+	}
+	r.got() // waits until all were sent
+	in := r.ta.api.Inputs()
+	if last := in[len(in)-1]; last.Action != driver.TouchUp {
+		t.Errorf("the last input is %+v, want the lift", last)
+	}
+}
