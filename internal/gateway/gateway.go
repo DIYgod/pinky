@@ -173,6 +173,7 @@ type Gateway struct {
 	slowShots  map[string]time.Time // when frameShot last logged a slow picture of a stream (frameshot.go)
 
 	// Guarded by mu.
+	androidHandBack  time.Duration             // inactivity after a direct takeover, zero for manual hand-back
 	recordOn         bool                      // record the screen of new tasks
 	background       map[string]bool           // the person's choice per phone: agents on a background display, or not
 	removed          map[string]bool           // phones the person removed, kept off the list while listed over the network (remove.go)
@@ -910,6 +911,9 @@ func (g *Gateway) setOffline(d *device, why string) {
 	dev := d.dev
 	d.dev = nil
 	d.online = false
+	if d.lease != nil {
+		d.lease.handBackAt = time.Time{}
+	}
 	d.offlineSince = time.Now()
 	g.seenNowLocked(d, d.offlineSince)
 	if why != "" {
@@ -996,6 +1000,16 @@ func (g *Gateway) expireIdle() {
 		for _, l := range s.leases {
 			if l.inflight == 0 && now.Sub(l.lastUsed) > g.opt.IdleTimeout && !handoff[l.id] {
 				ls = append(ls, l)
+			} else if !l.handBackAt.IsZero() && !now.Before(l.handBackAt) {
+				// A decided handoff still keeps the lease alive above, but
+				// its uncollected answer must not stall a new takeover.
+				d := l.dev
+				if d.lease == l && d.person && d.online && !g.paused[d.id] && !l.background() && !g.closed {
+					g.resumeControlLocked(d)
+					l.lastUsed = now
+					g.emit(Event{Kind: EventDevices, DeviceID: d.id})
+					g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
+				}
 			}
 		}
 	}

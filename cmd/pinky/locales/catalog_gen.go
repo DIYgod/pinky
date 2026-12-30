@@ -22613,6 +22613,24 @@ func (msgs Messages) PhoneBannerInControl() string {
 	return Catalog.Format(msgs.locale, "phoneBannerInControl", nil)
 }
 
+// PhoneBannerAndroidHandBack says "{agent} can resume after {delay} without input."
+// in the language the app shows.
+//
+// Above the mirror during a direct Android takeover with automatic
+// hand-back enabled.
+func PhoneBannerAndroidHandBack(agent string, delay string) string {
+	return In(i18n.Locale()).PhoneBannerAndroidHandBack(agent, delay)
+}
+
+// PhoneBannerAndroidHandBack says "{agent} can resume after {delay} without input."
+// in the language of msgs.
+//
+// Above the mirror during a direct Android takeover with automatic
+// hand-back enabled.
+func (msgs Messages) PhoneBannerAndroidHandBack(agent string, delay string) string {
+	return Catalog.Format(msgs.locale, "phoneBannerAndroidHandBack", map[string]any{"agent": agent, "delay": delay})
+}
+
 // PhoneBannerPaused says "{agent} is paused."
 // in the language the app shows.
 //
@@ -31317,6 +31335,68 @@ func SettingsSafetyProtections() string { return In(i18n.Locale()).SettingsSafet
 // agents).
 func (msgs Messages) SettingsSafetyProtections() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyProtections", nil)
+}
+
+// SettingsSafetyAndroidHandBack says "Hand Android phones back automatically"
+// in the language the app shows.
+//
+// Settings › Safety switch for direct takeovers on Android.
+func SettingsSafetyAndroidHandBack() string { return In(i18n.Locale()).SettingsSafetyAndroidHandBack() }
+
+// SettingsSafetyAndroidHandBack says "Hand Android phones back automatically"
+// in the language of msgs.
+//
+// Settings › Safety switch for direct takeovers on Android.
+func (msgs Messages) SettingsSafetyAndroidHandBack() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAndroidHandBack", nil)
+}
+
+// SettingsSafetyAndroidHandBackDesc says "After you take over and stop using the phone, the agent can resume. Requests for your help still wait for you."
+// in the language the app shows.
+//
+// Under the Android hand-back switch, distinguishing a takeover from a
+// request for help.
+func SettingsSafetyAndroidHandBackDesc() string {
+	return In(i18n.Locale()).SettingsSafetyAndroidHandBackDesc()
+}
+
+// SettingsSafetyAndroidHandBackDesc says "After you take over and stop using the phone, the agent can resume. Requests for your help still wait for you."
+// in the language of msgs.
+//
+// Under the Android hand-back switch, distinguishing a takeover from a
+// request for help.
+func (msgs Messages) SettingsSafetyAndroidHandBackDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyAndroidHandBackDesc", nil)
+}
+
+// SettingsSafetyHandBackAfter says "Hand back after"
+// in the language the app shows.
+//
+// Settings › Safety delay for automatic hand-back.
+func SettingsSafetyHandBackAfter() string { return In(i18n.Locale()).SettingsSafetyHandBackAfter() }
+
+// SettingsSafetyHandBackAfter says "Hand back after"
+// in the language of msgs.
+//
+// Settings › Safety delay for automatic hand-back.
+func (msgs Messages) SettingsSafetyHandBackAfter() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyHandBackAfter", nil)
+}
+
+// SettingsSafetyHandBackAfterDesc says "Each input detected on the phone or mirror restarts the wait."
+// in the language the app shows.
+//
+// Under the hand-back delay, explaining which input restarts it.
+func SettingsSafetyHandBackAfterDesc() string {
+	return In(i18n.Locale()).SettingsSafetyHandBackAfterDesc()
+}
+
+// SettingsSafetyHandBackAfterDesc says "Each input detected on the phone or mirror restarts the wait."
+// in the language of msgs.
+//
+// Under the hand-back delay, explaining which input restarts it.
+func (msgs Messages) SettingsSafetyHandBackAfterDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyHandBackAfterDesc", nil)
 }
 
 // SettingsSafetyReadOnly says "Read-only mode"

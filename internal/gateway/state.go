@@ -314,6 +314,9 @@ type lease struct {
 	// tookOverSeen is set once the agent got user_took_over for the current
 	// takeover; later calls get paused.
 	tookOverSeen bool
+	// handBackAt is set only for a direct takeover of this Android task.
+	// An agent asking for help cancels it, even if the person keeps typing.
+	handBackAt time.Time
 	// answer is the person's answer to the task's handoff that no call
 	// picked up yet, or their hand-back while none was open: the agent's
 	// next phone_handoff returns it, also after the approval center forgot

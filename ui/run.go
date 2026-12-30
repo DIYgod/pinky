@@ -191,7 +191,10 @@ type Settings struct {
 	BlockedApps        []BlockedApp
 	ReadOnly           bool
 	UnlockFromComputer bool
-	HideCodes          bool
+	// AndroidHandBack applies only to direct foreground takeovers.
+	AndroidHandBack        bool
+	AndroidHandBackMinutes int
+	HideCodes              bool
 	// VirtualCredentials lets agents type passwords and one-time codes on
 	// virtual phones (policy.File.VirtualCredentials).
 	VirtualCredentials bool
@@ -270,6 +273,20 @@ type Settings struct {
 	// PilotNoMemory keeps tasks from reading and suggesting the person's
 	// notes (Settings › Agents › Ask Pinky › Memory); the notes stay.
 	PilotNoMemory bool
+}
+
+// AndroidHandBackDelay returns zero for manual hand-back. Old settings
+// files and unrecognized choices use two minutes when enabled.
+func (s Settings) AndroidHandBackDelay() time.Duration {
+	if !s.AndroidHandBack {
+		return 0
+	}
+	switch s.AndroidHandBackMinutes {
+	case 1, 5:
+		return time.Duration(s.AndroidHandBackMinutes) * time.Minute
+	default:
+		return 2 * time.Minute
+	}
 }
 
 // PilotConfig is the pilot.Config of the settings.

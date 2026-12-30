@@ -8542,6 +8542,20 @@
   "@phoneBannerInControl": {
     "description": "The bold start of the banner above the mirror while the person controls the phone; the rest follows in normal weight (phoneBannerPaused or phoneBannerHandBackHint). English ends with a space before the rest."
   },
+  "phoneBannerAndroidHandBack": "{agent} can resume after {delay} without input.",
+  "@phoneBannerAndroidHandBack": {
+    "description": "Above the mirror during a direct Android takeover with automatic hand-back enabled.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      },
+      "delay": {
+        "type": "String",
+        "example": "2 minutes"
+      }
+    }
+  },
   "phoneBannerPaused": "{agent} is paused.",
   "@phoneBannerPaused": {
     "description": "The banner above the mirror, after the bold phoneBannerInControl: the agent waits until the person hands the phone back.",
@@ -11391,6 +11405,22 @@
   "settingsSafetyProtections": "Protections",
   "@settingsSafetyProtections": {
     "description": "Settings › Safety: the accessibility label of the switches below the blocked apps (Read-only mode, Unlock from this computer, Hide codes from agents)."
+  },
+  "settingsSafetyAndroidHandBack": "Hand Android phones back automatically",
+  "@settingsSafetyAndroidHandBack": {
+    "description": "Settings › Safety switch for direct takeovers on Android."
+  },
+  "settingsSafetyAndroidHandBackDesc": "After you take over and stop using the phone, the agent can resume. Requests for your help still wait for you.",
+  "@settingsSafetyAndroidHandBackDesc": {
+    "description": "Under the Android hand-back switch, distinguishing a takeover from a request for help."
+  },
+  "settingsSafetyHandBackAfter": "Hand back after",
+  "@settingsSafetyHandBackAfter": {
+    "description": "Settings › Safety delay for automatic hand-back."
+  },
+  "settingsSafetyHandBackAfterDesc": "Each input detected on the phone or mirror restarts the wait.",
+  "@settingsSafetyHandBackAfterDesc": {
+    "description": "Under the hand-back delay, explaining which input restarts it."
   },
   "settingsSafetyReadOnly": "Read-only mode",
   "@settingsSafetyReadOnly": {

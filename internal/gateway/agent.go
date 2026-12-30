@@ -2403,10 +2403,14 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 				return g.finish(l, res)
 			}
 		}
+		// An explicit request for help always waits for the person. Open it
+		// under the same lock as takeover and the idle check.
+		app := g.appName(l.dev)
+		g.mu.Lock()
+		l.handBackAt = time.Time{}
 		info = g.approvals.Open(approval.Request{Kind: approval.KindHandoff, Binding: b, Rule: "Handoff",
 			Title: reason, Detail: fmt.Sprintf("%s · %s", s.agent.Name, l.task.title), Agent: s.agent.Name,
-			TaskID: l.task.id, DeviceName: l.dev.name(), App: g.appName(l.dev), Timeout: g.opt.HandoffTimeout})
-		g.mu.Lock()
+			TaskID: l.task.id, DeviceName: l.dev.name(), App: app, Timeout: g.opt.HandoffTimeout})
 		g.quietLocked(l.dev, quietHandoff, true)
 		if moved != "" {
 			l.movedFor, l.movedNote = info.ID, moved

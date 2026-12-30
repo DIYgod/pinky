@@ -755,3 +755,40 @@ func TestMirrorInput(t *testing.T) {
 		t.Errorf("wheel swipe = %+v", sw)
 	}
 }
+
+func TestAndroidHandBackSettings(t *testing.T) {
+	ta := newTestApp(t, fakeapi.OnePhone)
+	var reported Settings
+	ta.opt.OnSettings = func(_, s Settings) { reported = s }
+	ta.page, ta.set.sec = pageSettings, secSafety
+	tt := mg.NewTester(ta.view, 1280, 2400)
+	tt.Frame()
+	if ta.settings.AndroidHandBackDelay() != 0 || hasText(tt, locales.SettingsSafetyHandBackAfter()) {
+		t.Fatal("automatic hand-back should default to off")
+	}
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+	}
+	click(locales.SettingsSafetyAndroidHandBack())
+	if reported.AndroidHandBackDelay() != 2*time.Minute {
+		t.Fatal("expected two minutes when enabled")
+	}
+	click(locales.AskMinutes(2))
+	click(locales.AskMinutes(5))
+	if reported.AndroidHandBackDelay() != 5*time.Minute {
+		t.Fatal("delay did not reach OnSettings")
+	}
+	d := gateway.DeviceView{Status: gateway.DeviceInControl, HandBackAfter: reported.AndroidHandBackDelay()}
+	banner, _ := ta.controlFor(d, &gateway.TaskView{State: gateway.TaskPaused, Agent: "Alex"})
+	if banner.rest != locales.PhoneBannerAndroidHandBack("Alex", locales.AskMinutes(5)) {
+		t.Fatalf("banner: %+v", banner)
+	}
+	click(locales.SettingsSafetyAndroidHandBack())
+	if reported.AndroidHandBackDelay() != 0 {
+		t.Fatal("turning off did not reach OnSettings")
+	}
+}

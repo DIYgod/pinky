@@ -383,6 +383,9 @@ func (a *app) controlFor(d gateway.DeviceView, t *gateway.TaskView) (want contro
 		inControl = true
 		reason := strings.TrimSuffix(strings.TrimSuffix(needTitle(ho), "."), "\u3002") // the agent's words, without the final period
 		want = controlText{locales.PhoneBannerYourTurn(), locales.PhoneBannerWaits(agentOf(ho), lowerFirst(reason))}
+	case inControl && agent != "" && d.HandBackAfter > 0:
+		delay := locales.AskMinutes(int(d.HandBackAfter / time.Minute))
+		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerAndroidHandBack(agent, delay)}
 	case inControl && agent != "":
 		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerPaused(agent)}
 	case inControl:

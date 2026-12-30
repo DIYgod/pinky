@@ -62,6 +62,9 @@ func (g *Gateway) Devices() []DeviceView {
 		}
 		if d.lease != nil {
 			v.TaskID = d.lease.task.id
+			if !d.lease.handBackAt.IsZero() {
+				v.HandBackAfter = g.androidHandBack
+			}
 		}
 		v.LeaseGen, v.LeaseEnded = d.leaseGen, d.leaseEnded
 		if w := g.windows[d.id]; w != nil && time.Now().Before(w.until) {
@@ -539,15 +542,54 @@ func (g *Gateway) TakeOver(deviceID string) error {
 	if err != nil {
 		return err
 	}
-	g.takeOver(d, false)
+	g.takeOver(d, takeoverButton)
 	return nil
 }
 
-// takeOver puts the person in control. Input on the mirror (byInput) does
-// so only while an agent task runs; without one it is ordinary use. The
-// Take over button always does, and control stays with the person until
-// HandBack, across leases.
-func (g *Gateway) takeOver(d *device, byInput bool) {
+// SetAndroidHandBack sets how long a direct Android takeover can be idle.
+// Zero keeps hand-back manual. Enabling it never takes a phone away from
+// someone who took control while it was off.
+func (g *Gateway) SetAndroidHandBack(after time.Duration) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.androidHandBack == after {
+		return
+	}
+	g.androidHandBack = after
+	for _, d := range g.devices {
+		if l := d.lease; l != nil && !l.handBackAt.IsZero() {
+			l.handBackAt = time.Time{}
+			if after > 0 {
+				l.handBackAt = time.Now().Add(after)
+			}
+			g.emit(Event{Kind: EventDevices, DeviceID: d.id})
+		}
+	}
+}
+
+// A previous answer may still be waiting for pickup. Only an open
+// request makes this takeover part of a step the agent asked for.
+func (g *Gateway) hasOpenHandoffLocked(l *lease) bool {
+	for _, info := range g.approvals.List(false) {
+		if info.Kind == approval.KindHandoff && info.Binding.Lease == l.id {
+			return true
+		}
+	}
+	return false
+}
+
+type takeoverSource int
+
+const (
+	takeoverInput takeoverSource = iota // phone or mirror
+	takeoverButton
+	takeoverFallback // a background task moved to the person's screen
+)
+
+// Input takes over only while a foreground task runs. The button always
+// takes over, even without a task or on a background display.
+func (g *Gateway) takeOver(d *device, source takeoverSource) {
+	byInput := source == takeoverInput
 	g.mu.Lock()
 	if l := d.lease; byInput && l != nil && l.background() {
 		// The person uses the phone's own screen; the agent works on its
@@ -574,7 +616,15 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 		g.noteWorkLocked(d)
 		if l != nil {
 			l.tookOverSeen = false
-			l.answer = nil
+			if g.androidHandBack > 0 && source != takeoverFallback && d.info.Platform == driver.Android &&
+				d.online && !l.background() && !g.hasOpenHandoffLocked(l) {
+				l.handBackAt = d.inputAt.Add(g.androidHandBack)
+			}
+			// Keep a real answer for pickup across an automatic hand-back.
+			// An earlier unsolicited hand-back no longer applies.
+			if l.handBackAt.IsZero() || (l.answer != nil && l.answer.id == "") {
+				l.answer = nil
+			}
 			l.task.state = TaskPaused
 			g.recordTaskLocked(l.task)
 		}
@@ -582,6 +632,9 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 	}
 	if byInput {
 		d.personInput = true
+	}
+	if !changed && l != nil && !l.handBackAt.IsZero() {
+		l.handBackAt = d.inputAt.Add(g.androidHandBack)
 	}
 	if d.inflight != nil {
 		d.inflight()
@@ -610,23 +663,12 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 		return err
 	}
 	g.mu.Lock()
-	d.person, d.personInput = false, false
-	// The person may have used the phone itself, which an iPhone does not
-	// report: what they left in front is not an app that came by itself
-	// (appswitch.go).
-	g.inputLocked(d)
-	g.quietLocked(d, quietPerson|quietHandoff, false)
-	g.noteWorkLocked(d)
+	g.resumeControlLocked(d)
 	l := d.lease
 	if l == nil {
-		g.wakeLocked(d)
 		g.mu.Unlock()
 		g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 		return nil
-	}
-	if l.task.ended.IsZero() {
-		l.task.state = TaskWorking
-		g.recordTaskLocked(l.task)
 	}
 	var handoffs []string
 	for _, info := range g.approvals.List(false) {
@@ -639,7 +681,6 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 		l.answer = &handoffAnswer{note: note}
 		l.lastUsed = time.Now()
 	}
-	g.wakeLocked(d)
 	g.mu.Unlock()
 	for _, id := range handoffs {
 		_ = g.answerHandoff(l, id, approval.AllowOnce, note)
@@ -647,6 +688,26 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
 	return nil
+}
+
+// resumeControlLocked resumes the task without answering any request.
+// Only an explicit HandBack supplies an answer to phone_handoff.
+func (g *Gateway) resumeControlLocked(d *device) {
+	d.person, d.personInput = false, false
+	// The person may have used the phone itself, which an iPhone does not
+	// report: what they left in front is not an app that came by itself
+	// (appswitch.go).
+	g.inputLocked(d)
+	g.quietLocked(d, quietPerson|quietHandoff, false)
+	g.noteWorkLocked(d)
+	if l := d.lease; l != nil {
+		l.handBackAt = time.Time{}
+		if l.task.ended.IsZero() {
+			l.task.state = TaskWorking
+			g.recordTaskLocked(l.task)
+		}
+	}
+	g.wakeLocked(d)
 }
 
 // Stop implements API: the device's lease ends, its pending actions are
@@ -778,16 +839,14 @@ func (g *Gateway) Text(deviceID string, text string) error {
 	return dev.Type(ctx, text, driver.TypeOptions{Append: true})
 }
 
-// PersonTouched records that the person touched the phone itself, which
-// pauses the agent like input on the mirror does. Android drivers can see
-// such touches (getevent on the touchscreen node), but driver.go has no way
-// to report them yet; wire the driver's signal to this method.
+// PersonTouched records input from driver.PersonWatcher on the phone
+// itself. It pauses the agent just like input on the mirror.
 func (g *Gateway) PersonTouched(deviceID string) error {
 	d, err := g.device(deviceID)
 	if err != nil {
 		return err
 	}
-	g.takeOver(d, true)
+	g.takeOver(d, takeoverInput)
 	return nil
 }
 
@@ -833,7 +892,7 @@ func (g *Gateway) personInput(deviceID string) (*device, driver.Device, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	g.takeOver(d, true)
+	g.takeOver(d, takeoverInput)
 	g.mu.Lock()
 	dev := d.dev
 	if d.lease == nil && d.switchBack != nil {

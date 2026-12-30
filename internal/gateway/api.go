@@ -78,6 +78,9 @@ type DeviceView struct {
 	// has).
 	LeaseGen   uint64
 	LeaseEnded time.Time
+	// HandBackAfter is the idle delay during a direct Android takeover.
+	// Zero means the person must hand back manually.
+	HandBackAfter time.Duration
 	// Features says what the phone's driver offers, so the client shows
 	// only the controls that work. All false while the phone is offline.
 	Features Features
