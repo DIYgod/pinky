@@ -34,9 +34,8 @@ import (
 // and codes are masked (scrubbedVersion), version 9 nothing new but a file
 // rebuilt without them (clearedVersion), version 10 the devices table's
 // connection and virtual columns (deviceColumns), version 11 the steps
-// table's screen_w and screen_h, version 12 the device_no_passcode table;
-// all versions open the same way.
-const schemaVersion = 12
+// table's screen_w and screen_h; all versions open the same way.
+const schemaVersion = 11
 
 const schema = `
 CREATE TABLE IF NOT EXISTS devices (
@@ -148,9 +147,6 @@ CREATE TABLE IF NOT EXISTS device_settings (
 CREATE TABLE IF NOT EXISTS device_connections (
 	device_id TEXT PRIMARY KEY,
 	way       TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS device_no_passcode (
-	device_id TEXT PRIMARY KEY
 );
 CREATE TABLE IF NOT EXISTS removed_devices (
 	device_id  TEXT PRIMARY KEY,

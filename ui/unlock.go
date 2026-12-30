@@ -112,19 +112,6 @@ func (a *app) lockOpen(id string) bool {
 	return d != nil && d.LockOpen
 }
 
-// noPasscodeRow lets the user mark an Android phone whose Swipe lock
-// cannot be detected. Device events refresh both the mark and LockOpen.
-func (a *app) noPasscodeRow(c *mg.Context, d gateway.DeviceView) {
-	ns, ok := a.api.(noPasscodeSetter)
-	if !ok || d.Info.Platform != driver.Android || !d.Features.Unlock || !a.settings.UnlockFromComputer {
-		return
-	}
-	id, on := d.Info.ID, d.NoPasscode
-	if a.toggleRowFor(c, "no-passcode-"+id, locales.UnlockNoPasscode(), locales.UnlockNoPasscodeDesc(), false, &on) {
-		a.call(id, locales.UnlockNoPasscodeChange(d.Info.Name), func() error { return ns.SetNoPasscode(id, on) })
-	}
-}
-
 // refusedPIN reports whether the phone refused its saved PIN, which says
 // nothing about a lock screen that asks for none.
 func (a *app) refusedPIN(id string) bool { return a.pin.wrong[id] && !a.lockOpen(id) }

@@ -144,7 +144,6 @@ func (g *Gateway) dropSettingsLocked(id string) {
 	g.dropWindowLocked(id)
 	delete(g.devices, id)
 	delete(g.background, id)
-	delete(g.noPasscode, id)
 	delete(g.trafficOn, id)
 	delete(g.trafficRoute, id)
 	g.dropTraffic(id)

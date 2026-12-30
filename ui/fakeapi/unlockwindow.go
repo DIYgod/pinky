@@ -77,29 +77,6 @@ func (a *API) OpenUnlockWindow(deviceID string, length time.Duration) error {
 	return nil
 }
 
-// SetNoPasscode changes the Android lock setting and invalidates any
-// active or pending unlock window, as in the gateway.
-func (a *API) SetNoPasscode(deviceID string, on bool) error {
-	a.mu.Lock()
-	d := a.device(deviceID)
-	if d == nil {
-		a.mu.Unlock()
-		return driver.ErrNotFound
-	}
-	if d.info.Platform != driver.Android {
-		a.mu.Unlock()
-		return driver.ErrUnsupported
-	}
-	if d.noPasscode != on {
-		a.uw.epoch++
-		d.noPasscode = on
-		d.unlockUntil, d.unlockRefused = time.Time{}, false
-	}
-	a.mu.Unlock()
-	a.emit(gateway.Event{Kind: gateway.EventDevices, DeviceID: deviceID})
-	return nil
-}
-
 // EndUnlockWindow ends the phone's unlock window, also one being confirmed.
 func (a *API) EndUnlockWindow(deviceID string) error {
 	a.mu.Lock()

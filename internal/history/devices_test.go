@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"image"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,54 +53,6 @@ func TestForgetDevice(t *testing.T) {
 	// Its history stays until asked.
 	if _, ok, err := s.Task(ctx, "t1"); err != nil || !ok {
 		t.Fatalf("the task went with the phone: %v, %v", ok, err)
-	}
-}
-
-// TestNoPasscodeDevices: the phones the person marked as having no lock
-// screen passcode are saved, shared with the background choice, and go
-// with the phone on ForgetDevice.
-func TestNoPasscodeDevices(t *testing.T) {
-	ctx := context.Background()
-	dir := t.TempDir()
-	s, err := Open(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, id := range []string{"pixel", "iphone"} {
-		if err := s.SetDeviceNoPasscode(ctx, id, true); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := s.SetDeviceNoPasscode(ctx, "iphone", false); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetDeviceBackground(ctx, "iphone", true); err != nil {
-		t.Fatal(err)
-	}
-	want := map[string]bool{"pixel": true}
-	got, err := s.NoPasscodeDevices(ctx)
-	if err != nil || !maps.Equal(got, want) {
-		t.Fatalf("no-passcode phones %v, %v; want %v", got, err, want)
-	}
-	bg, err := s.BackgroundDevices(ctx)
-	if err != nil || len(bg) != 1 || !bg["iphone"] {
-		t.Fatalf("background %v, %v; want only the iPhone's", bg, err)
-	}
-	if err := s.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if s, err = Open(dir); err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	if got, err := s.NoPasscodeDevices(ctx); err != nil || !maps.Equal(got, want) {
-		t.Fatalf("after reopening: %v, %v; want %v", got, err, want)
-	}
-	if err := s.ForgetDevice(ctx, "pixel"); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := s.NoPasscodeDevices(ctx); err != nil || len(got) != 0 {
-		t.Fatalf("after ForgetDevice: %v, %v; want none", got, err)
 	}
 }
 

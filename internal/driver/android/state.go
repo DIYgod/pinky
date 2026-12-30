@@ -26,18 +26,49 @@ func parseKeyguard(out string) (showing, ok bool) {
 }
 
 // The keyguard's own line: simSecure= and mSimSecure= are the SIM card's.
-var keyguardSecureRE = regexp.MustCompile(`(?m)^\s*secure=(true|false)\b`)
+var keyguardSecureRE = regexp.MustCompile(`(?m)^\s*secure=(.*)$`)
 
-// parseKeyguardOpen distinguishes a missing secure= line from an explicit
-// lock setting. If lines disagree, secure=true wins.
-func parseKeyguardOpen(out string) (open, known bool) {
+// parseKeyguardOpen distinguishes a missing secure= from a lock that may
+// need a PIN. Only an absent field calls for a look at lock_settings.
+func parseKeyguardOpen(out string) (open, reported bool) {
 	for _, m := range keyguardSecureRE.FindAllStringSubmatch(out, -1) {
-		if m[1] == "true" {
+		if strings.TrimSpace(m[1]) != "false" {
 			return false, true
 		}
-		open, known = true, true
+		reported = true
 	}
-	return open, known
+	return reported, reported
+}
+
+// parseNoCredential reads credentialCmd. Never assume user 0 or use a
+// different profile's credential type when the current user's is missing.
+func parseNoCredential(out string) bool {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	if len(lines) < 4 {
+		return false
+	}
+	user := strings.TrimSpace(lines[0])
+	if _, err := strconv.ParseUint(user, 10, 32); err != nil || user != strings.TrimSpace(lines[len(lines)-1]) {
+		return false
+	}
+	current, found := false, false
+	for _, line := range lines[1 : len(lines)-1] {
+		line = strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(line, "User"):
+			current = line == "User "+user
+		case strings.HasPrefix(line, "CredentialType:"):
+			if current {
+				if found || line != "CredentialType: NONE" {
+					return false
+				}
+				found = true
+			}
+		default:
+			return false
+		}
+	}
+	return found
 }
 
 var imeWindowRE = regexp.MustCompile(`\b(isVisible|isOnScreen)=(true|false)\b`)

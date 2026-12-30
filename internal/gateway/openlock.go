@@ -34,20 +34,15 @@ const (
 // nothing.
 const openedStaleMessage = "The phone locked just before the action, and Pinky unlocked it, as it asks for no PIN. Nothing was done. Look at the screen and decide again."
 
-// openLock tries to open the lease's locked phone with a swipe, entering no
-// PIN, when its agent may have it unlocked now. It returns windowOpened or
+// openLock opens the lease's phone when its lock screen asks for nothing
+// and its agent may have it unlocked now. It returns windowOpened or
 // windowNoNeed once the phone is unlocked, else windowUnused or
-// windowFailed. Some Android builds do not report whether a lock screen
-// asks for a PIN, so Pinky tries the swipe whenever the phone is locked,
-// not only when LockState says it asks for nothing; a lock screen that
-// shows a PIN pad gets nothing entered. approvalID and held are as for
-// windowUnlock.
+// windowFailed. approvalID and held are as for windowUnlock.
 func (g *Gateway) openLock(l *lease, approvalID string, held bool) windowResult {
 	d := l.dev
 	may := func() bool { return !d.lockAsks && g.mayUnlockLocked(l, approvalID) }
 	g.mu.Lock()
 	dev, ok := d.dev.(driver.OpenLockReporter)
-	hasWindow := g.windowForLocked(l, approvalID) != nil
 	ok = ok && may()
 	g.mu.Unlock()
 	if !ok {
@@ -56,28 +51,17 @@ func (g *Gateway) openLock(l *lease, approvalID string, held bool) windowResult 
 	// Asked afresh: the person may have set a PIN since the last look, and
 	// a task's first step may come before any.
 	ctx, cancel := context.WithTimeout(l.ctx, freshLockTimeout)
-	locked, open, err := dev.LockState(ctx)
+	_, open, err := dev.LockState(ctx)
 	cancel()
 	if err != nil {
 		return windowUnused
 	}
 	g.setLockOpen(d, open)
-	if !locked {
-		return windowUnused
-	}
-	if hasWindow && !open {
-		// An unlock window enters its PIN as any lock: Android's Unlock
-		// with a PIN also opens a lock screen that asks for nothing,
-		// entering nothing when it goes.
+	if !open {
 		return windowUnused
 	}
 	r, err := g.unlockFor(l, held, "open the lock screen", func() (string, bool) { return "", may() },
-		func(start time.Time, err error) {
-			if hasWindow && errors.Is(err, driver.ErrPINNotEntered) {
-				return // the unlock window that follows handles the PIN
-			}
-			g.recordOpenLock(l, start, err)
-		})
+		func(start time.Time, err error) { g.recordOpenLock(l, start, err) })
 	g.lockAsked(d, err)
 	if err != nil && l.ctx.Err() == nil {
 		g.mu.Lock()
@@ -119,45 +103,7 @@ func (g *Gateway) lockAsked(d *device, err error) {
 
 // opensLocked reports whether Pinky takes the phone's lock screen for one
 // that asks for nothing.
-func (g *Gateway) opensLocked(d *device) bool {
-	return d.lockOpen && !d.lockAsks || g.noPasscodeLocked(d)
-}
-
-func (g *Gateway) noPasscodeLocked(d *device) bool {
-	return d.info.Platform == driver.Android && g.noPasscode[d.id]
-}
-
-// SetNoPasscode marks an Android phone with a Swipe lock that the driver
-// cannot detect. Changing the mark ends active and pending unlock windows.
-func (g *Gateway) SetNoPasscode(id string, on bool) error {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	d := g.devices[id]
-	if d == nil {
-		return ErrUnknownDevice
-	}
-	if d.info.Platform != driver.Android {
-		return driver.ErrUnsupported
-	}
-	if g.noPasscode[id] == on {
-		return nil
-	}
-	if on {
-		g.noPasscode[id] = true
-		d.lockAsks, d.openFailed = false, false
-		delete(g.pinRefused, id)
-	} else {
-		delete(g.noPasscode, id)
-	}
-	g.windowEpoch++ // Invalidate a confirmation even before a window exists.
-	g.endWindowLocked(id, "the phone's lock setting changed")
-	if g.store != nil {
-		g.rec.do(func(ctx context.Context) error { return g.store.SetDeviceNoPasscode(ctx, id, on) })
-	}
-	g.emit(Event{Kind: EventDevices, DeviceID: id})
-	g.emit(Event{Kind: EventNeeds, DeviceID: id})
-	return nil
-}
+func (d *device) opensLocked() bool { return d.lockOpen && !d.lockAsks }
 
 // recordOpenLock adds opening the lock screen to the lease's task.
 func (g *Gateway) recordOpenLock(l *lease, start time.Time, err error) {
@@ -192,5 +138,5 @@ func (g *Gateway) noPINNeeded(d *device, dev driver.Device) bool {
 	g.setLockOpen(d, open)
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.opensLocked(d)
+	return d.opensLocked()
 }

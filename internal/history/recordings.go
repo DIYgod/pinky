@@ -306,36 +306,6 @@ func (s *Store) BackgroundDevices(ctx context.Context) (map[string]bool, error) 
 	return out, rows.Err()
 }
 
-// SetDeviceNoPasscode saves whether the person marked the phone as having
-// no lock screen passcode.
-func (s *Store) SetDeviceNoPasscode(ctx context.Context, deviceID string, on bool) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if !on {
-		_, err := s.db.ExecContext(ctx, `DELETE FROM device_no_passcode WHERE device_id = ?`, deviceID)
-		return err
-	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO device_no_passcode (device_id) VALUES (?)
-		ON CONFLICT(device_id) DO NOTHING`, deviceID)
-	return err
-}
-
-// NoPasscodeDevices returns the phones the person marked as having no lock
-// screen passcode, by id.
-func (s *Store) NoPasscodeDevices(ctx context.Context) (map[string]bool, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	ids, err := s.strings(ctx, `SELECT device_id FROM device_no_passcode ORDER BY device_id`)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]bool{}
-	for _, id := range ids {
-		out[id] = true
-	}
-	return out, nil
-}
-
 // SetDeviceConnection saves how Pinky connects to a phone; an empty way
 // removes the choice (the driver's own rule applies).
 func (s *Store) SetDeviceConnection(ctx context.Context, deviceID, way string) error {

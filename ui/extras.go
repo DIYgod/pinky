@@ -100,10 +100,6 @@ type (
 		SetBackground(deviceID string, on bool) error
 		Background(deviceID string) bool
 	}
-	// noPasscodeSetter marks an Android phone as having a Swipe lock.
-	noPasscodeSetter interface {
-		SetNoPasscode(deviceID string, on bool) error
-	}
 	// unlockWindower opens and ends a phone's unlock window (#231): for 1,
 	// 4, 8, 12 or 24 hours, agents' steps that find the phone locked have
 	// Pinky unlock it without asking (unlockwindow.go). Opening it asks the

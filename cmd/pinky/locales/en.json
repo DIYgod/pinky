@@ -12280,24 +12280,6 @@
       }
     }
   },
-  "unlockNoPasscode": "Phone has no passcode",
-  "@unlockNoPasscode": {
-    "description": "Settings › Phones: mark an Android phone with a Swipe lock so it needs no saved PIN or unlock window."
-  },
-  "unlockNoPasscodeDesc": "Unlock it from this computer without a PIN; agents' tasks unlock it automatically with a swipe-up.",
-  "@unlockNoPasscodeDesc": {
-    "description": "Settings › Phones: the line under Phone has no passcode."
-  },
-  "unlockNoPasscodeChange": "change the passcode setting for {name}",
-  "@unlockNoPasscodeChange": {
-    "description": "Inside toastCouldNot: changing the no-passcode setting for an Android phone.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Pixel 9"
-      }
-    }
-  },
   "unlockNotAvailable": "Unlocking from this computer is not available on this system.",
   "@unlockNotAvailable": {
     "description": "Where the system has no keychain Pinky can use, so phones cannot be unlocked from this computer: in the PIN form's place, and as a notice when unlocking fails."

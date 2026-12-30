@@ -270,10 +270,9 @@ func (a *app) noteRefusedPINs() {
 
 // windowSettingsRow is the phone's Unlock without asking row in Settings ›
 // Phones: its switch, and the lengths to pick from once it is turned on.
-// Phones that Pinky cannot unlock from here leave it out, as do phones that
-// ask for no passcode: they unlock by a swipe-up by themselves.
+// Phones that Pinky cannot unlock from here leave it out.
 func (a *app) windowSettingsRow(c *mg.Context, d gateway.DeviceView) {
-	if a.windower() == nil || !windowOn(d) && (!d.Features.Unlock || d.LockOpen) {
+	if a.windower() == nil || !(d.Features.Unlock || windowOn(d)) {
 		return
 	}
 	id := d.Info.ID
@@ -308,7 +307,7 @@ func (a *app) windowSettingsRow(c *mg.Context, d gateway.DeviceView) {
 // mirror, after Work in the background, with the lengths to pick from
 // under it once it is turned on.
 func (a *app) windowMenuRow(c *mg.Context, d gateway.DeviceView) {
-	if a.windower() == nil || d.LockOpen && !windowOn(d) {
+	if a.windower() == nil {
 		return
 	}
 	p := pal(c)

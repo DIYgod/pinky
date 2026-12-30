@@ -157,9 +157,6 @@ func (d *Device) Unlock(ctx context.Context, pin string) error {
 	if pin == "" {
 		// It goes within a second, less than one read of the screen takes.
 		if gone, err := d.dismissOpenLock(ctx); err != nil || gone {
-			if err == nil {
-				d.openLock.Store(true)
-			}
 			return err
 		}
 	}
@@ -167,9 +164,6 @@ func (d *Device) Unlock(ctx context.Context, pin string) error {
 	if err != nil {
 		return err
 	}
-	// Seeing a credential prompt invalidates an earlier Swipe lock even
-	// if entering the PIN fails or is not attempted.
-	d.openLock.Store(b.kind == bouncerGone)
 	if b.kind == bouncerGone {
 		d.markUnlocked()
 		return nil

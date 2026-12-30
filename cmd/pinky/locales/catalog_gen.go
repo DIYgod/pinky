@@ -33777,54 +33777,6 @@ func (msgs Messages) UnlockLocked(name string) string {
 	return Catalog.Format(msgs.locale, "unlockLocked", map[string]any{"name": name})
 }
 
-// UnlockNoPasscode says "Phone has no passcode"
-// in the language the app shows.
-//
-// Settings › Phones: mark an Android phone with a Swipe lock so it needs
-// no saved PIN or unlock window.
-func UnlockNoPasscode() string { return In(i18n.Locale()).UnlockNoPasscode() }
-
-// UnlockNoPasscode says "Phone has no passcode"
-// in the language of msgs.
-//
-// Settings › Phones: mark an Android phone with a Swipe lock so it needs
-// no saved PIN or unlock window.
-func (msgs Messages) UnlockNoPasscode() string {
-	return Catalog.Format(msgs.locale, "unlockNoPasscode", nil)
-}
-
-// UnlockNoPasscodeDesc says "Unlock it from this computer without a PIN; agents' tasks unlock it automatically with a swipe-up."
-// in the language the app shows.
-//
-// Settings › Phones: the line under Phone has no passcode.
-func UnlockNoPasscodeDesc() string { return In(i18n.Locale()).UnlockNoPasscodeDesc() }
-
-// UnlockNoPasscodeDesc says "Unlock it from this computer without a PIN; agents' tasks unlock it automatically with a swipe-up."
-// in the language of msgs.
-//
-// Settings › Phones: the line under Phone has no passcode.
-func (msgs Messages) UnlockNoPasscodeDesc() string {
-	return Catalog.Format(msgs.locale, "unlockNoPasscodeDesc", nil)
-}
-
-// UnlockNoPasscodeChange says "change the passcode setting for {name}"
-// in the language the app shows.
-//
-// Inside toastCouldNot: changing the no-passcode setting for an Android
-// phone.
-func UnlockNoPasscodeChange(name string) string {
-	return In(i18n.Locale()).UnlockNoPasscodeChange(name)
-}
-
-// UnlockNoPasscodeChange says "change the passcode setting for {name}"
-// in the language of msgs.
-//
-// Inside toastCouldNot: changing the no-passcode setting for an Android
-// phone.
-func (msgs Messages) UnlockNoPasscodeChange(name string) string {
-	return Catalog.Format(msgs.locale, "unlockNoPasscodeChange", map[string]any{"name": name})
-}
-
 // UnlockNotAvailable says "Unlocking from this computer is not available on this system."
 // in the language the app shows.
 //
