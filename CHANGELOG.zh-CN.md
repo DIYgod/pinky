@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1230.5 (2026-12-30)
 
 - 电脑上用于 Android 手机的 adb 服务没有响应时，iPhone 在 Pinky 重启或手机睡眠后不会再因此一直显示离线。Pinky 现在会同时查找 Android 手机和 iPhone。
 - 在 Windows 上更新时，不会再只因为 Pinky 无法查看新版本的进程就退回旧版本。如果新版本确实在启动时退出，更新日志文件里会写明退出方式。
