@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1230.8 (2026-12-30)
 
 - On Android phones whose system doesn't say directly whether a PIN is set, as with some LineageOS versions, Pinky now also looks at the lock settings. When they say that there is none, it opens the lock screen without a PIN. Thanks to @Shinku-Chen.
 
