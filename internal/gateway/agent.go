@@ -2368,14 +2368,11 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		}
 	}
 	if id == "" {
-		infos := g.approvals.List(true)
-		g.mu.Lock()
-		for _, info := range infos {
-			if info.Binding == b && !l.dropped[info.ID] {
+		for _, info := range g.approvals.List(true) {
+			if info.Binding == b {
 				id = info.ID
 			}
 		}
-		g.mu.Unlock()
 	}
 	if id == "" {
 		if r, ok := g.takeAnswer(ctx, l, "", reason); ok {

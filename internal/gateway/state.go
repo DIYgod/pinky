@@ -320,10 +320,6 @@ type lease struct {
 	// the decision (approval.Options.Keep), as an agent that ended its turn
 	// may come back much later (takeAnswer).
 	answer *handoffAnswer
-	// dropped are the answered handoffs whose answer no longer holds, as
-	// the person took over again or the agent went on without it
-	// (dropAnswerLocked): only a call with their approval_id gets it.
-	dropped map[string]bool
 	// unlockHandoffs are handoffs opened while the phone was locked that ask
 	// only for unlocking (unlockOnly); Unlock from the computer ends them.
 	unlockHandoffs []string
@@ -425,18 +421,6 @@ type handoffAnswer struct {
 	reason   string // what that handoff asked for
 	declined bool
 	note     string
-}
-
-// dropAnswerLocked drops the person's answer that no call picked up. The
-// approval center may keep it for a while yet. Callers hold g.mu.
-func (l *lease) dropAnswerLocked() {
-	if l.answer != nil && l.answer.id != "" {
-		if l.dropped == nil {
-			l.dropped = map[string]bool{}
-		}
-		l.dropped[l.answer.id] = true
-	}
-	l.answer = nil
 }
 
 // stepRef points at a step held by an approval, so the repeated call can

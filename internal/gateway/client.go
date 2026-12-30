@@ -569,13 +569,19 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 		return
 	}
 	changed := !d.person
+	var stale []approval.Info
 	if changed {
 		d.person = true
 		g.quietLocked(d, quietPerson, true)
 		g.noteWorkLocked(d)
 		if l != nil {
 			l.tookOverSeen = false
-			l.dropAnswerLocked() // the phone is the person's again
+			// The phone is the person's again: an earlier hand-back or a
+			// handoff that ran out of time says nothing any more.
+			l.answer = nil
+			stale = g.approvals.Forget(func(i approval.Info) bool {
+				return i.Kind == approval.KindHandoff && i.Binding.Lease == l.id
+			})
 			l.task.state = TaskPaused
 			g.recordTaskLocked(l.task)
 		}
@@ -588,6 +594,9 @@ func (g *Gateway) takeOver(d *device, byInput bool) {
 		d.inflight()
 	}
 	g.mu.Unlock()
+	for _, info := range stale {
+		g.approvalExpired(info)
+	}
 	// Withdraw open approvals even when the person was already in control:
 	// one may have opened in the meantime. A Recordings card stays: it asks
 	// about files on this computer, not about the phone.

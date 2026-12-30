@@ -74,42 +74,69 @@ func TestAnswerToAnotherHandoff(t *testing.T) {
 }
 
 // TestDroppedAnswer: once the person took over again, an answer nobody
-// collected is no hand-back any more, whether or not the approval center
-// still keeps it: the next handoff asks them, for the same or something
-// else. Its approval_id still gets it.
+// collected, or a handoff that ran out of time, is over, whether or not the
+// approval center still kept it: the next handoff asks them, with its old
+// approval_id too, and nothing of the old one holds the phone afterwards.
 func TestDroppedAnswer(t *testing.T) {
 	ctx := context.Background()
-	for _, reason := range []string{"Sign in", "Enter the delivery address"} {
-		for _, forget := range []bool{false, true} {
+	for _, c := range []struct {
+		name, reason            string
+		forget, timeout, withID bool
+	}{
+		{name: "the same request", reason: "Sign in"},
+		{name: "another request", reason: "Enter the delivery address"},
+		{name: "with the old approval_id", reason: "Sign in", withID: true},
+		{name: "forgotten", reason: "Enter the delivery address", forget: true},
+		{name: "timed out", reason: "Enter the delivery address", timeout: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			g, _ := newTestGateway(t, func(o *Options) {
 				o.MaxBlock = 20 * time.Millisecond
-				if forget {
+				o.ApprovalTimeout = time.Minute // an answer is kept as long
+				if c.forget {
 					o.ApprovalTimeout = 60 * time.Millisecond
+				}
+				if c.timeout {
+					o.HandoffTimeout = 60 * time.Millisecond
 				}
 			})
 			s, _ := connect(t, g, "Lunch")
 			first := s.Handoff(ctx, HandoffRequest{Reason: "Sign in"})
 			mustStatus(t, first, StatusPending)
-			if err := g.HandBack("pixel", "signed in"); err != nil {
+			if c.timeout {
+				waitUntil(t, "the handoff to run out of time", func() bool { return len(g.approvals.List(false)) == 0 })
+			} else if err := g.HandBack("pixel", "signed in"); err != nil {
 				t.Fatal(err)
 			}
-			if forget {
+			if c.forget {
 				forgotten(t, g, first.ApprovalID)
 			}
 			if err := g.PersonTouched("pixel"); err != nil {
 				t.Fatal(err)
 			}
-			r := s.Handoff(ctx, HandoffRequest{Reason: reason})
-			if r.Status != StatusPending || r.Note != "" || r.ApprovalID == first.ApprovalID {
-				t.Errorf("%q, forgotten %v: status %q, note %q, message %q; want a new request", reason, forget, r.Status, r.Note, r.Message)
+			if c.timeout {
+				g.opt.HandoffTimeout = time.Minute
 			}
-			if !forget {
-				old := s.Handoff(ctx, HandoffRequest{Call: Call{ApprovalID: first.ApprovalID}, Reason: "Sign in"})
-				if old.Status != StatusSettled || old.Note != "signed in" {
-					t.Errorf("with the old approval_id: %q, note %q", old.Status, old.Note)
-				}
+			req := HandoffRequest{Reason: c.reason}
+			if c.withID {
+				req.ApprovalID = first.ApprovalID
 			}
-		}
+			next := s.Handoff(ctx, req)
+			if next.Status != StatusPending || next.Note != "" || next.ApprovalID == first.ApprovalID {
+				t.Fatalf("status %q, note %q, message %q; want a new request", next.Status, next.Note, next.Message)
+			}
+			if err := g.HandBack("pixel", "done"); err != nil {
+				t.Fatal(err)
+			}
+			got := s.Handoff(ctx, HandoffRequest{Call: Call{ApprovalID: next.ApprovalID}, Reason: c.reason})
+			if got.Status != StatusSettled || got.Note != "done" {
+				t.Fatalf("status %q, note %q, message %q", got.Status, got.Note, got.Message)
+			}
+			if info, busy := g.approvals.Busy("pixel"); busy {
+				t.Fatalf("%q still holds the phone", info.Title)
+			}
+			mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+		})
 	}
 }
 

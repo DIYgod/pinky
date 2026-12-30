@@ -498,6 +498,31 @@ func (c *Center) WithdrawWhere(f func(Info) bool, reason string) []Info {
 	return out
 }
 
+// Forget drops the decided approvals that f selects, as if nobody had
+// picked them up in time, and returns them: a later call with their id
+// finds ErrExpired, and they hold no device any more (Busy). It does not
+// call OnExpire, so that callers may hold locks of their own.
+func (c *Center) Forget(f func(Info) bool) []Info {
+	c.mu.Lock()
+	var out []Info
+	for id, e := range c.all {
+		if e.State != Decided || !f(e.Info) {
+			continue
+		}
+		if e.timer != nil {
+			e.timer.Stop()
+		}
+		out = append(out, e.Info)
+		delete(c.all, id)
+		c.buryLocked(e.Info, ErrExpired)
+	}
+	c.mu.Unlock()
+	if len(out) > 0 {
+		c.changed()
+	}
+	return out
+}
+
 // Rebind moves the open and decided approvals f selects to another
 // session: a newer session of the agent continues the lease they belong
 // to, and repeats their calls.
