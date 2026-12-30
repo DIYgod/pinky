@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- For an Android phone with Work in the background on, you can now turn on "Hide the phone's own screen" in Settings › Phones or in the ⋯ menu under its picture. Pinky's windows then show that screen only when you or a task need it, and a card that waits for a task otherwise.
+- In a small window, the ⋯ menu under a phone's picture now scrolls, so that you can reach all of it.
+
 ## 2026.1230.5 (2026-12-30)
 
 - iPhones no longer stay offline after a restart or sleep because the computer's adb server for Android phones doesn't answer. Pinky now looks for Android phones and iPhones side by side.
