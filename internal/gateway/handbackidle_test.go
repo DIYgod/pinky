@@ -62,7 +62,7 @@ func TestAndroidHandBack(t *testing.T) {
 	}
 	r := launch(s, "", "Dinely")
 	mustStatus(t, r, StatusStale)
-	checkIdleNotice(t, r)
+	checkIdleNotice(t, r, false)
 	if dev.Current() != "home" {
 		t.Fatal("an action targeting the old screen ran")
 	}
@@ -111,7 +111,7 @@ func TestAndroidHandBackWithUncollectedAnswer(t *testing.T) {
 		}
 		req.ApprovalID = next.ApprovalID
 		expireTakeover(t, g)
-		checkIdleNotice(t, s.Handoff(t.Context(), req))
+		checkIdleNotice(t, s.Handoff(t.Context(), req), true)
 		mustStatus(t, launch(s, "", "Dinely"), StatusSettled)
 	}
 }
@@ -190,15 +190,15 @@ func TestAndroidHandBackExclusions(t *testing.T) {
 	})
 }
 
-func checkIdleNotice(t *testing.T, r *Result) {
+// checkIdleNotice wants the notice once, with the word that nobody answered
+// only when the return ended a request (unanswered).
+func checkIdleNotice(t *testing.T, r *Result, unanswered bool) {
 	t.Helper()
 	if r.Note != "" || strings.Count(r.Message, idleReturnMessage) != 1 {
 		t.Fatalf("expected one notice and no user note: %q, %q", r.Message, r.Note)
 	}
-	for _, want := range []string{"automatically", "without input", "did not answer", "Observe"} {
-		if !strings.Contains(r.Message, want) {
-			t.Fatalf("missing %q in %q", want, r.Message)
-		}
+	if !strings.Contains(r.Message, "Observe") || strings.Contains(r.Message, "did not answer") != unanswered {
+		t.Fatalf("unanswered request %v: %q", unanswered, r.Message)
 	}
 }
 
@@ -244,7 +244,7 @@ func TestIdleHandBackWhileWaiting(t *testing.T) {
 				r = <-done
 			}
 			mustStatus(t, r, StatusSettled)
-			checkIdleNotice(t, r)
+			checkIdleNotice(t, r, true)
 			if len(g.Needs()) != 0 || g.Devices()[0].Status == DeviceInControl {
 				t.Fatal("waiting handoff did not end")
 			}
@@ -260,7 +260,7 @@ func TestIdleHandBackBetweenCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	expireTakeover(t, g)
-	checkIdleNotice(t, s.Observe(t.Context(), ObserveRequest{}))
+	checkIdleNotice(t, s.Observe(t.Context(), ObserveRequest{}), false)
 	if r := s.Observe(t.Context(), ObserveRequest{}); strings.Contains(r.Message, idleReturnMessage) {
 		t.Fatal("repeated notice")
 	}
@@ -374,7 +374,7 @@ func TestIdleReturnNoticeWithoutRepeatedHandoff(t *testing.T) {
 		}
 		r := launch(s, "", "Dinely")
 		mustStatus(t, r, StatusStale)
-		checkIdleNotice(t, r)
+		checkIdleNotice(t, r, true)
 		if dev.Current() != "home" {
 			t.Fatal("the action ran before the agent saw the notice")
 		}
@@ -396,7 +396,28 @@ func TestBatchStopsAtIdleReturnNotice(t *testing.T) {
 	if len(r.Steps) != 1 || dev.Current() != "home" {
 		t.Fatalf("ran %d steps, screen %s", len(r.Steps), dev.Current())
 	}
-	checkIdleNotice(t, r.Steps[0])
+	checkIdleNotice(t, r.Steps[0], false)
+	if !strings.HasPrefix(r.Message, "Stopped at step 1 of 2: ") || !strings.HasSuffix(r.Message, " Not done: step 2.") {
+		t.Fatalf("batch message %q", r.Message)
+	}
+}
+
+// An action the notice kept from running is not done either.
+func TestBatchStoppedBeforeActionByIdleReturn(t *testing.T) {
+	g, dev := newTestGateway(t)
+	g.SetAndroidHandBack(time.Minute)
+	s, _ := connect(t, g, "Lunch")
+	if err := g.TakeOver("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	expireTakeover(t, g)
+	r := s.Batch(t.Context(), BatchRequest{Steps: []Action{
+		{Tool: "launch", App: "Dinely"}, {Tool: "key", Key: "back"}, {Tool: "key", Key: "home"},
+	}})
+	mustStatus(t, r, StatusStale)
+	if len(r.Steps) != 1 || dev.Current() != "home" || !strings.HasSuffix(r.Message, " Not done: steps 1-3.") {
+		t.Fatalf("ran %d steps, screen %s, message %q", len(r.Steps), dev.Current(), r.Message)
+	}
 }
 
 func TestIdleReturnAfterHandoffEnds(t *testing.T) {
@@ -429,7 +450,7 @@ func TestIdleReturnAfterHandoffEnds(t *testing.T) {
 			if g.Devices()[0].Status == DeviceInControl {
 				t.Fatal("a finished handoff prevented the return")
 			}
-			checkIdleNotice(t, s.Observe(t.Context(), ObserveRequest{}))
+			checkIdleNotice(t, s.Observe(t.Context(), ObserveRequest{}), false)
 		})
 	}
 }
@@ -472,5 +493,115 @@ func TestIdleReturnOffSkipsScreenPoll(t *testing.T) {
 	defer g.mu.Unlock()
 	if !d.screenOff {
 		t.Fatal("polled the active phone's display with hand-back off")
+	}
+}
+
+// Once a result told the agent of the return, the automatic answer to its
+// handoff holds the phone no more: the agent goes on, or asks again and
+// hears the same, without a card.
+func TestIdleReturnToldFreesPhone(t *testing.T) {
+	for _, told := range []string{"action", "observe"} {
+		for _, next := range []string{"action", "handoff", "handoff with id"} {
+			t.Run(told+", then "+next, func(t *testing.T) {
+				g, dev := newTestGateway(t, func(o *Options) { o.MaxBlock = 20 * time.Millisecond })
+				g.SetAndroidHandBack(time.Minute)
+				s, _ := connect(t, g, "Lunch")
+				if err := g.TakeOver("pixel"); err != nil {
+					t.Fatal(err)
+				}
+				req := HandoffRequest{Reason: "Wait for control"}
+				h := s.Handoff(t.Context(), req)
+				mustStatus(t, h, StatusPending)
+				expireTakeover(t, g)
+				if told == "action" {
+					r := launch(s, "", "Dinely")
+					mustStatus(t, r, StatusStale)
+					checkIdleNotice(t, r, true)
+				} else {
+					checkIdleNotice(t, s.Observe(t.Context(), ObserveRequest{}), true)
+				}
+				g.mu.Lock()
+				steps := g.devices["pixel"].lease.task.steps
+				status := ""
+				for _, st := range steps {
+					if st.Tool == "phone_handoff" {
+						status = st.Status
+					}
+				}
+				_, open := g.apSteps[h.ApprovalID]
+				g.mu.Unlock()
+				if status != string(StatusSettled) || open {
+					t.Fatalf("handoff step %q, still held %v", status, open)
+				}
+				if next == "action" {
+					mustStatus(t, launch(s, "", "Dinely"), StatusSettled)
+					if dev.Current() == "home" {
+						t.Fatal("the action did not run")
+					}
+					return
+				}
+				if next == "handoff with id" {
+					req.ApprovalID = h.ApprovalID
+				}
+				r := s.Handoff(t.Context(), req)
+				mustStatus(t, r, StatusSettled)
+				checkIdleNotice(t, r, true)
+				if len(g.Needs()) != 0 {
+					t.Fatal("opened a card")
+				}
+				mustStatus(t, launch(s, "", "Dinely"), StatusSettled)
+			})
+		}
+	}
+}
+
+// A handoff opened after a return between calls: the notice comes with the
+// person's answer and must not deny it.
+func TestIdleReturnNoticeBesideAnswer(t *testing.T) {
+	g, _ := newTestGateway(t)
+	g.SetAndroidHandBack(time.Minute)
+	s, _ := connect(t, g, "Lunch")
+	if err := g.TakeOver("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	expireTakeover(t, g)
+	done := make(chan *Result, 1)
+	go func() { done <- s.Handoff(t.Context(), HandoffRequest{Reason: "Please sign in"}) }()
+	n := waitNeedKind(t, g, NeedHandoff)
+	if err := g.Decide(n.ID, Deny, ""); err != nil {
+		t.Fatal(err)
+	}
+	r := <-done
+	mustStatus(t, r, StatusDenied)
+	if !strings.Contains(r.Message, "declined") {
+		t.Fatalf("message %q", r.Message)
+	}
+	checkIdleNotice(t, r, false)
+}
+
+// Another call may tell the agent of the return, and forget the answer,
+// before a phone_handoff that waits for it wakes. That one gets the notice
+// too, whichever comes first.
+func TestIdleReturnToldWhileHandoffWaits(t *testing.T) {
+	g, _ := newTestGateway(t)
+	g.SetAndroidHandBack(time.Minute)
+	s, _ := connect(t, g, "Lunch")
+	for range 20 {
+		if err := g.TakeOver("pixel"); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan *Result, 1)
+		go func() { done <- s.Handoff(t.Context(), HandoffRequest{Reason: "Wait for control"}) }()
+		waitNeedKind(t, g, NeedHandoff)
+		g.mu.Lock()
+		l := g.devices["pixel"].lease
+		g.answerOpenHandoffsLocked(l, "", true)
+		g.resumeControlLocked(l.dev)
+		told, _ := g.forgetIdleAnswerLocked(l)
+		g.mu.Unlock()
+		g.settleForgotten(told)
+		r := <-done
+		mustStatus(t, r, StatusSettled)
+		checkIdleNotice(t, r, true)
 	}
 }

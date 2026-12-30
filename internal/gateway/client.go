@@ -690,10 +690,7 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 	// A manual note supersedes an automatic return the agent has yet to
 	// collect, whether it comes back with the old approval_id or without it.
 	l.autoNotice = false
-	var stale []approval.Info
-	if a := l.answer; a != nil && a.automatic {
-		stale = g.approvals.Forget(func(i approval.Info) bool { return i.ID == a.id })
-	}
+	stale, _ := g.forgetIdleAnswerLocked(l)
 	handoffs := g.answerOpenHandoffsLocked(l, note, false)
 	if len(handoffs) == 0 {
 		// The agent's next phone_handoff returns at once, with the note.
@@ -701,10 +698,7 @@ func (g *Gateway) HandBack(deviceID, note string) error {
 		l.lastUsed = time.Now()
 	}
 	g.mu.Unlock()
-	for _, info := range stale {
-		g.handoffAnswered(info)
-		g.approvalExpired(info)
-	}
+	g.settleForgotten(stale)
 	g.handBackEvents(l, handoffs)
 	return nil
 }

@@ -4,10 +4,44 @@ import (
 	"context"
 	"time"
 
+	"github.com/DIYgod/pinky/internal/approval"
 	"github.com/DIYgod/pinky/internal/driver"
 )
 
-const idleReturnMessage = "Pinky handed control back automatically after a period without input. The person did not answer a request. Observe the screen again before deciding what to do next."
+const idleReturnMessage = "Pinky handed control back automatically after a period without input."
+
+// idleNotice tells the agent of an automatic return. Only a request the
+// return ended went unanswered: without one the sentence would contradict
+// the person's answer to a later request in the same result.
+func idleNotice(unanswered bool) string {
+	msg := idleReturnMessage
+	if unanswered {
+		msg += " The person did not answer your request."
+	}
+	return msg + " Observe the screen again before deciding what to do next."
+}
+
+// forgetIdleAnswerLocked drops the automatic answer to a handoff from the
+// approval center once a result tells the agent of the return: it holds
+// the phone no more (approval.Center.Busy). The lease keeps it, so that a
+// phone_handoff that comes next still hears of the return instead of
+// opening a card. unanswered reports whether there was such a handoff. The
+// caller hands the forgotten ones to settleForgotten without g.mu.
+func (g *Gateway) forgetIdleAnswerLocked(l *lease) (told []approval.Info, unanswered bool) {
+	a := l.answer
+	if a == nil || !a.automatic {
+		return nil, false
+	}
+	return g.approvals.Forget(func(i approval.Info) bool { return i.ID == a.id }), true
+}
+
+// settleForgotten finishes the history steps of forgotten answers.
+func (g *Gateway) settleForgotten(infos []approval.Info) {
+	for _, info := range infos {
+		g.handoffAnswered(info)
+		g.approvalExpired(info)
+	}
+}
 
 type idleCheck struct {
 	lease    *lease

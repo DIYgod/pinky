@@ -556,9 +556,12 @@ func (g *Gateway) finish(l *lease, r *Result) *Result {
 	name := l.dev.name()
 	note := l.bgNote
 	l.bgNote = ""
+	var told []approval.Info
 	if l.autoNotice || r.idleReturn {
+		var unanswered bool
+		told, unanswered = g.forgetIdleAnswerLocked(l)
+		note = joinNote(note, idleNotice(unanswered || r.idleReturn))
 		r.idleReturn = true
-		note = joinNote(note, idleReturnMessage)
 		l.autoNotice = false
 	}
 	if r.Screen != nil {
@@ -568,6 +571,7 @@ func (g *Gateway) finish(l *lease, r *Result) *Result {
 		}
 	}
 	g.mu.Unlock()
+	g.settleForgotten(told)
 	if note != "" {
 		r.Message = joinNote(r.Message, note)
 	}
@@ -2487,6 +2491,13 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 		tell(false)
 		return g.finish(l, g.pendingResult(l, info))
 	case out.State == approval.Withdrawn:
+		if out.Reason == "expired" {
+			// Another call of the agent told it of the automatic return
+			// just before this one woke (forgetIdleAnswerLocked).
+			if r, ok := g.takeAnswer(ctx, l, info.ID, reason); ok {
+				return r
+			}
+		}
 		g.closeStep(info.ID, string(StatusDenied), 0)
 		tell(true)
 		g.mu.Lock()
@@ -2795,6 +2806,13 @@ func (s *Session) Batch(ctx context.Context, req BatchRequest) *Result {
 		// condition or until is refused (Session.Act).
 		out.Message = fmt.Sprintf("Stopped at step %d of %d, which waits for the person: to go on, repeat the batch from step %d on, with approval_id %q on that step.",
 			n, total, n, last.ApprovalID)
+	case last.idleReturn && (n < total || last.Status == StatusStale):
+		from := n + 1
+		if last.Status == StatusStale {
+			from = n // it did nothing either
+		}
+		out.Message = fmt.Sprintf("Stopped at step %d of %d: the person had the phone before it, so the screen may have changed. Not done: %s.",
+			n, total, stepSpan(from, total))
 	case n < total && last.unchanged:
 		out.Message = fmt.Sprintf("Stopped at step %d of %d: the switch it tapped is as it was. Not done: %s.",
 			n, total, stepSpan(n+1, total))
