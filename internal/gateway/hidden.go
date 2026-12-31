@@ -57,9 +57,14 @@ var errHiddenShot = errors.New("a blocked app's card is on the screen, and Pinky
 // hideHints are what hideParts knows of the blocked apps.
 type hideHints struct {
 	// system is set on the screens of the system UI and launchers, over an
-	// app too (screen.Screen.SystemInFront), and on the lock screen, where cards in recent apps and widgets are looked
-	// for.
+	// app too (screen.Screen.SystemInFront), and on the lock screen, where
+	// cards in recent apps and widgets are looked for.
 	system bool
+	// list is set where a phone may list its notifications without saying
+	// that they are any: on the lock screen, and with something of the
+	// system's in front of an app. A blocked app's is hidden there whatever
+	// its size, as elements placed by their text have a line's or none.
+	list bool
 	// blockedName reports whether a display name is a blocked app's.
 	blockedName func(name string) bool
 	// blockedApp reports whether an app id is a blocked app's; it may be
@@ -123,6 +128,18 @@ func hideParts(s *screen.Screen, h hideHints) int {
 			}
 			parts = append(parts, part{kind: partCard, r: e.Bounds, idx: i, label: e.Label, path: e.Path, id: e.ID})
 		}
+		if h.list {
+			// Too small to be a whole one: where it ends is not known, so
+			// it gets no place, which withholds screenshots. A name alone
+			// is no notification.
+			for i, e := range els {
+				if e.Source == screen.SourceOCR || e.Label == "" || e.Hidden || e.Bounds.W*e.Bounds.H >= minArea || insideAny(parts, e.Bounds) ||
+					isRowID(e.ID) || firstPart(e.Label) == "" {
+					continue
+				}
+				parts = append(parts, part{kind: partCard, idx: i, label: e.Label, path: e.Path, id: e.ID})
+			}
+		}
 	}
 
 	var blocked []part
@@ -150,8 +167,10 @@ func hideParts(s *screen.Screen, h hideHints) int {
 	at := map[int][]screen.Element{} // hidden elements, by the index they take
 	for _, p := range outer {
 		first := -1
+		unplaced := h.list && p.r.Empty()
 		for i, e := range els {
-			if i == p.idx || (!e.Bounds.Empty() && mostlyInside(e.Bounds, p.r)) {
+			// The text read from the picture may be of one without a place.
+			if i == p.idx || unplaced && e.Source == screen.SourceOCR || (!e.Bounds.Empty() && mostlyInside(e.Bounds, p.r)) {
 				drop[i] = true
 				if first < 0 {
 					first = i
@@ -222,8 +241,11 @@ func partBlocked(els []screen.Element, p part, h hideHints) bool {
 			return true
 		}
 	}
-	if p.kind != partNotification || len(h.texts) == 0 {
+	if p.kind != partNotification && !h.list || len(h.texts) == 0 {
 		return false
+	}
+	if p.kind == partCard {
+		text = []string{p.label}
 	}
 	all := normText(strings.Join(text, " "))
 	for _, t := range h.texts {
@@ -303,10 +325,10 @@ func inRecents(e screen.Element) bool {
 // firstPart is what a merged label says first: the app's name in a
 // notification row's header or an iPhone's notification.
 // The companion app joins a row's texts with ", ", uiautomator's merging
-// with " · ", and an iPhone with ", ".
+// with " · ", and an iPhone with ", " or its language's own mark.
 func firstPart(label string) string {
 	end := -1
-	for _, sep := range []string{",", " · ", "，"} {
+	for _, sep := range []string{",", " · ", "，", "、", "،", "\n"} {
 		if i := strings.Index(label, sep); i >= 0 && (end < 0 || i < end) {
 			end = i
 		}
@@ -613,7 +635,8 @@ func (g *Gateway) hideBlocked(ctx context.Context, d *device, dev driver.Device,
 	// Over an app an iPhone's driver names the app beneath: SystemInFront
 	// says that the elements are the system's (Notification Center).
 	system := s.Locked || s.SystemInFront || g.policy.IsSystem(s.App)
-	if !notes && !rows && !(system && mayHideCard(s)) {
+	list := s.Locked || s.SystemInFront
+	if !notes && !rows && !list && !(system && mayHideCard(s)) {
 		return nil
 	}
 	hs := g.hideStateOf(d)
@@ -623,12 +646,14 @@ func (g *Gateway) hideBlocked(ctx context.Context, d *device, dev driver.Device,
 			hs.remember(eventTexts(ev.Text))
 		}
 	}
-	h := hideHints{system: system, blockedName: blockedName, blockedApp: func(id string) bool {
+	h := hideHints{system: system, list: list, blockedName: blockedName, blockedApp: func(id string) bool {
 		_, b := g.policy.Blocked(screen.App{ID: id, Name: name(id)})
 		return b
 	}}
-	if rows {
+	if rows || list {
 		h.texts = hs.seenTexts()
+	}
+	if rows {
 		for _, n := range hs.notifications(ctx, dev) {
 			if _, b := g.policy.Blocked(screen.App{ID: n.App, Name: name(n.App)}); b {
 				h.texts = append(h.texts, noteTexts(n.Texts...)...)

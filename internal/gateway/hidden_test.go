@@ -390,6 +390,58 @@ func TestHideNotificationCellOnSpringBoard(t *testing.T) {
 	}
 }
 
+// On the lock screen and over an app, a blocked app's notification is hidden
+// whatever its size: placed by its text it has a line's place, or none.
+// Then it is hidden without a place, no picture is given, and the text read
+// from the picture goes too. A name alone, as an icon's, stays, and so does
+// everything of that size on the home screen.
+func TestHideNotificationWithoutItsSize(t *testing.T) {
+	small := screen.Rect{X: 60, Y: 620, W: 420, H: 44}
+	for _, c := range []struct {
+		name  string
+		label string
+		at    screen.Rect
+		h     hideHints
+		want  int
+	}{
+		{"a line's place", "Northbank, now, Card charged, €12.00", small, hideHints{list: true}, 1},
+		{"no place", "Northbank, now, Card charged, €12.00", screen.Rect{}, hideHints{list: true}, 1},
+		{"a Japanese comma", "Northbank、今、Card charged €12.00", small, hideHints{list: true}, 1},
+		{"an Arabic comma", "Northbank، Card charged €12.00", small, hideHints{list: true}, 1},
+		{"lines", "Northbank\nCard charged €12.00", small, hideHints{list: true}, 1},
+		{"by what it says", "3 notifications, Card charged, €12.00", small, hideHints{list: true, texts: noteTexts("Card charged, €12.00")}, 1},
+		{"by what it says, whole", "3 notifications, Card charged, €12.00", screen.Rect{X: 30, Y: 600, W: 1110, H: 230}, hideHints{list: true, texts: noteTexts("Card charged, €12.00")}, 1},
+		{"a name alone", "Northbank", small, hideHints{list: true}, 0},
+		{"another app's", "Chatter, now, Sam", small, hideHints{list: true}, 0},
+		{"the home screen", "Northbank, 1 new item", small, hideHints{}, 0},
+	} {
+		s := &screen.Screen{Width: 1170, Height: 2532, Elements: []screen.Element{
+			{Role: screen.RoleButton, Label: c.label, Source: screen.SourceTree, Bounds: c.at},
+			{Role: screen.RoleText, Label: "Card charged", Source: screen.SourceOCR, Bounds: screen.Rect{X: 60, Y: 670, W: 300, H: 44}},
+			{Role: screen.RoleText, Label: "Tuesday", Source: screen.SourceTree, Bounds: screen.Rect{X: 60, Y: 200, W: 300, H: 60}},
+		}}
+		c.h.system, c.h.blockedName = true, blockNames("Northbank")
+		if n := hideParts(s, c.h); n != c.want {
+			t.Errorf("%s: hid %d, want %d:\n%s", c.name, n, c.want, labels(s))
+			continue
+		}
+		text := labels(s)
+		if !strings.Contains(text, "Tuesday") {
+			t.Errorf("%s: another element is gone:\n%s", c.name, text)
+		}
+		if c.want == 0 {
+			continue
+		}
+		if strings.Contains(text, "charged") && c.name != "by what it says, whole" {
+			t.Errorf("%s: its text stays:\n%s", c.name, text)
+		}
+		_, _, err := coverHidden(image.NewRGBA(image.Rect(0, 0, 390, 844)), s)
+		if whole := c.at.H > 100; errors.Is(err, errHiddenShot) == whole {
+			t.Errorf("%s: picture: %v", c.name, err)
+		}
+	}
+}
+
 // With something of the system's in front of an app, whose name the read
 // has, a blocked app's cell is hidden and covered as on a system screen; on
 // the app's own screen a row that starts with such a name stays.
