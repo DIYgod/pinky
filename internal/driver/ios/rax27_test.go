@@ -100,6 +100,32 @@ func TestRAXFill(t *testing.T) {
 	}
 }
 
+// The home screen reuses the objects of one page's icons for another's: what
+// it told of the old icon is not the new one's.
+func TestRAXFillReusedObject(t *testing.T) {
+	icon := func(id uint64, label, ident string, typ int) raxElement {
+		return raxElement{Object: &axpObject{PID: 37, ID: id}, Label: label, Ident: ident, Type: typ, AXRole: axpRoleButton, Traits: traitButton}
+	}
+	s := &raxSession{}
+	s.learn([]raxElement{icon(1, "Contacts", "Contacts", xcIcon), icon(2, "Files", "Files", xcIcon)})
+	push := []raxElement{icon(1, "Podcasts", "", 0), icon(2, "Files", "", 0)}
+	got, known := s.fill(push)
+	if known {
+		t.Error("a reused object counted as known")
+	}
+	if e := got[0]; e.Ident != "" || e.Type != 0 || !e.Bare {
+		t.Errorf("Podcasts got what Contacts was: ident %q, type %d, bare %v", e.Ident, e.Type, e.Bare)
+	}
+	if e := got[1]; e.Ident != "Files" || e.Type != xcIcon || e.Bare {
+		t.Errorf("Files lost its own: ident %q, type %d, bare %v", e.Ident, e.Type, e.Bare)
+	}
+	// The second push says what it is now.
+	s.learn([]raxElement{icon(1, "Podcasts", "Podcasts", xcIcon)})
+	if got, known = s.fill(push); !known || got[0].Ident != "Podcasts" || got[0].Bare {
+		t.Errorf("after the second push: known %v, %+v", known, got[0])
+	}
+}
+
 // Rows behind iOS 27's floating tab bar (Clock › Alarms): a row whose middle
 // is under the bar keeps only the part above it, or goes.
 func TestRAXScreenElementsTabBar(t *testing.T) {
