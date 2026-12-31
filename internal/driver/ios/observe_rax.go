@@ -449,6 +449,11 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 		st.Trace = append(st.Trace, fmt.Sprintf(format, args...))
 	})
 	s.SystemInFront = !named && !locked && d.systemInFront(ctx, els[0], s.App)
+	// Which element has the focus, where none says so itself (appfocus.go).
+	appFocus := func() *axpObject { return nil }
+	if !locked && !s.SystemInFront {
+		appFocus = d.askAppFocus(ctx, rax, els)
+	}
 	if web := hasWeb(els); web || st.Complete {
 		// A read that ended early (the app's own two or three elements
 		// before the phone stopped answering) does not tell that a page
@@ -546,6 +551,9 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	if shown, n := shownInPicture(els, scale, si.Width, si.Height, lines); n > 0 {
 		els = shown
 		st.Trace = append(st.Trace, fmt.Sprintf("%d elements the phone calls not visible are in the picture", n))
+	}
+	if o := appFocus(); o != nil {
+		els = markAppFocus(els, o)
 	}
 	s.Elements, s.Keyboard, s.KeyboardFrame = raxScreenElements(els, scale, si.Width, si.Height, s.App.ID, covered...)
 	if window == windowUnsure {
@@ -693,8 +701,11 @@ const (
 // field, by the translator's role or a trait: an app's own field may have
 // the type of a button (GitHub issue #487, Flutter). The focus alone does
 // not say so, nor does a keyboard on the screen.
-func (e raxElement) typing() bool {
-	return e.Focused && (e.AXRole == axpRoleTextField || e.Traits&(traitTextEntry|traitIsEditing) != 0)
+func (e raxElement) typing() bool { return e.Focused && e.textEvidence() }
+
+// textEvidence is what typing goes by besides the focus.
+func (e raxElement) textEvidence() bool {
+	return e.AXRole == axpRoleTextField || e.Traits&(traitTextEntry|traitIsEditing) != 0
 }
 
 // takesText reports whether e, listed with role, is a text field: one by

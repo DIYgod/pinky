@@ -49,12 +49,20 @@ func TestTypeIntoFieldListedAsButton(t *testing.T) {
 		t.Fatalf("a refused type reached the phone: %+v", hd.Inputs()[n:])
 	}
 
-	focused.Store(true)
+	// A tap gives it the focus; typing by the same ref then taps no more.
+	hd.OnInput(func(in demo.Input) {
+		if in.Kind == "tap" {
+			focused.Store(true)
+		}
+	})
+	if res := tap(s, entry.Ref); res.Status != StatusSettled {
+		t.Fatalf("tapped it: %+v", res)
+	}
 	if res := s.Act(ctx, Call{}, entry); res.Status != StatusSettled {
 		t.Fatalf("typed by its ref once focused: %+v", res)
 	}
-	if in := hd.Inputs(); in[len(in)-1].Kind != "type" {
-		t.Errorf("the phone got %+v", in[n:])
+	if in := hd.Inputs()[n:]; len(in) != 2 || in[0].Kind != "tap" || in[1].Kind != "type" {
+		t.Errorf("the phone got %+v", in)
 	}
 	if res := s.Act(ctx, Call{}, search); res.Error != ErrInvalidArgument {
 		t.Fatalf("typed into the search button: %+v", res)

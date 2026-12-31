@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -16,6 +17,27 @@ import (
 type formPhone struct {
 	*windowPhone
 	field raxElement
+
+	mu       sync.Mutex
+	silent   bool // the field does not say whether it has the focus (attribute 28)
+	names    bool // the app names the field as its focused element (attribute 19)
+	other    bool // it names another element of that ID, of another process
+	button   bool // it names the button
+	onFocus  func() error
+	asked    int // requests for the focused element
+	requests int
+}
+
+func (p *formPhone) set(f func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	f()
+}
+
+func (p *formPhone) counts() (asked, requests int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.asked, p.requests
 }
 
 func newFormPhone(field raxElement) *formPhone {
@@ -29,10 +51,37 @@ func (p *formPhone) session() *raxSession {
 	s := idleRAX()
 	app, button, field := &axpObject{PID: 951, ID: 1, IsApp: true}, &axpObject{PID: 951, ID: 2}, &axpObject{PID: 951, ID: 3}
 	s.answer = func(r axpRequest) (*axpResponse, error) {
+		p.mu.Lock()
+		p.requests++
+		focus := r.Type == axpReqAttribute && r.Attribute == axpAttrFocusedElement
+		if focus {
+			p.asked++
+		}
+		wait := p.onFocus
+		p.mu.Unlock()
+		if focus && wait != nil {
+			if err := wait(); err != nil {
+				return nil, err
+			}
+		}
+		p.mu.Lock()
+		defer p.mu.Unlock()
 		ok := func(v any) (*axpResponse, error) { return &axpResponse{RequestType: r.Type, Result: v}, nil }
 		switch {
 		case r.Type == axpReqFrontmostApp:
 			return ok(app)
+		case focus && *r.Object != *app:
+			return nil, fmt.Errorf("test: asked %+v for the focus", r.Object)
+		case focus && p.other:
+			return ok(&axpObject{PID: 952, ID: field.ID})
+		case focus && p.button:
+			return ok(button)
+		case focus && p.names:
+			return ok(field)
+		case focus:
+			return ok(nil)
+		case r.Type == axpReqAttribute && r.Attribute == axpAttrValue && *r.Object == *field:
+			return ok(p.field.Value)
 		case r.Type == axpReqAttributes && r.Object.ID == app.ID:
 			return ok(axpDict{axpAttrFrame: axpRect{W: 1376, H: 1032}, axpAttrChildren: []any{button, field}})
 		case r.Type == axpReqAttributes && r.Object.ID == button.ID:
@@ -40,9 +89,13 @@ func (p *formPhone) session() *raxSession {
 				axpAttrIsVisible: true, axpAttrAutomationType: uint64(xcButton), axpAttrRole: uint64(axpRoleButton), axpAttrTraits: uint64(traitButton)})
 		case r.Type == axpReqAttributes && r.Object.ID == field.ID:
 			f := p.field
-			return ok(axpDict{axpAttrFrame: axpRect{X: 100, Y: 200, W: 300, H: 44}, axpAttrLabel: f.Label, axpAttrValue: f.Value,
+			ad := axpDict{axpAttrFrame: axpRect{X: 100, Y: 200, W: 300, H: 44}, axpAttrLabel: f.Label, axpAttrValue: f.Value,
 				axpAttrPlaceholder: f.Placeholder, axpAttrIsElement: true, axpAttrIsVisible: true, axpAttrIsFocused: f.Focused,
-				axpAttrAutomationType: uint64(f.Type), axpAttrRole: uint64(f.AXRole), axpAttrTraits: f.Traits})
+				axpAttrAutomationType: uint64(f.Type), axpAttrRole: uint64(f.AXRole), axpAttrTraits: f.Traits}
+			if p.silent {
+				delete(ad, axpAttrIsFocused)
+			}
+			return ok(ad)
 		}
 		return nil, fmt.Errorf("test: no answer to request %d, attribute %d", r.Type, r.Attribute)
 	}

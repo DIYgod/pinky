@@ -499,16 +499,29 @@ func (s *raxSession) alive() bool {
 
 // request sends one request and waits for its answer.
 func (s *raxSession) request(ctx context.Context, r axpRequest) (*axpResponse, error) {
+	return s.requestUnless(ctx, r, nil)
+}
+
+// requestUnless is request that sends nothing once off is set, which leaves
+// the session as it was: for a caller that may give up while others' requests
+// go first. One already sent has to run to its answer, or its timeout.
+func (s *raxSession) requestUnless(ctx context.Context, r axpRequest, off *atomic.Bool) (*axpResponse, error) {
 	b, err := archiveAXPRequest(r)
 	if err != nil {
 		return nil, err
 	}
 	s.reqMu.Lock()
 	defer s.reqMu.Unlock()
+	if off != nil && off.Load() {
+		return nil, errRAXSkipped
+	}
 	w := make(chan *axpResponse, 1)
 	s.mu.Lock()
 	if s.broken {
 		s.mu.Unlock()
+		if off != nil {
+			return nil, errRAXSkipped // another request's timeout, not this one's
+		}
 		return nil, errRAXTimeout
 	}
 	select {
@@ -560,6 +573,9 @@ func (s *raxSession) request(ctx context.Context, r axpRequest) (*axpResponse, e
 		return fail(errRAXClosed)
 	}
 }
+
+// errRAXSkipped is requestUnless's error for a request it did not send.
+var errRAXSkipped = errors.New("remote accessibility: request not sent")
 
 func errClosed(c *dtx.Connection) error {
 	if err := c.Err(); err != nil {
