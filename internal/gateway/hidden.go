@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -131,10 +132,17 @@ func hideParts(s *screen.Screen, h hideHints) int {
 		if h.list {
 			// Too small to be a whole one: where it ends is not known, so
 			// it gets no place, which withholds screenshots. A name alone
-			// is no notification.
+			// is no notification. One in a blocked card goes with that;
+			// any other element around it, such as the list's, says nothing.
+			taken := rows[:len(rows):len(rows)]
+			for _, p := range parts[len(rows):] {
+				if partBlocked(els, p, h) {
+					taken = append(taken, p)
+				}
+			}
 			for i, e := range els {
-				if e.Source == screen.SourceOCR || e.Label == "" || e.Hidden || e.Bounds.W*e.Bounds.H >= minArea || insideAny(parts, e.Bounds) ||
-					isRowID(e.ID) || firstPart(e.Label) == "" {
+				if e.Source == screen.SourceOCR || e.Label == "" || e.Hidden || e.Bounds.W*e.Bounds.H >= minArea || insideAny(taken, e.Bounds) ||
+					isRowID(e.ID) || len(firstParts(e.Label)) == 0 {
 					continue
 				}
 				parts = append(parts, part{kind: partCard, idx: i, label: e.Label, path: e.Path, id: e.ID})
@@ -222,7 +230,7 @@ func partBlocked(els []screen.Element, p part, h hideHints) bool {
 	if app, _ := screen.NotificationApp(p.id); app != "" && h.blockedApp != nil && h.blockedApp(app) {
 		return true
 	}
-	names := []string{p.label, firstPart(p.label)}
+	names := append([]string{p.label}, firstParts(p.label)...)
 	var text []string
 	if p.kind == partNotification {
 		text = append(text, p.label)
@@ -245,7 +253,7 @@ func partBlocked(els []screen.Element, p part, h hideHints) bool {
 		return false
 	}
 	if p.kind == partCard {
-		text = []string{p.label}
+		return cardSays(p.label, h.texts)
 	}
 	all := normText(strings.Join(text, " "))
 	for _, t := range h.texts {
@@ -322,21 +330,66 @@ func inRecents(e screen.Element) bool {
 	return false
 }
 
-// firstPart is what a merged label says first: the app's name in a
-// notification row's header or an iPhone's notification.
-// The companion app joins a row's texts with ", ", uiautomator's merging
-// with " · ", and an iPhone with ", " or its language's own mark.
-func firstPart(label string) string {
-	end := -1
-	for _, sep := range []string{",", " · ", "，", "、", "،", "\n"} {
-		if i := strings.Index(label, sep); i >= 0 && (end < 0 || i < end) {
-			end = i
+// partMarks are what a merged label has between its parts: the companion app
+// joins a row's texts with ", ", uiautomator's merging with " · ", and an
+// iPhone with ", " or its language's own mark.
+var partMarks = []string{",", " · ", "，", "、", "،", "\n"}
+
+// firstParts are what a merged label may say first, the app's name in a
+// notification row's header or an iPhone's notification: the text before
+// each of its marks, shortest first, as a name may hold one itself
+// ("Foo, Inc"). None when the label has no mark.
+func firstParts(label string) []string {
+	const most = 6 // no name holds more
+	var out []string
+	for i := range label {
+		for _, m := range partMarks {
+			if !strings.HasPrefix(label[i:], m) {
+				continue
+			}
+			if t := strings.TrimSpace(label[:i]); t != "" {
+				out = append(out, t)
+			}
+			break
+		}
+		if len(out) == most {
+			break
 		}
 	}
-	if end < 0 {
-		return ""
+	return out
+}
+
+// cardSays reports whether a card's label holds one of a blocked app's
+// notification texts: a long one anywhere, a short one ("到账") only as a
+// whole part, as other apps' notifications may say it too.
+func cardSays(label string, texts []string) bool {
+	all := normText(label)
+	var parts []string
+	for _, t := range texts {
+		short := 10
+		if wideText(t) {
+			short = 6
+		}
+		if utf8.RuneCountInString(t) >= short {
+			if strings.Contains(all, t) {
+				return true
+			}
+			continue
+		}
+		if parts == nil {
+			rest := label
+			for _, m := range partMarks {
+				rest = strings.ReplaceAll(rest, m, "\n")
+			}
+			for _, p := range strings.Split(rest, "\n") {
+				parts = append(parts, normText(p))
+			}
+		}
+		if slices.Contains(parts, t) {
+			return true
+		}
 	}
-	return strings.TrimSpace(label[:end])
+	return false
 }
 
 func insideAny(parts []part, r screen.Rect) bool {
@@ -383,17 +436,18 @@ const (
 func normText(s string) string {
 	s = strings.Join(strings.Fields(strings.ToLower(s)), " ")
 	n := utf8.RuneCountInString(s)
-	wide := false
-	for _, r := range s {
-		if unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul) {
-			wide = true
-			break
-		}
-	}
-	if n < minNoteText && !(wide && n >= minNoteWide) {
+	if n < minNoteText && !(wideText(s) && n >= minNoteWide) {
 		return ""
 	}
 	return s
+}
+
+// wideText reports whether a text has Chinese, Japanese or Korean letters,
+// a few of which say as much as a word.
+func wideText(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool {
+		return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul)
+	})
 }
 
 // noteTexts are the texts of a notification to look for in rows.

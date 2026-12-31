@@ -7,6 +7,7 @@ import (
 	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -185,17 +186,61 @@ func TestHideRecentsNameWithoutCard(t *testing.T) {
 	}
 }
 
-func TestFirstPart(t *testing.T) {
-	cases := map[string]string{
-		"Shell, •, now, Card statement ready, Your balance is 1,234.56":    "Shell",
-		"Shell · • · now · Alerted · Your balance is 1,234.56, due 12 Nov": "Shell",
-		"招商银行，交易提醒":                                                        "招商银行",
-		"Settings":                                                         "",
-		"Chase, 2m ago, Payment received":                                  "Chase",
+func TestFirstParts(t *testing.T) {
+	cases := map[string][]string{
+		"Shell, •, now, Card statement ready": {"Shell", "Shell, •", "Shell, •, now"},
+		"Shell · • · now, due 12 Nov":         {"Shell", "Shell · •", "Shell · • · now"},
+		"招商银行，交易提醒":                           {"招商银行"},
+		"Settings":                            nil,
+		"甲、乙, now":                            {"甲", "甲、乙"},
+		"a,b,c,d,e,f,g,h":                     {"a", "a,b", "a,b,c", "a,b,c,d", "a,b,c,d,e", "a,b,c,d,e,f"},
+		", now":                               nil,
 	}
 	for in, want := range cases {
-		if got := firstPart(in); got != want {
-			t.Errorf("firstPart(%q) = %q, want %q", in, got, want)
+		if got := firstParts(in); !slices.Equal(got, want) {
+			t.Errorf("firstParts(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A short text counts only as a whole part of a card.
+func TestCardSays(t *testing.T) {
+	for _, c := range []struct {
+		label, text string
+		want        bool
+	}{
+		{"3 条通知, 到账, 现在", "到账", true},
+		{"Chatter, 现在, Sam, 工资到账了吗", "到账", false},
+		{"Calendar, 明天, 给妈妈打电话", "妈妈", false},
+		{"2 notifications, Payment, now", "Payment", true},
+		{"Chatter, now, Payment received?", "Payment", false},
+		{"2 notifications: Card charged, €12.00 at Café Lumen", "Card charged, €12.00", true},
+	} {
+		if got := cardSays(c.label, noteTexts(c.text)); got != c.want {
+			t.Errorf("%q says %q: %v, want %v", c.label, c.text, got, c.want)
+		}
+	}
+}
+
+// A small notification is found inside a large element that is no blocked
+// app's, and goes with one that is.
+func TestHideSmallNotificationInAList(t *testing.T) {
+	for _, c := range []struct {
+		around string
+		at     screen.Rect
+		placed bool
+	}{
+		{"Notification Center", screen.Rect{X: 0, Y: 100, W: 1170, H: 2200}, false},
+		{"Northbank, 2 notifications", screen.Rect{X: 30, Y: 600, W: 1110, H: 230}, true},
+	} {
+		s := &screen.Screen{Width: 1170, Height: 2532, Elements: []screen.Element{
+			{Role: screen.RoleOther, Label: c.around, Source: screen.SourceTree, Bounds: c.at},
+			{Role: screen.RoleButton, Label: "Northbank, now, Card charged", Source: screen.SourceTree, Bounds: screen.Rect{X: 60, Y: 620, W: 420, H: 44}},
+		}}
+		hideParts(s, hideHints{system: true, list: true, blockedName: blockNames("Northbank")})
+		h := hiddenOf(s)
+		if len(h) != 1 || h[0].Bounds.Empty() == c.placed || strings.Contains(labels(s), "charged") {
+			t.Errorf("in %q:\n%s", c.around, labels(s))
 		}
 	}
 }
@@ -411,6 +456,7 @@ func TestHideNotificationWithoutItsSize(t *testing.T) {
 		{"lines", "Northbank\nCard charged €12.00", small, hideHints{list: true}, 1},
 		{"by what it says", "3 notifications, Card charged, €12.00", small, hideHints{list: true, texts: noteTexts("Card charged, €12.00")}, 1},
 		{"by what it says, whole", "3 notifications, Card charged, €12.00", screen.Rect{X: 30, Y: 600, W: 1110, H: 230}, hideHints{list: true, texts: noteTexts("Card charged, €12.00")}, 1},
+		{"a name with a mark", "Foo, Inc, now, Card charged, €12.00", small, hideHints{list: true}, 1},
 		{"a name alone", "Northbank", small, hideHints{list: true}, 0},
 		{"another app's", "Chatter, now, Sam", small, hideHints{list: true}, 0},
 		{"the home screen", "Northbank, 1 new item", small, hideHints{}, 0},
@@ -420,7 +466,7 @@ func TestHideNotificationWithoutItsSize(t *testing.T) {
 			{Role: screen.RoleText, Label: "Card charged", Source: screen.SourceOCR, Bounds: screen.Rect{X: 60, Y: 670, W: 300, H: 44}},
 			{Role: screen.RoleText, Label: "Tuesday", Source: screen.SourceTree, Bounds: screen.Rect{X: 60, Y: 200, W: 300, H: 60}},
 		}}
-		c.h.system, c.h.blockedName = true, blockNames("Northbank")
+		c.h.system, c.h.blockedName = true, blockNames("Northbank", "Foo, Inc")
 		if n := hideParts(s, c.h); n != c.want {
 			t.Errorf("%s: hid %d, want %d:\n%s", c.name, n, c.want, labels(s))
 			continue
