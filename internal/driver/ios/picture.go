@@ -28,9 +28,9 @@ import (
 //
 // The hardware decoder costs about 3 ms of CPU a frame on an M4 Pro, a
 // sixth of a core while frames come, which they do for about 8 s after
-// each change. Without FFmpeg or a hardware decoder, or when pictures take
-// too long, the grader turns itself off; the sizes then decide alone, as
-// they do whenever a frame's picture is unknown.
+// each change. Without FFmpeg or a hardware decoder the grader turns itself
+// off, and while pictures take too long it pauses (gradePause); the sizes
+// then decide alone, as they do whenever a frame's picture is unknown.
 
 const (
 	// pictureQuiet is how long the pictures must have held still, in the
@@ -75,13 +75,23 @@ const (
 	pictureStep = 100 * time.Millisecond
 	// pictureQueue is how many frames may wait for the grader. A frame
 	// that finds the queue full makes it skip to the next key frame, and
-	// pictureOverflows of them turn it off.
+	// pictureOverflows of them pause it.
 	pictureQueue     = 64
 	pictureOverflows = 3
 	// pictureBudget is the most time a picture may take the grader on
-	// average, decoding included, before it turns itself off: about 4 ms
-	// is usual (median 4.4 ms, 99th percentile 8.4 ms on an M4 Pro).
-	pictureBudget = 8 * time.Millisecond
+	// average, decoding included, before it pauses: about 4 ms is usual on
+	// an M4 Pro (median 4.4 ms, 99th percentile 8.4 ms). It is time by the
+	// clock, so a busy computer counts too, and on an M1 Pro moments above
+	// 8 ms came in nearly every task (GitHub issue #488); frames come every
+	// 16.7 ms.
+	pictureBudget = 12 * time.Millisecond
+	// pictureSlow is how many pictures in a row the average must stay over
+	// pictureBudget: about two seconds of frames.
+	pictureSlow = 120
+	// The grader pauses for pausePictures, and twice as long each time it
+	// has to again, up to pausePicturesMax.
+	pausePictures    = 15 * time.Second
+	pausePicturesMax = 4 * time.Minute
 	// thumbScale is how many pixels of a picture, across and down, make
 	// one of its thumbnail: a phone's 1136×2464 picture makes the 142×308
 	// thumbnails the trace analysis compared.
@@ -391,7 +401,48 @@ type grader struct {
 	ch        chan gradeUnit
 	needKey   bool        // frames skip it until a key frame comes (m.mu)
 	overflows int         // frames that found its queue full (m.mu)
-	off       atomic.Bool // it turned itself off
+	off       atomic.Bool // it turned itself off, or pauses
+	pauses    int         // how often it paused before (m.mu)
+	resume    time.Time   // when a paused one starts again, zero for one that stays off (m.mu)
+}
+
+// pictureCost follows what pictures take the grader.
+type pictureCost struct {
+	mean time.Duration // a moving average
+	n    int           // pictures so far
+	over int           // how many in a row the average was over pictureBudget
+}
+
+// add takes the next picture's time and reports whether pictures take too
+// long: not for a moment, but for pictureSlow of them.
+func (c *pictureCost) add(d time.Duration) bool {
+	c.n++
+	c.mean += (d - c.mean) / 16
+	if c.n < 60 || c.mean <= pictureBudget {
+		c.over = 0
+		return false
+	}
+	c.over++
+	return c.over >= pictureSlow
+}
+
+// gradePause is how long a grader that paused n times before pauses now.
+func gradePause(n int) time.Duration {
+	return min(pausePictures<<min(n, 8), pausePicturesMax)
+}
+
+// pauseLocked pauses grader g: the first frame after its pause starts
+// another in its place (feedLocked). One that pauses already, or that was
+// replaced or stopped while it worked through its queue, is left alone. m.mu
+// is held.
+func (m *media) pauseLocked(g *grader, why string, args ...any) {
+	if g.off.Load() || m.grader != g {
+		return
+	}
+	d := gradePause(g.pauses)
+	g.resume = time.Now().Add(d)
+	g.off.Store(true)
+	go logTo(m.log.Load()).Info("iphone: telling a still screen by frame sizes alone for a while: "+why, append(args, "for", d, "pauses", g.pauses+1)...)
 }
 
 // gradeUnit is a frame on its way to the grader.
@@ -411,24 +462,34 @@ func (m *media) gradePictures(on bool) {
 	defer m.mu.Unlock()
 	switch g := m.grader; {
 	case on && g == nil && !m.stopped.Load():
-		g = &grader{ch: make(chan gradeUnit, pictureQueue), needKey: true}
-		m.grader = g
-		go m.grade(g)
-		go m.requestKeyFrame()
+		m.startGraderLocked(0)
 	case !on && g != nil:
 		m.grader = nil
 		close(g.ch)
 	}
 }
 
+// startGraderLocked starts a grader, one that paused pauses times before
+// (m.mu held).
+func (m *media) startGraderLocked(pauses int) {
+	g := &grader{ch: make(chan gradeUnit, pictureQueue), needKey: true, pauses: pauses}
+	m.grader = g
+	go m.grade(g)
+	go m.requestKeyFrame()
+}
+
 // feedLocked hands the grader a frame without holding up the receiver: a
 // grader that falls behind skips to the next key frame, which it asks for,
-// and one that keeps falling behind turns off. While it waits for a key
+// and one that keeps falling behind pauses. While it waits for a key
 // frame, the frames that come instead ask for one again every keyRepeat:
 // the phone may not answer a request while its screen holds still, and
 // sends no frame then anyway (m.mu held).
 func (m *media) feedLocked(g *grader, u gradeUnit) {
 	if g.off.Load() {
+		if m.grader == g && !g.resume.IsZero() && !time.Now().Before(g.resume) {
+			close(g.ch)
+			m.startGraderLocked(g.pauses + 1)
+		}
 		return
 	}
 	if g.needKey {
@@ -450,8 +511,7 @@ func (m *media) feedLocked(g *grader, u gradeUnit) {
 	}
 	g.needKey = true
 	if g.overflows++; g.overflows >= pictureOverflows {
-		g.off.Store(true)
-		go logTo(m.log.Load()).Info("iphone: telling a still screen by frame sizes alone: the decoder fell behind", "times", g.overflows)
+		m.pauseLocked(g, "the decoder fell behind", "times", g.overflows)
 		return
 	}
 	go m.requestKeyFrame()
@@ -481,8 +541,7 @@ func (m *media) grade(g *grader) {
 		acc     []uint64
 		pending []gradeUnit // frames sent to the decoder whose pictures have not come out
 		skip    bool        // the decoder refused a frame: skip to a key frame
-		cost    time.Duration
-		pics    int
+		cost    pictureCost
 	)
 	defer func() {
 		if dec != nil {
@@ -490,7 +549,10 @@ func (m *media) grade(g *grader) {
 		}
 	}()
 	off := func(why string, args ...any) {
+		m.mu.Lock()
 		g.off.Store(true)
+		g.resume = time.Time{} // also of one that paused meanwhile
+		m.mu.Unlock()
 		logTo(m.log.Load()).Info("iphone: telling a still screen by frame sizes alone: "+why, args...)
 	}
 	for u := range g.ch {
@@ -552,9 +614,10 @@ func (m *media) grade(g *grader) {
 			continue
 		}
 		if !opened {
-			cost += (time.Since(start) - cost) / 16
-			if pics++; pics >= 60 && cost > pictureBudget && !pictureSoftware {
-				off("pictures take too long", "mean", cost.Round(100*time.Microsecond))
+			if cost.add(time.Since(start)) && !pictureSoftware {
+				m.mu.Lock()
+				m.pauseLocked(g, "pictures take too long", "mean", cost.mean.Round(100*time.Microsecond), "pictures", cost.n)
+				m.mu.Unlock()
 				return
 			}
 		}

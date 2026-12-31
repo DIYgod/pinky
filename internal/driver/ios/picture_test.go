@@ -545,3 +545,90 @@ func TestGradePictures(t *testing.T) {
 		}
 	}
 }
+
+// Pictures that take long for a moment do not pause the grader; ones that go
+// on doing so for about two seconds do (GitHub issue #488).
+func TestPictureCost(t *testing.T) {
+	var c pictureCost
+	add := func(n int, d time.Duration) int {
+		for i := range n {
+			if c.add(d) {
+				return i + 1
+			}
+		}
+		return 0
+	}
+	if n := add(300, 5*time.Millisecond); n != 0 {
+		t.Fatalf("paused at usual pictures (%d)", n)
+	}
+	if n := add(60, 30*time.Millisecond) + add(300, 5*time.Millisecond); n != 0 {
+		t.Fatalf("paused after a second of slow pictures (%d)", n)
+	}
+	if n := add(1000, 10*time.Millisecond); n != 0 {
+		t.Fatalf("paused at pictures that keep up (%d)", n)
+	}
+	if n := add(400, 20*time.Millisecond); n < pictureSlow || n > 2*pictureSlow {
+		t.Fatalf("paused after %d slow pictures, want about %d", n, pictureSlow)
+	}
+}
+
+func TestGradePause(t *testing.T) {
+	for n, want := range []time.Duration{15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 4 * time.Minute} {
+		if got := gradePause(n); got != want {
+			t.Errorf("after %d pauses: %v, want %v", n, got, want)
+		}
+	}
+	if got := gradePause(1000); got != pausePicturesMax {
+		t.Errorf("after many: %v", got)
+	}
+}
+
+// A paused grader takes no frames until its pause is over; the next frame
+// then starts another, which waits for a key frame. One that turned itself
+// off stays off.
+func TestGraderResumes(t *testing.T) {
+	m := &media{codec: driver.H264}
+	g := &grader{ch: make(chan gradeUnit, pictureQueue), pauses: 1}
+	m.grader = g
+	feed := func() {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.feedLocked(m.grader, gradeUnit{at: time.Now()})
+	}
+	m.mu.Lock()
+	m.pauseLocked(g, "test")
+	m.mu.Unlock()
+	feed()
+	m.mu.Lock()
+	until := g.resume
+	m.pauseLocked(g, "test, again")
+	if g.resume != until {
+		t.Error("one that pauses already pauses longer")
+	}
+	m.mu.Unlock()
+	if m.grader != g || len(g.ch) != 0 {
+		t.Fatal("a paused grader took a frame, or ended early")
+	}
+	if left := time.Until(g.resume); left < 29*time.Second || left > 30*time.Second {
+		t.Errorf("the second pause lasts %v", left)
+	}
+	m.mu.Lock()
+	g.resume = time.Now()
+	m.mu.Unlock()
+	feed()
+	m.mu.Lock()
+	next := m.grader
+	if next == g || next.off.Load() || next.pauses != 2 || !next.needKey {
+		t.Fatalf("after the pause: the same %v, off %v, pauses %d, needs a key frame %v", next == g, next.off.Load(), next.pauses, next.needKey)
+	}
+	if _, open := <-g.ch; open {
+		t.Error("the paused one's queue stays open")
+	}
+	next.off.Store(true) // as without a hardware decoder
+	m.mu.Unlock()
+	feed()
+	if m.grader != next {
+		t.Error("one that turned itself off was started again")
+	}
+	m.gradePictures(false)
+}
