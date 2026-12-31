@@ -211,6 +211,7 @@ func (a *app) removePhone() {
 // forgetPhone drops what the client keeps about a removed phone, so it
 // starts afresh should it come back.
 func (a *app) forgetPhone(id string, history bool) {
+	a.dropFromCanvases(id)
 	pin := &a.pin
 	for _, m := range []map[string]bool{pin.saved, pin.asked, pin.unlocking, pin.later, pin.wrong} {
 		delete(m, id)
@@ -229,6 +230,7 @@ func (a *app) forgetPhone(id string, history bool) {
 	delete(a.bg.on, id)
 	delete(a.bg.busy, id)
 	delete(a.bg.phone, id)
+	delete(a.bg.phoneAt, id)
 	a.setHideScreen(id, false)
 	a.forgetTraffic(id)
 	comp := &a.comp

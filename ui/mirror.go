@@ -92,19 +92,19 @@ type mirror struct {
 	compose   string       // an input method's composition
 	downAt    screen.Point // where the finger of down is, for liftFinger
 
-	// What the person does with the phone's page and its own window, for
-	// pageStill: whether the pointer is on the screen of each; lookedAt,
-	// when it last was or the last input came; and usedAt, when the views
-	// were last used: opened, their first picture shown, the pointer moved
-	// on the screen or onto it, input or another call to the phone, and
-	// the end of what kept them live (busy). A pointer that only rests on
-	// the screen does not count as use.
+	// What the person does with the phone's page, or the phone on a canvas,
+	// and its own window, for pageStill: whether the pointer is on the screen
+	// of each; lookedAt, when it last was or the last input came; and usedAt,
+	// when the views were last used: opened, their first picture shown, the
+	// pointer moved on the screen or onto it, input or another call to the
+	// phone, and the end of what kept them live (busy). A pointer that only
+	// rests on the screen does not count as use.
 	pointerOn bool
 	windowOn  bool
 	lookedAt  time.Time
 	usedAt    time.Time
 	busy      bool // a task, the person, a handoff or an unlock had the phone when pageStill last looked
-	pageSeq   int  // the last build of the main window that showed the phone's page
+	pageSeq   int  // the last build of the main window that showed the phone's page, or the phone on a canvas
 	lookDue   bool // a timer is pending to look again (lookLater), at lookBy
 	lookBy    time.Time
 	waking    bool // a still's stream was opened again and has sent no picture yet
@@ -120,13 +120,14 @@ type mirror struct {
 }
 
 // surface is where a mirror shows. One mirror, and its one stream, may show
-// on the phone's page and in the phone's own window at once.
+// on the phone's page, or on a canvas, and in the phone's own window at once.
 type surface int
 
 const (
 	onPage   surface = iota // the phone's page in the main window
 	onTile                  // a tile of All phones, which takes no input
 	onWindow                // the phone's own window (phonewindow.go)
+	onCanvas                // a canvas in the main window (canvasview.go)
 	surfaces
 )
 
@@ -761,6 +762,8 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 		way = a.waitingWay(t, step)
 	}
 	scr := mg.Box(c).Fill().Radius(radius).Clip().Background(hex("#000000"))
+	// Shown this small, the screen takes the short words of a tile.
+	small := tile || (where == onCanvas && box[0] < mirrorSmall)
 	if !tile && !m.agent {
 		// Keep an iPhone live while hovered and for a while after (pageStill).
 		// pageStill ran earlier in this build, so rebuild when hover changes.
@@ -780,13 +783,16 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 	}
 	paused, waking := !tile && !a.unseen && a.paused(m, d), !tile && a.wakingStill(m, d)
 	dropping := !tile && m.dropping(time.Now())
-	dropPill := dropping && m.dropTyped && m.inputOn == where
+	dropPill := dropping && m.dropTyped && m.inputOn == where && (where != onCanvas || box[0] >= stillPillMin+24)
 	switch {
 	case m.agent:
 		scr.Label(locales.MirrorAgentScreenLabel(agentOrTheAgent(t), d.Info.Name))
 	case !tile:
 		scr.Focusable().FocusRing(false).Cursor(mg.CursorPointer).Label(locales.MirrorScreenLabel(d.Info.Name)).
 			HandleInput(func(ev mg.InputEvent) bool {
+				if where == onCanvas && a.canvasInput(d.Info.ID, ev) {
+					return false // the canvas's, not the phone's
+				}
 				m.lookedAt, m.usedAt = time.Now(), time.Now()
 				if m.state == "still" {
 					a.post(func() {}) // build again, live (pageStill)
@@ -796,6 +802,9 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 				m.inputOn = where
 				return a.mirrorInput(m, d, ev)
 			})
+		if where == onCanvas && a.cv.now.focus == d.Info.ID {
+			scr.Focus() // selected on the canvas other than by a press here
+		}
 		scr.TextCaret(mg.Rect{X: box[0]/2 - 1, Y: box[1] * 0.8, W: 2, H: 20})
 	}
 	scr.Draw(func(pt *mg.Painter, r mg.Rect) {
@@ -897,13 +906,13 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			pill := mg.Row(c).Attach(mg.AnchorCenter, mg.AnchorCenter).Top(box[1]*0.04).Gap(8).AlignItems(mg.Center).
 				Padding(9, 14).Radius(999).Background(mg.RGBA(255, 255, 255, 0.14)).Border(1, mg.RGBA(255, 255, 255, 0.22)).
 				TextColor(hex("#ffffff")).Opacity(shown).PassThrough()
-			if tile {
+			if small {
 				pill.Padding(6, 10).Gap(6)
 			}
 			pill.Children(func() {
 				mg.Icon(c, icLock).FontSize(iconBody)
 				label := locales.MirrorLocked(d.Info.Name)
-				if tile {
+				if small {
 					label = locales.MirrorLockedTile()
 				}
 				mg.Text(c, label).FontSize(fsBody).FontWeight(fwSemibold).NoWrap()
@@ -917,31 +926,32 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			mg.Column(c).Attach(mg.AnchorCenter, mg.AnchorCenter).Top(box[1] * 0.04).Gap(8).AlignItems(mg.Center).PassThrough().Children(func() {
 				pill := mg.Row(c).Gap(8).AlignItems(mg.Center).Padding(9, 14).Radius(999).
 					Background(mg.RGBA(255, 255, 255, 0.14)).Border(1, mg.RGBA(255, 255, 255, 0.22)).TextColor(hex("#ffffff")).PassThrough()
-				if tile {
+				if small {
 					pill.Padding(6, 10).Gap(6)
 				}
 				pill.Children(func() {
 					mg.Icon(c, icMoon).FontSize(iconBody)
 					label := locales.MirrorScreenOff(d.Info.Name)
-					if tile {
+					if small {
 						label = locales.MirrorScreenOffTile()
 					}
 					mg.Text(c, label).FontSize(fsBody).FontWeight(fwSemibold).NoWrap()
 				})
-				if _, canWake := a.api.(screenWaker); canWake && !tile {
+				if _, canWake := a.api.(screenWaker); canWake && !small {
 					mg.Text(c, locales.MirrorScreenOffWake()).FontSize(fsSmall).TextColor(hex("#d0d0d8")).PassThrough()
 				}
 			})
 		case tile && m.state == "still" && m.bitmap != nil:
 			// An idle iPhone's tile holds its last picture (stillFor): say so,
 			// or the phone seems to have frozen while it goes on changing.
-			mg.Text(c, locales.MirrorNotLiveTile()).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(10).Padding(3, 8).Radius(999).
-				Background(mg.RGBA(20, 20, 24, 0.72)).TextColor(hex("#ffffff")).FontSize(fsSmall).NoWrap().PassThrough()
+			notLivePill(c)
 		case paused:
 			// The page and the phone's own window hold an iPhone's last
 			// picture once nobody uses them (pageStill): say so, and how to
 			// see it live again.
-			if !dropPill {
+			if small {
+				notLivePill(c)
+			} else if !dropPill {
 				stillPill(c, locales.MirrorPaused(), box[0])
 			}
 		case waking:
@@ -954,14 +964,14 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 		case (m.state == "connecting" || m.state == "playing") && m.bitmap == nil:
 			mg.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(10).PassThrough().Children(func() {
 				spinner(c)
-				if !tile {
+				if !small {
 					mg.Text(c, locales.MirrorConnecting()).FontSize(fsSmall).TextColor(hex("#a3a3ad"))
 				}
 			})
 		case m.state == "failed":
 			mg.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(20).PassThrough().Children(func() {
 				mg.Icon(c, icAlert).FontSize(iconBig).TextColor(hex("#f7a74e"))
-				if !tile {
+				if !small {
 					mg.Text(c, mirrorError(m.err)).FontSize(fsSmall).TextColor(hex("#d0d0d8")).TextAlign(mg.Center).MaxWidth(240)
 				}
 			})
@@ -986,10 +996,23 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 	})
 }
 
+// mirrorSmall is the width under which a phone on a canvas shows the short
+// words of a tile.
+const mirrorSmall = 200
+
+// notLivePill says on a screen shown small that its picture is not live.
+func notLivePill(c *mg.Context) {
+	mg.Text(c, locales.MirrorNotLiveTile()).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(10).Padding(3, 8).Radius(999).
+		Background(mg.RGBA(20, 20, 24, 0.72)).TextColor(hex("#ffffff")).FontSize(fsSmall).NoWrap().PassThrough()
+}
+
+// stillPillMin is the least width stillPill's words wrap at.
+const stillPillMin = 120
+
 // stillPill is the small line at the bottom of a screen, width wide, that
 // shows a picture which is not live.
 func stillPill(c *mg.Context, text string, width float32) {
-	mg.Text(c, text).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(14).MaxWidth(max(width-24, 120)).Padding(5, 12).Radius(13).
+	mg.Text(c, text).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(14).MaxWidth(max(width-24, stillPillMin)).Padding(5, 12).Radius(13).
 		Background(mg.RGBA(20, 20, 24, 0.72)).TextColor(hex("#ffffff")).FontSize(fsSmall).TextAlign(mg.Center).PassThrough()
 }
 

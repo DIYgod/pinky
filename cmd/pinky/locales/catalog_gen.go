@@ -37,6 +37,390 @@ type Messages struct{ locale string }
 // source language.
 func In(locale string) Messages { return Messages{locale} }
 
+// CanvasActualSize says "Actual size"
+// in the language the app shows.
+//
+// The tooltip of the button that shows a canvas's zoom, which sets it to
+// 100%.
+func CanvasActualSize() string { return In(i18n.Locale()).CanvasActualSize() }
+
+// CanvasActualSize says "Actual size"
+// in the language of msgs.
+//
+// The tooltip of the button that shows a canvas's zoom, which sets it to
+// 100%.
+func (msgs Messages) CanvasActualSize() string {
+	return Catalog.Format(msgs.locale, "canvasActualSize", nil)
+}
+
+// CanvasAdd says "Add to canvas"
+// in the language the app shows.
+//
+// The button on a canvas that opens the list of phones to put on it, and
+// the submenu of a phone's right-click menu that lists the canvases.
+func CanvasAdd() string { return In(i18n.Locale()).CanvasAdd() }
+
+// CanvasAdd says "Add to canvas"
+// in the language of msgs.
+//
+// The button on a canvas that opens the list of phones to put on it, and
+// the submenu of a phone's right-click menu that lists the canvases.
+func (msgs Messages) CanvasAdd() string {
+	return Catalog.Format(msgs.locale, "canvasAdd", nil)
+}
+
+// CanvasAllAdded says "All your phones are on this canvas."
+// in the language the app shows.
+//
+// In the menu of canvasAdd, when no phone is left to add.
+func CanvasAllAdded() string { return In(i18n.Locale()).CanvasAllAdded() }
+
+// CanvasAllAdded says "All your phones are on this canvas."
+// in the language of msgs.
+//
+// In the menu of canvasAdd, when no phone is left to add.
+func (msgs Messages) CanvasAllAdded() string {
+	return Catalog.Format(msgs.locale, "canvasAllAdded", nil)
+}
+
+// CanvasArrange says "Arrange"
+// in the language the app shows.
+//
+// The tooltip of the button that puts a canvas's phones in even rows.
+func CanvasArrange() string { return In(i18n.Locale()).CanvasArrange() }
+
+// CanvasArrange says "Arrange"
+// in the language of msgs.
+//
+// The tooltip of the button that puts a canvas's phones in even rows.
+func (msgs Messages) CanvasArrange() string {
+	return Catalog.Format(msgs.locale, "canvasArrange", nil)
+}
+
+// CanvasDelete says "Delete canvas…"
+// in the language the app shows.
+//
+// The item of a canvas's right-click menu that deletes it.
+func CanvasDelete() string { return In(i18n.Locale()).CanvasDelete() }
+
+// CanvasDelete says "Delete canvas…"
+// in the language of msgs.
+//
+// The item of a canvas's right-click menu that deletes it.
+func (msgs Messages) CanvasDelete() string {
+	return Catalog.Format(msgs.locale, "canvasDelete", nil)
+}
+
+// CanvasDeleteConfirm says "Delete"
+// in the language the app shows.
+//
+// The button of the dialog that deletes a canvas.
+func CanvasDeleteConfirm() string { return In(i18n.Locale()).CanvasDeleteConfirm() }
+
+// CanvasDeleteConfirm says "Delete"
+// in the language of msgs.
+//
+// The button of the dialog that deletes a canvas.
+func (msgs Messages) CanvasDeleteConfirm() string {
+	return Catalog.Format(msgs.locale, "canvasDeleteConfirm", nil)
+}
+
+// CanvasDeleteDetail says "Only this layout is deleted. The phones on it stay in Pinky."
+// in the language the app shows.
+//
+// Under canvasDeleteTitle.
+func CanvasDeleteDetail() string { return In(i18n.Locale()).CanvasDeleteDetail() }
+
+// CanvasDeleteDetail says "Only this layout is deleted. The phones on it stay in Pinky."
+// in the language of msgs.
+//
+// Under canvasDeleteTitle.
+func (msgs Messages) CanvasDeleteDetail() string {
+	return Catalog.Format(msgs.locale, "canvasDeleteDetail", nil)
+}
+
+// CanvasDeleteTitle says "Delete “{name}”?"
+// in the language the app shows.
+//
+// The title of the dialog that asks before a canvas is deleted.
+func CanvasDeleteTitle(name string) string { return In(i18n.Locale()).CanvasDeleteTitle(name) }
+
+// CanvasDeleteTitle says "Delete “{name}”?"
+// in the language of msgs.
+//
+// The title of the dialog that asks before a canvas is deleted.
+func (msgs Messages) CanvasDeleteTitle(name string) string {
+	return Catalog.Format(msgs.locale, "canvasDeleteTitle", map[string]any{"name": name})
+}
+
+// CanvasEmptyDetail says "Add phones to see their screens live and use each of them right here."
+// in the language the app shows.
+//
+// Under canvasEmptyTitle.
+func CanvasEmptyDetail() string { return In(i18n.Locale()).CanvasEmptyDetail() }
+
+// CanvasEmptyDetail says "Add phones to see their screens live and use each of them right here."
+// in the language of msgs.
+//
+// Under canvasEmptyTitle.
+func (msgs Messages) CanvasEmptyDetail() string {
+	return Catalog.Format(msgs.locale, "canvasEmptyDetail", nil)
+}
+
+// CanvasEmptyTitle says "Use several phones side by side"
+// in the language the app shows.
+//
+// The title on a canvas without phones.
+func CanvasEmptyTitle() string { return In(i18n.Locale()).CanvasEmptyTitle() }
+
+// CanvasEmptyTitle says "Use several phones side by side"
+// in the language of msgs.
+//
+// The title on a canvas without phones.
+func (msgs Messages) CanvasEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "canvasEmptyTitle", nil)
+}
+
+// CanvasFit says "Zoom to fit"
+// in the language the app shows.
+//
+// The tooltip of the button that zooms a canvas so that all its phones
+// show.
+func CanvasFit() string { return In(i18n.Locale()).CanvasFit() }
+
+// CanvasFit says "Zoom to fit"
+// in the language of msgs.
+//
+// The tooltip of the button that zooms a canvas so that all its phones
+// show.
+func (msgs Messages) CanvasFit() string {
+	return Catalog.Format(msgs.locale, "canvasFit", nil)
+}
+
+// CanvasMovePhone says "Select or move {phone}"
+// in the language the app shows.
+//
+// The accessibility label of a phone's name above it on a canvas, which
+// selects the phone and moves it when dragged.
+func CanvasMovePhone(phone string) string { return In(i18n.Locale()).CanvasMovePhone(phone) }
+
+// CanvasMovePhone says "Select or move {phone}"
+// in the language of msgs.
+//
+// The accessibility label of a phone's name above it on a canvas, which
+// selects the phone and moves it when dragged.
+func (msgs Messages) CanvasMovePhone(phone string) string {
+	return Catalog.Format(msgs.locale, "canvasMovePhone", map[string]any{"phone": phone})
+}
+
+// CanvasName says "Canvas"
+// in the language the app shows.
+//
+// The name a new canvas gets.
+func CanvasName() string { return In(i18n.Locale()).CanvasName() }
+
+// CanvasName says "Canvas"
+// in the language of msgs.
+//
+// The name a new canvas gets.
+func (msgs Messages) CanvasName() string {
+	return Catalog.Format(msgs.locale, "canvasName", nil)
+}
+
+// CanvasNameField says "Canvas name"
+// in the language the app shows.
+//
+// The label of the name field in the dialog that renames a canvas.
+func CanvasNameField() string { return In(i18n.Locale()).CanvasNameField() }
+
+// CanvasNameField says "Canvas name"
+// in the language of msgs.
+//
+// The label of the name field in the dialog that renames a canvas.
+func (msgs Messages) CanvasNameField() string {
+	return Catalog.Format(msgs.locale, "canvasNameField", nil)
+}
+
+// CanvasNameNumber says "Canvas {number}"
+// in the language the app shows.
+//
+// The name a new canvas gets while the plain name, canvasName, is taken.
+func CanvasNameNumber(number int) string { return In(i18n.Locale()).CanvasNameNumber(number) }
+
+// CanvasNameNumber says "Canvas {number}"
+// in the language of msgs.
+//
+// The name a new canvas gets while the plain name, canvasName, is taken.
+func (msgs Messages) CanvasNameNumber(number int) string {
+	return Catalog.Format(msgs.locale, "canvasNameNumber", map[string]any{"number": number})
+}
+
+// CanvasOpenPage says "Open phone page"
+// in the language the app shows.
+//
+// The button on a canvas that shows the phone's own page.
+func CanvasOpenPage() string { return In(i18n.Locale()).CanvasOpenPage() }
+
+// CanvasOpenPage says "Open phone page"
+// in the language of msgs.
+//
+// The button on a canvas that shows the phone's own page.
+func (msgs Messages) CanvasOpenPage() string {
+	return Catalog.Format(msgs.locale, "canvasOpenPage", nil)
+}
+
+// CanvasPanelHide says "Hide Needs you and Tasks"
+// in the language the app shows.
+//
+// The tooltip of the button that folds away the column of Needs you and
+// Tasks beside a canvas.
+func CanvasPanelHide() string { return In(i18n.Locale()).CanvasPanelHide() }
+
+// CanvasPanelHide says "Hide Needs you and Tasks"
+// in the language of msgs.
+//
+// The tooltip of the button that folds away the column of Needs you and
+// Tasks beside a canvas.
+func (msgs Messages) CanvasPanelHide() string {
+	return Catalog.Format(msgs.locale, "canvasPanelHide", nil)
+}
+
+// CanvasPanelShow says "Show Needs you and Tasks"
+// in the language the app shows.
+//
+// The tooltip of the button that shows the column of Needs you and Tasks
+// beside a canvas again.
+func CanvasPanelShow() string { return In(i18n.Locale()).CanvasPanelShow() }
+
+// CanvasPanelShow says "Show Needs you and Tasks"
+// in the language of msgs.
+//
+// The tooltip of the button that shows the column of Needs you and Tasks
+// beside a canvas again.
+func (msgs Messages) CanvasPanelShow() string {
+	return Catalog.Format(msgs.locale, "canvasPanelShow", nil)
+}
+
+// CanvasPhones says "{count, plural, =0 {No phones} one {# phone} other {# phones}}"
+// in the language the app shows.
+//
+// How many phones a canvas has, under its name in the sidebar and in its
+// header.
+func CanvasPhones(count int) string { return In(i18n.Locale()).CanvasPhones(count) }
+
+// CanvasPhones says "{count, plural, =0 {No phones} one {# phone} other {# phones}}"
+// in the language of msgs.
+//
+// How many phones a canvas has, under its name in the sidebar and in its
+// header.
+func (msgs Messages) CanvasPhones(count int) string {
+	return Catalog.Format(msgs.locale, "canvasPhones", map[string]any{"count": count})
+}
+
+// CanvasRemove says "Remove from canvas"
+// in the language the app shows.
+//
+// The button and menu item that takes a phone off a canvas; the phone stays
+// in Pinky.
+func CanvasRemove() string { return In(i18n.Locale()).CanvasRemove() }
+
+// CanvasRemove says "Remove from canvas"
+// in the language of msgs.
+//
+// The button and menu item that takes a phone off a canvas; the phone stays
+// in Pinky.
+func (msgs Messages) CanvasRemove() string {
+	return Catalog.Format(msgs.locale, "canvasRemove", nil)
+}
+
+// CanvasRename says "Rename…"
+// in the language the app shows.
+//
+// The item of a canvas's right-click menu that renames it.
+func CanvasRename() string { return In(i18n.Locale()).CanvasRename() }
+
+// CanvasRename says "Rename…"
+// in the language of msgs.
+//
+// The item of a canvas's right-click menu that renames it.
+func (msgs Messages) CanvasRename() string {
+	return Catalog.Format(msgs.locale, "canvasRename", nil)
+}
+
+// CanvasRenameTitle says "Rename canvas"
+// in the language the app shows.
+//
+// The title of the dialog that renames a canvas.
+func CanvasRenameTitle() string { return In(i18n.Locale()).CanvasRenameTitle() }
+
+// CanvasRenameTitle says "Rename canvas"
+// in the language of msgs.
+//
+// The title of the dialog that renames a canvas.
+func (msgs Messages) CanvasRenameTitle() string {
+	return Catalog.Format(msgs.locale, "canvasRenameTitle", nil)
+}
+
+// CanvasResizePhone says "Resize {phone}"
+// in the language the app shows.
+//
+// The accessibility label of the handle at a phone's corner on a canvas,
+// which resizes it.
+func CanvasResizePhone(phone string) string { return In(i18n.Locale()).CanvasResizePhone(phone) }
+
+// CanvasResizePhone says "Resize {phone}"
+// in the language of msgs.
+//
+// The accessibility label of the handle at a phone's corner on a canvas,
+// which resizes it.
+func (msgs Messages) CanvasResizePhone(phone string) string {
+	return Catalog.Format(msgs.locale, "canvasResizePhone", map[string]any{"phone": phone})
+}
+
+// CanvasZoomIn says "Zoom in"
+// in the language the app shows.
+//
+// The tooltip of the canvas's zoom in button.
+func CanvasZoomIn() string { return In(i18n.Locale()).CanvasZoomIn() }
+
+// CanvasZoomIn says "Zoom in"
+// in the language of msgs.
+//
+// The tooltip of the canvas's zoom in button.
+func (msgs Messages) CanvasZoomIn() string {
+	return Catalog.Format(msgs.locale, "canvasZoomIn", nil)
+}
+
+// CanvasZoomOut says "Zoom out"
+// in the language the app shows.
+//
+// The tooltip of the canvas's zoom out button.
+func CanvasZoomOut() string { return In(i18n.Locale()).CanvasZoomOut() }
+
+// CanvasZoomOut says "Zoom out"
+// in the language of msgs.
+//
+// The tooltip of the canvas's zoom out button.
+func (msgs Messages) CanvasZoomOut() string {
+	return Catalog.Format(msgs.locale, "canvasZoomOut", nil)
+}
+
+// MenuNewCanvas says "New Canvas"
+// in the language the app shows.
+//
+// The Phones menu's item that makes a canvas (sidebarCanvases) and opens
+// it.
+func MenuNewCanvas() string { return In(i18n.Locale()).MenuNewCanvas() }
+
+// MenuNewCanvas says "New Canvas"
+// in the language of msgs.
+//
+// The Phones menu's item that makes a canvas (sidebarCanvases) and opens
+// it.
+func (msgs Messages) MenuNewCanvas() string {
+	return Catalog.Format(msgs.locale, "menuNewCanvas", nil)
+}
+
 // SchedButton says "Schedule…"
 // in the language the app shows.
 //
@@ -5805,6 +6189,36 @@ func BackgroundUnsupported(phone string) string {
 // phone's name.
 func (msgs Messages) BackgroundUnsupported(phone string) string {
 	return Catalog.Format(msgs.locale, "backgroundUnsupported", map[string]any{"phone": phone})
+}
+
+// SidebarCanvases says "Canvases"
+// in the language the app shows.
+//
+// The sidebar's heading above the list of canvases: pages that show several
+// phones side by side, live.
+func SidebarCanvases() string { return In(i18n.Locale()).SidebarCanvases() }
+
+// SidebarCanvases says "Canvases"
+// in the language of msgs.
+//
+// The sidebar's heading above the list of canvases: pages that show several
+// phones side by side, live.
+func (msgs Messages) SidebarCanvases() string {
+	return Catalog.Format(msgs.locale, "sidebarCanvases", nil)
+}
+
+// SidebarNewCanvas says "New canvas"
+// in the language the app shows.
+//
+// The sidebar's button that makes a canvas, also in the menu Add to canvas.
+func SidebarNewCanvas() string { return In(i18n.Locale()).SidebarNewCanvas() }
+
+// SidebarNewCanvas says "New canvas"
+// in the language of msgs.
+//
+// The sidebar's button that makes a canvas, also in the menu Add to canvas.
+func (msgs Messages) SidebarNewCanvas() string {
+	return Catalog.Format(msgs.locale, "sidebarNewCanvas", nil)
 }
 
 // TrafficTitle says "Read network traffic"
