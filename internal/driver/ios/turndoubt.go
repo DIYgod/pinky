@@ -100,8 +100,8 @@ func isIPhone(model string) bool { return strings.HasPrefix(model, "iPhone") }
 
 // turnCheckable reports whether reads of display info si are checked
 // against the app in front: on an iPhone's one screen, as iOS 27's display
-// info describes it. A model with two screens (twoScreens) is left to
-// turnRaxFrames, which reads its frames. A reply that lists several
+// info describes it. A model with two screens (twoScreens) is left
+// out: its frames go by their process (axframes.go). A reply that lists several
 // displays of an iPhone with one screen is checked: Pinky may have chosen
 // one the app is not on.
 func (d *Device) turnCheckable(si screenInfo) bool {

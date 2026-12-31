@@ -111,6 +111,84 @@ func TestParseDisplaysActiveWins(t *testing.T) {
 	}
 }
 
+// With no display active, the one whose backlight is on is in use, also when
+// Pinky showed the other one until now: vphone's virtual iPhone Duo kept
+// saying "active: false, activeOn" of its inner display, with the outer one
+// off, and Pinky read the outer one's size and sent touches there. Two that
+// are both on (midway through a fold) leave Pinky where it was.
+func TestParseDisplaysBacklitNotActive(t *testing.T) {
+	reply := func(outer, inner string) map[string]any {
+		return map[string]any{"displays": []any{
+			duoDisplay(1, 1398, 2034, true, map[string]any{"active": false, "backlightState": outer}),
+			duoDisplay(7, 2007, 2853, false, map[string]any{"active": false, "backlightState": inner}),
+		}}
+	}
+	ds := parseDisplays(reply("off", "activeOn"))
+	outer, inner := ds[0].key(), ds[1].key()
+	for _, c := range []struct {
+		name string
+		out  map[string]any
+		keep string
+		want int
+	}{
+		{"opened", reply("off", "activeOn"), "", 7},
+		{"dimmed", reply("off", "activeDimmed"), "", 7},
+		{"the inner one shown", reply("off", "activeOn"), inner, 7},
+		{"the outer one shown until now", reply("off", "activeOn"), outer, 7},
+		{"both on, the outer one shown", reply("activeOn", "activeOn"), outer, 1},
+		{"both on, the inner one shown", reply("activeOn", "activeOn"), inner, 7},
+		{"asleep, the inner one shown", reply("off", "off"), inner, 7},
+		{"asleep, the outer one shown", reply("off", "off"), outer, 1},
+	} {
+		di, err := parseDisplayInfo(c.out, c.keep)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if di.Screen.DisplayID != c.want {
+			t.Errorf("%s: display %d, want %d", c.name, di.Screen.DisplayID, c.want)
+		}
+	}
+}
+
+// The same as the phone pushes it: Pinky, and its stream, move to a display
+// only for its backlight. A push that says nothing of the other display is
+// no reason to leave the one shown, though that one is not active.
+func TestDisplayPushBacklit(t *testing.T) {
+	push := func(outer, inner map[string]any) map[string]any {
+		return map[string]any{"displays": []any{duoDisplay(1, 1398, 2034, true, outer), duoDisplay(2, 2007, 2853, false, inner)}}
+	}
+	off := map[string]any{"active": false, "backlightState": "off"}
+	glows := map[string]any{"active": false, "backlightState": "activeOn"}
+	lit := map[string]any{"active": true, "backlightState": "activeOn"}
+	ds := parseDisplays(push(off, off))
+	keys := map[int]string{1: ds[0].key(), 2: ds[1].key()}
+	for _, c := range []struct {
+		name         string
+		shown        int
+		outer, inner map[string]any
+		want         int
+	}{
+		{"unfolded, the inner one only backlit", 1, off, glows, 2},
+		{"the inner one still backlit", 2, off, glows, 2},
+		{"nothing said of the outer one", 2, map[string]any{}, off, 2},
+		{"nothing said of the outer one, the inner one backlit", 2, map[string]any{}, glows, 2},
+		{"folding, the inner one still backlit", 2, lit, glows, 1},
+		{"unfolding, the outer one still backlit", 1, glows, lit, 2},
+		{"midway, both backlit", 2, glows, glows, 2},
+		{"asleep", 2, off, off, 2},
+	} {
+		p := newTurnPhone(t, "iPhone Duo")
+		d := p.d
+		d.mu.Lock()
+		d.want, d.streamFor, d.m = keys[c.shown], keys[c.shown], &media{display: c.shown}
+		d.mu.Unlock()
+		moved := d.noteDisplayPush(push(c.outer, c.inner))
+		if got := d.display().DisplayID; got != c.want || moved != (c.want != c.shown) {
+			t.Errorf("%s: display %d, stream moves %v; want %d", c.name, got, moved, c.want)
+		}
+	}
+}
+
 // While no display is lit (the phone asleep), Pinky stays on the display
 // it showed rather than move to the primary one.
 func TestParseDisplayInfoKeepsWhileDark(t *testing.T) {

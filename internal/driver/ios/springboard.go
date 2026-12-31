@@ -86,12 +86,12 @@ type springBoardWatch struct {
 	// posted is the bundle id of the app that posted each notification
 	// overlay still shown ("" when not found), found when it came.
 	posted map[[2]uint64]string
-	// scale, turn, width and height are the last read's pixels per point,
-	// turn for SpringBoard's frames (sbTurn) and screen size, and read what
-	// it made of the overlays it showed: what NewOverlays places overlays
-	// with, and compares them to.
+	// scale, turn, width and height are the last read's pixels per point
+	// for overlays (overlayScale), turn for SpringBoard's frames (sbTurn)
+	// and screen size, and read what it made of the overlays it showed:
+	// what NewOverlays places overlays with, and compares them to.
 	scale         float64
-	turn          quarter
+	turn          sbFrames
 	width, height int
 	read          map[[2]uint64]readOverlay
 }
@@ -170,17 +170,17 @@ func (d *Device) springBoardOverlays(done <-chan struct{}, wait time.Duration) (
 // noteReadOverlays keeps a read's pixels per point, turn for SpringBoard's
 // frames and screen size, and what it made of the overlays it showed
 // (over, with frames as SpringBoard gave them), for NewOverlays.
-func (d *Device) noteReadOverlays(scale float64, q quarter, w, h int, over []sbOverlay) {
+func (d *Device) noteReadOverlays(scale float64, f sbFrames, w, h int, over []sbOverlay) {
 	read := make(map[[2]uint64]readOverlay, len(over))
 	for _, o := range over {
 		ro := readOverlay{kind: overlayKind(o.els)}
 		if ro.kind != screen.EventToast {
-			ro.rect = overlayRect(turnOverlay(o, q, scale, w, h), scale, w, h)
+			ro.rect = overlayRect(turnOverlay(o, f, scale, w, h), scale, w, h)
 		}
 		read[o.key] = ro
 	}
 	d.sb.mu.Lock()
-	d.sb.scale, d.sb.turn, d.sb.width, d.sb.height, d.sb.read = scale, q, w, h, read
+	d.sb.scale, d.sb.turn, d.sb.width, d.sb.height, d.sb.read = scale, f, w, h, read
 	d.sb.mu.Unlock()
 }
 
@@ -202,7 +202,7 @@ func (d *Device) NewOverlays(ctx context.Context) ([]screen.Rect, error) {
 	}
 	w := &d.sb
 	w.mu.Lock()
-	scale, q, sw, sh, read := w.scale, w.turn, w.width, w.height, w.read
+	scale, f, sw, sh, read := w.scale, w.turn, w.width, w.height, w.read
 	w.mu.Unlock()
 	if scale <= 0 || sw <= 0 || sh <= 0 {
 		return nil, driver.ErrNoOverlayLook // no read yet to place overlays with
@@ -222,17 +222,17 @@ func (d *Device) NewOverlays(ctx context.Context) ([]screen.Rect, error) {
 		if p == nil || p.at.Before(begun) {
 			continue
 		}
-		out, seen := newOverlayRects(p, read, scale, q, sw, sh)
+		out, seen := newOverlayRects(p, read, scale, f, sw, sh)
 		if d.log != nil {
 			d.log.Info("iphone: overlays before a tap", "device", d.info.ID, "springboard_front", p.front,
-				"overlays", strings.Join(seen, "; "), "status_bar", strings.Join(statusLines(p, scale, q, sw, sh), "; "))
+				"overlays", strings.Join(seen, "; "), "status_bar", strings.Join(statusLines(p, scale, f, sw, sh), "; "))
 		}
 		return out, nil
 	}
 	return nil, errOverlayLookFailed
 }
 
-// newOverlayRects returns the places, their frames turned q as turnOverlay
+// newOverlayRects returns the places, their frames turned as turnOverlay
 // says, where the overlays p found would take a tap that the read (read)
 // aimed at the app: an overlay the read did not show, status banners too
 // (a banner sliding in may have no button yet, GitHub issue #330); one
@@ -241,7 +241,7 @@ func (d *Device) NewOverlays(ctx context.Context) ([]screen.Rect, error) {
 // the read left the app's elements out. A status banner the read showed
 // counts no more. It also returns a line on each overlay p found, for the
 // log.
-func newOverlayRects(p *sbProbe, read map[[2]uint64]readOverlay, scale float64, q quarter, w, h int) ([]screen.Rect, []string) {
+func newOverlayRects(p *sbProbe, read map[[2]uint64]readOverlay, scale float64, f sbFrames, w, h int) ([]screen.Rect, []string) {
 	if p.front {
 		return nil, nil
 	}
@@ -249,7 +249,7 @@ func newOverlayRects(p *sbProbe, read map[[2]uint64]readOverlay, scale float64, 
 	var seen []string
 	for _, o := range p.overlays {
 		kind := overlayKind(o.els)
-		r := overlayRect(turnOverlay(o, q, scale, w, h), scale, w, h)
+		r := overlayRect(turnOverlay(o, f, scale, w, h), scale, w, h)
 		prev, shown := read[o.key]
 		var why string
 		switch {
@@ -284,14 +284,14 @@ func newOverlayRects(p *sbProbe, read map[[2]uint64]readOverlay, scale float64, 
 // "<id> x,y wxh traits=<hex>", with " button" when it or an element in it
 // is a button and then its label (a breadcrumb names the app it goes back
 // to). A cached item was present by ID, but its frame, traits and label
-// are from the first look that found it. Frames are turned q as turnOverlay says.
-func statusLines(p *sbProbe, scale float64, q quarter, w, h int) []string {
+// are from the first look that found it. Frames are turned as turnOverlay says.
+func statusLines(p *sbProbe, scale float64, f sbFrames, w, h int) []string {
 	var out []string
 	for _, o := range p.status {
 		if len(o.els) == 0 {
 			continue
 		}
-		r := overlayRect(turnOverlay(o, q, scale, w, h), scale, w, h)
+		r := overlayRect(turnOverlay(o, f, scale, w, h), scale, w, h)
 		line := fmt.Sprintf("%d %d,%d %dx%d traits=%#x", o.key[1], r.X, r.Y, r.W, r.H, o.els[0].Traits)
 		for _, e := range o.els {
 			if e.Traits&traitButton != 0 {
@@ -376,6 +376,9 @@ func (d *Device) probeSpringBoard(ctx context.Context, rax *raxSession) (*sbProb
 	return p, nil
 }
 
+// springBoardPath is where SpringBoard's executable is.
+const springBoardPath = "/System/Library/CoreServices/SpringBoard.app/"
+
 // springBoardApp returns SpringBoard's application element, found through
 // its pid in the process list.
 func (d *Device) springBoardApp(ctx context.Context, rax *raxSession) (*axpObject, error) {
@@ -392,7 +395,7 @@ func (d *Device) springBoardApp(ctx context.Context, rax *raxSession) (*axpObjec
 	}
 	pid := 0
 	for p, exe := range procs {
-		if strings.HasPrefix(exe, "/System/Library/CoreServices/SpringBoard.app/") {
+		if strings.HasPrefix(exe, springBoardPath) {
 			pid = int(p)
 		}
 	}

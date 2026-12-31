@@ -193,6 +193,7 @@ func (d *Device) watchEcho(what string, t time.Time, x, y uint16) {
 	m := d.m
 	d.mu.Unlock()
 	shown, on, displays := d.inputTarget()
+	surface := touchSurface(d.display())
 	go func() {
 		select {
 		case <-time.After(time.Until(t.Add(echoWait))):
@@ -202,7 +203,7 @@ func (d *Device) watchEcho(what string, t time.Time, x, y uint16) {
 		moved := d.pictureMoved(m, t)
 		c := d.noteEcho(shown, moved)
 		d.log.Info("iphone: input on a phone with several displays", "device", d.info.ID, "input", what,
-			"moved", moved, "shown", shown, "stream_display", on, "touch_service", surfaceTouchscreen,
+			"moved", moved, "shown", shown, "stream_display", on, "touch_service", touchService(surface),
 			"panel", fmt.Sprintf("%d,%d", x, y), "sent", c.Sent, "changed", c.Moved, "still_in_a_row", c.Still,
 			"displays", displays)
 	}()
