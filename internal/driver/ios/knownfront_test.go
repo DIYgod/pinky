@@ -733,7 +733,8 @@ func TestKnewFrontKeepsTheLatest(t *testing.T) {
 
 // A read that names the app known to be in front, while the walk's elements
 // are of SpringBoard or a system service over it, says so: the passcode's
-// prompt may be what they show. Elements of the app itself do not.
+// prompt may be what they show. Elements of the app itself or of a web page
+// do not.
 func TestInspectorSystemInFront(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -743,6 +744,7 @@ func TestInspectorSystemInFront(t *testing.T) {
 		{"SpringBoard over the app", 954, true},
 		{"a system service over the app", 953, true},
 		{"the app", 951, false},
+		{"a web page, its host unknown", 952, false},
 	} {
 		p := newFallbackPhone()
 		p.d.knewFront(notesFront, time.Now().Add(-time.Second))
