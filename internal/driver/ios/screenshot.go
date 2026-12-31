@@ -51,6 +51,16 @@ func (d *Device) screenshotPNG(ctx context.Context) ([]byte, error) {
 		uid = d.scr.UniqueID
 	}
 	d.mu.Unlock()
+	b, inUse, err := d.takeShot(ctx, uid)
+	if err == nil && inUse {
+		b = d.uprightShot(ctx, b) // reads the display: not under shotMu
+	}
+	return b, err
+}
+
+// takeShot takes the screenshot, of the display with the uniqueId uid when
+// it is not "" and the phone takes one (inUse), else of the main display.
+func (d *Device) takeShot(ctx context.Context, uid string) (b []byte, inUse bool, err error) {
 	d.shotMu.Lock()
 	defer d.shotMu.Unlock()
 	if uid != "" && !d.shotUIDOff {
@@ -59,10 +69,10 @@ func (d *Device) screenshotPNG(ctx context.Context) ([]byte, error) {
 		// service takes the display the stream shows, by its uniqueId.
 		b, err := d.captureShotOf(ctx, uid)
 		if err == nil {
-			return b, nil
+			return b, true, nil
 		}
 		if ctx.Err() != nil {
-			return nil, fmt.Errorf("screenshot: %w", err)
+			return nil, false, fmt.Errorf("screenshot: %w", err)
 		}
 		d.shotUIDOff = true
 		d.log.Warn("iphone: no screenshot of the display in use; taking the main display's from now on", "device", d.info.ID, "display", uid, "err", err)
@@ -73,17 +83,59 @@ func (d *Device) screenshotPNG(ctx context.Context) ([]byte, error) {
 	}
 	b, err1 := first(ctx)
 	if err1 == nil {
-		return b, nil
+		return b, false, nil
 	}
 	if ctx.Err() != nil {
-		return nil, fmt.Errorf("screenshot: %w", err1)
+		return nil, false, fmt.Errorf("screenshot: %w", err1)
 	}
 	b, err2 := second(ctx)
 	if err2 == nil {
 		d.preferCapture = !d.preferCapture
-		return b, nil
+		return b, false, nil
 	}
-	return nil, fmt.Errorf("screenshot: %w", errors.Join(err1, err2))
+	return nil, false, fmt.Errorf("screenshot: %w", errors.Join(err1, err2))
+}
+
+// uprightShot returns PNG b, a screenshot the capture service took of the
+// display in use, the right way up. An iPhone Duo's comes upright (its text
+// lay where the elements were, 2026-12-15, landscape), but on vphone's
+// virtual one the service gives the display's own frame: 2007x2853 with the
+// interface in landscape (2026-12-31). The size tells the two apart when the
+// interface is a quarter turn from the display's frame; upside down it does
+// not, and the picture stays as it came. A picture that cannot be read is
+// left to its reader.
+//
+// A picture of that size is checked against the display as it is now, as
+// the phone may have turned since the last read, either way: read as
+// portrait still, a landscape picture would stay on its side. One taken just
+// before the phone turned from one landscape to the other comes out upside
+// down, that once. Turning takes about 0.3 s for a full home screen and does
+// not stop when ctx ends. Callers do not hold shotMu, as it reads the display.
+func (d *Device) uprightShot(ctx context.Context, b []byte) []byte {
+	c, err := png.DecodeConfig(bytes.NewReader(b))
+	if err != nil || !ownFrame(c.Width, c.Height, d.display()) {
+		return b
+	}
+	si, _ := d.readDisplayNow(ctx) // the last one read when it fails
+	if !ownFrame(c.Width, c.Height, si) || !si.turn().swaps() || ctx.Err() != nil {
+		return b
+	}
+	img, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		return b
+	}
+	var out bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	if err := enc.Encode(&out, turnImage(img, si.turn())); err != nil {
+		return b
+	}
+	return out.Bytes()
+}
+
+// ownFrame reports whether a w×h picture has the size of the display si
+// describes in the display's own frame, and not of that frame turned.
+func ownFrame(w, h int, si screenInfo) bool {
+	return w != h && w == si.Width && h == si.Height
 }
 
 // shotTimeouts bound one screenshot from each service. Over USB a PNG of a

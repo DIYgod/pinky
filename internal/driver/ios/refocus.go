@@ -298,7 +298,7 @@ func keyboardShown(els []raxElement, si screenInfo) (bool, screen.Rect) {
 		return false, screen.Rect{}
 	}
 	scale := raxScale(els[0], si)
-	_, shown, kb := raxScreenElements(turnRaxFrames(els, si, scale), scale, si.Width, si.Height, "")
+	_, shown, kb := raxScreenElements(els, scale, si.Width, si.Height, "")
 	return shown, kb
 }
 
@@ -319,7 +319,6 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 		return raxElement{}, screen.Point{}, "the field had no frame to confirm it by"
 	}
 	scale := raxScale(els[0], si)
-	turned := turnRaxFrames(els, si, scale)
 	sysKeys := systemKeys(els)
 	inKeyboard := make([]bool, len(els))
 	found := -1
@@ -349,7 +348,7 @@ func sameEditor(els []raxElement, complete bool, snap raxElement, si screenInfo,
 	if found < 0 || inKeyboard[found] {
 		return raxElement{}, screen.Point{}, "the screen shows no element that is confirmed to be the same field (the same kind, identifier and label, where it was)" + hint
 	}
-	r := pixelRect(turned[found].Frame, scale, si.Width, si.Height)
+	r := pixelRect(els[found].Frame, scale, si.Width, si.Height)
 	if r.Empty() {
 		return raxElement{}, screen.Point{}, "the field is not on the screen"
 	}

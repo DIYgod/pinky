@@ -28,7 +28,8 @@ const (
 //     the iPad). The touch panel's 0..65535 range is in that upright-held
 //     frame, so a touch turns by both.
 //   - Screenshots and remoteAXService's frames are the interface's, the
-//     right way up, and so are Pinky's coordinates (screen).
+//     right way up, and so are Pinky's coordinates (screen). A foldable
+//     differs: axframes.go, uprightShot.
 type screenInfo struct {
 	// Width and Height are the size UIKit renders at (points times scale),
 	// in the display's own frame. The panel itself may be slightly smaller
@@ -222,6 +223,14 @@ func idsKnown(ds []displayEntry) bool {
 	return len(seen) > 1
 }
 
+// glows reports whether the display's backlight is on though the reply says
+// it is not active: the display being left while a foldable folds or, with
+// none active, the one in use (vphone's virtual iPhone Duo kept saying so of
+// its inner display, with the outer one off: 2026-12-31).
+func (e displayEntry) glows() bool {
+	return e.Lit < 0 && (e.Backlight == backlightOn || e.Backlight == backlightDimmed)
+}
+
 // key tells the display from the phone's others across reads: its
 // uniqueId, else its id and its size, the shorter side first (a display's
 // bounds are in its own frame, but turning the phone must never look like
@@ -248,16 +257,24 @@ func boundsSize(m map[string]any) (int, int) {
 }
 
 // rankDisplays orders the displays Pinky would show, best first: the
-// phone's own displays before the others (own), lit before unknown before off, then the
-// primary one, then the reply's order.
+// phone's own displays before the others (own), lit before one whose
+// backlight is on (glows) before unknown before off, then the primary one,
+// then the reply's order.
 func rankDisplays(ds []displayEntry) []displayEntry {
 	out := append([]displayEntry(nil), ds...)
 	score := func(e displayEntry) int {
 		s := 0
 		if e.own() {
-			s += 8
+			s += 16
 		}
-		s += 2 * (e.Lit + 1)
+		switch {
+		case e.Lit > 0:
+			s += 6
+		case e.glows():
+			s += 4
+		case e.Lit == 0:
+			s += 2
+		}
 		if e.Primary {
 			s++
 		}
@@ -484,14 +501,15 @@ func parseScreenInfo(out map[string]any) (screenInfo, error) {
 // (chooseDisplay) and the list. keep is the key of the display Pinky
 // showed so far ("": none): while no display of several is lit (the phone
 // asleep or locked), Pinky stays on it rather than move to the primary
-// one, and moves when one lights up.
+// one, and moves when one lights up, or when the backlight of another is on
+// and its own is not (glows).
 func parseDisplayInfo(out map[string]any, keep string) (displayInfo, error) {
 	ds := parseDisplays(out)
 	di := displayInfo{Displays: ds, out: out}
 	e, ok := chooseDisplay(ds)
 	if keep != "" && several(ds) && !anyLit(ds) {
 		for _, k := range ds {
-			if k.key() == keep && k.Width > 0 && k.Height > 0 {
+			if k.key() == keep && (k.glows() || !e.glows()) && k.Width > 0 && k.Height > 0 {
 				e, ok = k, true
 				break
 			}
@@ -511,6 +529,9 @@ func parseDisplayInfo(out map[string]any, keep string) (displayInfo, error) {
 func screenOf(e displayEntry, out map[string]any) screenInfo {
 	m := e.m
 	si := screenInfo{Width: e.Width, Height: e.Height, Scale: 1, DisplayID: e.ID, UniqueID: e.UniqueID, Key: e.key(), Lit: e.Lit}
+	if e.glows() {
+		si.Lit = 0 // not off: the stream may move to it (displayMovedLocked)
+	}
 	if s := toFloat(m["pointScale"]); s > 0 {
 		si.Scale = s
 	}

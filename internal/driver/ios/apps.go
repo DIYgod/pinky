@@ -432,7 +432,7 @@ func appNames(localized, display, bundle string) (string, []string) {
 
 // appForExecutable maps a process's executable path to its app.
 func (c *appCatalog) appForExecutable(exe string) (driver.App, bool) {
-	if strings.HasPrefix(exe, "/System/Library/CoreServices/SpringBoard.app/") {
+	if strings.HasPrefix(exe, springBoardPath) {
 		return driver.App{ID: springBoard, Name: "Home Screen", System: true}, true
 	}
 	c.mu.Lock()

@@ -483,11 +483,11 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 		lines, shot = nil, nil
 		st.Trace = append(st.Trace, "the picture, a frame of the video, was turned as the display info says: left out")
 	}
-	frontApp, _ := d.appForPID(ctx, uint64(app.Object.PID))
-	frontSB := frontApp.ID == springBoard
-	// SpringBoard's frames may come in the device's own frame, a quarter
-	// turn from the interface's (axframes.go).
-	sbQ := sbTurn(si, doubt != nil)
+	who := d.frameOwner(ctx, app.Object.PID, si)
+	frontSB := who == ownerSpringBoard
+	// SpringBoard's frames may come in the device's own frame, turned from
+	// the interface's (axframes.go).
+	sbF := sbTurn(si, doubt != nil)
 	windowPID, window := 0, noWindow
 	if !frontSB && !locked && deviceWord(d.info.Model) == "iPad" {
 		var win axpRect
@@ -508,18 +508,9 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	d.mu.Lock()
 	d.windowPID, d.window = windowPID, window
 	d.mu.Unlock()
-	var scale float64
-	if frontSB {
-		scale = sbScale(app, si)
-	} else {
-		scale = raxScale(app, si)
-	}
-	els = turnRaxFrames(els, si, scale)
-	if frontSB {
-		var turned bool
-		if els, turned = turnSpringBoard(els, app.Object.PID, sbQ, scale, si.Width, si.Height, true, false); turned {
-			st.Trace = append(st.Trace, "SpringBoard's frames are in the device's own frame: turned into the interface's")
-		}
+	els, scale, turned := placeFrames(els, si, who, doubt != nil)
+	if turned {
+		st.Trace = append(st.Trace, "SpringBoard's frames are in the device's own frame: turned into the interface's")
 	}
 	d.noteFront(app.Object, frontSB)
 	var covered []screen.Rect
@@ -529,7 +520,7 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 		if over, ok := d.springBoardOverlays(sbDone, sbWait); ok && len(over) > 0 {
 			shownOver = over
 			var dlg []raxElement
-			over = turnOverlays(over, sbQ, scale, si.Width, si.Height)
+			over = turnOverlays(over, sbF, scale, si.Width, si.Height)
 			s.Events, covered, dlg, notes = d.overlayEvents(ctx, over, scale, si.Width, si.Height)
 			dialog = dialogElements(d.springBoardElement(), dlg, scale, si.Width, si.Height)
 			st.Trace = append(st.Trace, fmt.Sprintf("SpringBoard shows %d overlays over the app", len(over)))
@@ -537,7 +528,7 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 			d.overlayEvents(ctx, nil, scale, si.Width, si.Height) // forget the ones gone
 		}
 	}
-	d.noteReadOverlays(scale, sbQ, si.Width, si.Height, shownOver)
+	d.noteReadOverlays(scale, sbF, si.Width, si.Height, shownOver)
 	// What AssistiveTouch shows lies over everything, the home screen and
 	// the lock screen too (assistivetouch.go). The text OCR read under it
 	// is not the app's. Its process is listed again, when that is due, now

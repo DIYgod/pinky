@@ -496,6 +496,7 @@ func (d *Device) startStream(ctx context.Context) error {
 	d.inputAt = m.started.Add(inputSettle)
 	d.streamedLocked(want, m.display, pw, ph)
 	m.setTurn(d.scr.turn())
+	surface := touchSurface(d.scr)
 	shows := d.streamShows
 	probe := multi && !d.hidProbed
 	d.hidProbed = d.hidProbed || multi
@@ -504,7 +505,7 @@ func (d *Device) startStream(ctx context.Context) error {
 	if multi {
 		d.log.Info("iphone: streaming display", "device", d.info.ID, "display", m.display, "tried", ids,
 			"wanted", want, "shows", shows, "picture", fmt.Sprintf("%dx%d", pw, ph), "displays", describeDisplays(ds),
-			"touch_service", surfaceTouchscreen)
+			"touch_service", touchService(surface))
 	}
 	if probe {
 		go d.logHIDServices()

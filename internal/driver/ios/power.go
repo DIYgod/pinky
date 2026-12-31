@@ -499,21 +499,11 @@ func (p devicePower) pressPadButton(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	si := p.d.freshDisplay(ctx).upright()
-	var sb bool
+	who := ownerApp
 	if els[0].Object != nil {
-		front, _ := p.d.appForPID(ctx, uint64(els[0].Object.PID))
-		sb = front.ID == springBoard // the lock screen
+		who = p.d.frameOwner(ctx, els[0].Object.PID, si) // SpringBoard: the lock screen
 	}
-	var scale float64
-	if sb {
-		scale = sbScale(els[0], si)
-	} else {
-		scale = raxScale(els[0], si)
-	}
-	els = turnRaxFrames(els, si, scale)
-	if sb {
-		els, _ = turnSpringBoard(els, els[0].Object.PID, sbTurn(si, false), scale, si.Width, si.Height, true, false)
-	}
+	els, scale, _ := placeFrames(els, si, who, false)
 	b, ok := padButton(els[1:])
 	if !ok {
 		return false, nil

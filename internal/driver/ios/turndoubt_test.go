@@ -209,8 +209,7 @@ func TestTurnDoubtPlacesElements(t *testing.T) {
 		Label: "Compose", Frame: axpRect{X: 734, Y: 311, W: 36, H: 36}, HasFrame: true, IsElement: true, Enabled: true, Visible: true}
 	place := func(si screenInfo) screen.Point {
 		t.Helper()
-		scale := raxScale(app, si)
-		els := turnRaxFrames([]raxElement{app, compose}, si, scale)
+		els, scale, _ := placeFrames([]raxElement{app, compose}, si, ownerApp, false)
 		out, _, _ := raxScreenElements(els, scale, si.Width, si.Height, "com.apple.MobileSMS")
 		for _, e := range out {
 			if e.Label == "Compose" {
@@ -477,7 +476,7 @@ func TestTurnDoubtLeavesAlone(t *testing.T) {
 		t.Error("the split view no longer looks turned: this test no longer tells why iPads are left out")
 	}
 
-	// A second display is turnRaxFrames' (the iPhone Duo).
+	// A second display (the iPhone Duo's) is left out.
 	p := newTurnPhone(t, "iPhone 11 Pro")
 	if si, doubt, _ := p.d.checkTurn(t.Context(), raxApp(812, 375), withID(p.d.display(), 2)); doubt != nil || si.Width != 1125 {
 		t.Fatalf("display 2: read as %dx%d, doubt %v", si.Width, si.Height, doubt != nil)
@@ -495,7 +494,7 @@ func TestTurnDoubtLeavesAlone(t *testing.T) {
 		t.Fatalf("landscape: read as %dx%d, doubt %v", si.Width, si.Height, doubt != nil)
 	}
 	els := []raxElement{app, rect(0, 300, 300, 400)}
-	if got := turnRaxFrames(els, si, raxScale(app, si)); got[1].Frame != els[1].Frame {
+	if got, _, _ := placeFrames(els, si, ownerApp, false); got[1].Frame != els[1].Frame {
 		t.Fatalf("frame turned to %+v", got[1].Frame)
 	}
 }

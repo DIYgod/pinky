@@ -173,8 +173,8 @@ func TestNewOverlayRects(t *testing.T) {
 		sbEl(700, -1, xcStaticText, traitStaticText, "Silent Mode", axpRect{100, 10, 175, 36})}}
 	p := &sbProbe{overlays: []sbOverlay{timerAlert(), banner(), hud}, at: time.Now()}
 	d := &Device{}
-	d.noteReadOverlays(3, 0, 1125, 2436, []sbOverlay{timerAlert(), hud})
-	got, seen := newOverlayRects(p, d.sb.read, 3, 0, 1125, 2436)
+	d.noteReadOverlays(3, sbFrames{}, 1125, 2436, []sbOverlay{timerAlert(), hud})
+	got, seen := newOverlayRects(p, d.sb.read, 3, sbFrames{}, 1125, 2436)
 	if len(got) != 1 || got[0] != (screen.Rect{X: 24, Y: 30, W: 1077, H: 240}) {
 		t.Errorf("new overlays %v; want the banner alone", got)
 	}
@@ -182,10 +182,10 @@ func TestNewOverlayRects(t *testing.T) {
 	if strings.Join(seen, "|") != strings.Join(want, "|") {
 		t.Errorf("logged %q, want %q", seen, want)
 	}
-	if got, _ := newOverlayRects(p, nil, 3, 0, 1125, 2436); len(got) != 3 {
+	if got, _ := newOverlayRects(p, nil, 3, sbFrames{}, 1125, 2436); len(got) != 3 {
 		t.Errorf("after a read that showed none: %v", got)
 	}
-	if got, _ := newOverlayRects(&sbProbe{front: true, overlays: p.overlays}, nil, 3, 0, 1125, 2436); len(got) != 0 {
+	if got, _ := newOverlayRects(&sbProbe{front: true, overlays: p.overlays}, nil, 3, sbFrames{}, 1125, 2436); len(got) != 0 {
 		t.Errorf("with SpringBoard in front: %v", got)
 	}
 }
@@ -199,24 +199,24 @@ func TestNewOverlayRectsChanged(t *testing.T) {
 	sliding := sbOverlay{key: banner().key, els: []raxElement{
 		sbEl(600, -1, xcStaticText, traitStaticText, "Messages, Anna", axpRect{8, 0, 359, 40})}}
 	d := &Device{}
-	d.noteReadOverlays(3, 0, 1125, 2436, []sbOverlay{sliding})
+	d.noteReadOverlays(3, sbFrames{}, 1125, 2436, []sbOverlay{sliding})
 	if ro := d.sb.read[banner().key]; ro.kind != screen.EventToast || !ro.rect.Empty() {
 		t.Fatalf("the read made %+v of a status banner; want no place left out", ro)
 	}
 	p := &sbProbe{overlays: []sbOverlay{banner()}, at: time.Now()}
-	got, seen := newOverlayRects(p, d.sb.read, 3, 0, 1125, 2436)
+	got, seen := newOverlayRects(p, d.sb.read, 3, sbFrames{}, 1125, 2436)
 	if len(got) != 1 || !got[0].Contains(screen.Point{X: 93, Y: 228}) || len(seen) != 1 || !strings.HasSuffix(seen[0], "covers (was toast)") {
 		t.Errorf("a banner that got its button: %v %q", got, seen)
 	}
 
 	half := banner()
 	half.els[0].Frame = axpRect{8, -40, 359, 80}
-	d.noteReadOverlays(3, 0, 1125, 2436, []sbOverlay{half})
-	if got, seen := newOverlayRects(p, d.sb.read, 3, 0, 1125, 2436); len(got) != 1 || !strings.HasSuffix(seen[0], "covers (moved)") {
+	d.noteReadOverlays(3, sbFrames{}, 1125, 2436, []sbOverlay{half})
+	if got, seen := newOverlayRects(p, d.sb.read, 3, sbFrames{}, 1125, 2436); len(got) != 1 || !strings.HasSuffix(seen[0], "covers (moved)") {
 		t.Errorf("a banner that came down further: %v %q", got, seen)
 	}
-	d.noteReadOverlays(3, 0, 1125, 2436, []sbOverlay{banner()})
-	if got, seen := newOverlayRects(p, d.sb.read, 3, 0, 1125, 2436); len(got) != 0 || !strings.HasSuffix(seen[0], " read") {
+	d.noteReadOverlays(3, sbFrames{}, 1125, 2436, []sbOverlay{banner()})
+	if got, seen := newOverlayRects(p, d.sb.read, 3, sbFrames{}, 1125, 2436); len(got) != 0 || !strings.HasSuffix(seen[0], " read") {
 		t.Errorf("the banner where the read saw it: %v %q", got, seen)
 	}
 }
@@ -225,7 +225,7 @@ func TestNewOverlayRectsChanged(t *testing.T) {
 // to look with, NewOverlays says it cannot tell, and the tap goes ahead.
 func TestNewOverlaysNoSession(t *testing.T) {
 	d := &Device{}
-	d.noteReadOverlays(3, 0, 1125, 2436, []sbOverlay{banner()})
+	d.noteReadOverlays(3, sbFrames{}, 1125, 2436, []sbOverlay{banner()})
 	if ro, ok := d.sb.read[banner().key]; !ok || ro.kind != screen.EventNotification || d.sb.scale != 3 || d.sb.width != 1125 || d.sb.height != 2436 {
 		t.Fatalf("noted read %v, scale %v, size %dx%d", d.sb.read, d.sb.scale, d.sb.width, d.sb.height)
 	}
@@ -263,7 +263,7 @@ func TestStatusLines(t *testing.T) {
 		sbEl(800, -1, xcStaticText, traitStatusBar|traitStaticText, "9:41", axpRect{30, 14, 50, 22})}}
 	crumb := sbOverlay{key: [2]uint64{37, 801}, els: []raxElement{
 		sbEl(801, -1, 0, traitStatusBar|traitButton, "Back to Safari", axpRect{16, 36, 80, 16})}}
-	got := statusLines(&sbProbe{status: []sbOverlay{clock, crumb}}, 3, 0, 1125, 2436)
+	got := statusLines(&sbProbe{status: []sbOverlay{clock, crumb}}, 3, sbFrames{}, 1125, 2436)
 	want := []string{"800 90,42 150x66 traits=0x800040", `801 48,108 240x48 traits=0x800001 button "Back to Safari"`}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("logged %q, want %q", got, want)
@@ -297,7 +297,7 @@ func TestStatusLinesMarkCachedItems(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := strings.Join(statusLines(p, 3, 0, 1125, 2436), "|")
+		got := strings.Join(statusLines(p, 3, sbFrames{}, 1125, 2436), "|")
 		if got != want || reads != wantReads || len(p.overlays) != 0 {
 			t.Errorf("logged %q, reads %d, overlays %d; want %q, %d reads and no overlays", got, reads, len(p.overlays), want, wantReads)
 		}
