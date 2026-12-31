@@ -752,3 +752,42 @@ func TestRecordingRetryOrder(t *testing.T) {
 		t.Fatal("an older failure reinstated the wait")
 	}
 }
+
+// askingDev keeps what the last read may capture.
+type askingDev struct {
+	driver.Device
+	may func(*screen.Screen) bool
+}
+
+func (a *askingDev) Observe(_ context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
+	a.may = opt.MayCapture
+	return nil, errors.New("test: no read")
+}
+
+// The recording's last read tells the driver which apps may be kept, as every
+// other read does: no blocked one, also when it is not the app in front.
+func TestRecordingLastReadAsks(t *testing.T) {
+	vd := newVideoDev("pixel")
+	g := newVideoGateway(t, vd)
+	g.SetRecording(true)
+	connect(t, g, "Lunch")
+	vd.open(t)
+	d := deviceOf(t, g, "pixel")
+	g.mu.Lock()
+	v := d.video
+	g.mu.Unlock()
+	if v == nil {
+		t.Fatal("not recording")
+	}
+	dev := &askingDev{}
+	v.lastRead(dev)
+	of := func(id, name string) *screen.Screen {
+		return &screen.Screen{Width: 1080, Height: 2400, App: screen.App{ID: id, Name: name}}
+	}
+	if dev.may == nil {
+		t.Fatal("the read does not say what may be kept")
+	}
+	if dev.may(of("com.google.android.apps.walletnfcrel", "Google Wallet")) || !dev.may(of("com.dinely.app", "Dinely")) {
+		t.Error("a blocked app may be kept, or an allowed one may not")
+	}
+}

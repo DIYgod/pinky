@@ -260,8 +260,8 @@ type Screen struct {
 	NotificationList bool
 	// Unchecked: the driver could not find out what else is on the screen,
 	// such as a notification over App, another app under what the phone shows
-	// or one still sliding off the screen, which the next read may. It is treated as NotificationList is,
-	// but for what the agent is told.
+	// or one still sliding off the screen, which the next read may. It is
+	// treated as NotificationList is, but for what the agent is told.
 	Unchecked bool
 	// TextEarlier: the OCR lines are of a picture taken before the driver
 	// waited for the element tree, up to some 15 seconds before the read

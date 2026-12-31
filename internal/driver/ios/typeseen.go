@@ -18,8 +18,9 @@ import (
 // is pasted unless they allow it. Pinky cannot see that prompt: it is in
 // neither the app's tree nor the screenshot. An app switch stops further
 // input. An app that changed otherwise is a note for the agent, unless the
-// field itself is found as it was (heldField); when nothing tells, as without a whole read before and after, typing is an
-// error too (errUnread, GitHub issue #487), and Return is not pressed.
+// field itself is found as it was (heldField); when nothing tells, as
+// without a whole read before and after, typing is an error too (errUnread,
+// GitHub issue #487), and Return is not pressed.
 //
 // A field whose value read before typing, and not after, has only itself to
 // compare (heldField): a walk before every typing would cost up to a second

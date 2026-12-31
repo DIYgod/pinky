@@ -653,12 +653,14 @@ func (v *taskVideo) lastRead(dev driver.Device) {
 	defer cancel()
 	start := stamp()
 	tok := v.readStarting(start)
-	s, err := dev.Observe(ctx, driver.ObserveOptions{})
+	g := v.g
+	// What may be kept, so that the driver can say when another app that may
+	// not be is still on the screen (screen.Screen.Unchecked).
+	s, err := dev.Observe(ctx, driver.ObserveOptions{MayCapture: func(s *screen.Screen) bool { return recordableScreen(g.policy, s) }})
 	if err != nil || s == nil {
 		v.readFailed(tok, nil)
 		return
 	}
-	g := v.g
 	g.mu.Lock()
 	person := d.person
 	g.mu.Unlock()
