@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1231.7 (2026-12-31)
 
 - 使用 iPhone 上的 Pinky 的 iPhone 和 iPad 上，Pinky 现在能认出通知中心和横幅里的通知，并在更多情况下对智能体隐藏被屏蔽 App 的通知。在这些设备上打开通知中心或 App 切换器时，智能体拿不到截图，历史记录和录屏也不会保留这段画面。
 - 被屏蔽的 App 出现在 iPad 程序坞的最近使用区域时，智能体又可以截取主屏幕了。
