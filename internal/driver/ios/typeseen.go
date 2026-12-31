@@ -241,7 +241,7 @@ func (d *Device) checkUnread(ctx context.Context, text string, before *shownText
 	const unread = "Pinky could not read the field back to check the text; look at the screen to be sure."
 	st.Checked = "unreadable"
 	if before == nil && inField == nil {
-		return "", errUnread
+		return "", d.unreadError(ctx, method, st)
 	}
 	pid := frontPID
 	if before != nil {
@@ -293,16 +293,30 @@ func (d *Device) checkUnread(ctx context.Context, text string, before *shownText
 		return "", nil
 	case shownUnchanged:
 		st.Checked = "unchanged"
-		app := "the app"
-		if a, ok := d.foregroundApp(ctx); ok && a.Name != "" {
-			app = a.Name
-		}
-		return "", notTakenError(method, app)
+		return "", notTakenError(method, d.frontName(ctx))
 	}
 	if !changed {
-		return "", errUnread
+		return "", d.unreadError(ctx, method, st)
 	}
 	return unread, nil
+}
+
+// unreadError is errUnread, with what to do about iOS's Allow Paste prompt
+// (pasteAdvice) when the text was pasted and the field never showed a change:
+// the prompt may be up (seen in GitHub issue #487). Callers hold inputMu.
+func (d *Device) unreadError(ctx context.Context, method string, st *TypeStats) error {
+	if method != "paste" || st.Confirmed {
+		return errUnread
+	}
+	return fmt.Errorf("%w. %s", errUnread, pasteAdvice(d.frontName(ctx)))
+}
+
+// frontName names the app in front for an error, "the app" when unknown.
+func (d *Device) frontName(ctx context.Context) string {
+	if a, ok := d.foregroundApp(ctx); ok && a.Name != "" {
+		return a.Name
+	}
+	return "the app"
 }
 
 // errUnread is checkUnread's error when nothing tells whether the text went
@@ -326,7 +340,13 @@ func notTakenError(method, app string) error {
 	if method != "paste" {
 		return fmt.Errorf("%w: look at the screen, and if the text is not there, tap the field until it shows a cursor or the keyboard, then type again", errNotTaken)
 	}
-	return fmt.Errorf("%w. Pinky types by pasting, and %s reads pasted text itself, so iOS may be asking the person to Allow Paste, which Pinky cannot see on the screen; unanswered, nothing is pasted. Call phone_handoff and ask the person to tap Don't Allow if the prompt is showing (Pinky has put their own clipboard back, so Allow Paste would paste that), and to set Settings › %s › Paste from Other Apps to Allow; then type again. If no such prompt came up, tap the field until it shows a cursor or the keyboard, then type again", errNotTaken, app, app)
+	return fmt.Errorf("%w. %s. If no such prompt came up, tap the field until it shows a cursor or the keyboard, then type again", errNotTaken, pasteAdvice(app))
+}
+
+// pasteAdvice tells an agent of iOS's Allow Paste prompt, which app may have
+// up after a paste, and where the person turns it off.
+func pasteAdvice(app string) string {
+	return fmt.Sprintf("Pinky types by pasting, and if %s reads pasted text itself, iOS may be asking the person to Allow Paste, which Pinky cannot see on the screen; unanswered, nothing is pasted. Call phone_handoff and ask the person to tap Don't Allow if the prompt is showing (Pinky has put their own clipboard back, so Allow Paste would paste that), and to set Settings › %s › Paste from Other Apps to Allow; then type again", app, app)
 }
 
 // An app whose own text boxes never report focus (GitHub issue #449,

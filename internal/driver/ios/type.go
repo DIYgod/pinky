@@ -324,7 +324,7 @@ func finishType(ctx context.Context, text string, opt driver.TypeOptions, pbErr 
 		}
 		if err != nil {
 			err = fmt.Errorf("%w (Pinky tried typing the text as keys because pasting did not show in the field)", err)
-			if errors.Is(first, errNotTaken) {
+			if errors.Is(first, errNotTaken) || errors.Is(first, errUnread) {
 				// The Allow Paste prompt may still be up. If another app
 				// prevented verification, omit the paste's advice to retry.
 				if errors.Is(err, errOtherApp) {

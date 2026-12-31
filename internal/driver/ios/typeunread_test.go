@@ -1,6 +1,7 @@
 package ios
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -191,5 +192,43 @@ func TestTypeAppChangedOtherwise(t *testing.T) {
 				t.Errorf("Return pressed: %v", returned)
 			}
 		})
+	}
+}
+
+// Where nothing tells, the error for a paste names the Allow Paste prompt,
+// in errNotTaken's words; for keys, and for a paste that showed, it does not.
+// After the keys fallback the paste's advice stays, as the prompt may be up.
+func TestUnreadErrorAdvice(t *testing.T) {
+	d := &Device{foreground: func(context.Context) []axApp { return nil }}
+	advice := pasteAdvice("the app")
+	for _, tc := range []struct {
+		name   string
+		method string
+		st     TypeStats
+		want   bool
+	}{
+		{"pasted", "paste", TypeStats{}, true},
+		{"pasted, and it showed", "paste", TypeStats{Confirmed: true}, false},
+		{"keys", "keys", TypeStats{}, false},
+	} {
+		_, err := d.checkUnread(t.Context(), "lamp", nil, 0, nil, tc.method, &tc.st)
+		if !errors.Is(err, errUnread) || strings.Contains(err.Error(), advice) != tc.want || strings.Contains(err.Error(), "Allow Paste") != tc.want {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+	}
+	for _, want := range []string{"phone_handoff", "Don't Allow", "Settings › the app › Paste from Other Apps to Allow; then type again"} {
+		if !strings.Contains(advice, want) {
+			t.Errorf("the advice lacks %q: %s", want, advice)
+		}
+	}
+	if err := notTakenError("paste", "the app"); !strings.Contains(err.Error(), advice) {
+		t.Errorf("errNotTaken has other advice: %v", err)
+	}
+
+	f := &fakeTypeSteps{checks: []fakeCheck{{checked: "unreadable", err: d.unreadError(t.Context(), "paste", &TypeStats{})}, {checked: "unreadable", err: errUnread}}}
+	st := pasted()
+	_, err := finishType(t.Context(), "lamp", driver.TypeOptions{Submit: true}, nil, &st, f.steps(&st))
+	if !errors.Is(err, errUnread) || strings.Count(err.Error(), advice) != 1 || !strings.HasSuffix(err.Error(), "Return was not pressed") {
+		t.Errorf("after the keys: %v", err)
 	}
 }
