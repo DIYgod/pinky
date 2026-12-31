@@ -851,7 +851,7 @@ func (d *Device) walkApp(ctx context.Context, nodes []axNode, locked bool) (app 
 func (d *Device) walkOfSystem(ctx context.Context, nodes []axNode) bool {
 	owners := ownerPIDs(nodes)
 	if len(owners) == 0 {
-		return false
+		return len(nodes) > 0 // elements that do not tell their process
 	}
 	_, named := d.appForPID(ctx, owners[0])
 	return named || !d.webProcess(ctx, owners[0])
