@@ -485,7 +485,7 @@ func sendsChatMessage(t *screen.Element, s *screen.Screen, cats []string) bool {
 	composer := false
 	for i := range s.Elements {
 		e := &s.Elements[i]
-		if !isInput(e) {
+		if !isInput(e) && !e.Has(screen.StatePassword) {
 			if y := e.Bounds.Center().Y; hasCurrency(e.Label) && !e.Bounds.Empty() && y >= t.Bounds.Y && y < t.Bounds.Y+t.Bounds.H {
 				return false // a price beside the button: what sending costs
 			}
@@ -854,7 +854,7 @@ func impliedSearchBox(s *screen.Screen) bool {
 	found := false
 	for i := range s.Elements {
 		e := &s.Elements[i]
-		if e.Role == screen.RoleInput || e.Has(screen.StateEditable) || e.Has(screen.StateFocused) {
+		if e.Role == screen.RoleInput || e.Has(screen.StateEditable) || e.Has(screen.StatePassword) || e.Has(screen.StateFocused) {
 			return false
 		}
 		if e.Role == screen.RoleButton || e.Role == screen.RoleLink || e.Bounds.Empty() {
@@ -1072,6 +1072,14 @@ func (in Input) keyPress() (Input, bool) {
 	}
 	in.Op = OpTap
 	return in, true
+}
+
+// HoldsCredential reports whether e is a field that takes a credential:
+// one the phone marks as secure, whatever its role, or a text field that is
+// one by its name or identifier. A button called by such a name ("Change
+// password") is none.
+func HoldsCredential(e *screen.Element) bool {
+	return e != nil && (e.Has(screen.StatePassword) || isInput(e) && IsCredentialField(e))
 }
 
 func isInput(e *screen.Element) bool {

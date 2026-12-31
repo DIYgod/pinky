@@ -676,6 +676,18 @@ const traitRemoteHost = 1 << 34
 // bar's items carry.
 const traitSecureText = 1 << 24
 
+// secure reports whether the phone marks e as a secure text field, by its
+// type or its trait, whatever role it is listed with.
+func (e raxElement) secure() bool {
+	return e.Type == xcSecureTextField || e.Traits&traitSecureText != 0
+}
+
+// takesText reports whether e, listed with role, is a text field: one by
+// its role, or one the phone marks as secure.
+func takesText(e raxElement, role string) bool {
+	return role == screen.RoleInput || e.secure()
+}
+
 const (
 	// raxPushAfter: a push whose first tree arrives sooner than this after
 	// an input may describe the screen before it. The phone pushes 1.1–1.5 s
@@ -1521,7 +1533,6 @@ func raxRole(e raxElement, inTabBar bool) (string, []string) {
 		states = append(states, screen.StateEditable)
 	case xcSecureTextField:
 		role = screen.RoleInput
-		states = append(states, screen.StateEditable, screen.StatePassword)
 	case xcStaticText:
 		role = screen.RoleText
 	case xcTab:
@@ -1539,9 +1550,6 @@ func raxRole(e raxElement, inTabBar bool) (string, []string) {
 		case axpRoleTextField:
 			role = screen.RoleInput
 			states = appendState(states, screen.StateEditable)
-			if e.Traits&traitSecureText != 0 {
-				states = appendState(states, screen.StatePassword)
-			}
 		case axpRoleImage:
 			if role == screen.RoleOther {
 				role = screen.RoleImage
@@ -1570,7 +1578,11 @@ func raxRole(e raxElement, inTabBar bool) (string, []string) {
 	if inTabBar && role == screen.RoleButton {
 		role = screen.RoleTab
 	}
-	if role == screen.RoleInput && e.Focused {
+	if e.secure() {
+		// The role stays, as refs go by it.
+		states = appendState(appendState(states, screen.StateEditable), screen.StatePassword)
+	}
+	if takesText(e, role) && e.Focused {
 		states = append(states, screen.StateFocused)
 	}
 	if e.Selected || e.Traits&traitSelected != 0 {
@@ -1584,9 +1596,10 @@ func raxRole(e raxElement, inTabBar bool) (string, []string) {
 
 // raxContent is the text typed into a text field that raxLabel shows: its
 // value, unless that is its placeholder (an empty field on iOS 27 has its
-// placeholder as its value too), its label, or a password field's dots.
+// placeholder as its value too), its label, or the dots of
+// a secure field.
 func raxContent(e raxElement, role string) string {
-	if role != screen.RoleInput {
+	if !takesText(e, role) {
 		return ""
 	}
 	value := strings.TrimSpace(e.ValueText)
@@ -1594,7 +1607,7 @@ func raxContent(e raxElement, role string) string {
 		value = strings.TrimSpace(e.Value)
 	}
 	if value == "" || value == strings.TrimSpace(e.Placeholder) || value == strings.TrimSpace(e.Label) ||
-		e.Type == xcSecureTextField || e.Traits&traitSecureText != 0 {
+		e.secure() && hiddenText(value) {
 		return ""
 	}
 	return value
@@ -1604,7 +1617,7 @@ func raxContent(e raxElement, role string) string {
 // where raxLabel names it by its typed text (screen.Element.Hint): a field
 // with no label, such as a web page's password field that shows its text.
 func raxHint(e raxElement, role string) string {
-	if role != screen.RoleInput {
+	if !takesText(e, role) {
 		return ""
 	}
 	return strings.TrimSpace(e.Placeholder)

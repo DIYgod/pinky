@@ -167,3 +167,26 @@ func TestCredentialFieldBarcode(t *testing.T) {
 		t.Error("a card's security code no longer counts")
 	}
 }
+
+// What the phone marks as secure holds a credential whatever its role; a
+// name makes one only of a text field, not of a button.
+func TestHoldsCredential(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		e    *screen.Element
+		want bool
+	}{
+		{"none", nil, false},
+		{"secure button", &screen.Element{Role: screen.RoleButton, Label: "Entry", States: []string{screen.StatePassword}}, true},
+		{"secure text", &screen.Element{Role: screen.RoleText, States: []string{screen.StatePassword}}, true},
+		{"named input", &screen.Element{Role: screen.RoleInput, Label: "Password"}, true},
+		{"named editable button", &screen.Element{Role: screen.RoleButton, Label: "Password", States: []string{screen.StateEditable}}, true},
+		{"Change password", &screen.Element{Role: screen.RoleButton, Label: "Change password"}, false},
+		{"Forgot password?", &screen.Element{Role: screen.RoleButton, Label: "Forgot password?", States: []string{screen.StateFocused}}, false},
+		{"plain input", &screen.Element{Role: screen.RoleInput, Label: "Email"}, false},
+	} {
+		if got := HoldsCredential(tc.e); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+}

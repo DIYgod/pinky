@@ -88,7 +88,7 @@ func scrubSecret(s, secret string) string {
 // typedSecret reports whether e is a text field that holds a password or
 // code: a credential field with text in it.
 func typedSecret(e *screen.Element) bool {
-	return e.Content != "" && (e.Role == screen.RoleInput || e.Has(screen.StateEditable)) && policy.IsCredentialField(e)
+	return e.Content != "" && policy.HoldsCredential(e)
 }
 
 // shownLabel returns e's label as steps and approval cards show it: a

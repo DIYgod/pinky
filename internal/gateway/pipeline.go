@@ -1151,7 +1151,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			// placeholder ("搜索宝贝/帖子/用户", GitHub issue #76): tapping
 			// that focuses the box. A search button would search instead.
 			placeholder := e.Role != screen.RoleButton && e.Role != screen.RoleLink && policy.IsSearchField(e)
-			if e.Role != screen.RoleInput && !e.Has(screen.StateEditable) && !e.Has(screen.StateFocused) && !placeholder {
+			if e.Role != screen.RoleInput && !e.Has(screen.StateEditable) && !e.Has(screen.StateFocused) && !e.Has(screen.StatePassword) && !placeholder {
 				p.secret = true // nothing is typed, and the text may be a password all the same
 				return p, errResult(ErrInvalidArgument, "[%d] is a %s, not a text field. Nothing was done.", a.Ref, e.Role)
 			}
@@ -1320,7 +1320,7 @@ func credentialOnScreen(s *screen.Screen) bool {
 	}
 	for i := range s.Elements {
 		e := &s.Elements[i]
-		if (e.Role == screen.RoleInput || e.Has(screen.StateEditable)) && policy.IsCredentialField(e) {
+		if policy.HoldsCredential(e) {
 			return true
 		}
 	}
