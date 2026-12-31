@@ -17,7 +17,13 @@ import (
 // app reads the pasteboard itself, iOS asks the person first, and nothing
 // is pasted unless they allow it. Pinky cannot see that prompt: it is in
 // neither the app's tree nor the screenshot. An app switch stops further
-// input. Other inconclusive reads stay a note for the agent.
+// input. An app that changed otherwise is a note for the agent; when
+// nothing tells, as without a whole read before and after, typing is an
+// error too (errUnread, GitHub issue #487), and Return is not pressed.
+//
+// A field whose value read before typing, and not after, has only itself to
+// compare (heldField): a walk before every typing would cost up to a second
+// for the sake of the few fields that stop answering.
 //
 // Only the accessibility tree is compared. OCR would also cover apps that
 // show no text in their tree, but a screenshot here would bypass the
@@ -142,25 +148,102 @@ func compareShown(before, after shownText, text string) shownVerdict {
 // the paste's own wait: apps redraw a moment after the keys.
 const shownWait = 1500 * time.Millisecond
 
-// checkUnread is checkTyped for a field that cannot be read: it compares
-// what the app shows now with before (nil when it could not be read before
-// typing), as described at the top of this file. Callers hold inputMu.
-func (d *Device) checkUnread(ctx context.Context, text string, before *shownText, method string, st *TypeStats) (string, error) {
-	const unread = "Pinky could not read the field back to check the text; look at the screen to be sure."
-	st.Checked = "unreadable"
-	if before == nil {
-		return unread, nil
+// heldField is the focused field as it was before typing: its element and
+// its value, nil when unknown.
+type heldField struct {
+	el    raxElement
+	value *string
+}
+
+// heldField describes the field typing goes into, from what was read of it
+// already: el and value from focusedField (nil when that failed) and the
+// element attachKeyboard read. It returns nil when neither knows it.
+// Callers hold inputMu.
+func (d *Device) heldField(el *axpObject, value *string) *heldField {
+	var h heldField
+	if c := d.typing; c != nil && c.snap != nil && c.snap.Object != nil && (el == nil || *el == *c.snap.Object) {
+		h.el, h.value = *c.snap, &c.snap.Value
 	}
-	verdict := shownUnknown
-	lastPID := before.pid
-	for deadline := time.Now().Add(shownWait); ; {
-		after, ok := d.readShown(ctx)
-		if !ok {
-			verdict = shownUnknown
+	if el != nil {
+		h.el.Object, h.value = el, value
+	}
+	if h.el.Object == nil {
+		return nil
+	}
+	return &h
+}
+
+// pid is the field's process, 0 when unknown.
+func (h *heldField) pid() int {
+	if h == nil {
+		return 0
+	}
+	return h.el.Object.PID
+}
+
+// took reports whether a walk shows the text in the field: the very same
+// element, or, when the app built it anew, the only one of its kind, with an
+// identifier or a label to know it by. Appended text that leaves the value
+// as it was does not count.
+func (h *heldField) took(els []raxElement, text string, appended bool, spaces string) bool {
+	at, alike := -1, 0
+	for i, e := range els {
+		if e.Object == nil {
+			continue
+		}
+		if *e.Object == *h.el.Object {
+			at, alike = i, 1
 			break
 		}
+		if (h.el.Ident != "" || strings.TrimSpace(h.el.Label) != "") && sameEditorKind(e, h.el) {
+			at = i
+			alike++
+		}
+	}
+	if alike != 1 {
+		return false
+	}
+	v := els[at].Value
+	if appended && (h.value == nil || v == *h.value) {
+		return false
+	}
+	return typedAs(v, text, appended, h.value, spaces)
+}
+
+// checkUnread is checkTyped for a field that cannot be read: it compares
+// what the app shows now with before (nil when it was not read before
+// typing), as described at the top of this file, and asks inField (nil when
+// the field is unknown) whether the field in process fieldPID shows the
+// text. Callers hold inputMu.
+func (d *Device) checkUnread(ctx context.Context, text string, before *shownText, fieldPID int, inField func([]raxElement) bool, method string, st *TypeStats) (string, error) {
+	const unread = "Pinky could not read the field back to check the text; look at the screen to be sure."
+	st.Checked = "unreadable"
+	if before == nil && inField == nil {
+		return "", errUnread
+	}
+	pid := fieldPID
+	if before != nil {
+		pid = before.pid
+	}
+	verdict, changed := shownUnknown, false
+	lastPID := pid
+	for deadline := time.Now().Add(shownWait); ; {
+		els, complete, ok := d.walkShown(ctx, d.walkLimits())
+		if !ok {
+			verdict, changed = shownUnknown, false
+			break
+		}
+		after := shownFrom(els, complete)
 		lastPID = after.pid
-		if verdict = compareShown(*before, after, text); verdict == shownSeen || !time.Now().Before(deadline) {
+		if before != nil {
+			verdict = compareShown(*before, after, text)
+			// A walk cut short differs by what it did not reach.
+			changed = before.complete && after.complete && !before.same(after)
+		}
+		if inField != nil && after.pid == pid && inField(els) {
+			verdict = shownSeen
+		}
+		if verdict == shownSeen || !time.Now().Before(deadline) {
 			break
 		}
 		if err := sleepCtx(ctx, 150*time.Millisecond); err != nil {
@@ -169,7 +252,7 @@ func (d *Device) checkUnread(ctx context.Context, text string, before *shownText
 	}
 	// A keyboard extension may briefly be in front. If the original app
 	// never came back, a note alone would allow the keys fallback or Return.
-	if lastPID != before.pid {
+	if lastPID != pid {
 		return "", errOtherApp
 	}
 	switch verdict {
@@ -184,8 +267,16 @@ func (d *Device) checkUnread(ctx context.Context, text string, before *shownText
 		}
 		return "", notTakenError(method, app)
 	}
+	if !changed {
+		return "", errUnread
+	}
 	return unread, nil
 }
+
+// errUnread is checkUnread's error when nothing tells whether the text went
+// in: the field could not be read back, and what the app shows could not be
+// compared.
+var errUnread = errors.New("type: Pinky could not read the field back, and nothing else it could read tells whether the text went in: look at the screen, and type again only if the text is not in the field")
 
 // errOtherApp is checkUnread's error when the last walk was of another
 // process than the one before typing. That one may have been a keyboard

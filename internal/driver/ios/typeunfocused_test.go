@@ -84,7 +84,7 @@ func (p *unfocusedPhone) check(t *testing.T) (error, string, bool) {
 	st, sent := TypeStats{Method: "paste"}, false
 	_, err := finishType(t.Context(), "lamp", driver.TypeOptions{Submit: true}, nil, &st, typeSteps{
 		check: func(method string, pbErr error) (string, error) {
-			return p.d.checkTyped(t.Context(), "lamp", false, nil, false, nil, method, pbErr, &st)
+			return p.d.checkTyped(t.Context(), "lamp", false, nil, false, nil, nil, method, pbErr, &st)
 		},
 		look:     func() {},
 		canProbe: func() bool { return true },

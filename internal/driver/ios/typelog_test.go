@@ -70,6 +70,7 @@ func TestTypeErrKind(t *testing.T) {
 		{errUnfocusedKeyboard, "unfocused, keyboard was showing"},
 		{fmt.Errorf("x: %w", driver.ErrConnDropped), "connection dropped"},
 		{fmt.Errorf("%w; Return was not pressed", errOtherApp), "another app in front"},
+		{fmt.Errorf("%w; Return was not pressed", errUnread), "unread"},
 		{errors.New("something else"), "other"},
 	} {
 		if got := typeErrKind(c.err); got != c.want {

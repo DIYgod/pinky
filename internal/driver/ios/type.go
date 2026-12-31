@@ -238,14 +238,21 @@ func (d *Device) typeInto(ctx context.Context, text string, opt driver.TypeOptio
 		prior = &value
 	}
 	// A focused field that cannot be read is checked by what the app
-	// shows instead (checkUnread), so remember that now.
+	// shows instead (checkUnread), so remember that now. That is a walk of
+	// the app, so a field that reads is remembered alone (heldField), and
+	// the walk is made up for when a later read fails before the paste
+	// (beforePaste).
 	var shown *shownText
 	look := func() {
-		if perr != nil {
+		if shown == nil && (perr != nil || d.typing.isHung()) {
 			if s, ok := d.readShown(ctx); ok {
 				shown = &s
 			}
 		}
+	}
+	held := d.heldField(pfield, prior)
+	if d.typing != nil {
+		d.typing.look = look
 	}
 	var err error
 	if st.Method == "paste" {
@@ -264,7 +271,7 @@ func (d *Device) typeInto(ctx context.Context, text string, opt driver.TypeOptio
 	}
 	return finishType(ctx, text, opt, pbErr, st, typeSteps{
 		check: func(method string, pbErr error) (string, error) {
-			return d.checkTyped(ctx, text, opt.Append, prior, pfield != nil, shown, method, pbErr, st)
+			return d.checkTyped(ctx, text, opt.Append, prior, pfield != nil, shown, held, method, pbErr, st)
 		},
 		look: func() {
 			shown = nil
@@ -354,9 +361,9 @@ var errPasteIgnored = errors.New("pasting did not show in the field")
 //
 //   - the text was pasted, the field's value never showed the change
 //     (st.Confirmed), and it replaced the field's text (not Append);
-//   - the check says the paste most likely did not go in: the field could
-//     not be read back (Checked "unreadable", which is a note), the app
-//     shows exactly what it did (errNotTaken), or the field reads empty
+//   - the check says the paste most likely did not go in, or cannot tell:
+//     the field could not be read back (Checked "unreadable": a note, or
+//     errUnread), the app shows exactly what it did (errNotTaken), or the field reads empty
 //     (errUnchanged) or exactly as before the clear and the paste, such as
 //     its placeholder (errAsBefore). A field that reads other text took the
 //     paste, maybe formatted or cut, and stays an error; so do no focus
@@ -382,7 +389,7 @@ func keysFallback(ctx context.Context, text string, opt driver.TypeOptions, st T
 	}
 	switch {
 	case checkErr == nil && st.Checked == "unreadable":
-	case errors.Is(checkErr, errNotTaken), errors.Is(checkErr, errUnchanged), errors.Is(checkErr, errAsBefore):
+	case errors.Is(checkErr, errUnread), errors.Is(checkErr, errNotTaken), errors.Is(checkErr, errUnchanged), errors.Is(checkErr, errAsBefore):
 	default:
 		return nil, "no:check"
 	}
@@ -407,15 +414,18 @@ const raxDialWait = 8 * time.Second
 // likely went nowhere: no element of the app in front has focus, or the
 // field reads as before or empty (GitHub issue #65: a search field that
 // never took focus, and Type said nothing), or, for a field that cannot be
-// read, the app shows exactly what it did (issue #76). Only when the field
-// cannot be read and the app changed otherwise, or the field hides its
-// text, does it return a note for the agent instead.
+// read, the app shows exactly what it did (issue #76), or nothing tells
+// (issue #487). Only when the field cannot be read and the app changed
+// otherwise, or the field hides its text, does it return a note for the
+// agent instead.
 // When the field cannot be read, what the app shows tells instead
-// (checkUnread; shown is what it showed before typing, nil when unknown).
+// (checkUnread; shown is what it showed before typing, nil when unknown,
+// and held the field itself then, nil when unknown), unless the field read
+// as the text right after the paste.
 // prior is the field's value before, for appended text, nil when it could
 // not be read; focused says a field had focus before typing. Callers hold
 // inputMu.
-func (d *Device) checkTyped(ctx context.Context, text string, appended bool, prior *string, focused bool, shown *shownText, method string, pbErr error, st *TypeStats) (string, error) {
+func (d *Device) checkTyped(ctx context.Context, text string, appended bool, prior *string, focused bool, shown *shownText, held *heldField, method string, pbErr error, st *TypeStats) (string, error) {
 	unread := func() (string, error) {
 		if c := d.typing; c != nil && c.none && !c.focused {
 			// No field had focus when last asked, and now the phone does
@@ -423,7 +433,15 @@ func (d *Device) checkTyped(ctx context.Context, text string, appended bool, pri
 			st.Checked = "unreadable"
 			return "", d.unfocusedError(ctx, text)
 		}
-		return d.checkUnread(ctx, text, shown, method, st)
+		if c := d.typing; c != nil && c.saw != nil && typedAs(*c.saw, text, appended, prior, "kept") {
+			st.Checked = "same"
+			return "", nil
+		}
+		var inField func([]raxElement) bool
+		if held != nil {
+			inField = func(els []raxElement) bool { return held.took(els, text, appended, st.Spaces) }
+		}
+		return d.checkUnread(ctx, text, shown, held.pid(), inField, method, st)
 	}
 	field, v, ferr := d.focusedField(ctx)
 	rax, err := d.raxNow()
@@ -610,7 +628,7 @@ func (d *Device) pasteboard() *pbConn {
 // paste types text through the pasteboard, whose old contents savePasteboard
 // read into saved, and puts them back. Callers hold inputMu.
 func (d *Device) paste(ctx context.Context, pb *pbConn, saved *pbSnapshot, text string, st *TypeStats) error {
-	field, before := d.focusedValue(ctx)
+	field, before := d.beforePaste(ctx)
 
 	t1 := time.Now()
 	sctx, cancel := context.WithTimeout(ctx, pbStalled)
@@ -631,18 +649,41 @@ func (d *Device) paste(ctx context.Context, pb *pbConn, saved *pbSnapshot, text 
 		st.Restore = restorePasteboard(pb, saved, mine)
 		st.Restored = time.Since(t2)
 	}()
-	if err := d.pressKeys(ctx, []keyStroke{{usage: keyV, mod: keyLeftGUI}}); err != nil {
-		return err
-	}
 	// Put the pasteboard back only once the app has read it: restoring
 	// first would paste the person's own clipboard into the field.
-	var after string
-	st.Confirmed, after = d.waitValueChange(ctx, field, before)
+	after, err := d.pasteKey(ctx, field, before, st)
+	if err != nil {
+		return err
+	}
 	st.Paste = time.Since(t1)
 	if st.Confirmed {
 		st.Spaces = d.undoSmartSpaces(ctx, field, before, after, text)
 	}
 	return nil
+}
+
+// beforePaste is focusedValue right before a paste. A field that cannot be
+// read then has what the app shows kept, while nothing is typed yet.
+func (d *Device) beforePaste(ctx context.Context) (*axpObject, string) {
+	field, before, err := d.focusedField(ctx)
+	if err != nil && d.typing != nil && d.typing.look != nil {
+		d.typing.look()
+	}
+	return field, before
+}
+
+// pasteKey presses Command-V and waits until field's value differs from
+// before (st.Confirmed), and returns the new value.
+func (d *Device) pasteKey(ctx context.Context, field *axpObject, before string, st *TypeStats) (string, error) {
+	if err := d.pressKeys(ctx, []keyStroke{{usage: keyV, mod: keyLeftGUI}}); err != nil {
+		return "", err
+	}
+	var after string
+	st.Confirmed, after = d.waitValueChange(ctx, field, before)
+	if st.Confirmed && d.typing != nil {
+		d.typing.saw = &after
+	}
+	return after, nil
 }
 
 // savePasteboard reads the pasteboard so it can be put back. A pasteboard
@@ -1231,6 +1272,8 @@ func typeErrKind(err error) string {
 		return "not taken"
 	case errors.Is(err, errOtherApp):
 		return "another app in front"
+	case errors.Is(err, errUnread):
+		return "unread"
 	case errors.Is(err, driver.ErrUnsupported):
 		return "unsupported"
 	case errors.Is(err, driver.ErrOffline):

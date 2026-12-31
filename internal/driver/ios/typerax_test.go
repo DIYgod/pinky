@@ -25,6 +25,8 @@ type hungFieldPhone struct {
 
 	mu        sync.Mutex
 	hang      bool   // value reads get no answer
+	okReads   int    // how many do before that
+	takes     string // what Command-V puts into the field
 	nothing   bool   // nothing has focus
 	value     string // the field's text
 	selected  bool   // Command-A selected it
@@ -96,9 +98,10 @@ func (p *hungFieldPhone) answer(session int, r axpRequest) (*axpResponse, error)
 		return ok(field)
 	case r.Type == axpReqAttribute && r.Attribute == axpAttrValue:
 		p.valueAsks[session]++
-		if p.hang {
+		if p.hang && p.okReads == 0 {
 			return nil, errRAXTimeout
 		}
+		p.okReads--
 		return ok(value)
 	case r.Type == axpReqAttributes && r.Object.ID == app.ID:
 		return ok(axpDict{axpAttrChildren: []any{field}})
@@ -122,6 +125,7 @@ func (p *hungFieldPhone) press(strokes []keyStroke) error {
 			p.selected = true
 		case s.mod == keyLeftGUI && s.usage == keyV:
 			p.pasted = true
+			p.value += p.takes
 		case s.mod == keyLeftGUI:
 			// Ignore other shortcuts.
 		case s.usage == keyBackspace:
@@ -166,12 +170,9 @@ func (p *hungFieldPhone) typeHere(t *testing.T, text string, opt driver.TypeOpti
 		return d.pressKeys(ctx, []keyStroke{{usage: keyA, mod: keyLeftGUI}, {usage: keyBackspace}})
 	}
 	paste := func() error {
-		field, before := d.focusedValue(ctx)
-		if err := d.pressKeys(ctx, []keyStroke{{usage: keyV, mod: keyLeftGUI}}); err != nil {
-			return err
-		}
-		st.Confirmed, _ = d.waitValueChange(ctx, field, before)
-		return nil
+		field, before := d.beforePaste(ctx)
+		_, err := d.pasteKey(ctx, field, before, &st)
+		return err
 	}
 	note, err := d.typeInto(ctx, text, opt, nil, nil, clear, paste, &st)
 	st.Value, st.Redials = tc.valueStat(), tc.redials

@@ -536,6 +536,9 @@ func (d *Device) attachKeyboard(ctx context.Context, st *TypeStats) (refocusResu
 		default:
 			st.Before = "field"
 			snap = e
+			if d.typing != nil {
+				d.typing.snap = e
+			}
 		}
 	}
 	h, err := d.waitInput(ctx)

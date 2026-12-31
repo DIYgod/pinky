@@ -32,7 +32,20 @@ type typeCall struct {
 	// not every keyboard is recognized.
 	unfocused *shownText
 	keyboard  bool
+	// snap is the field with focus as attachKeyboard read it, whole; nil
+	// when there was none.
+	snap *raxElement
+	// look keeps what the app shows for the check, once the field turned
+	// out unreadable (typeInto); beforePaste calls it while nothing is
+	// typed yet.
+	look func()
+	// saw is the value the field changed to on the paste (pasteKey), nil
+	// when no change was read.
+	saw *string
 }
+
+// isHung reports whether a value read got no answer in the call.
+func (c *typeCall) isHung() bool { return c != nil && c.hung }
 
 // maxTypeRedials bounds typeRAX's connections in one Type call: one is
 // enough for a session that only a value read broke; a fresh session that

@@ -77,6 +77,7 @@ func TestFinishTypeFallsBack(t *testing.T) {
 		first fakeCheck
 	}{
 		{"unreadable and unconfirmed", unread},
+		{"unreadable and nothing tells", fakeCheck{checked: "unreadable", err: errUnread}},
 		{"the app shows what it did", notTaken},
 		{"the field reads empty", unchanged},
 		{"the field reads as before", asBefore},

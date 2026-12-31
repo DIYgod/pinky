@@ -1,0 +1,165 @@
+package ios
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/DIYgod/pinky/internal/driver"
+)
+
+// A field whose value reads at first and then gets no answer (GitHub issue
+// #487): typing is settled, and Return pressed, only when something shows
+// that the text went in.
+func TestTypeFieldStopsAnswering(t *testing.T) {
+	const text = "ละคร" // keys cannot type it
+	for _, tc := range []struct {
+		name    string
+		okReads int // value reads before the first without an answer
+		takes   string
+		append  bool
+		value   string // the field's text before
+		checked string
+		err     error
+	}{
+		// The read right before the paste fails: what the app shows is kept then.
+		{"before the paste, taken", 1, text, false, "", "shown", nil},
+		{"before the paste, not taken", 1, "", false, "", "unchanged", errNotTaken},
+		// The read after the paste fails: only the field itself is known.
+		{"after the paste, taken", 2, text, false, "old", "shown", nil},
+		{"after the paste, not taken", 2, "", false, "old", "unreadable", errUnread},
+		{"after the paste, cut", 2, "ละ", false, "", "unreadable", errUnread},
+		{"appended, taken", 2, text, true, "old ", "shown", nil},
+		{"appended, not taken", 2, "", true, "old ", "unreadable", errUnread},
+		{"appended to the same text, not taken", 2, "", true, text, "unreadable", errUnread},
+		// The paste showed, and the read back fails.
+		{"after it showed", 3, text, false, "", "same", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newHungFieldPhone(true)
+			p.okReads, p.takes, p.value = tc.okReads, tc.takes, tc.value
+			st, note, err := p.typeHere(t, text, driver.TypeOptions{Append: tc.append, Submit: true})
+			if !errors.Is(err, tc.err) || st.Checked != tc.checked || note != "" {
+				t.Errorf("checked %q, note %q, error %v; want %q, %v", st.Checked, note, err, tc.checked, tc.err)
+			}
+			if st.Value != "ok+timeout" {
+				t.Errorf("value reads %q", st.Value)
+			}
+			returned := p.strokes[len(p.strokes)-1].usage == keyEnter
+			if returned != (tc.err == nil) {
+				t.Errorf("Return pressed: %v, error %v", returned, err)
+			}
+			if err != nil && !strings.HasSuffix(err.Error(), "Return was not pressed") {
+				t.Errorf("error %q", err)
+			}
+		})
+	}
+}
+
+// A field that reads costs no walk of the app: what it held is remembered
+// alone.
+func TestTypeReadableFieldWalksNothing(t *testing.T) {
+	p := newHungFieldPhone(false)
+	p.takes = "lamp"
+	p.afterPaste = func(int) (int, string) { return hungApp.PID, "lamp" }
+	walked := 0
+	s := p.d.rax
+	answer := s.answer
+	s.answer = func(r axpRequest) (*axpResponse, error) {
+		if r.Type == axpReqAttributes {
+			walked++
+		}
+		return answer(r)
+	}
+	st, note, err := p.typeHere(t, "lamp", driver.TypeOptions{})
+	if err != nil || note != "" || st.Checked != "same" || walked != 0 {
+		t.Errorf("checked %q, note %q, error %v, %d elements read whole", st.Checked, note, err, walked)
+	}
+}
+
+// Without remoteAXService nothing tells.
+func TestTypeWithoutRAX(t *testing.T) {
+	p := newHungFieldPhone(false)
+	p.d.rax = nil
+	p.takes = "lamp"
+	st, _, err := p.typeHere(t, "lamp", driver.TypeOptions{Submit: true})
+	if !errors.Is(err, errUnread) || st.Checked != "unreadable" || p.strokes[len(p.strokes)-1].usage == keyEnter {
+		t.Errorf("checked %q, error %v, keys %s", st.Checked, err, strokesText(p.strokes))
+	}
+}
+
+// checkUnread's comparison without the text: a whole read before and after
+// that differ are a note, and anything less tells nothing.
+func TestCheckUnreadTellsNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		complete bool
+		before   []raxElement
+		noted    bool
+	}{
+		{"changed otherwise", true, chatWalk(false, "typing"), true},
+		{"cut short before", false, chatWalk(false, "typing"), false},
+		{"cut short, the same", false, chatWalk(false), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newUnfocusedPhone(chatWalk(false))
+			before := shownFrom(tc.before, tc.complete)
+			var st TypeStats
+			note, err := p.d.checkUnread(t.Context(), "lamp", &before, 0, nil, "paste", &st)
+			if (note != "") != tc.noted || (err == nil) != tc.noted || err != nil && !errors.Is(err, errUnread) {
+				t.Errorf("note %q, error %v", note, err)
+			}
+		})
+	}
+}
+
+// Whether a walk shows the text in the field held before typing: in the
+// same element, or in the only one of its kind.
+func TestHeldFieldTook(t *testing.T) {
+	el := func(id uint64, label, value string) raxElement {
+		return raxElement{Object: &axpObject{PID: 300, ID: id}, Type: xcButton, AXRole: axpRoleTextField, Label: label, Value: value}
+	}
+	old := "old "
+	for _, tc := range []struct {
+		name     string
+		field    raxElement
+		value    *string
+		els      []raxElement
+		appended bool
+		want     bool
+	}{
+		{"the same element", el(2, "", ""), nil, []raxElement{el(2, "", "lamp")}, false, true},
+		{"another element shows it", el(2, "Name", ""), nil, []raxElement{el(2, "Name", ""), el(3, "Name", "lamp")}, false, false},
+		{"built anew", el(2, "Name", ""), nil, []raxElement{el(9, "Name", "lamp")}, false, true},
+		{"built anew, no name", el(2, "", ""), nil, []raxElement{el(9, "", "lamp")}, false, false},
+		{"built anew, two alike", el(2, "Name", ""), nil, []raxElement{el(9, "Name", "lamp"), el(10, "Name", "")}, false, false},
+		{"longer than the text", el(2, "Name", ""), nil, []raxElement{el(2, "Name", "lamps")}, false, false},
+		{"appended", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "old lamp")}, true, true},
+		{"appended, value unknown", el(2, "Name", ""), nil, []raxElement{el(2, "Name", "old lamp")}, true, false},
+	} {
+		h := &heldField{el: tc.field, value: tc.value}
+		if got := h.took(tc.els, "lamp", tc.appended, ""); got != tc.want {
+			t.Errorf("%s: %v", tc.name, got)
+		}
+	}
+}
+
+// attachKeyboard's read of the field is what heldField knows it by.
+func TestHeldFieldFromSnap(t *testing.T) {
+	snap := raxElement{Object: &axpObject{PID: 300, ID: 2}, Label: "Name", Value: "old"}
+	d := &Device{typing: &typeCall{snap: &snap}}
+	v := "new"
+	if h := d.heldField(nil, nil); h == nil || h.el.Label != "Name" || *h.value != "old" || h.pid() != 300 {
+		t.Errorf("no later read: %+v", h)
+	}
+	if h := d.heldField(&axpObject{PID: 300, ID: 2}, &v); h.el.Label != "Name" || *h.value != "new" {
+		t.Errorf("the same element: %+v", h)
+	}
+	if h := d.heldField(&axpObject{PID: 300, ID: 5}, &v); h.el.Label != "" || h.el.Object.ID != 5 {
+		t.Errorf("another element: %+v", h)
+	}
+	d.typing = nil
+	if h := d.heldField(nil, nil); h != nil || h.pid() != 0 {
+		t.Errorf("unknown: %+v", h)
+	}
+}
