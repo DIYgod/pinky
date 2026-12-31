@@ -203,14 +203,14 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	system := contains(cats, CatSystem)
 
 	credAsk := false
-	if sign := credentialSignOf(in); sign != "" && !(in.Virtual && e.file.VirtualCredentials) {
+	if sign := credentialSignOf(in); sign != "" && !e.credentialsLiftedLocked(in, cats) {
 		switch {
 		case in.Virtual:
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
 				Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. On a virtual phone the person may allow it in Pinky's Settings › Safety." + credentialWhy(sign)}
-		case !e.file.PhoneCredentials:
+		case !e.file.PhoneCredentials && !(in.VirtualMachine && e.file.VirtualCredentials):
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. The person may allow it on phones in Pinky's Settings › Safety, and then approves it in each app." + credentialWhy(sign)}
+				Reason: "Pinky does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. The person may allow it on phones in Pinky's Settings › Safety, and then approves it in each app." + virtualMachineWhy(in) + credentialWhy(sign)}
 		case PhoneLockScreen(in, cats):
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
 				Reason: "This field may take the phone's own passcode, which Pinky never types, whatever its settings; call phone_handoff so the person can enter it." + credentialWhy(sign)}
@@ -521,6 +521,15 @@ func clonePackage(id string) string {
 		return id
 	}
 	return pkg
+}
+
+// virtualMachineWhy adds the other switch to a refusal on an iPhone in a
+// virtual machine: Allow passwords on virtual phones covers it too.
+func virtualMachineWhy(in Input) string {
+	if !in.VirtualMachine {
+		return ""
+	}
+	return " This is a virtual iPhone, so they may allow passwords on virtual phones there instead, which asks nothing."
 }
 
 // credentialSignOf returns what makes the field a typing goes into a

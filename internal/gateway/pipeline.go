@@ -1058,11 +1058,11 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	readOnly := l.readOnly
 	fgAllowed := allowsLocked(l, fg)
 	prov := d.provider // discovery sets it again under g.mu
-	virtual := d.info.Virtual
+	virtual, machine := d.info.Virtual, d.info.VirtualMachine
 	g.mu.Unlock()
 	p.input = policy.Input{Device: d.id, App: fg, Screen: cur, TaskApps: apps, LongPress: a.LongPress,
 		ReadOnly: scope.Mode == ScopeReadOnly || readOnly, ReadOnlyAccess: scope.Mode == ScopeReadOnly,
-		AllowBlocked: fgAllowed, Virtual: virtual}
+		AllowBlocked: fgAllowed, Virtual: virtual, VirtualMachine: machine}
 	if scope.Mode == ScopeApps {
 		p.input.Scoped, p.input.ScopeApps = true, scope.Apps
 	}
@@ -1132,7 +1132,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			p.target = hitTest(cur, p.point)
 		}
 		p.hasPt = true
-		if res := g.onHiddenKeypad(a, p, cur, p.point, virtual); res != nil {
+		if res := g.onHiddenKeypad(a, p, cur, p.point); res != nil {
 			return p, res
 		}
 	case "type":
@@ -1160,7 +1160,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		} else if f, ok := cur.Focused(); ok {
 			p.target = &f
 			p.secret = policy.IsCredentialField(&f)
-		} else if credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(virtual) {
+		} else if credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(p.input) {
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
 				Message: "This screen has a password or code field and Pinky cannot tell which field has focus. Nothing was done. Pass ref to type into a specific field, or call phone_handoff for credentials."}
@@ -1205,7 +1205,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		}
 		p.input.Move = screen.Point{X: p.to.X - p.from.X, Y: p.to.Y - p.from.Y}
 		p.input.Stroke = &policy.Stroke{From: p.from, To: p.to}
-		if res := g.onHiddenKeypad(a, p, cur, p.from, virtual); res != nil {
+		if res := g.onHiddenKeypad(a, p, cur, p.from); res != nil {
 			return p, res
 		}
 	case "pinch":
@@ -1229,7 +1229,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			return p, res
 		}
 		p.input.Stroke = &policy.Stroke{From: p.from, To: p.to}
-		if res := g.onHiddenKeypad(a, p, cur, p.from, virtual); res != nil {
+		if res := g.onHiddenKeypad(a, p, cur, p.from); res != nil {
 			return p, res
 		}
 	case "key":
@@ -1297,10 +1297,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 // unless the person allows typing credentials: a tap there enters their
 // passcode, and so may a swipe or drag that starts there, as a key may act
 // as soon as it is touched.
-func (g *Gateway) onHiddenKeypad(a Action, p *prep, cur *screen.Screen, at screen.Point, virtual bool) *Result {
+func (g *Gateway) onHiddenKeypad(a Action, p *prep, cur *screen.Screen, at screen.Point) *Result {
 	pad, ok := policy.HiddenKeypad(cur)
 	p.secret = ok && pad.Contains(at)
-	if !p.secret || g.policy.CredentialTypingAllowed(virtual) {
+	if !p.secret || g.policy.CredentialTypingAllowed(p.input) {
 		return nil
 	}
 	p.input.Target = p.target

@@ -77,6 +77,12 @@ type Info struct {
 	// VirtualID is the VirtualPhone.ID a virtual phone runs as, to start
 	// it again from its page while it is offline; "" when not known.
 	VirtualID string `json:",omitempty"`
+	// VirtualMachine marks an iPhone that runs in a virtual machine (Apple's
+	// Virtual Research platform, as vphone runs it) and is driven as an
+	// iPhone: unlike Virtual it needs its helper and the steps of a phone,
+	// and only the credentials rule treats it apart
+	// (policy.Input.VirtualMachine).
+	VirtualMachine bool `json:",omitempty"`
 	// Unread: the phone could not say its name, such as one adb lists as
 	// offline or waiting to be allowed. Name and Model are only what its
 	// connection says (adb's serial, its model code), and the gateway

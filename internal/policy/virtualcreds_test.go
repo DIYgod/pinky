@@ -25,7 +25,7 @@ func TestVirtualCredentials(t *testing.T) {
 	refused := func(in Input) bool { return e.Evaluate(in).Rule == RuleCredentials }
 	virtual := func(in Input) Input { in.Virtual = true; return in }
 
-	if e.VirtualCredentials() || e.CredentialTypingAllowed(true) {
+	if e.VirtualCredentials() || e.CredentialTypingAllowed(virtual(pw)) {
 		t.Fatal("on by default")
 	}
 	if !refused(pw) || !refused(virtual(pw)) || !refused(virtual(otp)) {
@@ -41,10 +41,10 @@ func TestVirtualCredentials(t *testing.T) {
 	if err := e.SetVirtualCredentials(true); err != nil {
 		t.Fatal(err)
 	}
-	if refused(virtual(pw)) || refused(virtual(otp)) || !e.CredentialTypingAllowed(true) {
+	if refused(virtual(pw)) || refused(virtual(otp)) || !e.CredentialTypingAllowed(virtual(pw)) {
 		t.Fatal("a virtual phone still refused with the switch on")
 	}
-	if !refused(pw) || !refused(otp) || e.CredentialTypingAllowed(false) {
+	if !refused(pw) || !refused(otp) || e.CredentialTypingAllowed(pw) {
 		t.Fatal("a phone allowed credentials")
 	}
 
@@ -64,5 +64,71 @@ func TestVirtualCredentials(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(rules); strings.Contains(string(b), "\nvirtual_credentials:") {
 		t.Errorf("off is written out:\n%s", b)
+	}
+}
+
+// TestVirtualMachineCredentials: an iPhone in a virtual machine (vphone)
+// goes by either switch. VirtualCredentials lets agents type there without
+// asking, PhoneCredentials asks as on any phone, and its own passcode is
+// refused whichever is on.
+func TestVirtualMachineCredentials(t *testing.T) {
+	app := screen.App{ID: "com.example.shop", Name: "Shop"}
+	pw := Input{Op: OpType, App: app, Text: "hunter2", VirtualMachine: true,
+		Target: &screen.Element{Role: screen.RoleInput, Label: "Password", States: []string{screen.StatePassword}}}
+	locked, prompt, settings, unnamed := pw, pw, pw, pw
+	locked.Screen = &screen.Screen{App: app, Locked: true}
+	prompt.Screen = &screen.Screen{App: app, Elements: []screen.Element{{Role: screen.RoleText, Label: "Enter iPhone Passcode"}}}
+	settings.App = screen.App{ID: "com.apple.Preferences", Name: "Settings"}
+	unnamed.App = screen.App{}
+	covered := pw
+	covered.Screen = &screen.Screen{App: app, SystemInFront: true}
+	own := map[string]Input{"covered": covered, "locked": locked, "prompt": prompt, "settings": settings, "no app": unnamed}
+
+	for _, c := range []struct {
+		name           string
+		virtual, phone bool
+		want           Decision
+		lifted         bool
+	}{
+		{"both off", false, false, Deny, false},
+		{"virtual phones", true, false, Allow, true},
+		{"phones", false, true, Ask, false},
+		{"both on", true, true, Allow, true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			e, err := Load(filepath.Join(dir, "rules.yaml"), filepath.Join(dir, "apps.yaml"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := e.SetVirtualCredentials(c.virtual); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.SetPhoneCredentials(c.phone); err != nil {
+				t.Fatal(err)
+			}
+			v := e.Evaluate(pw)
+			if v.Decision != c.want || c.want != Allow && v.Rule != RuleCredentials {
+				t.Errorf("in an app: %+v, want %v", v, c.want)
+			}
+			if c.want == Deny && !strings.Contains(v.Reason, "virtual phones") {
+				t.Errorf("the refusal does not name the switch for virtual phones: %q", v.Reason)
+			}
+			if got := e.CredentialTypingAllowed(pw); got != c.lifted {
+				t.Errorf("CredentialTypingAllowed = %v, want %v", got, c.lifted)
+			}
+			for name, in := range own {
+				v := e.Evaluate(in)
+				if v.Decision != Deny || v.Rule != RuleCredentials {
+					t.Errorf("%s: its own passcode: %+v", name, v)
+				}
+				if (c.virtual || c.phone) && !strings.Contains(v.Reason, "own passcode") {
+					t.Errorf("%s: the refusal does not say why: %q", name, v.Reason)
+				}
+				if e.CredentialTypingAllowed(in) {
+					t.Errorf("%s: hidden keypads and unknown focus are lifted for its own passcode", name)
+				}
+			}
+		})
 	}
 }

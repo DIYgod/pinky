@@ -55,8 +55,9 @@ read_only_devices: []
 # Mask digit codes (such as one-time codes) in notifications.
 mask_codes: true
 
-# Let agents type passwords and one-time codes on virtual phones (emulators
-# and Simulators on this computer), for testing sign-ins.
+# Let agents type passwords and one-time codes on virtual phones (emulators,
+# Simulators and vphone's virtual iPhones on this computer), for testing
+# sign-ins.
 virtual_credentials: false
 
 # Let agents type passwords and one-time codes their task gives them on

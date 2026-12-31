@@ -31121,8 +31121,8 @@ func (msgs Messages) SettingsSafetyHideCodesDesc() string {
 // in the language the app shows.
 //
 // Settings › Safety: the switch that lets agents type passwords and
-// one-time codes on virtual phones (emulators and Simulators on this
-// computer). Off by default.
+// one-time codes on virtual phones (emulators, Simulators and vphone's
+// virtual iPhones on this computer). Off by default.
 func SettingsSafetyVirtualCredentials() string {
 	return In(i18n.Locale()).SettingsSafetyVirtualCredentials()
 }
@@ -31131,13 +31131,13 @@ func SettingsSafetyVirtualCredentials() string {
 // in the language of msgs.
 //
 // Settings › Safety: the switch that lets agents type passwords and
-// one-time codes on virtual phones (emulators and Simulators on this
-// computer). Off by default.
+// one-time codes on virtual phones (emulators, Simulators and vphone's
+// virtual iPhones on this computer). Off by default.
 func (msgs Messages) SettingsSafetyVirtualCredentials() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyVirtualCredentials", nil)
 }
 
-// SettingsSafetyVirtualCredentialsDesc says "Agents may type passwords and one-time codes on emulators and Simulators on this computer, to test sign-ins with test…"
+// SettingsSafetyVirtualCredentialsDesc says "Agents may type passwords and one-time codes on emulators, Simulators and vphone's virtual iPhones on this computer, …"
 // in the language the app shows.
 //
 // Settings › Safety: the line under Allow passwords on virtual phones.
@@ -31145,7 +31145,7 @@ func SettingsSafetyVirtualCredentialsDesc() string {
 	return In(i18n.Locale()).SettingsSafetyVirtualCredentialsDesc()
 }
 
-// SettingsSafetyVirtualCredentialsDesc says "Agents may type passwords and one-time codes on emulators and Simulators on this computer, to test sign-ins with test…"
+// SettingsSafetyVirtualCredentialsDesc says "Agents may type passwords and one-time codes on emulators, Simulators and vphone's virtual iPhones on this computer, …"
 // in the language of msgs.
 //
 // Settings › Safety: the line under Allow passwords on virtual phones.

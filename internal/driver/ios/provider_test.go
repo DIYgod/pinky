@@ -254,3 +254,23 @@ func TestLinkClosesRSDOnce(t *testing.T) {
 		t.Fatalf("closed %d times, want once", c.n)
 	}
 }
+
+func TestVirtualMachine(t *testing.T) {
+	for _, c := range []struct {
+		platform, model string
+		chip            int
+		want            bool
+	}{
+		{"vresearch101", "VM0001", 0, true}, // vphone 2.x
+		{"vresearch101", "", 0, true},
+		{"", "VM0001", 0, true},
+		{"", "syscfg/Mod#/0x20,zeroes/0x20", 0xfe01, true}, // vphone 3.x (vphone-hv), iOS 27.2
+		{"t8140", "MYE33", 0x8140, false},                  // an iPhone
+		{"", "", 0, false},
+	} {
+		v := goios.AllValuesType{HardwarePlatform: c.platform, ModelNumber: c.model, ChipID: c.chip}
+		if got := virtualMachine(v); got != c.want {
+			t.Errorf("virtualMachine(%q, %q) = %v, want %v", c.platform, c.model, got, c.want)
+		}
+	}
+}
