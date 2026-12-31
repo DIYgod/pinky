@@ -2,6 +2,10 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When you edit a scheduled task while it runs, the notification about its result now names the task and phone that actually ran, not the edited ones. Thanks to @HanjingLaura.
+
 ## 2026.1231.1 (2026-12-31)
 
 - Leaving an iPhone's page or its own window open in Pinky no longer keeps its camera and microphone from working. When no task runs and nobody has used the iPhone in Pinky for a minute, the picture pauses until you move the pointer onto it, and the iPhone can lock by itself again.
