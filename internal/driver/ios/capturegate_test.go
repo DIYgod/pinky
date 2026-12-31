@@ -68,8 +68,8 @@ func TestCaptureGate(t *testing.T) {
 
 // TestWDAObserveCapturesOnlyWhatMayBe reads the screen through a fake
 // WebDriverAgent and counts its screenshots: none of a blocked app the
-// person did not allow, nor of a locked phone; one of another app, asked
-// for before the page source came.
+// person did not allow, nor of a locked phone; one of another app, once the
+// trees came that tell what lies over it.
 func TestWDAObserveCapturesOnlyWhatMayBe(t *testing.T) {
 	f := &fakeWDA{sourceDelay: 300 * time.Millisecond}
 	srv := httptest.NewServer(f)
@@ -98,11 +98,11 @@ func TestWDAObserveCapturesOnlyWhatMayBe(t *testing.T) {
 	if _, shots, _ := read(settings, true, mayCapture); shots != 0 {
 		t.Fatalf("a locked phone: %d screenshots; want none", shots)
 	}
-	if s, shots, early := read(settings, false, mayCapture); shots != 1 || !early || s.App.ID != "com.apple.Preferences" {
-		t.Fatalf("Settings: %d screenshots, before the source %v; want one, before it", shots, early)
+	if s, shots, early := read(settings, false, mayCapture); shots != 1 || early || s.App.ID != "com.apple.Preferences" {
+		t.Fatalf("Settings: %d screenshots, before the source %v; want one, after it", shots, early)
 	}
-	if _, shots, early := read(bank, false, nil); shots != 1 || !early {
-		t.Fatalf("no MayCapture: %d screenshots, before the source %v; want one, at once", shots, early)
+	if _, shots, early := read(bank, false, nil); shots != 1 || early {
+		t.Fatalf("no MayCapture: %d screenshots, before the source %v; want one, after it", shots, early)
 	}
 }
 

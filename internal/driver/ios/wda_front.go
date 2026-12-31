@@ -42,7 +42,9 @@ import (
 //     mark. Unlike where apps show without a mark, no card is as long as a
 //     side of the screen. So nothing is on top there, and the read names no
 //     app: MayCapture refuses such a screen.
-//   - The lock screen has no cards, but the cover sheet's window.
+//   - The lock screen and Notification Center are the cover sheet, which has
+//     a window of its own while it shows. It is on top of whatever cards
+//     there are: on iPadOS 18.5 the card of the app under it stays.
 //   - Spotlight is an app that WebDriverAgent names while it is open, over
 //     the home screen and over apps. It has no card, but a window in
 //     SpringBoard's tree, where the cards of the apps under it stay.
@@ -78,8 +80,33 @@ type wdaTop struct {
 	bare bool
 	// beside are the apps a strip of whose windows shows on the home
 	// screen, and those that show under Spotlight: it may be captured only
-	// when each of them may.
+	// when each of them may. On an iPhone, the apps whose cards lie beside
+	// the screen, which may still be sliding off it.
 	beside []wdaApp
+	// What SpringBoard shows of notifications (wda_notes.go), on iPhones too.
+	list    bool        // the cover sheet is in front, with the list of them
+	banners []wdaBanner // those that show over the app or the home screen
+	blind   bool        // an iPhone's read could not tell: SpringBoard's tree did not come, or does not say
+	// over: the tree is SpringBoard's, for what it shows over app: an alert,
+	// Control Center (iPhones).
+	over bool
+	// seen is what SpringBoard's tree said of all this (frontPrint), to
+	// compare with it after a picture; "" when there is none.
+	seen string
+}
+
+// names is the app a read is of, app being WebDriverAgent's app in front.
+func (t *wdaTop) names(app wdaApp) wdaApp {
+	switch t.state {
+	case topHome:
+		return wdaApp{BundleID: springBoard}
+	case topApp, topNone:
+		// The one the tree is of, whatever came between.
+		if t.app.BundleID != "" && (t.app.PID != 0 || t.app.BundleID != app.BundleID) {
+			return t.app
+		}
+	}
+	return app
 }
 
 // spotlight is Spotlight's bundle id, an app of its own without a card.
@@ -183,9 +210,20 @@ type shownCard struct {
 // taken. An app it names that has no card is not told by the others' cards:
 // it may be over them, or have gone since.
 func topOf(sb *wdaNode, marks bool, said string) wdaTop {
+	if coverSheet(sb) {
+		return wdaTop{state: topHome, list: true}
+	}
+	seen := frontPrint(sb)
+	top := topCard(sb, marks, said)
+	top.banners, top.seen = bannersIn(sb), seen
+	return top
+}
+
+// topCard is topOf without the cover sheet.
+func topCard(sb *wdaNode, marks bool, said string) wdaTop {
 	var marked, strips, shown []wdaApp
 	var middle []shownCard
-	home, cover, shows := false, false, false
+	home, shows := false, false
 	add := func(to *[]wdaApp, app wdaApp) {
 		if !slices.ContainsFunc(*to, func(a wdaApp) bool { return a.BundleID == app.BundleID }) {
 			*to = append(*to, app)
@@ -193,7 +231,6 @@ func topOf(sb *wdaNode, marks bool, said string) wdaTop {
 	}
 	for i := range sb.Children {
 		w := &sb.Children[i]
-		cover = cover || strOr(w.Identifier) == "SBCoverSheetWindow"
 		home = home || hasNode(w, isIcon) && !hasNode(w, inDock)
 		for _, c := range windowCards(w) {
 			r, app := c.Rect, cardApp(c)
@@ -226,7 +263,7 @@ func topOf(sb *wdaNode, marks bool, said string) wdaTop {
 			return wdaTop{state: topApp, app: app}
 		}
 		return wdaTop{state: topUnknown}
-	case home || cover:
+	case home:
 		return wdaTop{state: topHome, beside: strips}
 	}
 	return wdaTop{state: topUnknown} // perhaps a tree cut short
@@ -364,6 +401,8 @@ func (d *WDADevice) topTree(ctx context.Context, root, sb *wdaNode, top wdaTop, 
 	switch {
 	case top.state == topUnknown:
 		return unknownTree(root)
+	case top.list:
+		return d.boardWhole(ctx, root, sb, top)
 	case top.state != topApp:
 		return keep(root)
 	case hasNode(sb, isAlert):
@@ -383,6 +422,9 @@ func (d *WDADevice) topTree(ctx context.Context, root, sb *wdaNode, top wdaTop, 
 		return keep(root)
 	}
 	if l := strings.TrimSpace(strOr(app.Label)); l != "" {
+		if !namedAs(top.app.Name, l) {
+			d.learnLabel(ctx, top.app.BundleID, l)
+		}
 		top.app.Name = l // a card's label ends with its window's title
 	}
 	d.placeApp(ctx, app, top.app, "", sb)
@@ -391,12 +433,22 @@ func (d *WDADevice) topTree(ctx context.Context, root, sb *wdaNode, top wdaTop, 
 
 // topNow finds the app on top for a read without a tree. The time the read
 // had for the tree may be over, so it takes some of its own. said is
-// WebDriverAgent's app in front.
+// WebDriverAgent's app in front. It comes alone (trees.alone): while the phone
+// builds another tree, nothing tells.
 func (d *WDADevice) topNow(ctx context.Context, said string) wdaTop {
 	ctx, cancel := context.WithTimeout(ctx, wdaCardWait)
 	defer cancel()
-	sb, err := d.cardTree(ctx)
-	if err != nil {
+	sb, err := d.cardTreeAlone(ctx)
+	switch {
+	case !d.iPad() && err != nil:
+		return wdaTop{blind: true}
+	case !d.iPad():
+		top := phoneTop(sb, said)
+		if top.blind {
+			d.noteUnclear(sb, namesApp(wdaApp{BundleID: said}))
+		}
+		return top
+	case err != nil:
 		return wdaTop{state: topUnknown}
 	}
 	return topOf(sb, d.marksTop(), said)
@@ -408,7 +460,7 @@ func (d *WDADevice) cardTree(ctx context.Context) (*wdaNode, error) {
 	start := time.Now()
 	sb, err := d.treeOf(ctx, springBoard, wdaCardTree)
 	if err != nil && !errors.Is(err, context.Canceled) {
-		if n := d.cardless.note(time.Now()); n > 0 && d.log != nil {
+		if n := d.cardless.note(time.Now(), cardlessEvery); n > 0 && d.log != nil {
 			d.log.Warn("iphone: SpringBoard's short tree did not come, so the read cannot tell which app is on top",
 				"device", d.info.ID, "waited", time.Since(start).Round(time.Millisecond), "times", n, "err", err)
 		}
@@ -427,12 +479,12 @@ type cardless struct {
 }
 
 // note counts one more, and returns how many a log line is due for, 0 when
-// the last line is not cardlessEvery old.
-func (c *cardless) note(now time.Time) int {
+// the last line is not every old.
+func (c *cardless) note(now time.Time, every time.Duration) int {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.times++
-	if !c.logged.IsZero() && now.Sub(c.logged) < cardlessEvery {
+	if !c.logged.IsZero() && now.Sub(c.logged) < every {
 		return 0
 	}
 	n := c.times
@@ -451,8 +503,8 @@ func (d *WDADevice) noteTop(top wdaTop) {
 }
 
 // mayWith is opt.MayCapture for a read of the home screen that shows a strip
-// of other apps' windows, or of Spotlight over apps: each must be one it may
-// capture.
+// of other apps' windows, of Spotlight over apps, or of an iPhone with apps
+// beside the screen: each must be one it may capture.
 func (t *wdaTop) mayWith(opt driver.ObserveOptions, s *screen.Screen) bool {
 	if t == nil || opt.MayCapture == nil {
 		return true

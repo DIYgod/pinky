@@ -3,12 +3,12 @@ package ios
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -45,12 +45,15 @@ const ethena = `{"bundleId":"com.ethena.app","name":"Ethena","pid":8}`
 
 // The field report of 2026-11-22: in a long React Native list, WDA's tree
 // stopped coming, and every read failed after the call's whole budget. Now
-// a read that waited wdaTreeWait answers with the app and OCR's text, the
-// next reads of that app ask for less and send no new tree request while
-// the phone still builds the last one, and the app's full tree comes back
-// once its time as a slow app is over.
+// a read that waited wdaTreeWait answers with the app, the next reads of that
+// app ask for less and send no new tree request while the phone still builds
+// the last one, and the app's full tree comes back once its time as a slow
+// app is over. The picture's text comes once SpringBoard's short tree does:
+// here the phone answers nothing while it builds a tree.
 func TestWDAStalledTree(t *testing.T) {
 	treeTimes(t, 300*time.Millisecond, 5*time.Second)
+	defer func(w time.Duration) { wdaCardWait = w }(wdaCardWait)
+	wdaCardWait = 300 * time.Millisecond
 	hold := make(chan struct{})
 	f := &fakeWDA{app: ethena, sourceHold: hold, png: pngBytes(t)}
 	srv := httptest.NewServer(f)
@@ -79,15 +82,22 @@ func TestWDAStalledTree(t *testing.T) {
 			s.Elements[0].Label != "Total balance" || s.Elements[0].Source != screen.SourceOCR {
 			t.Fatalf("%s: %s", what, s.Render())
 		}
-		if !strings.Contains(s.Header(), "element tree too slow: OCR text only") {
+		if s.NoPicture() || !strings.Contains(s.Header(), "element tree too slow: OCR text only") {
 			t.Fatalf("%s: header %q", what, s.Header())
 		}
 	}
+	nothing := func(what string, s *screen.Screen, err error) {
+		t.Helper()
+		if err != nil || !s.TreeTooSlow || s.App.ID != "com.ethena.app" || len(s.Elements) != 0 || !s.Unchecked || f.shots != 0 {
+			t.Fatalf("%s: %v, %d pictures\n%s", what, err, f.shots, s.Render())
+		}
+	}
 
-	// The first read waits for the tree, then reads the picture's text.
+	// The first read waits for the tree. The phone answers nothing else
+	// until that is done.
 	start := time.Now()
 	s, err := d.Observe(ctx, driver.ObserveOptions{})
-	ocrOnly("first read", s, err)
+	nothing("first read", s, err)
 	if took := time.Since(start); took > 2*time.Second {
 		t.Fatalf("first read took %v", took)
 	}
@@ -98,7 +108,7 @@ func TestWDAStalledTree(t *testing.T) {
 	// The next waits for the tree in flight rather than ask again, and
 	// then the app gets no tree at all.
 	s, err = d.Observe(ctx, driver.ObserveOptions{})
-	ocrOnly("second read", s, err)
+	nothing("second read", s, err)
 	if n := f.sourcesSeen(); n != 1 {
 		t.Fatalf("%d tree requests while the first was held", n)
 	}
@@ -106,8 +116,8 @@ func TestWDAStalledTree(t *testing.T) {
 		t.Fatalf("after a stalled shallow tree: level %v", l)
 	}
 
-	// Without a tree, the read asks the phone for none, and answers at
-	// once.
+	// Without a tree, the read asks the phone for the short one alone, and
+	// answers at once, with the picture's text.
 	release()
 	start = time.Now()
 	s, err = d.Observe(ctx, driver.ObserveOptions{})
@@ -149,17 +159,7 @@ func TestWDASlowTreeReadsShallow(t *testing.T) {
 	depths := func() []int {
 		f.mu.Lock()
 		defer f.mu.Unlock()
-		var out []int
-		for _, b := range f.bodies["POST /appium/settings"] {
-			var set struct {
-				Settings map[string]any `json:"settings"`
-			}
-			json.Unmarshal([]byte(b), &set)
-			if v, ok := set.Settings["snapshotMaxDepth"].(float64); ok {
-				out = append(out, int(v))
-			}
-		}
-		return out
+		return slices.Clone(f.treeDepths)
 	}
 
 	s, err := d.Observe(ctx, driver.ObserveOptions{})

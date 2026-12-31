@@ -1,0 +1,10 @@
+{"type":"Application","label":"Dinely","rect":{"y":0,"x":0,"width":834,"height":1210},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+ {"type":"Window","rect":{"y":0,"x":0,"width":834,"height":1210},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"NavigationBar","rawIdentifier":"Dinely","rect":{"y":32,"x":0,"width":834,"height":106},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"StaticText","label":"Dinely","rect":{"y":89,"x":20,"width":100,"height":42},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"Header"}]},
+  {"type":"StaticText","label":"Dinely first row","rect":{"y":138,"x":20,"width":794,"height":52},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText"},
+  {"type":"StaticText","label":"Tonight's table for two","rect":{"y":190,"x":20,"width":794,"height":52},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText"},
+  {"type":"Button","label":"Order lunch","rect":{"y":242,"x":20,"width":794,"height":52},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"Button"},
+  {"type":"Other","label":"Vertical scroll bar, 1 page","rect":{"y":86,"x":801,"width":30,"height":1092},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+  {"type":"Other","label":"Vertical scroll bar, 1 page","rect":{"y":86,"x":801,"width":30,"height":1092},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+  {"type":"Toolbar","label":"Toolbar","rawIdentifier":"Toolbar","rect":{"y":0,"x":0,"width":834,"height":1210},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]}]}

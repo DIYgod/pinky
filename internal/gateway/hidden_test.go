@@ -186,6 +186,26 @@ func TestHideRecentsNameWithoutCard(t *testing.T) {
 	}
 }
 
+// The icons of the apps used last in an iPad's Dock are no cards: a blocked
+// app's stays, and the home screen may be pictured.
+func TestDockIsNotRecents(t *testing.T) {
+	icon := screen.Rect{X: 1302, Y: 2232, W: 136, H: 134}
+	s := &screen.Screen{Width: 1668, Height: 2420, App: screen.App{ID: "com.apple.springboard", Name: "Home Screen"}, Elements: []screen.Element{
+		{Role: screen.RoleButton, Label: "Northbank", Source: screen.SourceTree, Bounds: icon, Path: "app:/t4/t1/t1/Multitasking Dock/Recent icon list view"},
+	}}
+	if n := hideParts(s, hideHints{system: true, blockedName: blockNames("Northbank")}); n != 0 {
+		t.Fatalf("hid %d:\n%s", n, labels(s))
+	}
+	if _, _, err := coverHidden(image.NewRGBA(image.Rect(0, 0, 834, 1210)), s); err != nil {
+		t.Fatal(err)
+	}
+	// A card of recent apps too small to be placed is hidden as before.
+	s.Elements[0].Path = "app:/recents_view"
+	if n := hideParts(s, hideHints{system: true, blockedName: blockNames("Northbank")}); n != 1 {
+		t.Fatalf("a name in recent apps: hid %d", n)
+	}
+}
+
 func TestFirstParts(t *testing.T) {
 	cases := map[string][]string{
 		"Shell, •, now, Card statement ready": {"Shell", "Shell, •", "Shell, •, now"},
@@ -215,6 +235,10 @@ func TestCardSays(t *testing.T) {
 		{"2 notifications, Payment, now", "Payment", true},
 		{"Chatter, now, Payment received?", "Payment", false},
 		{"2 notifications: Card charged, €12.00 at Café Lumen", "Card charged, €12.00", true},
+		{"3 notifications, Hi, Sam", "Hi, Sam", true},
+		{"3 notifications, Hi, Kim", "Hi, Sam", false},
+		{"3 条通知，到账，5 元", "到账，5 元", true},
+		{"3 notifications, A · B", "A · B", true},
 	} {
 		if got := cardSays(c.label, noteTexts(c.text)); got != c.want {
 			t.Errorf("%q says %q: %v, want %v", c.label, c.text, got, c.want)

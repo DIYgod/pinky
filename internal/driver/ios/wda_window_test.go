@@ -491,8 +491,8 @@ func TestWDAWindowUnderAnother(t *testing.T) {
 	}
 }
 
-// An app that fills an iPad's screen takes SpringBoard's short tree too, and
-// any app on an iPhone one tree, nothing else asked.
+// An app that fills an iPad's screen, and any on an iPhone, takes
+// SpringBoard's short tree too, nothing else asked.
 func TestWDAWindowAsksNothingMore(t *testing.T) {
 	for _, c := range []struct {
 		name, model string
@@ -505,15 +505,17 @@ func TestWDAWindowAsksNothingMore(t *testing.T) {
 	} {
 		p := newWindowPad(t, wdaRect{0, 0, c.w, c.h}, "0")
 		p.d.info.Model = c.model
-		more := 0
+		apart := 0 // an iPad's read makes sure of the app in front
 		if p.d.iPad() {
-			more = 1
+			apart = 1
+		} else {
+			p.cards = boardTree(card(prefs, "Settings", wdaRect{0, 0, 834, 1210}, false))
 		}
 		s, at := p.read(t, false, mayCapture)
 		if at["General"].Bounds.Empty() || (s.Width > s.Height) != (c.w > c.h) {
 			t.Errorf("%s: screen %dx%d, General at %v", c.name, s.Width, s.Height, at["General"].Bounds)
 		}
-		if n, turns, sets, shots, apps := p.asked("GET /source"), p.asked("GET /rotation"), p.asked("POST /appium/settings"), p.asked("GET /screenshot"), p.asked("GET /wda/activeAppInfo"); n != 1+more || turns != 0 || sets != 1+2*more || shots != 0 || apps != 1+more {
+		if n, turns, sets, shots, apps := p.asked("GET /source"), p.asked("GET /rotation"), p.asked("POST /appium/settings"), p.asked("GET /screenshot"), p.asked("GET /wda/activeAppInfo"); n != 2 || turns != 0 || sets != 3 || shots != 0 || apps != 1+apart {
 			t.Errorf("%s: %d trees, %d rotations, %d settings, %d pictures, %d active apps", c.name, n, turns, sets, shots, apps)
 		}
 	}

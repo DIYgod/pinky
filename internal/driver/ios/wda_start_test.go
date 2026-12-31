@@ -156,17 +156,18 @@ func startTimes(t *testing.T, wait, late, poll time.Duration) {
 
 // startingWDA is a WebDriverAgent with an app coming up: /source answers
 // its trees one after the other, and the last one from then on, each after
-// its time in slow (by its place in trees). The rest is f's.
+// its time in slow (by its place in trees). The rest is f's, SpringBoard's
+// short tree too.
 type startingWDA struct {
 	f       *fakeWDA
 	mu      sync.Mutex
 	trees   []string
 	slow    map[int]time.Duration
-	sources int // /source requests
+	sources int // /source requests but those for the short tree
 }
 
 func (s *startingWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if !strings.HasSuffix(r.URL.Path, "/source") {
+	if !strings.HasSuffix(r.URL.Path, "/source") || strings.Contains(r.URL.RawQuery, "excluded_attributes") {
 		s.f.ServeHTTP(w, r)
 		return
 	}

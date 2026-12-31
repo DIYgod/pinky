@@ -78,6 +78,12 @@ type WDADevice struct {
 	topLost atomic.Bool
 
 	cardless cardless // short trees that did not come (cardTree)
+	unclear  cardless // iPhone reads whose cards did not tell (noteUnclear)
+	unread   cardless // OCR pictures that failed, or their text (noteUnread)
+	labels   appLabels
+	reads    atomic.Int64 // counts Observe, for labels
+	// noTextHere: this computer reads no text from pictures.
+	noTextHere atomic.Bool
 
 	trees wdaTrees // tree requests, and the apps whose trees are slow (wda_tree.go)
 	// recognize reads a picture's text; nil: recognizeText (tests set it).
@@ -404,9 +410,20 @@ func (d *WDADevice) sourceNow(ctx context.Context) (*wdaNode, error) {
 	if err != nil {
 		return nil, err
 	}
+	d.trees.came()
 	dropRepeats(root)
-	if d.iPad() {
+	asked := time.Now()
+	if !d.iPad() {
+		root = d.phoneTree(ctx, root)
+		root.board = time.Since(asked)
+		if root.top.over {
+			d.noteTop(wdaTop{}) // a field with the focus is SpringBoard's
+		} else {
+			d.noteTop(*root.top)
+		}
+	} else {
 		root = d.onScreenTree(ctx, root)
+		root.board = time.Since(asked)
 		upright := root.place != nil || d.uprightBoard(ctx, root)
 		top := wdaTop{}
 		if root.top != nil {
@@ -611,6 +628,7 @@ func (d *WDADevice) toPoints(p screen.Point) wdaPoint {
 // still to come, is read again once it lists something and its page came
 // (wda_start.go).
 func (d *WDADevice) Observe(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
+	d.reads.Add(1)
 	before := d.trees.shown()
 	start := time.Now()
 	s, root, named, err := d.observeOnce(ctx, opt)
@@ -645,6 +663,8 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		pictured sync.WaitGroup
 		gate     *captureGate
 		tm       wdaTimes
+		checked  string     // what SpringBoard said after the picture (frontPrint)
+		first    *textFirst // the text read before a tree that may not come
 	)
 	start := time.Now()
 	// What the read asks the phone ends in time for a picture's text, so a
@@ -654,17 +674,16 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	appRead := make(chan struct{})
 	go func() { defer close(appRead); app, _ = d.c.activeApp(tctx) }()
 	level := treeFull
-	if d.trees.anySlow(start) {
+	if d.trees.anySlow(start) || d.trees.wasSlow("") {
 		// The app in front says how to read its tree; WDA names it at once
 		// when no tree holds it up.
 		<-appRead
 		level = d.trees.level(d.appOr(app), time.Now())
 	}
 	tm.level = level
-	known := make(chan struct{}) // the app and the lock state
-	var locking sync.WaitGroup
-	locking.Add(1)
-	go func() { <-appRead; locking.Wait(); close(known) }()
+	if opt.OCR && level != treeNone && d.trees.wasSlow(d.appOr(app)) {
+		first = d.readTextFirst(tctx, opt, app)
+	}
 	wg.Add(2)
 	if level != treeNone {
 		wg.Add(1)
@@ -677,7 +696,6 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	go func() { defer wg.Done(); <-appRead }()
 	go func() {
 		defer wg.Done()
-		defer locking.Done()
 		locked, _ = d.lockState(tctx)
 		tm.lock = time.Since(start)
 	}()
@@ -685,37 +703,41 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		pictured.Add(1)
 		go func() {
 			defer pictured.Done()
+			asked := time.Since(start)
 			pic, from, err := d.ocrPicture(ctx)
 			tm.shot, tm.from = time.Since(start), from
 			if err != nil {
+				d.noteUnread(ctx, "the picture", from, tm.shot-asked, 0, err)
 				return
 			}
+			after := make(chan string, 1)
+			go func() { after <- d.printNow(ctx) }()
 			picWide, picSized = pictureWide(pic)
-			if l, err := d.readText(pic); err == nil {
+			l, err := d.readText(pic)
+			if err == nil {
 				lines, ocrDone = l, true
 			}
 			tm.ocr = time.Since(start) - tm.shot
+			if err != nil || len(l) == 0 {
+				d.noteUnread(ctx, "its text", from, tm.ocr, len(pic), err)
+			}
+			checked = <-after
+			tm.check = time.Since(start) - tm.shot
 		}()
 	}
+	may := opt.MayCapture
+	if may == nil {
+		may = func(*screen.Screen) bool { return true }
+	}
 	if opt.OCR || level == treeNone {
-		// The picture waits until the read may take it (capturegate.go):
-		// WDA names the app in front long before the page source comes.
-		gate = newCaptureGate(opt.MayCapture, picture)
-		if opt.MayCapture != nil {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				<-known
-				// On an iPad, another app's window may be over the one in
-				// front, one that fills the screen too: the picture waits
-				// for the tree, which tells (wda_front.go).
-				if app.BundleID != "" && !d.iPad() {
-					w, h := d.size()
-					gate.early([]*screen.Screen{{Width: w, Height: h, Orientation: orientationOf(w, h),
-						App: d.appInfo(ctx, app, nil), Locked: locked}})
-				}
-			}()
-		}
+		// The picture waits until the read may take it (capturegate.go),
+		// which takes the trees: WDA names the app in front long before,
+		// but another app's window may be over that one on an iPad
+		// (wda_front.go), and a notification's banner or Notification
+		// Center over any (wda_notes.go). The picture comes right after
+		// the tree that tells, so that it shows what that lists, and
+		// SpringBoard is asked once more after it.
+		gate = newCaptureGate(may, picture)
 	}
 	wg.Wait()
 	named := app
@@ -724,36 +746,58 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		// The tree did not come in time: the read goes on without it, and
 		// the app's next reads ask for less.
 		treeless, srcErr, tm.timedOut = true, nil, true
+		if own, _ := d.trees.running(); own == 0 || own >= wdaTreeSlow {
+			d.trees.slower(d.appOr(app), level, time.Now())
+		}
+	} else if srcErr == nil && !treeless && tm.source-root.board >= wdaTreeSlow {
+		// The app's own tree: what SpringBoard's took says nothing of it.
 		d.trees.slower(d.appOr(app), level, time.Now())
-	} else if srcErr == nil && !treeless && tm.source >= wdaTreeSlow {
-		d.trees.slower(d.appOr(app), level, time.Now())
+	} else if srcErr == nil && level == treeFull {
+		d.trees.quick(d.appOr(app))
+	}
+	if treeless && first != nil && !locked && d.entry.DeviceID != 0 {
+		// The phone may have locked while the read waited: lockdown says,
+		// though WebDriverAgent answers nothing (on a Simulator nothing else
+		// does). Text of an unlocked screen is not listed unless it is one.
+		lctx, cancel := context.WithTimeout(ctx, lockAgainWait)
+		l, err := d.lockState(lctx)
+		cancel()
+		if locked = l && err == nil; err != nil {
+			first = nil
+		}
 	}
 	// What is on top, where that is not WebDriverAgent's app in front. The
 	// lock screen is SpringBoard's.
 	top := wdaTop{}
 	switch {
-	case !d.iPad() || srcErr != nil:
+	case srcErr != nil:
 	case locked:
-		// An app's tree is not the lock screen's.
-		top.bare = root != nil && root.top != nil && root.top.state == topApp
+		first = nil // it is of the unlocked phone
+		if root != nil && root.top != nil {
+			// An app's tree is not the lock screen's.
+			top.bare = root.top.state == topApp
+			if root.top.list {
+				top = *root.top
+			}
+		}
+	case root == nil && tm.timedOut && first != nil:
+		top = first.top
 	case root == nil:
-		top = d.topNow(ctx, app.BundleID)
+		first = nil
+		if own, running := d.trees.running(); tm.timedOut && running && own == 0 {
+			// The phone answers nothing until that tree is done.
+			top = wdaTop{state: topUnknown}
+			if !d.iPad() {
+				top = wdaTop{blind: true}
+			}
+		} else {
+			top = d.topNow(ctx, app.BundleID)
+		}
 		d.noteTop(top)
 	case root.top != nil:
 		top = *root.top
 	}
-	switch top.state {
-	case topApp:
-		if root != nil || top.app.BundleID != app.BundleID {
-			app = top.app
-		}
-	case topHome:
-		app = wdaApp{BundleID: springBoard}
-	case topNone:
-		if top.app.BundleID != "" {
-			app = top.app // the one the tree is of, whatever came between
-		}
-	}
+	app = top.names(app)
 	d.trees.sawApp(app)
 	// At the end, once the picture is in (pictured.Wait below).
 	defer func() { d.noteSlowRead(start, tm, root, gate != nil) }()
@@ -771,17 +815,42 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	if top.state == topUnknown {
 		s.App = screen.App{} // which MayCapture refuses
 	}
+	banners, placed := d.bannerElements(ctx, &top)
+	fromFirst := treeless && first != nil
+	s.NotificationList = top.list
+	// The text read before the tree says nothing of the screen now.
+	s.Unchecked = !top.list && !locked && (top.blind || !placed || fromFirst)
+	if !d.iPad() && !locked && !s.NoPicture() && !top.mayWith(opt, s) {
+		// An app that may not be pictured may still be sliding off the
+		// screen. The caller judges the read's app alone, so the read says so.
+		s.Unchecked = true
+	}
+	s.SystemInFront = top.over && !locked
 	// Nothing but the picture tells where the app is (wda_window.go): a
 	// read without OCR takes one too, when it may, so that it agrees with
 	// one that has it, and lists nothing of its text.
 	lost := srcErr == nil && !treeless && root.place != nil && root.place.state == windowUnsure
 	forPlace := lost && gate == nil && opt.MayCapture != nil
-	if gate == nil && treeless || forPlace {
-		gate = newCaptureGate(opt.MayCapture, picture)
+	if (gate == nil && treeless || forPlace) && !s.NoPicture() {
+		gate = newCaptureGate(may, picture)
 	}
-	if gate != nil {
-		use := (!top.bare || top.state == topHome) && top.mayWith(opt, s) && gate.late(s)
+	if fromFirst {
+		if placed {
+			s.TextEarlier = len(first.lines) > 0
+			lines, ocrDone, picWide, picSized = first.lines, true, first.wide, first.sized
+		}
+	} else if gate != nil {
+		use := !s.NoPicture() && (!top.bare || top.state == topHome) && top.mayWith(opt, s) && gate.late(s)
 		pictured.Wait()
+		wanted := opt.OCR || treeless // not only to place the app
+		s.TextMissing = wanted && use && !ocrDone && !d.noTextHere.Load()
+		if use && ocrDone && (checked == "" || checked != top.seen) {
+			use, s.TextMissing = false, wanted
+			if d.log != nil {
+				d.log.Info("iphone: the screen changed around OCR's picture, or could not be checked; its text is left out",
+					"device", d.info.ID, "app", s.App.ID, "checked", checked != "")
+			}
+		}
 		if !use {
 			lines, ocrDone = nil, false
 		}
@@ -790,7 +859,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		return nil, nil, named, fmt.Errorf("observe: %w", srcErr)
 	}
 	if treeless {
-		s.TreeTooSlow = true
+		s.TreeTooSlow, s.Elements = true, banners
 		if ocrDone {
 			addOCR(s, lines)
 		}
@@ -798,7 +867,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	}
 	if top.bare {
 		// The app on top is known, and nothing of it: the tree is another's.
-		s.Partial = true
+		s.Partial, s.Elements = true, banners
 		if ocrDone {
 			addOCR(s, lines)
 		}
@@ -820,6 +889,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	} else {
 		s.Elements, s.Keyboard, s.KeyboardFrame = d.elementsOf(root)
 	}
+	s.Elements = d.withBanners(ctx, s.Elements, banners, &top)
 	if len(s.Elements) == 0 && !locked {
 		// Nothing of the app in its tree: the lock screen may be in front
 		// while lockdown says unlocked (GitHub issue #7: a first read gave
@@ -930,9 +1000,11 @@ func (d *WDADevice) appOr(a wdaApp) string {
 // recognition alone.
 type wdaTimes struct {
 	source, lock, shot, ocr time.Duration
-	from                    string    // where OCR's picture came from (ocrPicture)
-	level                   treeLevel // how much of the tree the read asked for
-	timedOut                bool      // the tree did not come in time
+	check                   time.Duration // from the picture to what SpringBoard said after it
+	board                   time.Duration // of source, what SpringBoard's tree took (wdaNode.board)
+	from                    string        // where OCR's picture came from (ocrPicture)
+	level                   treeLevel     // how much of the tree the read asked for
+	timedOut                bool          // the tree did not come in time
 }
 
 // slowRead is how long a read may take before the log says what took the
@@ -956,12 +1028,14 @@ func (d *WDADevice) noteSlowRead(start time.Time, tm wdaTimes, root *wdaNode, oc
 	}
 	if root != nil {
 		count(root)
+		tm.board = root.board
 	}
 	args := []any{"device", d.info.ID, "total", total.Round(time.Millisecond), "source", tm.source.Round(time.Millisecond),
 		"nodes", nodes, "tree", tm.level.String(), "tree_timed_out", tm.timedOut,
-		"lock", tm.lock.Round(time.Millisecond), "connection", d.info.Connection}
+		"board", tm.board.Round(time.Millisecond), "lock", tm.lock.Round(time.Millisecond), "connection", d.info.Connection}
 	if ocr {
-		args = append(args, "picture", tm.shot.Round(time.Millisecond), "from", tm.from, "ocr", tm.ocr.Round(time.Millisecond))
+		args = append(args, "picture", tm.shot.Round(time.Millisecond), "from", tm.from, "ocr", tm.ocr.Round(time.Millisecond),
+			"check", tm.check.Round(time.Millisecond))
 	}
 	d.log.Info("iphone: slow screen read through WebDriverAgent", args...)
 }
@@ -1225,8 +1299,9 @@ func (d *WDADevice) back(ctx context.Context) error {
 		tctx, cancel := context.WithTimeout(ctx, wdaBackWait)
 		root, err := d.tree(tctx, level.depth())
 		cancel()
-		// Known to be on top, but the tree is another's.
-		bare = err == nil && root.top != nil && root.top.state == topApp && root.top.bare
+		// Known to be on top, but the tree is another's. An iPhone has only
+		// that app to swipe in.
+		bare = d.iPad() && err == nil && root.top != nil && root.top.state == topApp && root.top.bare
 		if err == nil && !bare && !d.topLost.Load() && (root.place == nil || root.place.state == windowPlaced) {
 			if p, ok := backButton(root, d.scale); ok && !root.covered(p, d.scale) {
 				return d.Tap(ctx, p, driver.TapOptions{})

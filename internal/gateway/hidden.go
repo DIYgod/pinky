@@ -62,8 +62,9 @@ type hideHints struct {
 	// cards in recent apps and widgets are looked for.
 	system bool
 	// list is set where a phone may list its notifications without saying
-	// that they are any: on the lock screen, and with something of the
-	// system's in front of an app. A blocked app's is hidden there whatever
+	// that they are any: on the lock screen, in the list of notifications
+	// (screen.Screen.NotificationList), and with something of the system's
+	// in front of an app. A blocked app's is hidden there whatever
 	// its size, as elements placed by their text have a line's or none.
 	list bool
 	// blockedName reports whether a display name is a blocked app's.
@@ -319,9 +320,10 @@ func inRowPath(path string) bool {
 }
 
 // inRecents reports whether an element's id or ancestry says it is part of
-// recent apps. A taskbar's icons are not.
+// recent apps. A taskbar's icons are not, nor are those of the apps used
+// last in an iPad's Dock ("Recent icon list view").
 func inRecents(e screen.Element) bool {
-	s := strings.ToLower(e.ID + " " + e.Path)
+	s := strings.ReplaceAll(strings.ToLower(e.ID+" "+e.Path), "recent icon list view", "")
 	for _, w := range []string{"task_view", "taskview", "task_thumbnail", "recent", "overview", "snapshot", "switcher"} {
 		if strings.Contains(s, w) {
 			return true
@@ -360,8 +362,9 @@ func firstParts(label string) []string {
 }
 
 // cardSays reports whether a card's label holds one of a blocked app's
-// notification texts: a long one anywhere, a short one ("到账") only as a
-// whole part, as other apps' notifications may say it too.
+// notification texts: a long one anywhere, and one that holds a mark itself
+// ("Hi, Sam"), which no part of the label can be; another short one ("到账")
+// only as a whole part, as other apps' notifications may say it too.
 func cardSays(label string, texts []string) bool {
 	all := normText(label)
 	var parts []string
@@ -370,7 +373,7 @@ func cardSays(label string, texts []string) bool {
 		if wideText(t) {
 			short = 6
 		}
-		if utf8.RuneCountInString(t) >= short {
+		if utf8.RuneCountInString(t) >= short || slices.ContainsFunc(partMarks, func(m string) bool { return strings.Contains(t, m) }) {
 			if strings.Contains(all, t) {
 				return true
 			}
@@ -688,8 +691,9 @@ func (g *Gateway) hideBlocked(ctx context.Context, d *device, dev driver.Device,
 	}
 	// Over an app an iPhone's driver names the app beneath: SystemInFront
 	// says that the elements are the system's (Notification Center).
-	system := s.Locked || s.SystemInFront || g.policy.IsSystem(s.App)
-	list := s.Locked || s.SystemInFront
+	// NotificationList says so where the driver knows it for the list.
+	list := s.Locked || s.SystemInFront || s.NoPicture()
+	system := list || g.policy.IsSystem(s.App)
 	if !notes && !rows && !list && !(system && mayHideCard(s)) {
 		return nil
 	}

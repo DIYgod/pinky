@@ -1,0 +1,16 @@
+{"type":"Application","label":" ","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+ {"type":"Window","rawIdentifier":"SBSwitcherWindow:Main","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Other","rawIdentifier":"AppSwitcherContentView","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"Other","label":"Dinely","rawIdentifier":"card:test.nc.dinely:sceneID:test.nc.dinely-BC748AC6-5886-487B-83F1-5458C2320D1F","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]}]},
+ {"type":"Window","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Button","label":"Add Controls","rect":{"y":23,"x":38,"width":29,"height":29},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"Button"},
+  {"type":"Button","label":"Power","rect":{"y":23,"x":335,"width":29,"height":29},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"Button"},
+  {"type":"Button","label":"Services in use","rect":{"y":52,"x":191,"width":20,"height":24},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"NotEnabled, Button"},
+  {"type":"Other","label":"Cellular","rect":{"y":97,"x":44,"width":21,"height":14},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"No signal"},
+  {"type":"StaticText","label":"Carrier","rect":{"y":95,"x":68,"width":50,"height":19},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText"},
+  {"type":"Other","rawIdentifier":"3 of 3 Wi-Fi bars","rect":{"y":97,"x":121,"width":18,"height":14},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"SSID, 3 of 3 Wi-Fi bars","children":[
+   {"type":"Image","label":"Wi-Fi","rawIdentifier":"wifi","rect":{"y":96,"x":120,"width":21,"height":16},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Image"}]},
+  {"type":"StaticText","label":"100%","rect":{"y":95,"x":284,"width":43,"height":19},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"StaticText"},
+  {"type":"Other","label":"100% battery power","rect":{"y":97,"x":328,"width":31,"height":15},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","value":"Not charging"},
+  {"type":"Other","rawIdentifier":"cc-root-folder-view","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"PageIndicator","rawIdentifier":"Page control","rect":{"y":414,"x":364,"width":38,"height":51},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"Page 1 of 1"}]}]}]}

@@ -1,0 +1,16 @@
+{"type":"Application","label":" ","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+ {"type":"Window","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Other","rawIdentifier":"jindo-container-view:1","rect":{"y":13,"x":138,"width":126,"height":38},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+ {"type":"Window","rawIdentifier":"SBSwitcherWindow:Main","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Other","rawIdentifier":"AppSwitcherContentView","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"Other","label":"Dinely","rawIdentifier":"card:test.nc.dinely:sceneID:test.nc.dinely-D5CE5F27-464E-4D95-9265-B1133CAF6917","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]}]},
+ {"type":"Window","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Other","label":"Notification","rect":{"y":159,"x":328,"width":66,"height":556},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"Other","label":"NORTHBANK, now, Card charged, €12.00 at Café Lumen","rawIdentifier":"NotificationShortLookView","rect":{"y":159,"x":328,"width":66,"height":556},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","children":[
+    {"type":"Other","rawIdentifier":"ShortLook.Platter","rect":{"y":159,"x":328,"width":66,"height":556},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+     {"type":"Other","rawIdentifier":"ShortLook.Platter.Content","rect":{"y":159,"x":328,"width":66,"height":556},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+      {"type":"Button","label":"now, Card charged, €12.00 at Café Lumen","rawIdentifier":"ShortLook.Platter.Content.Seamless","rect":{"y":159,"x":328,"width":66,"height":556},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"1","traits":"Button","children":[
+       {"type":"Other","rawIdentifier":"ShortLook.Platter.Content.Seamless.CrossFade","rect":{"y":159,"x":328,"width":66,"height":556},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+        {"type":"StaticText","label":"Card charged","rawIdentifier":"NotificationTitle","rect":{"y":223,"x":362,"width":18,"height":440},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"1","traits":"StaticText"},
+        {"type":"Other","rawIdentifier":"NotificationBody.TopAligned.originalMessage","rect":{"y":223,"x":344,"width":18,"height":475},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+         {"type":"StaticText","label":"€12.00 at Café Lumen","rawIdentifier":"TextContent.Primary","rect":{"y":223,"x":344,"width":18,"height":475},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"1","traits":"StaticText"}]}]}]}]}]}]}]}]}]}

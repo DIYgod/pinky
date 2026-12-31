@@ -461,18 +461,21 @@ type fakeWDA struct {
 	// sourceHold, when set before the request, holds /source until it is
 	// closed or the request ends: a tree the phone takes forever to build.
 	sourceHold chan struct{}
-	sourcesIn  int       // /source requests received, counted before they are held
-	source     string    // /source's tree; "" is an app with a button labelled Pay
-	png        []byte    // /screenshot's picture; nil fails it
-	shots      int       // /screenshot requests
-	shotAt     time.Time // the last one
-	sourceAt   time.Time // when /source last answered
-	version    string    // /status's build version: "" is 16.17.6, "none" none
+	treeHold   chan struct{} // the same, for trees but SpringBoard's short one
+	sourcesIn  int           // /source requests received, counted before they are held, but SpringBoard's short tree
+	treeDepths []int         // the session's snapshotMaxDepth at each tree but SpringBoard's
+	source     string        // /source's tree; "" is an app with a button labelled Pay
+	png        []byte        // /screenshot's picture; nil fails it
+	shots      int           // /screenshot requests
+	shotAt     time.Time     // the last one
+	sourceAt   time.Time     // when /source last answered, but for SpringBoard's short tree
+	version    string        // /status's build version: "" is 16.17.6, "none" none
 
 	// An iPad with windows (wda_window_test.go).
 	turn                  string            // /rotation's z; "" does not know the request
 	windowSize            string            // /window/size's value; "" does not know the request
 	cards                 string            // SpringBoard's tree, /source's while the session takes it for the active app
+	cardsFail             bool              // SpringBoard's tree does not come
 	autoDelay             time.Duration     // before that setting is back
 	appAnswers            int               // how many times /wda/activeAppInfo answers before it fails; 0: always
 	appThen               string            // its answers after the first, when set
@@ -484,6 +487,7 @@ type fakeWDA struct {
 	focusIn               []string          // the active app of each search for the focused field
 	activeApp             string            // the session's defaultActiveApplication
 	autoFails             int               // how many requests to set that back to "auto" fail
+	onShot                func()            // called as a picture is taken
 	onCards               func()            // called while SpringBoard's tree is read
 	keptOnBoard           int               // trees asked for with SpringBoard still the active app, but for the cards
 }
@@ -491,8 +495,13 @@ type fakeWDA struct {
 func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasSuffix(r.URL.Path, "/source") {
 		f.mu.Lock()
-		f.sourcesIn++
+		if !strings.Contains(r.URL.RawQuery, "excluded_attributes") {
+			f.sourcesIn++
+		}
 		hold := f.sourceHold
+		if hold == nil && !strings.Contains(r.URL.RawQuery, "excluded_attributes") {
+			hold = f.treeHold
+		}
 		f.mu.Unlock()
 		if hold != nil {
 			select {
@@ -614,7 +623,9 @@ func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprint(w, `{"value":null}`)
 	case "GET /source":
-		f.sourceAt = time.Now()
+		if !strings.Contains(r.URL.RawQuery, "excluded_attributes") {
+			f.sourceAt = time.Now()
+		}
 		if f.activeApp == springBoard {
 			f.cardDepths = append(f.cardDepths, f.depth)
 			if !strings.Contains(r.URL.RawQuery, "excluded_attributes") {
@@ -623,9 +634,26 @@ func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if f.onCards != nil {
 				f.onCards()
 			}
+			if f.cardsFail {
+				w.WriteHeader(500)
+				fmt.Fprint(w, `{"value":{"error":"unknown error","message":"no tree now"}}`)
+				return
+			}
+			if f.cards == "" { // the app in front, and nothing over it, or the home screen
+				var front wdaApp
+				json.Unmarshal([]byte(f.app), &front)
+				inside := `{"type":"Icon","label":"Maps","rect":{"x":10,"y":10,"width":20,"height":20}}`
+				if namesApp(front) {
+					inside = `{"type":"XCUIElementTypeOther","rawIdentifier":"card:` + front.BundleID + `:sceneID:x","rect":{"x":0,"y":0,"width":100,"height":200}}`
+				}
+				fmt.Fprintf(w, `{"value":{"type":"XCUIElementTypeApplication","label":" ","rect":{"x":0,"y":0,"width":100,"height":200},"isVisible":"1",`+
+					`"children":[{"type":"XCUIElementTypeWindow","rawIdentifier":"SBMainWindow","rect":{"x":0,"y":0,"width":100,"height":200},"children":[%s]}]}}`, inside)
+				return
+			}
 			fmt.Fprintf(w, `{"value":%s}`, f.cards)
 			return
 		}
+		f.treeDepths = append(f.treeDepths, f.depth)
 		if tree := f.trees[f.activeApp]; tree != "" {
 			fmt.Fprintf(w, `{"value":%s}`, tree)
 			return
@@ -639,6 +667,9 @@ func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "GET /screenshot":
 		f.shots++
 		f.shotAt = time.Now()
+		if f.onShot != nil {
+			f.onShot()
+		}
 		if f.png != nil {
 			fmt.Fprintf(w, `{"value":%q}`, base64.StdEncoding.EncodeToString(f.png))
 			return

@@ -2895,7 +2895,8 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 
 // mayCapture reports whether a driver may capture a screen it read, to
 // read its text by OCR (driver.ObserveOptions.MayCapture): not a locked
-// phone, whose lock screen can show any app's notifications, nor an app
+// phone, whose lock screen can show any app's notifications, nor the
+// phone's list of notifications (screen.Screen.NotificationList), nor an app
 // Pinky cannot name, nor a blocked app, unless the person allowed that app
 // for the lease's task (the person chose so on 2026-11-08). The picture
 // stays in the driver's memory and is dropped once read: only text and
@@ -2906,7 +2907,7 @@ func (g *Gateway) mayCapture(d *device, s *screen.Screen) bool {
 	if recordableScreen(g.policy, s) {
 		return true
 	}
-	if s == nil || s.Locked {
+	if s == nil || s.Locked || s.NoPicture() {
 		return false
 	}
 	if _, blocked := g.policy.Blocked(s.App); !blocked {
@@ -2968,6 +2969,27 @@ var errNoAppShot = errors.New("Pinky cannot tell which app is on the screen yet,
 // notifications from blocked apps.
 var errLockedShot = errors.New("the phone is locked, and its lock screen can show notifications from blocked apps")
 
+// errListShot means the phone's list of notifications is in front: it can
+// show notifications from blocked apps that the read does not list
+// (screen.Screen.NotificationList).
+var errListShot = errors.New("the phone's notifications are open, and they can show notifications from blocked apps; close them (home) and observe again")
+
+// errUncheckedShot means the driver could not find out what else is on the
+// screen (screen.Screen.Unchecked).
+var errUncheckedShot = errors.New("Pinky could not check yet whether something of a blocked app shows on this screen, such as a notification; observe again in a few seconds")
+
+// noPicture is why no picture of s may be given (screen.Screen.NoPicture),
+// nil when one may.
+func noPicture(s *screen.Screen) error {
+	switch {
+	case s.NotificationList:
+		return errListShot
+	case s.Unchecked:
+		return errUncheckedShot
+	}
+	return nil
+}
+
 // errShotTooSlow means the phone answered too slowly for a screenshot and
 // the read that checks it to fit in the call's budget: none was taken, or
 // the one taken came too late to be checked and was dropped.
@@ -3004,6 +3026,9 @@ func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen, r
 	if s.Locked {
 		return nil, cov, errLockedShot
 	}
+	if err := noPicture(s); err != nil {
+		return nil, cov, err
+	}
 	if s.App.ID == "" && s.App.Name == "" {
 		return nil, cov, errNoAppShot
 	}
@@ -3023,6 +3048,9 @@ func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen, r
 		return nil, cov, fmt.Errorf("%w: %w", errShotTooSlow, err)
 	}
 	if err != nil {
+		return nil, cov, err
+	}
+	if err := noPicture(after); err != nil {
 		return nil, cov, err
 	}
 	if !recordableScreen(g.policy, after) || after.App != s.App {
@@ -3092,11 +3120,31 @@ func (g *Gateway) screenResult(l *lease, raw *screen.Screen, full bool) *Result 
 		res.Message = unsettledMessage
 	} else if raw.AppHidden {
 		res.Message = appHiddenMessage
+	} else if raw.TreeTooSlow && raw.NoPicture() {
+		res.Message = treeUncheckedMessage
 	} else if raw.TreeTooSlow {
 		res.Message = treeTooSlowMessage
+	} else if raw.Unchecked {
+		res.Message = uncheckedMessage
+	}
+	if rule == "" && raw.TextEarlier {
+		res.Message = strings.TrimSpace(res.Message + " " + textEarlierMessage)
+	}
+	if rule == "" && raw.TextMissing {
+		res.Message = strings.TrimSpace(res.Message + " " + textMissingMessage)
 	}
 	return res
 }
+
+// textEarlierMessage goes with a read whose text is of a picture from before
+// it waited for the phone (screen.Screen.TextEarlier).
+const textEarlierMessage = "The ocr lines were read before Pinky waited for the phone, up to 15 seconds ago: they may have " +
+	"moved or gone since, so observe again before you tap by them."
+
+// textMissingMessage goes with a read that lacks a picture's text
+// (screen.Screen.TextMissing).
+const textMissingMessage = "Pinky could not read text from a picture of the screen this time, so text that no element shows is " +
+	"missing here. Observe again."
 
 // treeTooSlowMessage goes with a read whose element tree the phone did not
 // give in time (screen.Screen.TreeTooSlow): Pinky on the iPhone on a
@@ -3106,6 +3154,18 @@ const treeTooSlowMessage = "Pinky on the iPhone did not give this screen's eleme
 	"from a picture of the screen. Tap by x and y, ask for a screenshot (phone_observe screenshot: true) to see the screen, " +
 	"or use phone_key (back, home) to leave the page; keys work as usual. For the next few minutes, reads of this app " +
 	"ask the phone for fewer of its elements, or none, so that they come sooner."
+
+// treeUncheckedMessage goes with such a read when no picture may be taken
+// either (screen.Screen.NoPicture).
+const treeUncheckedMessage = "Pinky on the iPhone did not give this screen's elements in time, so this read has no refs. " +
+	"Pinky could not check for notifications on the screen yet either, and takes no picture before it has, so there is no " +
+	"screenshot now, and text from the screen may be missing. The phone may still be busy with this screen: try again in a " +
+	"few seconds, or use phone_key (back, home) to leave the page."
+
+// uncheckedMessage goes with a read that lists elements, but not the text of a
+// picture (screen.Screen.Unchecked).
+const uncheckedMessage = "Pinky could not check yet what else shows on this screen, such as a notification or the app under " +
+	"it, so it took no picture: text that only a picture shows may be missing, and there is no screenshot. Observe again in a few seconds."
 
 // appHiddenMessage goes with a read where the phone gave Pinky's
 // accessibility service no window of the app in front, so that the

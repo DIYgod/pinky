@@ -883,7 +883,7 @@ func TestWDAFrontUnknown(t *testing.T) {
 		t.Errorf("no app named the second time: %d pictures: %s", p.asked("GET /screenshot"), s.Render())
 	}
 	// The app in front changed between the two answers.
-	p = newFrontPad(t, frontWin, frontBoard, treeJSON(shownApp(834, 1210)), "")
+	p = newFrontPad(t, frontWin, frontBoard, treeJSON(shownApp(834, 1210)), "{")
 	if s, _ := p.read(t, true, mayCapture); s.App != (screen.App{}) || len(s.Elements) != 0 || p.asked("GET /screenshot") != 0 {
 		t.Errorf("Settings' tree for SpringBoard: %+v, %d pictures", s.App, p.asked("GET /screenshot"))
 	}
@@ -1005,8 +1005,8 @@ func TestWDAFrontBeforeMarks(t *testing.T) {
 	}
 }
 
-// The tree does not come in time, while WebDriverAgent names an app: the
-// short tree gets time of its own.
+// The tree does not come in time: the phone answers nothing else until it is
+// done, so the read asks for nothing, names no app and takes no picture.
 func TestWDAFrontTreeTimeout(t *testing.T) {
 	defer func(w time.Duration) { wdaTreeWait = w }(wdaTreeWait)
 	wdaTreeWait = 100 * time.Millisecond
@@ -1021,8 +1021,8 @@ func TestWDAFrontTreeTimeout(t *testing.T) {
 		close(hold)
 	})
 	s, _ := p.read(t, true, mayCapture)
-	if s.App.ID != bankID || !s.TreeTooSlow || p.asked("GET /screenshot") != 0 {
-		t.Errorf("%+v, %d pictures", s.App, p.asked("GET /screenshot"))
+	if s.App != (screen.App{}) || !s.TreeTooSlow || p.asked("GET /screenshot") != 0 || len(p.cardDepths) != 0 {
+		t.Errorf("%+v, %d pictures, %d short trees", s.App, p.asked("GET /screenshot"), len(p.cardDepths))
 	}
 	wdaTreeWait = 5 * time.Second
 	for range 200 { // the tree given up on
@@ -1116,7 +1116,11 @@ func TestWDAFrontWaits(t *testing.T) {
 		if text := strings.Contains(s.Render(), `ocr "11:04 PM"`); text != (!c.bare || c.want == springBoard) {
 			t.Errorf("%s: the picture's text %v", c.name, text)
 		}
-		if held > min(c.pinned, 300*time.Millisecond)+wdaUnpinGrace+slack {
+		limit := min(c.pinned, 300*time.Millisecond) + wdaUnpinGrace + slack
+		if c.want == springBoard {
+			limit += p.autoDelay // the check after the picture waits for the phone too
+		}
+		if held > limit {
 			t.Errorf("%s: input waited %v", c.name, held)
 		}
 		time.Sleep(c.cardDelay + c.wholeDelay)
@@ -1183,7 +1187,8 @@ func TestWDAFrontHome(t *testing.T) {
 			t.Errorf("%s: no icons: %s", c.name, s.Render())
 		}
 		shots, sources, sets := p.asked("GET /screenshot"), p.asked("GET /source"), p.asked("POST /appium/settings")
-		if shots != c.shots || sources != c.sources || sets != c.sets {
+		// A picture is followed by SpringBoard's short tree.
+		if shots != c.shots || sources != c.sources+shots || sets != c.sets+2*shots {
 			t.Errorf("%s: %d pictures, %d trees, %d settings", c.name, shots, sources, sets)
 		}
 		if c.sources > 1 || strings.Contains(c.name, "window ") || strings.Contains(c.name, "strip") {
@@ -1191,7 +1196,7 @@ func TestWDAFrontHome(t *testing.T) {
 		}
 		turns := p.asked("GET /rotation")
 		p.read(t, false, mayCapture)
-		if p.asked("GET /source") != 2 || p.asked("GET /rotation") != turns || p.asked("GET /wda/activeAppInfo") != 2 || p.asked("GET /screenshot") != shots {
+		if p.asked("GET /source") != sources+1 || p.asked("GET /rotation") != turns || p.asked("GET /wda/activeAppInfo") != 2 || p.asked("GET /screenshot") != shots {
 			t.Errorf("%s: a read without OCR asks for more than a tree and the app in front", c.name)
 		}
 	}
@@ -1250,18 +1255,17 @@ func TestWDAFrontType(t *testing.T) {
 	}
 }
 
-// On an iPhone, SpringBoard in front is the home screen, whatever its tree.
+// An iPhone's home screen takes one tree, and one more after its picture.
 func TestWDAFrontIPhone(t *testing.T) {
-	board := boardTree(card(bankID, "Bank", frontWin, true))
-	p := newFrontPad(t, frontWin, frontBoard, board, board)
+	p := newFrontPad(t, frontWin, frontBoard, boardHome(), boardHome())
 	p.d.info.Model = "iPhone 17"
-	if s, _ := p.read(t, true, mayCapture); s.App.ID != springBoard || p.asked("GET /source") != 1 || p.asked("GET /screenshot") != 1 {
+	if s, _ := p.read(t, true, mayCapture); s.App.ID != springBoard || p.asked("GET /source") != 2 || p.asked("GET /screenshot") != 1 {
 		t.Errorf("%+v, %d trees, %d pictures", s.App, p.asked("GET /source"), p.asked("GET /screenshot"))
 	}
-	// Its picture does not wait for the tree.
+	// Its picture waits for the tree, which tells what is in front.
 	p.sourceDelay = 200 * time.Millisecond
 	p.read(t, true, mayCapture)
-	if !p.shotAt.Before(p.sourceAt) {
-		t.Error("the picture waited for the tree")
+	if p.shotAt.Before(p.sourceAt) {
+		t.Error("the picture came before the tree")
 	}
 }

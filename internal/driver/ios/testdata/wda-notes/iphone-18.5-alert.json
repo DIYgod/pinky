@@ -1,0 +1,23 @@
+{"type":"Application","label":" ","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+ {"type":"Window","rawIdentifier":"SBSwitcherWindow:Main","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Other","rawIdentifier":"AppSwitcherContentView","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"Other","label":"Dinely","rawIdentifier":"card:test.nc.dinely:sceneID:test.nc.dinely-1C133DB3-AEEF-4C9D-9216-E1D0A1C0796C","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+    {"type":"StaticText","label":"5:40 PM","rect":{"y":8,"x":34,"width":36,"height":19},"isVisible":"0","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText, UpdatesFrequently"},
+    {"type":"Other","label":"Cellular","rect":{"y":19,"x":302,"width":18,"height":12},"isVisible":"0","isAccessible":"1","isNativeAccessibilityElement":"1","value":"No signal"},
+    {"type":"Other","rawIdentifier":"3 of 3 Wi-Fi bars","rect":{"y":18,"x":324,"width":18,"height":13},"isVisible":"0","isAccessible":"1","isNativeAccessibilityElement":"1","value":"SSID, 3 of 3 Wi-Fi bars"},
+    {"type":"Other","label":"100% battery power","rect":{"y":18,"x":346,"width":26,"height":13},"isVisible":"0","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","value":"Not charging"},
+    {"type":"Button","label":"Return to Chatter","rawIdentifier":"breadcrumb","rect":{"y":30,"x":11,"width":54,"height":15},"isVisible":"0","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"Button"}]}]}]},
+ {"type":"Window","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Alert","label":"“Dinely” Would Like to Access the Camera","rect":{"y":355,"x":60,"width":270,"height":147},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"StaticText","label":"“Dinely” Would Like to Access the Camera","rect":{"y":375,"x":76,"width":238,"height":43},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText"},
+   {"type":"StaticText","label":"test","rect":{"y":421,"x":76,"width":238,"height":16},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText"},
+   {"type":"Other","label":"Vertical scroll bar, 1 page","rect":{"y":355,"x":297,"width":30,"height":103},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+   {"type":"Other","label":"Horizontal scroll bar, 1 page","rect":{"y":424,"x":60,"width":270,"height":31},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+   {"type":"Other","label":"Vertical scroll bar, 1 page","rect":{"y":355,"x":297,"width":30,"height":103},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+   {"type":"Other","label":"Horizontal scroll bar, 1 page","rect":{"y":424,"x":60,"width":270,"height":31},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+   {"type":"Button","label":"Don’t Allow","rect":{"y":457,"x":60,"width":135,"height":45},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"Button"},
+   {"type":"Button","label":"Allow","rect":{"y":457,"x":195,"width":135,"height":45},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"Button"},
+   {"type":"Other","label":"Vertical scroll bar, 1 page","rect":{"y":457,"x":297,"width":30,"height":45},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+   {"type":"Other","label":"Horizontal scroll bar, 1 page","rect":{"y":476,"x":60,"width":270,"height":23},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+   {"type":"Other","label":"Vertical scroll bar, 1 page","rect":{"y":457,"x":297,"width":30,"height":45},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"},
+   {"type":"Other","label":"Horizontal scroll bar, 1 page","rect":{"y":476,"x":60,"width":270,"height":23},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Adjustable","value":"0%"}]}]}]}

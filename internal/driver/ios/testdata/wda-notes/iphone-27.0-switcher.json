@@ -1,0 +1,9 @@
+{"type":"Application","label":" ","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+ {"type":"Window","rawIdentifier":"SBSwitcherWindow:Main","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Other","rawIdentifier":"AppSwitcherContentView","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"StaticText","label":"Slowly","rect":{"y":98,"x":148,"width":47,"height":18},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText"},
+   {"type":"Other","label":"Northbank","rawIdentifier":"card:test.nc.northbank:sceneID:test.nc.northbank-956C5465-FF25-4DB9-8E10-29864FC59384","rect":{"y":136,"x":-4,"width":269,"height":584},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"Active"},
+   {"type":"Other","label":"Chatter","rawIdentifier":"card:test.nc.chatter:sceneID:test.nc.chatter-09EEE168-B5F2-477E-B63D-17AA9FB09672","rect":{"y":132,"x":19,"width":273,"height":593},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"Active"},
+   {"type":"Other","label":"Slowly","rawIdentifier":"card:test.nc.slowly:sceneID:test.nc.slowly-default","rect":{"y":127,"x":91,"width":278,"height":602},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1"},
+   {"type":"Other","label":"Dinely","rawIdentifier":"card:test.nc.dinely:sceneID:test.nc.dinely-BC748AC6-5886-487B-83F1-5458C2320D1F","rect":{"y":123,"x":307,"width":282,"height":611},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"Active"}]},
+  {"type":"Other","rawIdentifier":"handoff-banner","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]}]}

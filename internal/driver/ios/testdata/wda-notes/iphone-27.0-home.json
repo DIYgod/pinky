@@ -1,0 +1,52 @@
+{"type":"Application","label":" ","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+ {"type":"Window","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Other","rawIdentifier":"Home screen icons","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"Icon","label":"Maps","rawIdentifier":"Maps","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"Calendar","rawIdentifier":"Calendar","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"Calendar","rawIdentifier":"Calendar","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0","value":"Thursday, 31 December"},
+   {"type":"Icon","label":"Photos","rawIdentifier":"Photos","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"Maps","rawIdentifier":"Maps","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"News","rawIdentifier":"News","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"Health","rawIdentifier":"Health","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"Wallet","rawIdentifier":"Wallet","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"Siri","rawIdentifier":"Siri","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"Settings","rawIdentifier":"Settings","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+   {"type":"Icon","label":"Fitness","rawIdentifier":"Fitness","rect":{"y":88,"x":28,"width":69,"height":91},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":157,"x":33,"width":59,"height":20},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Watch","rawIdentifier":"Watch","rect":{"y":88,"x":120,"width":69,"height":91},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":157,"x":128,"width":53,"height":20},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Reminders","rawIdentifier":"Reminders","rect":{"y":88,"x":206,"width":82,"height":91},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":157,"x":208,"width":78,"height":20},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Files","rawIdentifier":"Files","rect":{"y":88,"x":306,"width":68,"height":91},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":157,"x":318,"width":43,"height":20},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Preview","rawIdentifier":"Preview","rect":{"y":188,"x":28,"width":69,"height":92},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":257,"x":31,"width":62,"height":21},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Utilities folder","rawIdentifier":"Utilities","rect":{"y":188,"x":120,"width":69,"height":92},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","value":"2 apps","children":[
+    {"type":"Icon","label":"Passwords","rawIdentifier":"Passwords","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"},
+    {"type":"Icon","label":"Shortcuts","rawIdentifier":"Shortcuts","rect":{"y":0,"x":0,"width":0,"height":0},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Contacts","rawIdentifier":"Contacts","rect":{"y":188,"x":211,"width":73,"height":92},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":257,"x":213,"width":69,"height":21},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Northbank","rawIdentifier":"Northbank","rect":{"y":188,"x":299,"width":82,"height":92},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":257,"x":301,"width":78,"height":21},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Dinely","rawIdentifier":"Dinely","rect":{"y":288,"x":28,"width":69,"height":92},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":357,"x":36,"width":52,"height":21},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Chatter","rawIdentifier":"Chatter","rect":{"y":288,"x":120,"width":69,"height":92},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":357,"x":124,"width":61,"height":21},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"Slowly","rawIdentifier":"Slowly","rect":{"y":288,"x":213,"width":69,"height":92},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":357,"x":220,"width":55,"height":21},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Icon","label":"WebDriverAgentRunner-Runner","rawIdentifier":"WebDriverAgentRunner-Runner","rect":{"y":288,"x":287,"width":106,"height":95},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":354,"x":289,"width":102,"height":27},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]},
+   {"type":"Other","label":"Search","rawIdentifier":"spotlight-pill","rect":{"y":703,"x":162,"width":78,"height":31},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"Adjustable","value":"Page 2 of 2","children":[
+    {"type":"PageIndicator","rawIdentifier":"Page control","rect":{"y":703,"x":162,"width":78,"height":36},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"1","traits":"Adjustable","value":"Page 2 of 2"},
+    {"type":"Other","rawIdentifier":"spotlight-pill","rect":{"y":703,"x":162,"width":78,"height":31},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+     {"type":"Image","label":"Search","rawIdentifier":"magnifyingglass","rect":{"y":713,"x":173,"width":12,"height":11},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Image"},
+     {"type":"StaticText","label":"Search","rect":{"y":711,"x":188,"width":41,"height":15},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"1","traits":"StaticText"}]}]},
+   {"type":"Other","label":"Dock","rect":{"y":753,"x":0,"width":402,"height":104},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+    {"type":"Icon","label":"Safari","rawIdentifier":"Safari","rect":{"y":771,"x":123,"width":68,"height":69},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently"},
+    {"type":"Icon","label":"Messages","rawIdentifier":"Messages","rect":{"y":771,"x":211,"width":68,"height":69},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently"}]}]}]},
+ {"type":"Window","rect":{"y":0,"x":0,"width":402,"height":874},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"StaticText","label":"5:40 PM","rect":{"y":21,"x":54,"width":40,"height":23},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText, UpdatesFrequently"},
+  {"type":"Other","label":"Cellular","rect":{"y":25,"x":284,"width":21,"height":14},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"No signal"},
+  {"type":"Other","rawIdentifier":"3 of 3 Wi-Fi bars","rect":{"y":26,"x":314,"width":18,"height":13},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"SSID, 3 of 3 Wi-Fi bars","children":[
+   {"type":"Image","label":"Wi-Fi","rawIdentifier":"wifi","rect":{"y":23,"x":311,"width":24,"height":19},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","traits":"Image"}]},
+  {"type":"Other","label":"100% battery power","rect":{"y":25,"x":340,"width":30,"height":14},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"UpdatesFrequently","value":"Not charging"}]}]}

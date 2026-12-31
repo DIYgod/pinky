@@ -61,8 +61,12 @@ var wdaSettleWait = 300 * time.Millisecond
 
 // unsettled reports whether a read names no app though WebDriverAgent named
 // one: the app may still be coming up. In the app switcher it names
-// SpringBoard.
+// SpringBoard. While the phone still builds a tree, another read would find no
+// more.
 func (d *WDADevice) unsettled(s *screen.Screen, named wdaApp) bool {
+	if own, running := d.trees.running(); running && own == 0 {
+		return false
+	}
 	return d.iPad() && s.App.ID == "" && !s.Locked && namesApp(named)
 }
 

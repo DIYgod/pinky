@@ -94,6 +94,7 @@ type videoDev struct {
 	streams []*feedStream
 	opened  chan *feedStream
 	noApp   bool // reads name no app, as during a hand-over between apps
+	list    bool // reads show the phone's list of notifications
 }
 
 func (v *videoDev) Observe(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
@@ -103,6 +104,9 @@ func (v *videoDev) Observe(ctx context.Context, opt driver.ObserveOptions) (*scr
 	if err == nil && v.noApp {
 		s.App = screen.App{}
 	}
+	if err == nil {
+		s.NotificationList = v.list
+	}
 	return s, err
 }
 
@@ -110,6 +114,12 @@ func (v *videoDev) setNoApp(on bool) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.noApp = on
+}
+
+func (v *videoDev) setList(on bool) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.list = on
 }
 
 func newVideoDev(id string) *videoDev {

@@ -2,6 +2,7 @@ package ios
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
@@ -85,6 +86,7 @@ type wdaTrees struct {
 	mu       sync.Mutex
 	inflight *treeCall
 	slow     map[string]slowTree // by bundle id
+	was      map[string]bool     // apps whose last tree was slow, whenever that was (wasSlow)
 	lastApp  wdaApp              // the app of the last read that named one, with its process
 	ctx      context.Context     // the requests' own, ended by close
 	cancel   context.CancelFunc
@@ -100,6 +102,7 @@ type slowTree struct {
 type treeCall struct {
 	depth   int
 	started time.Time
+	own     time.Duration // what WebDriverAgent's own tree took, once it came; under wdaTrees.mu
 	done    chan struct{}
 	root    *wdaNode // read only once done is closed
 	err     error
@@ -145,7 +148,26 @@ func (t *wdaTrees) slower(app string, at treeLevel, now time.Time) treeLevel {
 		t.slow = map[string]slowTree{}
 	}
 	t.slow[app] = slowTree{level: next, until: now.Add(wdaSlowFor)}
+	if t.was == nil {
+		t.was = map[string]bool{}
+	}
+	t.was[app] = true
 	return next
+}
+
+// wasSlow reports whether app's last tree was slow, or with "" whether some
+// app's was: its next one may be too, once its time as a slow app is over.
+func (t *wdaTrees) wasSlow(app string) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.was[app] || app == "" && len(t.was) > 0
+}
+
+// quick notes that app's whole tree came in good time.
+func (t *wdaTrees) quick(app string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.was, app)
 }
 
 // sawApp records the app a read named.
@@ -232,6 +254,73 @@ func (d *WDADevice) runTree(ctx context.Context, c *treeCall) {
 	}
 	d.trees.mu.Unlock()
 	close(c.done)
+}
+
+// aloneDepth is the depth of a request that is no read's tree (alone).
+const aloneDepth = -1
+
+// wdaBusyWait is how long a request that must come alone waits for the tree
+// in flight.
+var wdaBusyWait = time.Second
+
+// errTreeBusy: the phone still builds a tree. WebDriverAgent runs its requests
+// one at a time, but for a few such as /screenshot, so it answers nothing
+// until that is done: on Simulators (iOS 27.0 and 18.5, 2026-12-31) nothing in
+// the 53 and 73 s a tree of 2500 rows took.
+var errTreeBusy = errors.New("the phone is still building another tree")
+
+// cardTreeAlone is cardTree while no other tree is asked for: the session has
+// SpringBoard for the active app meanwhile, and another read's tree would be
+// SpringBoard's too. It does not wait long for one in flight, nor hold up
+// input for a request the phone cannot answer yet.
+func (d *WDADevice) cardTreeAlone(ctx context.Context) (*wdaNode, error) {
+	t := &d.trees
+	busy := time.NewTimer(wdaBusyWait)
+	defer busy.Stop()
+	for {
+		t.mu.Lock()
+		c := t.inflight
+		if c == nil {
+			c = &treeCall{depth: aloneDepth, started: time.Now(), done: make(chan struct{})}
+			t.inflight = c
+			t.mu.Unlock()
+			defer func() {
+				t.mu.Lock()
+				t.inflight = nil
+				t.mu.Unlock()
+				close(c.done)
+			}()
+			return d.cardTree(ctx)
+		}
+		t.mu.Unlock()
+		select {
+		case <-c.done:
+		case <-busy.C:
+			return nil, errTreeBusy
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
+
+// came notes that WebDriverAgent's own tree came, for the request in flight.
+func (t *wdaTrees) came() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if c := t.inflight; c != nil {
+		c.own = max(time.Since(c.started), 1)
+	}
+}
+
+// running tells of the request in flight: whether there is one, and what
+// WebDriverAgent's own tree took, 0 while it has not come.
+func (t *wdaTrees) running() (own time.Duration, ok bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if c := t.inflight; c != nil && c.depth != aloneDepth {
+		return c.own, true
+	}
+	return 0, false
 }
 
 // treeBy is when a read with ctx stops waiting for the tree: after

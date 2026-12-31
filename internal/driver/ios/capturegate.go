@@ -15,12 +15,12 @@ import (
 // the task. The gateway answers from the screen as read, so the picture
 // waits until the read knows the app and the lock state.
 //
-// To keep the wait short, the remoteAXService and WebDriverAgent paths ask
-// as soon as the frontmost process and the lock state are known:
-// remoteAXService names the process in the walk's first request (18 to 19
-// ms over USB), WebDriverAgent the app in its own request, both long before
-// the tree, while lockdown tells the lock state meanwhile. On
-// remoteAXService the read names an app from the process alone, except for
+// To keep the wait short, the remoteAXService path asks as soon as the
+// frontmost process and the lock state are known: it names the process in
+// the walk's first request (18 to 19 ms over USB), long before the tree,
+// while lockdown tells the lock state meanwhile. WebDriverAgent names the
+// app early too, but not what lies over it, a notification for one, so its
+// picture waits for the trees (wda_notes.go). On remoteAXService the read names an app from the process alone, except for
 // SpringBoard, which is the home screen when its icons are in the tree and
 // otherwise shows the app beneath it (Face ID's prompt over a bank's app
 // shows the bank): appCandidates lists every app the read may name, and the

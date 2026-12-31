@@ -481,8 +481,9 @@ type wdaNode struct {
 	Placeholder *string   `json:"placeholderValue"`
 	Children    []wdaNode `json:"children"`
 
-	// Set by onScreenTree (wda_window.go) on an iPad: on a tree's root, what
-	// is on top of the screen, unless WebDriverAgent's answer tells, and
+	// Set by onScreenTree (wda_window.go) on an iPad and phoneTree
+	// (wda_notes.go) on an iPhone: on a tree's root, what is on top of the
+	// screen, unless WebDriverAgent's answer tells; on an iPad too
 	// where an app that does not fill the screen is; and on a Window in it,
 	// that its frames are the screen's own.
 	top      *wdaTop
@@ -491,6 +492,9 @@ type wdaNode struct {
 	// over, on the root too, is where something of SpringBoard's may lie over
 	// the app, in the screen's points.
 	over []wdaRect
+	// board, on the root too, is how long the read spent on what it asked
+	// for beside the tree WebDriverAgent gave: SpringBoard's, for one.
+	board time.Duration
 }
 
 type wdaRect struct {

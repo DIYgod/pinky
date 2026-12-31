@@ -118,17 +118,12 @@ func (d *WDADevice) onScreenTree(ctx context.Context, root *wdaNode) *wdaNode {
 	case top.state == topUnknown, search && !inSearch && !alert:
 		// Or Spotlight opened after the phone built another app's tree.
 		return unknownTree(root)
-	case top.state == topApp && (top.app.BundleID != app.BundleID || alert || search != inSearch || !search && !namedAs(top.app.Name, strOr(root.Label))):
+	case top.state == topApp && (top.app.BundleID != app.BundleID || alert || search != inSearch || !search && !namedAs(top.app.Name, strOr(root.Label)) && !d.labels.is(top.app.BundleID, strings.TrimSpace(strOr(root.Label)))):
 		return d.topTree(ctx, root, sb, top, false)
 	case top.state == topHome:
-		board, err := d.treeOf(ctx, springBoard, wdaTree)
-		if err != nil {
-			board, top.bare = sb, true
-		}
-		board.top = &top
-		return board
+		return d.boardWhole(ctx, root, sb, top)
 	}
-	root.top = &wdaTop{app: app, beside: top.beside}
+	root.top = &wdaTop{app: app, beside: top.beside, banners: top.banners, seen: top.seen}
 	d.placeApp(ctx, root, app, strOr(root.Label), sb)
 	return root
 }

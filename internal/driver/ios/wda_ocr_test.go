@@ -156,9 +156,12 @@ func TestWDAHomeScreenViewService(t *testing.T) {
 				return
 			}
 			fmt.Fprintf(w, `{"value":%s}`, a)
-		case strings.HasSuffix(r.URL.Path, "/source"):
+		case strings.HasSuffix(r.URL.Path, "/source") && !strings.Contains(r.URL.RawQuery, "excluded_attributes"):
 			fmt.Fprintf(w, `{"value":%s}`, tree.Load().(string))
 		default:
+			f.mu.Lock()
+			f.app = app.Load().(string) // SpringBoard's short tree goes by it
+			f.mu.Unlock()
 			f.ServeHTTP(w, r)
 		}
 	}))

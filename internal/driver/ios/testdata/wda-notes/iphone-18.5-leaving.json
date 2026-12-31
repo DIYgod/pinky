@@ -1,0 +1,55 @@
+{"type":"Application","label":" ","rect":{"y":0,"x":0,"width":390,"height":844},"children":[
+ {"type":"Window","rect":{"y":0,"x":0,"width":390,"height":844},"children":[
+  {"type":"Other","rawIdentifier":"Home screen icons","rect":{"y":0,"x":0,"width":390,"height":844},"children":[
+   {"type":"Other","rawIdentifier":"dewey-search-bar","rect":{"y":0,"x":390,"width":390,"height":139},"children":[
+    {"type":"SearchField","rawIdentifier":"dewey-search-field","rect":{"y":67,"x":416,"width":338,"height":48},"value":"App Library","children":[
+     {"type":"Image","label":"Search","rawIdentifier":"magnifyingglass","rect":{"y":80,"x":517,"width":23,"height":22}}]}]},
+   {"type":"Other","rawIdentifier":"dewey-pod-view","rect":{"y":0,"x":390,"width":390,"height":844},"children":[
+    {"type":"Other","rawIdentifier":"dewey-pod-expanded","rect":{"y":0,"x":390,"width":390,"height":844}}]},
+   {"type":"Icon","label":"Maps","rawIdentifier":"Maps","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"Calendar","rawIdentifier":"Calendar","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"Calendar","rawIdentifier":"Calendar","rect":{"y":0,"x":0,"width":0,"height":0},"value":"Thursday, December 31"},
+   {"type":"Icon","label":"Photos","rawIdentifier":"Photos","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"Reminders","rawIdentifier":"Reminders","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"News","rawIdentifier":"News","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"Maps","rawIdentifier":"Maps","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"Health","rawIdentifier":"Health","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"Wallet","rawIdentifier":"Wallet","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"Settings","rawIdentifier":"Settings","rect":{"y":0,"x":0,"width":0,"height":0}},
+   {"type":"Icon","label":"Fitness","rawIdentifier":"Fitness","rect":{"y":65,"x":28,"width":64,"height":87},"children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":130,"x":31,"width":58,"height":20}}]},
+   {"type":"Icon","label":"Watch","rawIdentifier":"Watch","rect":{"y":65,"x":118,"width":64,"height":87},"children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":130,"x":123,"width":54,"height":20}}]},
+   {"type":"Icon","label":"Contacts","rawIdentifier":"Contacts","rect":{"y":65,"x":203,"width":73,"height":87},"children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":130,"x":205,"width":69,"height":20}}]},
+   {"type":"Icon","label":"Files","rawIdentifier":"Files","rect":{"y":65,"x":298,"width":64,"height":87},"children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":130,"x":308,"width":43,"height":20}}]},
+   {"type":"Icon","label":"Utilities folder","rawIdentifier":"Utilities","rect":{"y":163,"x":27,"width":65,"height":87},"value":"2 apps","children":[
+    {"type":"Icon","label":"Shortcuts","rawIdentifier":"Shortcuts","rect":{"y":0,"x":0,"width":0,"height":0}},
+    {"type":"Icon","label":"Passwords","rawIdentifier":"Passwords","rect":{"y":0,"x":0,"width":0,"height":0}}]},
+   {"type":"Icon","label":"Northbank","rawIdentifier":"Northbank","rect":{"y":163,"x":109,"width":82,"height":87},"children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":228,"x":111,"width":78,"height":20}}]},
+   {"type":"Icon","label":"Dinely","rawIdentifier":"Dinely","rect":{"y":163,"x":208,"width":64,"height":64}},
+   {"type":"Icon","label":"Chatter","rawIdentifier":"Chatter","rect":{"y":163,"x":298,"width":64,"height":87},"children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":228,"x":300,"width":60,"height":20}}]},
+   {"type":"Icon","label":"Slowly","rawIdentifier":"Slowly","rect":{"y":261,"x":28,"width":64,"height":87},"children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":326,"x":33,"width":54,"height":20}}]},
+   {"type":"Icon","label":"WebDriverAgentRunner-Runner","rawIdentifier":"WebDriverAgentRunner-Runner","rect":{"y":261,"x":99,"width":101,"height":87},"children":[
+    {"type":"Other","rawIdentifier":"label-view","rect":{"y":326,"x":101,"width":97,"height":20}}]},
+   {"type":"Other","label":"Search","rawIdentifier":"spotlight-pill","rect":{"y":688,"x":156,"width":78,"height":30},"value":"Page 2 of 2","children":[
+    {"type":"PageIndicator","rawIdentifier":"Page control","rect":{"y":688,"x":156,"width":78,"height":35},"value":"Page 2 of 2"},
+    {"type":"Other","rawIdentifier":"spotlight-pill","rect":{"y":688,"x":156,"width":78,"height":30},"children":[
+     {"type":"Image","label":"Search","rawIdentifier":"magnifyingglass","rect":{"y":697,"x":167,"width":12,"height":11}},
+     {"type":"StaticText","label":"Search","rect":{"y":695,"x":182,"width":41,"height":15}}]}]},
+   {"type":"Other","label":"Dock","rect":{"y":736,"x":0,"width":390,"height":96},"children":[
+    {"type":"Icon","label":"Safari","rawIdentifier":"Safari","rect":{"y":752,"x":118,"width":64,"height":64}},
+    {"type":"Icon","label":"Messages","rawIdentifier":"Messages","rect":{"y":752,"x":208,"width":64,"height":64}}]}]}]},
+ {"type":"Window","rawIdentifier":"SBSwitcherWindow:Main","rect":{"y":0,"x":0,"width":390,"height":844},"children":[
+  {"type":"Other","rawIdentifier":"AppSwitcherContentView","rect":{"y":0,"x":0,"width":390,"height":844},"children":[
+   {"type":"Other","label":"Dinely","rawIdentifier":"card:test.nc.dinely:sceneID:test.nc.dinely-1C133DB3-AEEF-4C9D-9216-E1D0A1C0796C","rect":{"y":165,"x":210,"width":60,"height":60}},
+   {"type":"Icon","label":"Dinely","rawIdentifier":"Dinely","rect":{"y":163,"x":208,"width":64,"height":64}}]}]},
+ {"type":"Window","rect":{"y":0,"x":0,"width":390,"height":844},"children":[
+  {"type":"StaticText","label":"5:40 PM","rect":{"y":15,"x":34,"width":36,"height":20}},
+  {"type":"Other","label":"Cellular","rect":{"y":19,"x":302,"width":18,"height":12},"value":"No signal"},
+  {"type":"Other","rawIdentifier":"3 of 3 Wi-Fi bars","rect":{"y":18,"x":324,"width":18,"height":13},"value":"SSID, 3 of 3 Wi-Fi bars"},
+  {"type":"Other","label":"100% battery power","rect":{"y":18,"x":346,"width":26,"height":13},"value":"Not charging"}]}]}

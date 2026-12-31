@@ -1,0 +1,17 @@
+{"type":"Application","label":" ","rect":{"y":0,"x":0,"width":402,"height":874},"children":[
+ {"type":"Window","rawIdentifier":"SBSwitcherWindow:Main","rect":{"y":0,"x":0,"width":402,"height":874},"children":[
+  {"type":"Other","rawIdentifier":"AppSwitcherContentView","rect":{"y":0,"x":0,"width":402,"height":874},"children":[
+   {"type":"Other","label":"Northbank","rawIdentifier":"card:test.nc.northbank:sceneID:test.nc.northbank-3924B458-7726-4A36-8DD3-48732428947E","rect":{"y":0,"x":-426,"width":402,"height":874},"children":[
+    {"type":"StaticText","label":"7:13 PM","rect":{"y":14,"x":-370,"width":36,"height":22}},
+    {"type":"Other","label":"Cellular","rect":{"y":25,"x":-142,"width":22,"height":14}},
+    {"type":"Button","label":"Return to Safari","rawIdentifier":"breadcrumb","rect":{"y":33,"x":-414,"width":44,"height":14}},
+    {"type":"Other","rawIdentifier":"3 of 3 Wi-Fi bars","rect":{"y":26,"x":-112,"width":18,"height":13},"children":[
+     {"type":"Image","label":"Wi-Fi","rawIdentifier":"wifi","rect":{"y":23,"x":-115,"width":24,"height":19}}]},
+    {"type":"Other","label":"100% battery power","rect":{"y":25,"x":-86,"width":30,"height":14}}]},
+   {"type":"Other","label":"Dinely","rawIdentifier":"card:test.nc.dinely:sceneID:test.nc.dinely-default","rect":{"y":0,"x":0,"width":402,"height":874},"children":[
+    {"type":"StaticText","label":"7:13 PM","rect":{"y":14,"x":56,"width":36,"height":22}},
+    {"type":"Other","label":"Cellular","rect":{"y":25,"x":284,"width":21,"height":14}},
+    {"type":"Button","label":"Return to Maps","rawIdentifier":"breadcrumb","rect":{"y":33,"x":12,"width":42,"height":14}},
+    {"type":"Other","rawIdentifier":"3 of 3 Wi-Fi bars","rect":{"y":26,"x":314,"width":18,"height":13},"children":[
+     {"type":"Image","label":"Wi-Fi","rawIdentifier":"wifi","rect":{"y":23,"x":311,"width":24,"height":19}}]},
+    {"type":"Other","label":"100% battery power","rect":{"y":25,"x":340,"width":30,"height":14}}]}]}]}]}

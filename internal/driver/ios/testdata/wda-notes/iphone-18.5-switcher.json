@@ -1,0 +1,9 @@
+{"type":"Application","label":" ","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+ {"type":"Window","rawIdentifier":"SBSwitcherWindow:Main","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+  {"type":"Other","rawIdentifier":"AppSwitcherContentView","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"1","isAccessible":"0","isNativeAccessibilityElement":"0","children":[
+   {"type":"StaticText","label":"Dinely","rect":{"y":89,"x":355,"width":45,"height":19},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText"},
+   {"type":"StaticText","label":"Chatter","rect":{"y":94,"x":150,"width":54,"height":18},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","traits":"StaticText"},
+   {"type":"Other","label":"Northbank","rawIdentifier":"card:test.nc.northbank:sceneID:test.nc.northbank-496388D2-38CD-479D-862A-5AB3A4AA61A2","rect":{"y":127,"x":17,"width":265,"height":573},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"Active"},
+   {"type":"Other","label":"Chatter","rawIdentifier":"card:test.nc.chatter:sceneID:test.nc.chatter-EDA78224-B2B1-4C8A-85C0-6D69E2F6845C","rect":{"y":123,"x":85,"width":269,"height":581},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"Active"},
+   {"type":"Other","label":"Dinely","rawIdentifier":"card:test.nc.dinely:sceneID:test.nc.dinely-1C133DB3-AEEF-4C9D-9216-E1D0A1C0796C","rect":{"y":119,"x":289,"width":273,"height":590},"isVisible":"1","isAccessible":"1","isNativeAccessibilityElement":"1","value":"Active"}]},
+  {"type":"Other","rawIdentifier":"handoff-banner","rect":{"y":0,"x":0,"width":390,"height":844},"isVisible":"0","isAccessible":"0","isNativeAccessibilityElement":"0"}]}]}

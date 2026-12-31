@@ -47,7 +47,7 @@ What these mean for the design:
 | `assistivetouch.go` | AssistiveTouch's floating button and menu, which assistivetouchd draws over every screen: where they take the touches (`Screen.Covered`), the button as an element, an event when the menu opens (see "AssistiveTouch") |
 | `capture.go` | Elements the screenshot does not show (`not_in_screenshot`) |
 | `ax.go`, `caption.go`, `observe.go` | The fallback: the inspector walk, caption parsing into label, role and states, OCR placement, keyboard detection, the foreground app |
-| `capturegate.go` | When a read may take its picture for OCR (`MayCapture`): as soon as the app in front and the lock state are known, or after the whole read (always so on an iPad through WebDriverAgent) |
+| `capturegate.go` | When a read may take its picture for OCR (`MayCapture`): as soon as the app in front and the lock state are known, or after the whole read (always so through WebDriverAgent) |
 | `ocr.go` | Names for the shared OCR engine in `internal/ocr` (since 2026-11-08, shared with the Android driver): Vision through purego on macOS, Windows.Media.Ocr through WinRT on Windows, `unsupported` elsewhere; `ocrExtras` and `keyboardFromOCR` are `ocr.Extras` and `ocr.KeyboardTop`. `newLanguages` and `phoneLanguages` keep the phone's language in an `ocr.Phone` (lockdown's `Language`, else the language of its `Locale`; a Simulator's `AppleLanguages`), which `readText` reads in and `Language` reports (`driver.LanguageReporter`); `warmWithPad` loads the passcode pad's languages too (android.md, "OCR languages") |
 | `settle.go`, `settle_trace.go` | Settling by the display stream's frames, and screens that change all the time (see "Settling sooner, and screens that never settle"); the hook `TestDeviceSettleTrace` records what settling sees through |
 | `screenshot.go`, `apps.go`, `lock.go`, `provider.go`, `display_info.go` | The rest of the interface |
@@ -1055,7 +1055,18 @@ A field report from an iPhone 13 mini (iOS 27.0.1, the helper over Wi-Fi, bankin
 - **The gateway** tells the agent why a read has no refs (`treeTooSlowMessage`) and does not wait for a tree after an action (`awaitsTree`). An action whose read after it came without the tree is `settled`, and its message starts "The action was delivered to the phone", instead of `uncertain`.
 - **Moving to the helper** (`switchTo`) waits until `switchReserve` (15 s) before the call's budget ends, and the gate's wait for a phone that moves or opens ends at the budget less `switchReserve` (at least half of it). A call that runs out returns `device_offline` saying the phone is still moving and nothing was done; the move ends in the background (`finishSwitch`), and goes back to CoreDevice when the helper did not start.
 
-Unit-tested with a fake WDA that holds `/source` (`TestWDAStalledTree`, `TestWDASlowTreeReadsShallow`, `TestWDATreeJoinsOnlyAfterInput`, `TestWDABackWithoutTree`, `TestTreeBy`) and in the gateway (`TestTreeTooSlow`, `TestSlowSwitchAnswersInTime`, `TestSlowFailingSwitchGoesBack`, `TestCallOnMovingPhoneAnswersInTime`). **Not tried on a phone.** Open questions for the next field test: whether WDA serves `/wda/activeAppInfo` and `/wda/locked` while a snapshot runs (if it runs routes one at a time on the main thread, a stalled tree holds them too and a read without the tree may not name the app, so it takes no picture); whether depth 30 is shallow enough to make Ethena's list fast, and deep enough to keep its rows; whether `customSnapshotTimeout` would end XCTest's snapshot sooner on the phone; and the slow-read log's new `tree` and `tree_timed_out` fields on the 20 to 40 s reads of item 2.
+Unit-tested with a fake WDA that holds `/source` (`TestWDAStalledTree`, `TestWDASlowTreeReadsShallow`, `TestWDATreeJoinsOnlyAfterInput`, `TestWDABackWithoutTree`, `TestTreeBy`) and in the gateway (`TestTreeTooSlow`, `TestSlowSwitchAnswersInTime`, `TestSlowFailingSwitchGoesBack`, `TestCallOnMovingPhoneAnswersInTime`). **Not tried on a phone.** Open questions for the next field test: whether depth 30 is shallow enough to make Ethena's list fast, and deep enough to keep its rows; and the slow-read log's new `tree` and `tree_timed_out` fields on the 20 to 40 s reads of item 2.
+
+### While a tree is built (2026-12-31)
+
+Measured on the iPhone 17 (27.0) and iPhone 16e (18.5) Simulators with WebDriverAgent 16.15.3 and an app of 2500 labelled views in one list: its tree took 53 and 73 s. WebDriverAgent runs its requests one at a time on the main queue, so in that time nothing else was answered, `/wda/activeAppInfo`, `/wda/locked`, settings and SpringBoard's tree included; only the few it calls standalone are, `/screenshot` and `/status` among them. No setting ends a snapshot: `accessibilityDeadline` only asks before one whether the app's run loop answers.
+
+What reads do:
+
+- One that gave up on the tree asks for nothing more. It answers after `wdaTreeWait` (15 s), `Unchecked`, without a picture, and holds up no input. The reads after it wait for the phone, 15 to 16 s each, and have the picture's text again as soon as the tree is done: 50 to 72 s after the first read began. From then on a read of the app without its tree takes 0.5 to 0.6 s.
+- An app whose tree was slow before has its text read first, before its tree is asked for, also once its time as a slow app is over (`readTextFirst`, `wasSlow`): SpringBoard's short tree, the picture, and the short tree again. When the tree then does not come, the read has that text, and says `Unchecked`, as nothing is known of the screen by then.
+- A request that must not meet another read's tree waits for that one, a second at most (`cardTreeAlone`).
+- Only the app's own tree counts for `wdaTreeSlow`, not SpringBoard's beside it.
 
 ## App switches that turn an iPad (2026-11-26)
 
@@ -1073,7 +1084,7 @@ A field report from an iPad (iPadOS 26, WebDriverAgent over Wi-Fi, Pinky 2026.11
 
 The OCR lines of item 3, the game's notice turned upright, show that a frame taken after this settle still had the game's picture and EXIF tag. Unit-tested with a fake WDA and MJPEG server (`TestWDASettleAfterGap`, `TestWDASettleSlowStream`, `TestWDASettleWaitsForTheTurn`, `TestWDASettleUntaggedFrames`, `TestWDASettleUnknownRotation`). **Not tried on a phone.**
 
-**OCR's text from another screen** (`wda_device.go`, `Observe`). A read takes OCR's picture as soon as WDA names the app in front (`captureGate.early`), long before the tree comes, and nothing compared the two: item 3's picture was the game's, turned for landscape, under Settings' portrait tree. OCR's lines are placed by their share of the picture, so a picture turned the other way than the tree is another screen than the tree's and would put every line in the wrong place. Such a read now leaves OCR's text out, and the log says so ("OCR's picture is turned the other way than the tree"). Two screens turned the same way are not told apart here; the settle above is what waits for those. Unit-tested in `TestWDAOCRPictureTurnedAway`.
+**OCR's text from another screen** (`wda_device.go`, `Observe`). A read took OCR's picture as soon as WDA named the app in front, long before the tree came (since 2026-12-31 the picture comes after the trees), and nothing compared the two: item 3's picture was the game's, turned for landscape, under Settings' portrait tree. OCR's lines are placed by their share of the picture, so a picture turned the other way than the tree is another screen than the tree's and would put every line in the wrong place. Such a read now leaves OCR's text out, and the log says so ("OCR's picture is turned the other way than the tree"). Two screens turned the same way are not told apart here; the settle above is what waits for those. Unit-tested in `TestWDAOCRPictureTurnedAway`.
 
 **Refs that change on a screen that does not** (`wda_observe.go`, `wdaTreeApp`). A ref is keyed by an element's role, label, id and path, and every element's path began with the app `GET /wda/activeAppInfo` named. WDA answers that request apart from `/source`, the read ignored its errors, and on this iPad it named view services such as `DockFolderViewService` (item 4): an answer that named another app than the tree's, or none, gave every element of the same tree a new ref, and the next read gave the old ones back, as in item 2, where the switch's and the row's refs changed together. Paths now begin with the tree's own app, its root's label. Unit-tested in `TestWDAPathsFromTheTree`.
 
@@ -1247,7 +1258,7 @@ SpringBoard's tree tells (`topOf`, `wda_front.go`):
 | SpringBoard's alert over an app | the same as without it, all of it not visible | the same |
 | The home screen, its folders, the App Library and the Today View | none, or after apps in windows at the edges, a strip of 20 to 40 points of each showing | none; icons beside the Dock's are in the tree (5 to 8 deep), which they are not under a window |
 | The app switcher | one for each app; on 18.5 none was as long as a side of the screen (3 to 7 apps, both ways up) | none |
-| The lock screen | none; the window `SBCoverSheetWindow` | |
+| The lock screen and Notification Center | the window `SBCoverSheetWindow`; no cards, but on 18.5 the card of the app under Notification Center stays | none |
 
 On 18.5 cards count as not visible with nothing over them. A card's label ends with its window's title ("Memo, Shopping list"), and is empty for an app without a name. Spotlight is an app of its own (`com.apple.Spotlight`), which WebDriverAgent names. It has no card, but SpringBoard's tree has the window `SBTransientOverlayWindow` while it is open (18.5, 26.5 and 27.0), and WebDriverAgent names it: opened with Command-Space over an app that fills the screen and over a window, it was named in every answer, with the cards of the apps under it in the tree, and in none after it was closed. So with that window Spotlight is read, whatever is under it, when the tree is Spotlight's own: it holds the search field `SpotlightSearchField` (8 to 10 deep; empty, with results, and in English and Chinese, where the tree's label is 聚焦), and another app's does not. Without the field Spotlight opened while the phone built the tree, and the read names none; the one made again after it has Spotlight's. On 26.5 WebDriverAgent did not go on naming an app that was closed, minimised or quit, also with another app's window left on the screen away from its point. What a system service shows in an app (`SFSafariViewController`, the share sheet and the photo picker, on 18.5, 26.5 and 27.0, in a window and filling the screen) is in the app's own tree, and WebDriverAgent names the app; Sign in with Apple did not open here. With `defaultActiveApplication` set, `/wda/activeAppInfo` in the session answers for that app when it runs in the foreground, and else for the one in front, as `/source` does.
 
@@ -2118,3 +2129,59 @@ Not tried: a vphone 2.x guest at the same time as a 3.x guest (the merge is cove
 - `screen.Screen.SystemInFront` now says that the frontmost process is not the app named (`systemInFront` on the remoteAXService path; `observeInspector` when the walk's elements are of a process it cannot name, or SpringBoard's over an app, but not a web page's). `policy.PhoneLockScreen` is true for such a screen, so any credentials field there is refused. A process Pinky cannot name counts.
 - Not for `com.apple.SafariViewService` (an app's web sign-in, whose fields are the site's) nor for the keyboard and the like (`axBackgroundUI`). Which process remoteAXService names for a web sign-in was not measured; it may be the app itself.
 - WebDriverAgent names the app in front itself; there the words are what tells when it names the app beneath. `phoneLockWords` has the iPhone's prompt in more languages now, from Apple's usual wording.
+
+## Notifications over an app, through WebDriverAgent (2026-12-31)
+
+Notification Center and a notification's banner are SpringBoard's, over the app in front. Measured with WebDriverAgent 16.15.3 on Simulators (iPhone 17 and iPad Pro 11- and 13-inch (M5) on 27.0, iPhone 17 on 26.5, iPhone 16e and iPad Pro 11-inch (M4) on 18.5), with three copies of a small app and `simctl push`:
+
+| Screen | WebDriverAgent names, and gives the tree of | In SpringBoard's own tree |
+| --- | --- | --- |
+| Notification Center over an app | SpringBoard on 27.0; the app on 18.5; on 26.5 the app in two reads and SpringBoard in one | the window `SBCoverSheetWindow`, with a `ListCell` for each notification |
+| Notification Center over the home screen, and the lock screen | SpringBoard | the same |
+| A banner over an app, iPhone upright | SpringBoard | `NotificationShortLookView` in a window without a name; no cover sheet |
+| A banner over an app, iPhone on its side (27.0), iPad | the app; on the 13-inch iPad, and with the app in a window, SpringBoard | the same |
+| An app or the home screen with nothing over it | as before | neither |
+
+- `SBCoverSheetWindow` was there in all these states with Notification Center or the lock screen and in no other, also after Notification Center had been closed.
+- A cell's and a banner's label begins with the app's name in capitals: `NORTHBANK, now, Card charged, €12.00 at Café Lumen`, with `Grouped` after the name for a group. The `Button` inside has the same text without the name.
+- Of two notifications stacked at the bottom of 27.0's Notification Center, the one behind showed its text but was in no tree in some states, and in the tree in others.
+- A banner's frame is the panel's, whichever way the phone is turned.
+- `GET /wda/locked` says true while Notification Center is open on an unlocked Simulator. On a phone the lock state is lockdown's. The checks below stood in for an unlocked phone with a lockdown that says so.
+
+What Pinky does (`wda_notes.go`, `topOf`):
+
+- **The cover sheet is on top**, whatever cards there are and whatever app WebDriverAgent names. The read is of the home screen's app with SpringBoard's tree, says `screen.Screen.NotificationList`, and takes no picture, as no tree lists all that shows. The gateway's part is in [gateway.md](gateway.md) ("The phone's list of notifications").
+- **iPhones ask for SpringBoard's short tree too** (`wdaCardTree`) when the tree is an app's, as iPads did already. When it does not come within `wdaCardWait`, the read keeps the app's elements, says `screen.Screen.Unchecked` and takes no picture. The log of a slow read has its time as `board`.
+- **SpringBoard's cards tell an iPhone's app in front** (`phoneFront`, below): under a banner, an alert or Control Center the read is of the app beneath.
+- **A banner is an element**, a button with the whole text, at its place, with `screen.NotificationID` of the app its label names first (`bannerApp`), as on the CoreDevice path; one in SpringBoard's own tree gets that id. A banner without a place (the screen's turn did not come) or without text makes the read `Unchecked`. An iPhone app's elements under a banner have no place: a touch there is the banner's.
+- **OCR's picture comes after the trees** on iPhones as on iPads, so that it shows what they list, and SpringBoard's short tree is asked for once more after it. The text is used only when that says the same as before the picture (`frontPrint`: the cover sheet, banners, alerts, the apps' cards and whether the home screen shows).
+
+What it costs: on an iPhone with an app in front, the short tree. Medians on a busy Mac, before and after: the small app without OCR 0.23 and 0.35 s on 27.0, 0.21 to 0.27 and 0.30 to 0.31 s on 18.5; with OCR 0.39 and 0.50 s, 0.35 to 0.36 and 0.43 to 0.44 s; Settings without OCR 0.88 and 0.98 s, 1.01 and 1.16 s; with OCR 1.07 and 1.26 s, 1.12 and 1.27 s. The short tree itself took 0.12 s on 27.0 and 0.09 s on 18.5. iPads asked for it before, so their reads take as long as they did. Notification Center over an app takes SpringBoard's whole tree, about 3 s on 27.0. The check after the picture runs while the picture's text is recognized: medians without and with it, two rounds each, 0.58 and 0.59 to 0.60 s in the small app on the iPhone on 27.0, 0.54 and 0.54 to 0.55 s on 18.5, 0.60 to 0.62 and 0.60 to 0.66 s on the iPad on 27.0; the home screen 4.4 and 4.5 s, 1.5 and 1.6 s, 5.0 and 5.2 s. On a screen that did not change, all of 30 reads of the app kept their text on each of the four Simulators, and all of 6 of the home screen on the three where that was noted. Not measured on a phone, or over Wi-Fi.
+
+**The app in front of an iPhone.** What SpringBoard's tree has, on the iPhone 17 (27.0 and 26.5) and the iPhone 16e (18.5), alike on all three (Control Center, the App Library, the Today View and the icon menu on 27.0 and 18.5 only):
+
+| Screen | Cards | Beside them |
+| --- | --- | --- |
+| An app, with nothing, a banner, an alert or Control Center over it | one, as large as the screen | the banner, the alert, Control Center's controls |
+| The home screen, its icon menu, the App Library, the Today View, a banner over it | none | icons in a window of their own |
+| An alert over the home screen | none | the alert, and no icons |
+| Control Center over the home screen | none | its controls, one of them an icon |
+| The app switcher | one for each app, none as large as the screen | |
+| The first second or so after an app was left | one, of an icon's size | the home screen's icons |
+| An app opened from another, for a while (seen on 27.0 as an alert came up) | its own, as large as the screen, and the other app's, all of it beside the screen (x -426) | |
+
+A card counts as not visible even with its app in front, so that does not tell. The read goes by this, counting only cards that lie on the screen (`shownCards`). An app whose card lies beside it may still be sliding off, so `MayCapture` is asked about it too (`wdaTop.beside`), and the read is `Unchecked` when it refuses:
+
+- One app's card as large as the screen: that app, with its own tree (`defaultActiveApplication` set to it) and the banner beside it. Under an alert or Control Center SpringBoard's elements stay, for their buttons, with `SystemInFront`.
+- No card, and icons or an alert: the home screen.
+- An app's own tree may have another name than its card. The tree is then asked for by the app's bundle id, until two reads found the same name for it (`appLabels`); another known app's name is never taken.
+- An app's card beside the home screen's icons: the short tree is asked for again, three times 0.3 s apart at most.
+- Anything else, the app switcher among it: `Unchecked`, so no picture, with SpringBoard's elements listed. `Unchecked` too when WebDriverAgent goes on naming an app that has no card.
+
+Tests: `wda_notes_test.go`, with trees cut down from these states in `testdata/wda-notes`. Each state above was read again on new Simulators (iPhone 17 and iPad Pro 11-inch (M5) on 27.0, iPhone 16e and iPad Pro 11-inch (M4) on 18.5), upright and on its side, with the app, a tap by ref and the home screen in between.
+
+Ordinary apps were read on an iPhone 17 and an iPad Pro 11-inch (M5), on 26.5 and 27.0: Settings, Safari with a page and with its keyboard, Maps, Photos, and a test app with its keyboard, a sheet, the share sheet, a page in `SFSafariViewController`, a web sign-in (its prompt is SpringBoard's alert) and filling the screen in landscape. Each was named, none was `Unchecked`, and each could be pictured. The states above were read on 26.5 too.
+
+When the cards do not tell, `pinky.log` says so once a minute for a phone (`noteUnclear`): the iOS version, the number of cards, their frames against their window's, and whether icons, an alert or banners were there. It names no app and holds no label. iOS 17 was not measured.
+
+Not checked: a real iPhone or iPad, iOS 17, Split View and Slide Over with a notification, languages other than English.

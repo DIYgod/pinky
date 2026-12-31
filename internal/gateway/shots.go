@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -83,7 +84,7 @@ type shotUse struct {
 // reads), and so are OCR lines (a read without OCR must match one with it).
 func shotKey(s *screen.Screen) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%dx%d|%s|%s|%t|%t", s.Width, s.Height, s.App.ID, s.App.Name, s.Locked, s.Keyboard)
+	fmt.Fprintf(&b, "%dx%d|%s|%s|%t|%t|%t|%t", s.Width, s.Height, s.App.ID, s.App.Name, s.Locked, s.Keyboard, s.NotificationList, s.Unchecked)
 	for _, e := range s.Elements {
 		if e.Source == screen.SourceOCR || inStatusBar(s, e) {
 			continue
@@ -161,10 +162,20 @@ func (g *Gateway) takeShot(d *device, dev driver.Device, background bool, p *bgS
 // confirmShotLocked checks the screenshot waiting for confirmation against
 // read s, which started at start. A read that started after the screenshot
 // returned, with no input since, keeps it when it shows the same app and
-// drops it otherwise.
+// drops it otherwise. A read that ran while the screenshot was taken cannot
+// keep it, but drops it when it shows what no picture may, which may be in
+// the screenshot though it is gone by the next read; what it hid is covered.
 func (g *Gateway) confirmShotLocked(d *device, s *screen.Screen, start time.Time) {
 	p := d.shot
-	if p == nil || p.state != shotWaiting || start.Before(p.doneAt) {
+	if p == nil {
+		return
+	}
+	if p.state != shotWaiting || start.Before(p.doneAt) {
+		if !recordableScreen(g.policy, s) {
+			g.dropShotLocked(d, p)
+		} else if slices.ContainsFunc(s.Elements, func(e screen.Element) bool { return e.Hidden }) {
+			p.reads = append(p.reads, s)
+		}
 		return
 	}
 	if d.inputs != p.inputs || d.person || !recordableScreen(g.policy, s) || s.App != p.app {

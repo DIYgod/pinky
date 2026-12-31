@@ -700,11 +700,12 @@ func (v *taskVideo) view() (RecordingView, bool) {
 }
 
 // recordableScreen reports whether a read shows a screen whose pictures
-// may be kept: unlocked, and an app that is known and not blocked. A read
-// that names no app (taken while one app hands over to the next) vouches
-// for nothing: a blocked app may be on its way in.
+// may be kept: unlocked, without the phone's list of notifications in front
+// (screen.Screen.NotificationList), and an app that is known and not
+// blocked. A read that names no app (taken while one app hands over to the
+// next) vouches for nothing: a blocked app may be on its way in.
 func recordableScreen(pol *policy.Engine, s *screen.Screen) bool {
-	if s == nil || s.Locked || (s.App.ID == "" && s.App.Name == "") {
+	if s == nil || s.Locked || s.NoPicture() || (s.App.ID == "" && s.App.Name == "") {
 		return false
 	}
 	_, blocked := pol.Blocked(s.App)
