@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -86,6 +87,10 @@ type springBoardWatch struct {
 	// posted is the bundle id of the app that posted each notification
 	// overlay still shown ("" when not found), found when it came.
 	posted map[[2]uint64]string
+	// begun numbers the reads that went through overlayEvents, and done is
+	// the last that recorded shown and posted: reads overlap, and one that
+	// waited for the app list must not undo what a later one recorded.
+	begun, done uint64
 	// scale, turn, width and height are the last read's pixels per point
 	// for overlays (overlayScale), turn for SpringBoard's frames (sbTurn)
 	// and screen size, and read what it made of the overlays it showed:
@@ -497,40 +502,69 @@ func overlayRect(o sbOverlay, scale float64, w, h int) screen.Rect {
 // once while it stays, and returns the overlays' places, to leave out the
 // app's elements under them, the dialogs' elements, to list, and an
 // element for each notification shown (notificationElement).
+//
+// While the home screen comes up over an app, the phone still names the app
+// in front, and SpringBoard's children are the home screen's already: on
+// 2026-12-31 a Home press on a virtual Duo reported its 36 icons, its
+// widgets and its page control as notifications and toasts. So with an icon
+// among them (homeUp), only dialogs and the banners that name an app of the
+// phone's are reported; the rest is if it still shows once the icons are
+// gone. Icons are no notifications. All of them cover the app.
 func (d *Device) overlayEvents(ctx context.Context, over []sbOverlay, scale float64, w, h int) (evs []screen.Event, covered []screen.Rect, dialog []raxElement, notes []screen.Element) {
 	sw := &d.sb
+	// Who posted the notifications not reported yet, looked up without mu:
+	// that may wait for the app list, as long as this read may.
+	from := map[[2]uint64]string{}
+	var ask []sbOverlay
 	sw.mu.Lock()
-	now := map[[2]uint64]bool{}
-	var fresh []sbOverlay
+	sw.begun++
+	turn := sw.begun
 	for _, o := range over {
-		now[o.key] = true
-		if !sw.shown[o.key] {
-			fresh = append(fresh, o)
-		}
-	}
-	sw.shown = now
-	posted := map[[2]uint64]string{}
-	for k, app := range sw.posted {
-		if now[k] {
-			posted[k] = app
+		if app := sw.posted[o.key]; app != "" {
+			from[o.key] = app
+		} else if !sw.shown[o.key] && !iconOverlay(o) && overlayKind(o.els) == screen.EventNotification {
+			ask = append(ask, o)
 		}
 	}
 	sw.mu.Unlock()
-	for _, o := range fresh {
-		kind := overlayKind(o.els)
-		text := overlayText(o.els)
-		if text == "" {
-			continue
-		}
-		ev := screen.Event{Kind: kind, Text: text}
-		if kind == screen.EventNotification {
-			ev.App, ev.Text = d.postingApp(ctx, text)
-			posted[o.key] = ev.App
-		}
-		evs = append(evs, ev)
+	for _, o := range ask {
+		from[o.key], _ = d.postingApp(ctx, overlayText(o.els))
 	}
 	sw.mu.Lock()
-	sw.posted = posted
+	// A banner another read named meanwhile keeps its app: this one may have
+	// read less of its text.
+	for _, o := range over {
+		if app := sw.posted[o.key]; app != "" {
+			from[o.key] = app
+		}
+	}
+	// A read that ran out of time reports nothing, so that the next one does;
+	// nor does one a later read overtook, whose record stands.
+	if ctx.Err() == nil && turn > sw.done {
+		sw.done = turn
+		home := homeUp(over)
+		now, posted := map[[2]uint64]bool{}, map[[2]uint64]string{}
+		for _, o := range over {
+			kind, text := overlayKind(o.els), overlayText(o.els)
+			app := from[o.key]
+			if kind == screen.EventNotification {
+				posted[o.key] = app
+			}
+			if sw.shown[o.key] || text == "" || iconOverlay(o) {
+				now[o.key] = true
+				continue
+			}
+			if home && kind != screen.EventDialog && app == "" {
+				continue // for a later read to report
+			}
+			now[o.key] = true
+			if app != "" {
+				_, text, _ = strings.Cut(text, ", ") // postingApp found it by the name before
+			}
+			evs = append(evs, screen.Event{Kind: kind, App: app, Text: text})
+		}
+		sw.shown, sw.posted = now, posted
+	}
 	sw.mu.Unlock()
 	for _, o := range over {
 		kind := overlayKind(o.els)
@@ -541,16 +575,31 @@ func (d *Device) overlayEvents(ctx context.Context, over []sbOverlay, scale floa
 		if !r.Empty() {
 			covered = append(covered, r)
 		}
+		if iconOverlay(o) {
+			continue
+		}
 		switch kind {
 		case screen.EventDialog:
 			dialog = append(dialog, o.els...)
 		case screen.EventNotification:
-			if e, ok := notificationElement(o, r, posted[o.key]); ok {
+			if e, ok := notificationElement(o, r, from[o.key]); ok {
 				notes = append(notes, e)
 			}
 		}
 	}
 	return evs, covered, dialog, notes
+}
+
+// iconOverlay reports whether an overlay is an icon of the home screen or the
+// Dock.
+func iconOverlay(o sbOverlay) bool { return len(o.els) > 0 && o.els[0].Type == xcIcon }
+
+// homeUp reports whether SpringBoard's children are, at least in part, what
+// the home screen shows: an icon of theirs is visible and has a place.
+func homeUp(over []sbOverlay) bool {
+	return slices.ContainsFunc(over, func(o sbOverlay) bool {
+		return iconOverlay(o) && o.els[0].Visible && o.els[0].HasFrame
+	})
 }
 
 // notificationElement is the element that stands for a notification

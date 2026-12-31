@@ -3,6 +3,7 @@ package ios
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -308,4 +309,211 @@ func TestStatusLinesMarkCachedItems(t *testing.T) {
 	check(first+" (cached)", 1)
 	d.noteFront(&axpObject{PID: 37, ID: 2, IsApp: true}, true)
 	check(`801 60,108 180x48 traits=0x800001 button "Back to Mail"`, 2)
+}
+
+// TestOverlaysWhileHomeComesUp: a read right after Home finds the app still
+// in front and the home screen's icons, widgets and page control among
+// SpringBoard's children (a virtual Duo, 2026-12-31). None of them is
+// reported; an alert is, and a banner that names its app. One that names
+// none is once the icons are gone. All of them cover the app.
+func TestOverlaysWhileHomeComesUp(t *testing.T) {
+	ctx := context.Background()
+	d := &Device{apps: &appCatalog{apps: []driver.App{{ID: "com.apple.MobileSMS", Name: "Messages"}}, at: time.Now()}}
+	child := func(id uint64, typ int, traits uint64, label string, f axpRect) sbOverlay {
+		return sbOverlay{key: [2]uint64{37, id}, els: []raxElement{sbEl(id, -1, typ, traits, label, f)}}
+	}
+	icon := child(1, xcIcon, traitButton, "Photos", axpRect{20, 300, 60, 80})
+	home := []sbOverlay{
+		icon,
+		child(2, xcIcon, traitButton, "Settings", axpRect{100, 300, 60, 80}),
+		child(3, xcStaticText, traitStaticText, "Weather Unavailable", axpRect{20, 100, 150, 150}),
+		child(4, xcButton, traitButton, "New Year’s Eve, All Day", axpRect{200, 120, 150, 30}),
+		child(5, xcOther, 0, "Page 2 of 2", axpRect{150, 700, 60, 20}),
+	}
+	unnamed := child(601, 0, traitButton, "Northbank, Card charged", axpRect{8, 10, 359, 80})
+	events := func(over ...sbOverlay) (string, []screen.Element, int) {
+		evs, covered, _, notes := d.overlayEvents(ctx, over, 3, 1125, 2436)
+		var out []string
+		for _, e := range evs {
+			out = append(out, string(e.Kind)+" "+e.App+" "+e.Text)
+		}
+		return strings.Join(out, "; "), notes, len(covered)
+	}
+	with := func(more ...sbOverlay) []sbOverlay { return append(slices.Clone(home), more...) }
+
+	got, notes, covered := events(with(unnamed)...)
+	if got != "" {
+		t.Errorf("reported %q, want nothing", got)
+	}
+	if covered != 4 { // two icons, the widget's button and the banner
+		t.Errorf("%d places covered, want 4", covered)
+	}
+	for _, n := range notes {
+		if n.Label == "Photos" || n.Label == "Settings" {
+			t.Errorf("an icon is listed as a notification: %+v", n)
+		}
+	}
+	if got, _, _ := events(with(unnamed, timerAlert())...); got != "dialog  Timer, Stop, Repeat" {
+		t.Errorf("with an alert: %q", got)
+	}
+	// A Dock pulled up over an app, and let go.
+	if got, _, _ := events(with(unnamed, banner())...); got != "notification com.apple.MobileSMS Anna, Your code is 123456" {
+		t.Errorf("a banner that names its app: %q", got)
+	}
+	if got, _, _ := events(unnamed, banner()); got != "notification  Northbank, Card charged" {
+		t.Errorf("once the icons are gone: %q, want the banner held back, once", got)
+	}
+	if got, _, _ := events(with(unnamed, banner())...); got != "" {
+		t.Errorf("reported twice: %q", got)
+	}
+
+	// An icon that does not show, or has no place, holds nothing back.
+	for name, change := range map[string]func(*raxElement){
+		"not visible": func(e *raxElement) { e.Visible = false },
+		"no place":    func(e *raxElement) { e.HasFrame = false },
+	} {
+		d.overlayEvents(ctx, nil, 3, 1125, 2436)
+		el := icon.els[0]
+		change(&el)
+		if got, _, _ := events(sbOverlay{key: icon.key, els: []raxElement{el}}, unnamed); got != "notification  Northbank, Card charged" {
+			t.Errorf("an icon %s: %q, want the banner alone", name, got)
+		}
+	}
+}
+
+// TestBannerKeepsItsApp: the app found to have posted a banner stays with it
+// while it shows, whatever the phone's apps say later: the gateway hides a
+// blocked app's banners by it.
+func TestBannerKeepsItsApp(t *testing.T) {
+	ctx := context.Background()
+	apps := func(names ...driver.App) *appCatalog { return &appCatalog{apps: names, at: time.Now()} }
+	icon := sbOverlay{key: [2]uint64{37, 1}, els: []raxElement{sbEl(1, -1, xcIcon, traitButton, "Photos", axpRect{20, 300, 60, 80})}}
+	d := &Device{apps: apps(driver.App{ID: "com.apple.MobileSMS", Name: "Messages"})}
+	for i, over := range [][]sbOverlay{{icon, banner()}, {icon, banner()}, {banner()}} {
+		_, _, _, notes := d.overlayEvents(ctx, over, 3, 1125, 2436)
+		if len(notes) != 1 || notes[0].ID != "pinky:notification:com.apple.MobileSMS" {
+			t.Fatalf("read %d: %+v, want the banner with its app", i, notes)
+		}
+		d.apps = apps(driver.App{ID: "com.example.other", Name: "Other"})
+	}
+}
+
+// TestOverlayEventsOverlap: reads overlap, and one may wait for the app list
+// to name a banner's app. Another read does not wait for it, each banner and
+// alert is reported once whichever read ends first, and a read that ran out
+// of time leaves them to the next.
+func TestOverlayEventsOverlap(t *testing.T) {
+	asked, answer := make(chan struct{}, 8), make(chan struct{})
+	d := &Device{apps: &appCatalog{}, browseFn: func() (appList, error) {
+		asked <- struct{}{}
+		<-answer
+		return appList{apps: []driver.App{{ID: "com.apple.MobileSMS", Name: "Messages"}}}, nil
+	}}
+	icon := sbOverlay{key: [2]uint64{37, 1}, els: []raxElement{sbEl(1, -1, xcIcon, traitButton, "Photos", axpRect{20, 300, 60, 80})}}
+	unnamed := sbOverlay{key: [2]uint64{37, 601}, els: []raxElement{
+		sbEl(601, -1, 0, traitButton, "Northbank, Card charged", axpRect{8, 100, 359, 80}),
+	}}
+	type read struct {
+		events []string
+		notes  []screen.Element
+	}
+	do := func(ctx context.Context, over ...sbOverlay) (r read) {
+		evs, _, _, notes := d.overlayEvents(ctx, over, 3, 1125, 2436)
+		for _, e := range evs {
+			r.events = append(r.events, e.App+"|"+e.Text)
+		}
+		r.notes = notes
+		return r
+	}
+	bg := context.Background()
+	const messages, bank, timer = "com.apple.MobileSMS|Anna, Your code is 123456", "|Northbank, Card charged", "|Timer, Stop, Repeat"
+
+	slow := make(chan read, 1)
+	go func() { slow <- do(bg, icon, banner(), unnamed) }()
+	<-asked // it waits for the list
+	// An alert alone needs no list.
+	if r := do(bg, timerAlert()); !slices.Equal(r.events, []string{timer}) {
+		t.Errorf("an alert while another read waits: %q", r.events)
+	}
+	// Out of time while it waits for the list.
+	short, cancel := context.WithTimeout(bg, 20*time.Millisecond)
+	defer cancel()
+	if r := do(short, timerAlert(), banner(), unnamed); len(r.events) != 0 {
+		t.Errorf("a read out of time reported %q", r.events)
+	}
+	next := make(chan read, 1)
+	go func() { next <- do(bg, timerAlert(), banner(), unnamed) }()
+	time.Sleep(20 * time.Millisecond) // it waits too
+	close(answer)
+	a, b := <-slow, <-next
+	got := append(a.events, b.events...)
+	slices.Sort(got)
+	if want := []string{messages, bank}; !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+		t.Errorf("the reads that waited reported %q and %q, want each banner once", a.events, b.events)
+	}
+	for _, r := range []read{a, b} {
+		if len(r.notes) != 2 || r.notes[0].ID != "pinky:notification:com.apple.MobileSMS" {
+			t.Errorf("the banners listed: %+v, want the first with its app", r.notes)
+		}
+	}
+	// Whatever order they ended in, all of it is recorded.
+	if r := do(bg, timerAlert(), banner(), unnamed); len(r.events) != 0 {
+		t.Errorf("reported again: %q", r.events)
+	}
+}
+
+// TestOverlayEventsKeepsAName: a banner another read named while this one
+// waited for the app list, to name another, keeps its app, though this one
+// read too little of its text to name it.
+func TestOverlayEventsKeepsAName(t *testing.T) {
+	named := banner()
+	d := &Device{apps: &appCatalog{}}
+	d.browseFn = func() (appList, error) {
+		d.sb.mu.Lock() // what the other read records
+		d.sb.shown = map[[2]uint64]bool{named.key: true}
+		d.sb.posted = map[[2]uint64]string{named.key: "com.apple.MobileSMS"}
+		d.sb.mu.Unlock()
+		return appList{apps: []driver.App{{ID: "com.apple.MobileSMS", Name: "Messages"}}}, nil
+	}
+	cut := sbOverlay{key: named.key, els: []raxElement{sbEl(named.key[1], -1, 0, traitButton, "Messages", axpRect{8, 8, 359, 80})}}
+	other := sbOverlay{key: [2]uint64{37, 601}, els: []raxElement{
+		sbEl(601, -1, 0, traitButton, "Northbank, Card charged", axpRect{8, 100, 359, 80}),
+	}}
+	for i, want := range []int{1, 0} { // the other banner, once
+		evs, _, _, notes := d.overlayEvents(context.Background(), []sbOverlay{cut, other}, 3, 1125, 2436)
+		if len(evs) != want || want == 1 && evs[0].Text != "Northbank, Card charged" {
+			t.Errorf("read %d reported %+v", i, evs)
+		}
+		if len(notes) != 2 || notes[0].ID != "pinky:notification:com.apple.MobileSMS" {
+			t.Errorf("read %d lists %+v, want the first with its app", i, notes)
+		}
+	}
+}
+
+// TestOverlayEventsOvertaken: a read that waited for the app list while later
+// ones came and went changes nothing of what they recorded.
+func TestOverlayEventsOvertaken(t *testing.T) {
+	asked, answer := make(chan struct{}, 8), make(chan struct{})
+	d := &Device{apps: &appCatalog{}, browseFn: func() (appList, error) {
+		asked <- struct{}{}
+		<-answer
+		return appList{}, nil
+	}}
+	ctx := context.Background()
+	slow := make(chan []screen.Event, 1)
+	go func() {
+		evs, _, _, _ := d.overlayEvents(ctx, []sbOverlay{banner()}, 3, 1125, 2436)
+		slow <- evs
+	}()
+	<-asked
+	if evs, _, _, _ := d.overlayEvents(ctx, []sbOverlay{timerAlert()}, 3, 1125, 2436); len(evs) != 1 {
+		t.Fatalf("the alert: %+v", evs)
+	}
+	close(answer)
+	if evs := <-slow; len(evs) != 0 {
+		t.Errorf("an overtaken read reported %+v", evs)
+	}
+	if evs, _, _, _ := d.overlayEvents(ctx, []sbOverlay{timerAlert()}, 3, 1125, 2436); len(evs) != 0 {
+		t.Errorf("the alert again: %+v", evs)
+	}
 }
