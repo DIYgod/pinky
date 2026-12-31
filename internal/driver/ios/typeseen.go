@@ -17,8 +17,8 @@ import (
 // app reads the pasteboard itself, iOS asks the person first, and nothing
 // is pasted unless they allow it. Pinky cannot see that prompt: it is in
 // neither the app's tree nor the screenshot. An app switch stops further
-// input. An app that changed otherwise is a note for the agent; when
-// nothing tells, as without a whole read before and after, typing is an
+// input. An app that changed otherwise is a note for the agent, unless the
+// field itself is found as it was (heldField); when nothing tells, as without a whole read before and after, typing is an
 // error too (errUnread, GitHub issue #487), and Return is not pressed.
 //
 // A field whose value read before typing, and not after, has only itself to
@@ -187,11 +187,21 @@ func (h *heldField) frontPID() int {
 	return h.front
 }
 
-// took reports whether a walk shows the text in the field: the very same
-// element, or, when the app built it anew, the only one of its kind, with an
-// identifier or a label to know it by. Appended text that leaves the value
-// as it was does not count.
-func (h *heldField) took(els []raxElement, text string, appended bool, spaces string) bool {
+// heldState is what a walk after typing shows of a held field.
+type heldState int
+
+const (
+	heldUnknown heldState = iota // the walk does not have it, or it reads otherwise
+	heldTook                     // it shows the text
+	heldSame                     // it reads as before typing, or empty
+	heldApart                    // heldUnknown, for a field of another process than the app, whose text shownText leaves out
+)
+
+// look finds the field in a walk, and tells what it shows of the text: the
+// very same element, or, when the app built it anew, the only one of its
+// kind, with an identifier or a label to know it by. Appended text that
+// leaves the value as it was does not count.
+func (h *heldField) look(els []raxElement, text string, appended bool, spaces string) heldState {
 	at, alike := -1, 0
 	for i, e := range els {
 		if e.Object == nil {
@@ -207,22 +217,27 @@ func (h *heldField) took(els []raxElement, text string, appended bool, spaces st
 		}
 	}
 	if alike != 1 {
-		return false
+		return heldUnknown
 	}
 	v := els[at].Value
-	if appended && (h.value == nil || v == *h.value) {
-		return false
+	same := h.value != nil && v == *h.value
+	switch {
+	case !(appended && (h.value == nil || same)) && typedAs(v, text, appended, h.value, spaces):
+		return heldTook
+	case same, h.value != nil && (v == "" || v == els[at].Placeholder):
+		// Typing clears the field first, which then has its placeholder.
+		return heldSame
 	}
-	return typedAs(v, text, appended, h.value, spaces)
+	return heldUnknown
 }
 
 // checkUnread is checkTyped for a field that cannot be read: it compares
 // what the app shows now with before (nil when it was not read before
 // typing), as described at the top of this file, and asks inField (nil when
-// the field is unknown) whether the field shows the text. frontPID is the
+// the field is unknown) what the field shows. frontPID is the
 // app in front before typing, for when before does not tell. Callers hold
 // inputMu.
-func (d *Device) checkUnread(ctx context.Context, text string, before *shownText, frontPID int, inField func([]raxElement) bool, method string, st *TypeStats) (string, error) {
+func (d *Device) checkUnread(ctx context.Context, text string, before *shownText, frontPID int, inField func([]raxElement) heldState, method string, st *TypeStats) (string, error) {
 	const unread = "Pinky could not read the field back to check the text; look at the screen to be sure."
 	st.Checked = "unreadable"
 	if before == nil && inField == nil {
@@ -247,8 +262,18 @@ func (d *Device) checkUnread(ctx context.Context, text string, before *shownText
 			// A walk cut short differs by what it did not reach.
 			changed = before.complete && after.complete && !before.same(after)
 		}
-		if inField != nil && after.pid == pid && inField(els) {
-			verdict = shownSeen
+		if inField != nil && after.pid == pid {
+			switch inField(els) {
+			case heldTook:
+				verdict = shownSeen
+			case heldSame:
+				// Whatever else changed is not the text.
+				changed = false
+			case heldApart:
+				if verdict == shownUnchanged {
+					verdict = shownUnknown
+				}
+			}
 		}
 		if verdict == shownSeen || !time.Now().Before(deadline) {
 			break

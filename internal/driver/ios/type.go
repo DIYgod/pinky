@@ -437,9 +437,15 @@ func (d *Device) checkTyped(ctx context.Context, text string, appended bool, pri
 			st.Checked = "same"
 			return "", nil
 		}
-		var inField func([]raxElement) bool
+		var inField func([]raxElement) heldState
 		if held != nil {
-			inField = func(els []raxElement) bool { return held.took(els, text, appended, st.Spaces) }
+			inField = func(els []raxElement) heldState {
+				s := held.look(els, text, appended, st.Spaces)
+				if s == heldUnknown && held.el.Object.PID != held.front {
+					return heldApart
+				}
+				return s
+			}
 		}
 		return d.checkUnread(ctx, text, shown, held.frontPID(), inField, method, st)
 	}

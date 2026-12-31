@@ -52,3 +52,15 @@ func TestTypeWebFieldStopsAnswering(t *testing.T) {
 		})
 	}
 }
+
+// A page's field that took other text than the paste: the app around the
+// page shows what it did, which says nothing of the field.
+func TestTypeWebFieldReadsOtherwise(t *testing.T) {
+	withWebField(t)
+	p := newHungFieldPhone(true)
+	p.okReads, p.takes, p.value = 1, "ละ", "old"
+	st, _, err := p.typeHere(t, "ละคร", driver.TypeOptions{Submit: true})
+	if !errors.Is(err, errUnread) || errors.Is(err, errNotTaken) || st.Checked != "unreadable" {
+		t.Errorf("checked %q, error %v", st.Checked, err)
+	}
+}

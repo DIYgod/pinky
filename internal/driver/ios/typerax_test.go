@@ -27,6 +27,7 @@ type hungFieldPhone struct {
 	hang      bool   // value reads get no answer
 	okReads   int    // how many do before that
 	takes     string // what Command-V puts into the field
+	news      bool   // another text appears in the app after Command-V
 	nothing   bool   // nothing has focus
 	value     string // the field's text
 	selected  bool   // Command-A selected it
@@ -104,7 +105,13 @@ func (p *hungFieldPhone) answer(session int, r axpRequest) (*axpResponse, error)
 		p.okReads--
 		return ok(value)
 	case r.Type == axpReqAttributes && r.Object.ID == app.ID:
-		return ok(axpDict{axpAttrChildren: []any{field}})
+		kids := []any{field}
+		if p.news && p.pasted {
+			kids = append(kids, &axpObject{PID: app.PID, ID: 3})
+		}
+		return ok(axpDict{axpAttrChildren: kids})
+	case r.Type == axpReqAttributes && r.Object.ID == 3:
+		return ok(axpDict{axpAttrLabel: "Five new results", axpAttrIsElement: true})
 	case r.Type == axpReqAttributes && r.Object.ID == field.ID:
 		if pasted {
 			p.walks++

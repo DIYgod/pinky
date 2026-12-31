@@ -115,7 +115,7 @@ func TestCheckUnreadTellsNothing(t *testing.T) {
 
 // Whether a walk shows the text in the field held before typing: in the
 // same element, or in the only one of its kind.
-func TestHeldFieldTook(t *testing.T) {
+func TestHeldFieldLook(t *testing.T) {
 	el := func(id uint64, label, value string) raxElement {
 		return raxElement{Object: &axpObject{PID: 300, ID: id}, Type: xcButton, AXRole: axpRoleTextField, Label: label, Value: value}
 	}
@@ -126,20 +126,24 @@ func TestHeldFieldTook(t *testing.T) {
 		value    *string
 		els      []raxElement
 		appended bool
-		want     bool
+		want     heldState
 	}{
-		{"the same element", el(2, "", ""), nil, []raxElement{el(2, "", "lamp")}, false, true},
-		{"another element shows it", el(2, "Name", ""), nil, []raxElement{el(2, "Name", ""), el(3, "Name", "lamp")}, false, false},
-		{"built anew", el(2, "Name", ""), nil, []raxElement{el(9, "Name", "lamp")}, false, true},
-		{"built anew, no name", el(2, "", ""), nil, []raxElement{el(9, "", "lamp")}, false, false},
-		{"built anew, two alike", el(2, "Name", ""), nil, []raxElement{el(9, "Name", "lamp"), el(10, "Name", "")}, false, false},
-		{"longer than the text", el(2, "Name", ""), nil, []raxElement{el(2, "Name", "lamps")}, false, false},
-		{"appended", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "old lamp")}, true, true},
-		{"appended, value unknown", el(2, "Name", ""), nil, []raxElement{el(2, "Name", "old lamp")}, true, false},
+		{"the same element", el(2, "", ""), nil, []raxElement{el(2, "", "lamp")}, false, heldTook},
+		{"another element shows it", el(2, "Name", ""), nil, []raxElement{el(2, "Name", ""), el(3, "Name", "lamp")}, false, heldUnknown},
+		{"built anew", el(2, "Name", ""), nil, []raxElement{el(9, "Name", "lamp")}, false, heldTook},
+		{"built anew, no name", el(2, "", ""), nil, []raxElement{el(9, "", "lamp")}, false, heldUnknown},
+		{"built anew, two alike", el(2, "Name", ""), nil, []raxElement{el(9, "Name", "lamp"), el(10, "Name", "")}, false, heldUnknown},
+		{"longer than the text", el(2, "Name", ""), nil, []raxElement{el(2, "Name", "lamps")}, false, heldUnknown},
+		{"appended", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "old lamp")}, true, heldTook},
+		{"appended, value unknown", el(2, "Name", ""), nil, []raxElement{el(2, "Name", "old lamp")}, true, heldUnknown},
+		{"as before", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "old ")}, false, heldSame},
+		{"appended, as before", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "old ")}, true, heldSame},
+		{"cleared", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "")}, false, heldSame},
+		{"cut", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "la")}, false, heldUnknown},
 	} {
 		h := &heldField{el: tc.field, value: tc.value}
-		if got := h.took(tc.els, "lamp", tc.appended, ""); got != tc.want {
-			t.Errorf("%s: %v", tc.name, got)
+		if got := h.look(tc.els, "lamp", tc.appended, ""); got != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }
@@ -161,5 +165,31 @@ func TestHeldFieldFromSnap(t *testing.T) {
 	d.typing = nil
 	if h := d.heldField(nil, nil); h != nil || h.frontPID() != 0 {
 		t.Errorf("unknown: %+v", h)
+	}
+}
+
+// The app changed after the paste without showing the text. Where the field
+// itself is found as it was, that tells nothing; where it is not, a note
+// says so.
+func TestTypeAppChangedOtherwise(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		takes string
+		err   error
+	}{
+		{"the field as it was", "", errUnread},
+		{"the field changed too", "ละ", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newHungFieldPhone(true)
+			p.okReads, p.takes, p.value, p.news = 1, tc.takes, "old", true
+			st, note, err := p.typeHere(t, "ละคร", driver.TypeOptions{Submit: true})
+			if !errors.Is(err, tc.err) || (note != "") != (tc.err == nil) || st.Checked != "unreadable" {
+				t.Errorf("checked %q, note %q, error %v", st.Checked, note, err)
+			}
+			if returned := p.strokes[len(p.strokes)-1].usage == keyEnter; returned != (tc.err == nil) {
+				t.Errorf("Return pressed: %v", returned)
+			}
+		})
 	}
 }
