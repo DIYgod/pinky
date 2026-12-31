@@ -181,3 +181,31 @@ func TestExecutablePath(t *testing.T) {
 
 // appOnly is the app screenApp names, for tests that do not look at named.
 func appOnly(app screen.App, _ bool) screen.App { return app }
+
+// Something of the system's in front of the app that screenApp names: the
+// passcode's prompt is, in whatever language, and so is a process Pinky
+// cannot name. An app's web sign-in and the keyboard are not.
+func TestSystemInFront(t *testing.T) {
+	ctx := context.Background()
+	trust := screen.App{Name: "Trust", ID: "sg.trust"}
+	proc := func(id string) *Device {
+		return appDevice(map[uint64]driver.App{902: {ID: id, Name: "x"}}, nil, "sg.trust")
+	}
+	for _, c := range []struct {
+		name string
+		d    *Device
+		app  screen.App
+		want bool
+	}{
+		{"the passcode's prompt", proc("com.apple.CoreAuthUI"), trust, true},
+		{"SpringBoard", proc(springBoard), trust, true},
+		{"a process with no name", appDevice(nil, []uint64{902}, "sg.trust"), trust, true},
+		{"a web sign-in", proc(webSignIn), trust, false},
+		{"the keyboard", proc("com.apple.InputUI"), trust, false},
+		{"the process itself, named", proc("com.example.helper"), screen.App{Name: "x", ID: "com.example.helper"}, false},
+	} {
+		if got := c.d.systemInFront(ctx, front(902, ""), c.app); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

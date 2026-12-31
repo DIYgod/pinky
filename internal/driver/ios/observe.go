@@ -633,6 +633,9 @@ func (d *Device) observeInspector(ctx context.Context, opt driver.ObserveOptions
 		Locked:      locked,
 		Partial:     !fromWalk,
 		CapturedAt:  time.Now(),
+		// Elements of a process the walk cannot name, or of SpringBoard
+		// over an app: not the app's that knownFront names.
+		SystemInFront: !fromWalk && !locked && len(nodes) > 0,
 	}
 	use := gate.late(s)
 	pictured.Wait()

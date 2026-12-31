@@ -80,7 +80,9 @@ func TestVirtualMachineCredentials(t *testing.T) {
 	prompt.Screen = &screen.Screen{App: app, Elements: []screen.Element{{Role: screen.RoleText, Label: "Enter iPhone Passcode"}}}
 	settings.App = screen.App{ID: "com.apple.Preferences", Name: "Settings"}
 	unnamed.App = screen.App{}
-	own := map[string]Input{"locked": locked, "prompt": prompt, "settings": settings, "no app": unnamed}
+	covered := pw
+	covered.Screen = &screen.Screen{App: app, SystemInFront: true}
+	own := map[string]Input{"covered": covered, "locked": locked, "prompt": prompt, "settings": settings, "no app": unnamed}
 
 	for _, c := range []struct {
 		name           string

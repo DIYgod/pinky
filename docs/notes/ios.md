@@ -2092,3 +2092,11 @@ The developer disk image needs vphone 3.2.2 or later on an iPhone guest; before 
 Tried on vphone 3.3.2 with an iPhone 18 Pro guest on iOS 27.0.1 (2026-12-24), with this Mac's pairing taken out of the guest and out of Apple's usbmuxd first: Pinky asked, one Trust saved the record through go-ios's `SavePairRecord` while the guest was not on Apple's usbmuxd, and the guest came online. Moved to Apple's usbmuxd and back twice, it was online again 4 to 8 s after each move, listed once, with the same host id and no prompt.
 
 Not tried: a vphone 2.x guest at the same time as a 3.x guest (the merge is covered by `TestMuxMachines`). Listen does not announce a machine's iPhone (Pinky polls `ListDevices`).
+
+## The passcode's prompt over an app (2026-12-31)
+
+`screenApp` names the app beneath when something of the system's is in front, so the policy's check by app (`deviceLockApps`, `com.apple.CoreAuthUI`) never saw Face ID's passcode fallback over an app: only the prompt's words told, in English, Chinese and Japanese. On a phone in another language, typing there asked the person with Allow passwords on phones on, instead of being refused. Found by reading the code, not on a phone.
+
+- `screen.Screen.SystemInFront` now says that the frontmost process is not the app named (`systemInFront` on the remoteAXService path; `observeInspector` when the walk's elements are of a process it cannot name, or SpringBoard's over an app). `policy.PhoneLockScreen` is true for such a screen, so any credentials field there is refused. A process Pinky cannot name counts.
+- Not for `com.apple.SafariViewService` (an app's web sign-in, whose fields are the site's) nor for the keyboard and the like (`axBackgroundUI`). Which process remoteAXService names for a web sign-in was not measured; it may be the app itself.
+- WebDriverAgent names the app in front itself; there the words are what tells when it names the app beneath. `phoneLockWords` has the iPhone's prompt in more languages now, from Apple's usual wording.
