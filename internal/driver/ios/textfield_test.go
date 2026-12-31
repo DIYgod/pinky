@@ -110,3 +110,54 @@ func TestSecureFieldHint(t *testing.T) {
 		t.Errorf("the field reads %+v", field)
 	}
 }
+
+// An app's own field listed as a button is editable and focused while the
+// phone says that it has the focus and is a text field. It keeps its role
+// and its ref.
+func TestFocusedFieldOfAnyRole(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		el   raxElement
+		role string
+		want bool
+	}{
+		{"translator's text field", raxElement{Type: xcButton, AXRole: axpRoleTextField, Traits: traitButton}, screen.RoleButton, true},
+		{"text entry", raxElement{Type: xcButton, AXRole: axpRoleButton, Traits: traitButton | 1<<18}, screen.RoleButton, true},
+		{"is editing", raxElement{Type: xcButton, AXRole: axpRoleButton, Traits: traitButton | 1<<21}, screen.RoleButton, true},
+		{"a text", raxElement{Type: xcStaticText, AXRole: axpRoleTextField}, screen.RoleText, true},
+		{"a plain button", raxElement{Type: xcButton, AXRole: axpRoleButton, Traits: traitButton}, screen.RoleButton, false},
+		{"a switch", raxElement{Type: xcSwitch, AXRole: axpRoleSwitch, Traits: 1 << 18}, screen.RoleSwitch, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.el.Label = "Entry"
+			p, refs := newFormPhone(tc.el), screen.NewRefs()
+			ref := func(e screen.Element) int {
+				s := &screen.Screen{Elements: []screen.Element{e}}
+				refs.Assign(s)
+				return s.Elements[0].Ref
+			}
+			_, idle := p.read(t)
+			if idle.Role != tc.role || len(idle.States) != 0 {
+				t.Errorf("without the focus it reads %+v", idle)
+			}
+			p.field.Focused = true
+			button, field := p.read(t)
+			if field.Role != tc.role || field.Has(screen.StateEditable) != tc.want || field.Has(screen.StateFocused) != tc.want || field.Has(screen.StatePassword) {
+				t.Errorf("focused, it reads %+v", field)
+			}
+			if len(button.States) != 0 {
+				t.Errorf("the button beside it reads %+v", button)
+			}
+			if a, b := ref(idle), ref(field); a != b {
+				t.Errorf("its ref went from %d to %d with the focus", a, b)
+			}
+			if !tc.want {
+				return
+			}
+			p.field.Value, p.field.Placeholder = "lamp", "Name"
+			if _, field = p.read(t); field.Content != "lamp" || field.Hint != "Name" {
+				t.Errorf("with text, it reads %+v", field)
+			}
+		})
+	}
+}

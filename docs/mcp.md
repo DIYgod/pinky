@@ -330,7 +330,7 @@ A passcode keypad that the app draws where screenshots do not reach (iOS marks i
 | Argument | Type | Meaning |
 | --- | --- | --- |
 | `text` | string, ≤ 16384 chars | The text; may be empty with `submit` |
-| `ref` | integer | The field (tapped first to focus it); default the focused field. Must be a text field, or the placeholder text of a search box that the app draws itself and that reads only as text (Xianyu's "搜索宝贝/帖子/用户") |
+| `ref` | integer | The field (tapped first to focus it); default the focused field. Must be a text field (`input`, or an element of any role listed as `editable`), or the placeholder text of a search box that the app draws itself and that reads only as text (Xianyu's "搜索宝贝/帖子/用户") |
 | `append` | boolean | Keep the field's text |
 | `submit` | boolean | Press Enter afterwards |
 

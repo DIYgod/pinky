@@ -682,10 +682,27 @@ func (e raxElement) secure() bool {
 	return e.Type == xcSecureTextField || e.Traits&traitSecureText != 0
 }
 
+// UIKit's private traits of what text is typed into (docs/notes/ios.md,
+// "Traits"): one that takes text, and one being edited.
+const (
+	traitTextEntry = 1 << 18
+	traitIsEditing = 1 << 21
+)
+
+// typing reports whether e has the focus and the phone says it is a text
+// field, by the translator's role or a trait: an app's own field may have
+// the type of a button (GitHub issue #487, Flutter). The focus alone does
+// not say so, nor does a keyboard on the screen.
+func (e raxElement) typing() bool {
+	return e.Focused && (e.AXRole == axpRoleTextField || e.Traits&(traitTextEntry|traitIsEditing) != 0)
+}
+
 // takesText reports whether e, listed with role, is a text field: one by
-// its role, or one the phone marks as secure.
+// its role, one the phone marks as secure, or one being typed into. A
+// switch or check box is none by its focus.
 func takesText(e raxElement, role string) bool {
-	return role == screen.RoleInput || e.secure()
+	return role == screen.RoleInput || e.secure() ||
+		e.typing() && role != screen.RoleSwitch && role != screen.RoleCheckbox
 }
 
 const (
@@ -1578,12 +1595,16 @@ func raxRole(e raxElement, inTabBar bool) (string, []string) {
 	if inTabBar && role == screen.RoleButton {
 		role = screen.RoleTab
 	}
-	if e.secure() {
-		// The role stays, as refs go by it.
-		states = appendState(appendState(states, screen.StateEditable), screen.StatePassword)
-	}
-	if takesText(e, role) && e.Focused {
-		states = append(states, screen.StateFocused)
+	// The role stays, as refs go by it: a field keeps its ref as it gets the
+	// focus.
+	if takesText(e, role) {
+		states = appendState(states, screen.StateEditable)
+		if e.secure() {
+			states = appendState(states, screen.StatePassword)
+		}
+		if e.Focused {
+			states = append(states, screen.StateFocused)
+		}
 	}
 	if e.Selected || e.Traits&traitSelected != 0 {
 		states = appendState(states, screen.StateSelected)
