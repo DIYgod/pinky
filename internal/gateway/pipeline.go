@@ -1338,7 +1338,7 @@ func pressableByText(a Action, cur *screen.Screen) []screen.Element {
 	}
 	var out []screen.Element
 	for _, e := range cur.Elements {
-		if e.Source == screen.SourceOCR || e.Has(screen.StateDisabled) || e.Has(screen.StateEditable) {
+		if e.Source == screen.SourceOCR || e.Has(screen.StateDisabled) {
 			continue
 		}
 		switch e.Role {
