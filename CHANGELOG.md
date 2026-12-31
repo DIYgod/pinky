@@ -2,6 +2,12 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- When the connection to an iPhone drops for a moment, Pinky now connects again by itself instead of listing the screen without positions. Thanks to @ljh740.
+- On an iPhone, tapping an item on a screen that just came up no longer fails now and then with "not on the screen anymore". Thanks to @ljh740.
+- Going back to an iPhone's home screen no longer reports its icons and widgets as notifications. Thanks to @ljh740.
+
 ## 2026.1231.5 (2026-12-31)
 
 - On an unfolded iPhone Duo, agents' taps on the home screen, in the App Library and on system alerts now land on the right item. Thanks to @ljh740.
