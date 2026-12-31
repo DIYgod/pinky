@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- On an unfolded iPhone Duo, agents' taps on the home screen, in the App Library and on system alerts now land on the right item. Thanks to @ljh740.
+- Pinky now hides notifications of blocked apps from agents in more places on iPhones.
+
 ## 2026.1231.4 (2026-12-31)
 
 - New canvases show several phones side by side, each live and ready to use with your mouse and keyboard. Choose New canvas in the sidebar, then add phones with Add to canvas or by dragging them from the sidebar. You can move and resize each phone, zoom the canvas, and let Arrange line them up; each canvas remembers its layout. Thanks to @liuzhiquann.
