@@ -187,10 +187,11 @@ func (s *raxSession) learn(els []raxElement) {
 
 // fill returns a copy of a first push's elements with the types and
 // identifiers walks and second pushes gave them, and whether it knew every
-// one. Elements seen before then read the same whichever source a read
-// came from: their role, identifier and ancestry, and so their refs, do not
-// change between a read from a first push and the next (field test item
-// 13: refs flipped between two numbers, roles between button and text).
+// one; those it did not know are marked Bare. Elements seen before then
+// read the same whichever source a read came from: their role, identifier
+// and ancestry, and so their refs, do not change between a read from a
+// first push and the next (field test item 13: refs flipped between two
+// numbers, roles between button and text).
 func (s *raxSession) fill(els []raxElement) ([]raxElement, bool) {
 	out := append([]raxElement(nil), els...)
 	s.mu.Lock()
@@ -201,6 +202,7 @@ func (s *raxSession) fill(els []raxElement) ([]raxElement, bool) {
 		m, ok := s.meta[[2]uint64{uint64(e.Object.PID), e.Object.ID}]
 		if !ok {
 			known = false
+			e.Bare = true
 			continue
 		}
 		if e.Type == 0 {
@@ -595,6 +597,7 @@ type raxElement struct {
 	Remote      bool // a view showing another process's elements
 	RemotePID   int  // that process
 	Children    int
+	Bare        bool // of a first push, and no walk or second push told its type and identifier
 }
 
 func raxElementFrom(o *axpObject, ad axpDict, parent, depth int) (raxElement, []*axpObject) {

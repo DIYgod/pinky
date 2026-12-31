@@ -88,8 +88,15 @@ func TestRAXFill(t *testing.T) {
 	if !reflect.DeepEqual(a, b) {
 		t.Errorf("a filled push and a walk differ:\n%+v\n%+v", a, b)
 	}
-	if _, known := s.fill(append(push, raxElement{Object: &axpObject{PID: 7, ID: 9}})); known {
+	filled, known := s.fill(append(push, raxElement{Object: &axpObject{PID: 7, ID: 9}, Label: "Edit"}))
+	if known {
 		t.Error("an element no walk saw counted as known")
+	}
+	// The screen says so of that element alone.
+	for _, e := range toScreen(filled) {
+		if e.Unidentified != (e.Label == "Edit") {
+			t.Errorf("%q: Unidentified %v", e.Label, e.Unidentified)
+		}
 	}
 }
 

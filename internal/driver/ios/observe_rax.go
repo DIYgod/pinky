@@ -1038,6 +1038,7 @@ func raxScreenElements(els []raxElement, scale float64, w, h int, appID string, 
 		out = append(out, screen.Element{
 			Role: role, Label: label, Bounds: r, States: states,
 			Source: screen.SourceTree, Path: paths[i], ID: e.Ident, Content: raxContent(e, role), Hint: raxHint(e, role),
+			Unidentified: e.Bare && e.Ident == "",
 		})
 		at = append(at, walkedEl{pos: i, area: inArea[i], web: e.Web, bars: barsOf(els, rects, inArea, i, bar), pad: tapReach(e.Type, scale)})
 	}

@@ -2,9 +2,11 @@ package gateway
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/DIYgod/pinky/internal/demo"
 	"github.com/DIYgod/pinky/internal/driver"
@@ -159,7 +161,108 @@ func TestRelocate(t *testing.T) {
 			t.Errorf("%s: got [%d], want [%d]", c.name, got, c.want)
 		}
 	}
+	// Ids. One a read did not say (?) tells nothing; two that differ do, one
+	// an element does not have among them, and a notification is no element
+	// of the app's.
+	at := func(ref int, role, id string, x int) screen.Element {
+		e := btn(ref, "Left", x)
+		e.Role, e.ID, e.Unidentified = role, id, id == "?"
+		e.ID = strings.TrimPrefix(id, "?")
+		return e
+	}
+	const b, txt = screen.RoleButton, screen.RoleText
+	note := screen.NotificationID("com.apple.MobileSMS")
+	for _, c := range []struct {
+		name string
+		seen string // the id the agent's screen gave it
+		cur  []screen.Element
+		want int
+	}{
+		{"said later", "?", []screen.Element{at(3, b, "left", 10)}, 3},
+		{"said later, another role", "?", []screen.Element{at(3, txt, "left", 10)}, 3},
+		{"said later, a text twin", "?", []screen.Element{at(9, txt, "left", 10), at(3, b, "left", 10)}, 3},
+		{"said later, moved", "?", []screen.Element{at(3, b, "left", 200)}, 0},
+		{"said later, two there", "?", []screen.Element{at(3, b, "a", 10), at(4, b, "b", 11)}, 0},
+		{"said later, one of two without", "?", []screen.Element{at(3, b, "", 10), at(4, b, "b", 11)}, 0},
+		{"said later, a text without", "?", []screen.Element{at(9, txt, "", 10), at(3, b, "left", 10)}, 3},
+		{"not said now", "left", []screen.Element{at(3, b, "?", 10)}, 3},
+		{"not said now, beside the same id", "left", []screen.Element{at(3, b, "?", 10), at(4, b, "left", 10)}, 4},
+		{"another id", "left", []screen.Element{at(3, b, "back", 10)}, 0},
+		{"none, then one", "", []screen.Element{at(3, b, "left", 10)}, 0},
+		{"one, then none", "left", []screen.Element{at(3, b, "", 10)}, 0},
+		{"a banner over it", "?", []screen.Element{at(3, b, note, 10)}, 0},
+		{"a banner gone", note, []screen.Element{at(3, b, "?", 10)}, 0},
+		{"the same banner", note, []screen.Element{at(3, b, note, 10)}, 3},
+	} {
+		got := 0
+		if e, ok := relocate(&screen.Screen{Elements: []screen.Element{at(7, b, c.seen, 10)}}, &screen.Screen{Elements: c.cur}, 7); ok {
+			got = e.Ref
+		}
+		if got != c.want {
+			t.Errorf("%s: got [%d], want [%d]", c.name, got, c.want)
+		}
+	}
 	if _, ok := relocate(nil, &screen.Screen{}, 7); ok {
 		t.Error("found an element with no screen seen")
+	}
+}
+
+// orderDev is a demo phone whose Place order button has the id a test sets;
+// "?" is one the read did not say.
+type orderDev struct {
+	*demo.Device
+	id atomic.Value
+}
+
+func (o *orderDev) Observe(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
+	s, err := o.Device.Observe(ctx, opt)
+	if err != nil {
+		return s, err
+	}
+	for i := range s.Elements {
+		if e := &s.Elements[i]; strings.HasPrefix(e.Label, "Place order") {
+			id := o.id.Load().(string)
+			e.ID, e.Unidentified = strings.TrimPrefix(id, "?"), id == "?"
+		}
+	}
+	return s, nil
+}
+
+// TestApprovalStaleByID: the agent's screen did not say the id of the button
+// it taps. The person approves the tap on the one with order A's; when
+// another order's lies there with the same words by then, or the read no
+// longer says whose it is, nothing is tapped.
+func TestApprovalStaleByID(t *testing.T) {
+	for _, c := range []struct {
+		asked, now string
+		want       Status
+	}{
+		{"order-A", "order-A", StatusSettled},
+		{"order-A", "order-B", StatusStale},
+		{"order-A", "?", StatusStale},
+		{"?", "order-A", StatusStale},
+	} {
+		t.Run(c.asked+" then "+c.now, func(t *testing.T) {
+			dev := &orderDev{Device: demo.NewDevice("pixel", "Pixel 9", driver.Android)}
+			dev.id.Store("?")
+			g, _ := newTestGateway(t, func(o *Options) {
+				o.Providers = []driver.Provider{videoProvider{demo.NewProvider(driver.Android, dev.Device), dev}}
+				o.MaxBlock = 40 * time.Millisecond
+			})
+			s, _ := connect(t, g, "Lunch")
+			place := ref(t, toCart(t, s), "Place order · $12.80")
+			dev.id.Store(c.asked)
+			res := tap(s, place)
+			mustStatus(t, res, StatusPending)
+			dev.id.Store(c.now)
+			if err := g.Decide(waitNeed(t, g).ID, AllowOnce, ""); err != nil {
+				t.Fatal(err)
+			}
+			res = s.Act(context.Background(), Call{ApprovalID: res.ApprovalID}, Action{Tool: "tap", Ref: place})
+			mustStatus(t, res, c.want)
+			if placed := dev.Current() != "cart"; placed != (c.want == StatusSettled) {
+				t.Fatalf("the phone is on %q after %s", dev.Current(), res.Status)
+			}
+		})
 	}
 }
