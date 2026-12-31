@@ -26,6 +26,28 @@ const hiddenKeypadDigits = 9
 // The area holds the digit keys and, with a margin of a quarter key, the
 // keys between them, such as Face ID or delete.
 func HiddenKeypad(s *screen.Screen) (screen.Rect, bool) {
+	return keypadArea(s, func(e *screen.Element) bool { return e.Has(screen.StateNotInScreenshot) })
+}
+
+// PasscodeKeypad reports whether the screen of in shows a keypad for a
+// passcode, whatever its field is listed as: an app's own, which the
+// screenshot does not show (HiddenKeypad), or any keypad where the phone's
+// own passcode is asked for or set (PhoneLockScreen), such as Settings'. A
+// calculator's or a dialer's is none.
+func (e *Engine) PasscodeKeypad(in Input) bool {
+	if _, ok := HiddenKeypad(in.Screen); ok {
+		return true
+	}
+	if _, ok := keypadArea(in.Screen, func(*screen.Element) bool { return true }); !ok {
+		return false
+	}
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return PhoneLockScreen(in, e.apps.Categories(in.App))
+}
+
+// keypadArea is HiddenKeypad's area of the keys that count.
+func keypadArea(s *screen.Screen, counts func(*screen.Element) bool) (screen.Rect, bool) {
 	if s == nil {
 		return screen.Rect{}, false
 	}
@@ -34,7 +56,7 @@ func HiddenKeypad(s *screen.Screen) (screen.Rect, bool) {
 	var x0, y0, x1, y1, kw, kh int
 	for i := range s.Elements {
 		e := &s.Elements[i]
-		if e.Source == screen.SourceOCR || e.Bounds.Empty() || !e.Has(screen.StateNotInScreenshot) {
+		if e.Source == screen.SourceOCR || e.Bounds.Empty() || !counts(e) {
 			continue
 		}
 		d, ok := keyDigit(e.Label)

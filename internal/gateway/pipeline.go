@@ -1160,6 +1160,11 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		} else if f, ok := cur.Focused(); ok {
 			p.target = &f
 			p.secret = policy.IsCredentialField(&f)
+		} else if g.policy.PasscodeKeypad(p.input) && !g.policy.CredentialTypingAllowed(p.input) {
+			// The passcode's field may take the keys, though the phone lists
+			// it as no text field and says nothing of the focus.
+			p.secret = true
+			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials, Message: passcodeKeypadRefusal}
 		} else if onScreen(cur, policy.TakesCredential) && !g.policy.CredentialTypingAllowed(p.input) {
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
@@ -1307,6 +1312,11 @@ func (g *Gateway) onHiddenKeypad(a Action, p *prep, cur *screen.Screen, at scree
 	p.desc = describe(a, p)
 	return &Result{Status: StatusBlocked, Rule: policy.RuleCredentials, Message: hiddenKeypadRefusal}
 }
+
+// passcodeKeypadRefusal answers typing without ref while a passcode's keypad
+// is on the screen (policy.PasscodeKeypad).
+const passcodeKeypadRefusal = "This screen has a keypad for a passcode, and Pinky cannot tell which field has focus, so the text could go in as the passcode. Nothing was done. " +
+	"Pass ref to type into a specific field, or call phone_handoff so the person can enter the passcode."
 
 // hiddenKeypadRefusal answers a touch on an app's passcode keypad that the
 // screenshot does not show (policy.HiddenKeypad).
