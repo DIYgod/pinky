@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1231.6 (2026-12-31)
 
 - 与 iPhone 的连接短暂中断后，Pinky 现在会自动重新连接，不会再一直读到没有位置的屏幕内容。感谢 @ljh740。
 - 在 iPhone 上，点按刚出现的屏幕内容时，不会再偶尔提示内容已不在屏幕上。感谢 @ljh740。
