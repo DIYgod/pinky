@@ -4,6 +4,8 @@ The person gives Pinky's own agent (Ask Pinky) a task to run at set times: once,
 
 If saving a new or edited schedule fails, the scheduler keeps the previous list and sends no change notification. Retrying a new schedule saves it only once. Deleting, pausing and resuming work the same way. How a run ended is kept in memory even when it cannot be written, as the run did happen. Run `go test ./internal/schedule -run 'TestSaveWriteFailure|TestDeletePauseWriteFailure'` to check this with a temporary file.
 
+If the person edits a task or changes its phone during a run, the notification names the task and phone that ran. The saved edits apply to future runs. Check this with `go test ./internal/schedule -run TestReportAfterEditingTaskAndPhone` using a temporary file.
+
 ## Pieces
 
 | Piece | Where | What it does |

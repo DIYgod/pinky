@@ -437,6 +437,36 @@ func TestConditionChangedDuringRun(t *testing.T) {
 	}
 }
 
+func TestReportAfterEditingTaskAndPhone(t *testing.T) {
+	st := newStore(t)
+	now := at(shanghai, "2026-11-13 08:00")
+	s, err := st.Save(Schedule{Task: "Check the weather", Device: "one", Repeat: Daily, Times: []string{"08:00"}}, now.Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Run{Due: now, Started: now, End: Running}
+	if err := st.begin(s.ID, r); err != nil {
+		t.Fatal(err)
+	}
+	edited := s
+	edited.Task, edited.Device = "Check the traffic", "two"
+	if _, err := st.Save(edited, now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	r.End, r.Summary = "done", "Sunny"
+	report, result, err := st.finish(s, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !result.Notify || report.Task != s.Task || report.Device != s.Device {
+		t.Errorf("reported %q under %q on %q", result.Summary, report.Task, report.Device)
+	}
+	got, _ := st.Get(s.ID)
+	if got.Task != edited.Task || got.Device != edited.Device || len(got.Runs) != 1 || got.Runs[0].Summary != r.Summary {
+		t.Errorf("saved schedule: %+v", got)
+	}
+}
+
 func TestFinishAfterRemovingCondition(t *testing.T) {
 	st := newStore(t)
 	now := at(shanghai, "2026-11-13 08:00")

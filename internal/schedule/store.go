@@ -310,6 +310,9 @@ func (st *Store) finish(original Schedule, r Run) (Schedule, Run, error) {
 			}
 		}
 		out = report.clone()
+		// The notification names the task and phone that ran, even if
+		// the person edited the schedule while the task was running.
+		out.Task, out.Device = original.Task, original.Device
 	})
 	return out, r, err
 }
