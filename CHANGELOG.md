@@ -2,6 +2,15 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- On iPhones and iPads that use Pinky on the iPhone, Pinky now recognizes notifications in Notification Center and in banners, and hides those of blocked apps from agents in more cases. While Notification Center or the app switcher is open there, agents get no screenshot, and history and recordings leave it out.
+- Agents can take screenshots of an iPad's home screen again when a blocked app is among the recent apps in the Dock.
+- On iPhones, typing now ends as uncertain in more cases where Pinky can't tell whether the text went in. The agent is asked to look at the screen first, and is told when iOS may be asking to Allow Paste.
+- Agents can now type into the focused text field of iPhone apps that list it as a button.
+- Password fields on iPhones are now recognized by the phone's own mark, however the app lists them.
+- On an iPhone's numeric passcode screen in Settings, typing is now refused also when the agent names no field. Thanks to @ljh740 for reporting it.
+
 ## 2026.1231.6 (2026-12-31)
 
 - When the connection to an iPhone drops for a moment, Pinky now connects again by itself instead of listing the screen without positions. Thanks to @ljh740.
