@@ -463,6 +463,10 @@ var errRefocusSpringBoard = errors.New("the home screen is in front")
 // and this read takes none.
 var errRefocusWindow = errors.New("the app is in a window, and Pinky could not tell where on the screen it is")
 
+// errRefocusUnknown: on a second display the process tells which frame the
+// elements are in (frameOwner), and it could not be looked up.
+var errRefocusUnknown = errors.New("Pinky could not tell what is in front")
+
 func (f deviceFocusIO) read(ctx context.Context) ([]raxElement, bool, error) {
 	lim := f.d.walkLimits()
 	wctx, cancel := context.WithTimeout(ctx, lim.Budget+raxRequestTimeout)
@@ -472,8 +476,11 @@ func (f deviceFocusIO) read(ctx context.Context) ([]raxElement, bool, error) {
 		return nil, false, err
 	}
 	if len(els) > 0 && els[0].Object != nil {
-		if app, ok := f.d.appForPID(ctx, uint64(els[0].Object.PID)); ok && app.ID == springBoard {
+		switch f.d.frameOwner(ctx, els[0].Object.PID, f.d.display()) {
+		case ownerSpringBoard:
 			return nil, false, errRefocusSpringBoard
+		case ownerUnknown:
+			return nil, false, errRefocusUnknown
 		}
 		f.d.mu.Lock()
 		windowed := f.d.windowPID == els[0].Object.PID && f.d.window != windowNone

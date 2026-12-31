@@ -114,15 +114,42 @@ func (d *Device) frameOwner(ctx context.Context, pid int, si screenInfo) frameOw
 	return ownerUnknown
 }
 
+// ownerByFrame tells whose elements a walk has from its application
+// element's frame on a second display: an app's is that display's, either
+// way up, and SpringBoard's is the smaller, outer one's, on the phone and on
+// vphone's virtual one alike. An app on half of the inner display would have
+// nearly the outer one's size (669x475 points); whether an app ever reports
+// such a frame is not known.
+func ownerByFrame(app raxElement, si screenInfo) frameOwner {
+	if !app.HasFrame || app.Frame.W <= 0 || app.Frame.H <= 0 || si.Scale <= 0 {
+		return ownerUnknown
+	}
+	long, short := max(app.Frame.W, app.Frame.H), min(app.Frame.W, app.Frame.H)
+	l := float64(max(si.Width, si.Height)) / si.Scale
+	s := float64(min(si.Width, si.Height)) / si.Scale
+	switch {
+	case near(long, l) && near(short, s):
+		return ownerApp
+	case long < 0.9*l && near(short/long, s/l): // the outer one is smaller, of the same shape
+		return ownerSpringBoard
+	}
+	return ownerUnknown
+}
+
 // placeFrames returns the elements of a walk, whose they are, with their
 // frames in the interface's, and the pixels per point of those, on the
 // screen si describes the right way up. doubt says that which way the
 // interface is turned is in doubt. turned says whether any frame was turned.
 //
-// Elements of an unknown process on a second display are turned a quarter
-// when they say themselves that they are in the display's own frame, as the
-// iPad's SpringBoard's are.
+// For an unknown process on a second display its application element tells
+// (ownerByFrame); when that does not either, elements are turned a quarter
+// if they say themselves that they are in the display's own frame, as the
+// iPad's SpringBoard's are. All keep a place, as the gateway's rules go by
+// where elements are.
 func placeFrames(els []raxElement, si screenInfo, who frameOwner, doubt bool) (out []raxElement, scale float64, turned bool) {
+	if who == ownerUnknown {
+		who = ownerByFrame(els[0], si)
+	}
 	var f sbFrames
 	switch who {
 	case ownerSpringBoard:
@@ -199,6 +226,16 @@ func sbScale(app raxElement, si screenInfo) float64 {
 		}
 	}
 	return raxScale(app, si)
+}
+
+// overlayScale is the pixels per point of SpringBoard's overlays over an app
+// whose frames are read at scale: on a second display the display's own, as
+// in sbScale, whatever frame the app reports for itself.
+func overlayScale(si screenInfo, scale float64) float64 {
+	if si.DisplayID >= 2 && si.Scale > 0 {
+		return si.Scale
+	}
+	return scale
 }
 
 // sbEvidence counts what frames say about the frame they are in: sideways

@@ -86,10 +86,10 @@ type springBoardWatch struct {
 	// posted is the bundle id of the app that posted each notification
 	// overlay still shown ("" when not found), found when it came.
 	posted map[[2]uint64]string
-	// scale, turn, width and height are the last read's pixels per point,
-	// turn for SpringBoard's frames (sbTurn) and screen size, and read what
-	// it made of the overlays it showed: what NewOverlays places overlays
-	// with, and compares them to.
+	// scale, turn, width and height are the last read's pixels per point
+	// for overlays (overlayScale), turn for SpringBoard's frames (sbTurn)
+	// and screen size, and read what it made of the overlays it showed:
+	// what NewOverlays places overlays with, and compares them to.
 	scale         float64
 	turn          sbFrames
 	width, height int

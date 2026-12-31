@@ -292,3 +292,113 @@ func TestWindowNoRefocusTap(t *testing.T) {
 		}
 	}
 }
+
+// newDuoPhone is an iPhone Duo's inner display upright, with els in front of
+// process 951 when known, else of a process nothing can look up.
+func newDuoPhone(app axpRect, known bool) *windowPhone {
+	p := newWindowPhone()
+	p.els = windowApp(app.W, app.H, 0, 0)
+	for i := range p.els {
+		p.els[i].Object = &axpObject{PID: 951, ID: uint64(i + 1), IsApp: i == 0}
+	}
+	p.els[0].Label = notesApp.Name // names the app when the process does not
+	si := duoInner("rot0")
+	d := p.d
+	d.info.Model = "iPhone Duo"
+	d.scr = si
+	d.readInfo = func(context.Context, string) (displayInfo, error) { return displayInfo{Screen: si}, nil }
+	if !known {
+		d.pidApps = nil
+		d.procsFn = func(context.Context) (map[uint64]string, error) { return nil, errors.New("no process list") }
+	}
+	return p
+}
+
+// On a Duo's inner display the frame of the application element tells an
+// app from SpringBoard when neither process can be looked up: a page of the
+// home screen and the lock screen keep their right places. No refocus tap is
+// made.
+func TestUnknownProcessOnSecondDisplay(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		app  axpRect
+		rot  string
+		lock bool
+		want screen.Rect
+	}{
+		{"SpringBoard upright", axpRect{W: 466, H: 678}, "rot0", false, screen.Rect{X: 60, Y: 300, W: 1200, H: 240}},
+		{"SpringBoard in landscape", axpRect{W: 466, H: 678}, "rot90", false, screen.Rect{}},
+		{"the lock screen", axpRect{W: 466, H: 678}, "rot0", true, screen.Rect{X: 60, Y: 300, W: 1200, H: 240}},
+		{"an app in landscape", axpRect{W: 669, H: 951}, "rot90", false, screen.Rect{X: 60, Y: 300, W: 1200, H: 240}},
+	} {
+		p := newDuoPhone(c.app, false)
+		raw := screenInfo{Width: 2007, Height: 2853, Scale: 3, Orientation: c.rot, Native: "rot0", DisplayID: 7} // as the phone gives it
+		si := raw.upright()
+		p.d.scr = raw
+		p.d.readInfo = func(context.Context, string) (displayInfo, error) { return displayInfo{Screen: raw}, nil }
+		p.d.lockedFn = func(context.Context) (bool, error) { return c.lock, nil }
+		cell := axpRect{X: 20, Y: 100, W: 400, H: 80}
+		p.els = append(p.els[:1:1], raxElement{Object: &axpObject{PID: 951, ID: 2}, Label: "Northbank, now, Card charged",
+			IsElement: true, Visible: true, HasFrame: true, Frame: cell})
+		if c.want.Empty() {
+			c.want = pixelRect(turnRect(cell, 669, 951, si.turn()), 3, si.Width, si.Height)
+		}
+		s, _, err := p.d.ObserveWithStats(t.Context(), driver.ObserveOptions{})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var got screen.Rect
+		for _, e := range s.Elements {
+			if e.Label == "Northbank, now, Card charged" {
+				got = e.Bounds
+			}
+		}
+		if got != c.want {
+			t.Errorf("%s: the cell at %v, want %v", c.name, got, c.want)
+		}
+		if p.d.sb.pid != 0 {
+			t.Errorf("%s: a process taken for SpringBoard by its frame is kept as it", c.name)
+		}
+		if _, _, err := (deviceFocusIO{d: p.d, rax: p.session()}).read(t.Context()); !errors.Is(err, errRefocusUnknown) {
+			t.Errorf("%s: refocus: %v, want %v", c.name, err, errRefocusUnknown)
+		}
+	}
+}
+
+func TestOwnerByFrame(t *testing.T) {
+	for _, rot := range []string{"rot0", "rot90", "rot180"} {
+		si := duoInner(rot)
+		none := raxApp(0, 0)
+		none.HasFrame = false
+		for _, c := range []struct {
+			app  raxElement
+			want frameOwner
+		}{
+			{raxApp(669, 951), ownerApp},
+			{raxApp(951, 669), ownerApp},
+			{raxApp(466, 678), ownerSpringBoard},
+			{raxApp(669, 300), ownerUnknown},
+			{none, ownerUnknown},
+		} {
+			if got := ownerByFrame(c.app, si); got != c.want {
+				t.Errorf("%s, %+v: %v, want %v", rot, c.app.Frame, got, c.want)
+			}
+		}
+	}
+}
+
+// A banner over an app on a Duo's inner display is placed at the display's
+// scale, also when the app reports the outer display's frame for itself.
+func TestOverlayScaleOnSecondDisplay(t *testing.T) {
+	p := newDuoPhone(axpRect{W: 466, H: 678}, true)
+	p.d.sb.last = &sbProbe{at: time.Now(), overlays: []sbOverlay{{key: [2]uint64{954, 600}, els: []raxElement{{
+		Object: &axpObject{PID: 954, ID: 600}, Parent: -1, Label: "Messages, Anna, Lunch?", Traits: traitButton,
+		IsElement: true, Visible: true, HasFrame: true, Frame: axpRect{X: 100, Y: 20, W: 400, H: 80}}}}}}
+	want := screen.Rect{X: 300, Y: 60, W: 1200, H: 240}
+	if got := p.observe(t, false, mayCapture)["Messages, Anna, Lunch?"].Bounds; got != want {
+		t.Errorf("the banner at %v, want %v", got, want)
+	}
+	if p.d.sb.scale != 3 {
+		t.Errorf("a tap's check places overlays at %v pixels a point, want 3", p.d.sb.scale)
+	}
+}
