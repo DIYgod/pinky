@@ -33,7 +33,7 @@ func TestSecureFieldListedAsButton(t *testing.T) {
 			screen.Element{Role: screen.RoleButton, Label: "Forgot password?", Source: screen.SourceTree, Bounds: screen.Rect{X: 100, Y: 1150, W: 800, H: 120}})
 		if secure.Load() {
 			sc.Elements = append(sc.Elements, screen.Element{Role: screen.RoleButton, Label: "Entry", Source: screen.SourceTree,
-				States: []string{screen.StatePassword}, Bounds: screen.Rect{X: 100, Y: 1300, W: 800, H: 120}})
+				States: []string{screen.StateEditable, screen.StatePassword}, Bounds: screen.Rect{X: 100, Y: 1300, W: 800, H: 120}})
 		}
 	})
 	s, _ := connect(t, g, "Sign in to the test account")
@@ -90,5 +90,42 @@ func TestHideTypedInSecureButton(t *testing.T) {
 	}
 	if boxes, unplaced := credentialPlaces(100, 200, s); len(boxes) != 1 || unplaced || boxes[0].Min.Y > 50 {
 		t.Errorf("covers %v, unplaced %v", boxes, unplaced)
+	}
+}
+
+// A masked text that nothing is typed into, as Android marks a hidden
+// balance, keeps nobody from typing beside it. The text typed is masked all
+// the same, and what it shows is covered.
+func TestTypeBesideMaskedText(t *testing.T) {
+	ctx := context.Background()
+	g, hd := newHookGateway(t, func(o *Options) { o.Policy = loadPolicy(t, t.TempDir()) })
+	hd.setObserve(func(sc *screen.Screen) {
+		kept := sc.Elements[:0]
+		for _, e := range sc.Elements {
+			if e.Role != screen.RoleInput && !e.Has(screen.StateFocused) {
+				kept = append(kept, e)
+			}
+		}
+		sc.Elements = append(kept, screen.Element{Role: screen.RoleText, Label: "Balance", Source: screen.SourceTree,
+			States: []string{screen.StatePassword}, Bounds: screen.Rect{X: 100, Y: 1300, W: 800, H: 120}})
+	})
+	s, _ := connect(t, g, "Lunch")
+	if res := s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}); res.IsError() {
+		t.Fatalf("launch: %+v", res)
+	}
+	if res := s.Act(ctx, Call{}, Action{Tool: "type", Text: leakPassword}); res.Status != StatusSettled {
+		t.Fatalf("typed beside it: %+v", res)
+	}
+	if res := s.Act(ctx, Call{}, Action{Tool: "type", Ref: ref(t, s.Observe(ctx, ObserveRequest{}), "Balance"), Text: leakPassword}); res.Error != ErrInvalidArgument {
+		t.Fatalf("typed into it: %+v", res)
+	}
+	for _, st := range taskSteps(g, s) {
+		if strings.Contains(st.Text+st.Args, leakPassword) {
+			t.Errorf("step %s shows the text: %q %s", st.Tool, st.Text, st.Args)
+		}
+	}
+	shown := &screen.Element{Role: screen.RoleText, Label: "$1,204", Content: "$1,204", States: []string{screen.StatePassword}}
+	if !typedSecret(shown) {
+		t.Error("what it shows is not covered")
 	}
 }

@@ -168,25 +168,26 @@ func TestCredentialFieldBarcode(t *testing.T) {
 	}
 }
 
-// What the phone marks as secure holds a credential whatever its role; a
-// name makes one only of a text field, not of a button.
+// What the phone marks as secure holds a credential whatever its role, and
+// takes one only as a text field; a name makes neither of a button.
 func TestHoldsCredential(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		e    *screen.Element
-		want bool
+		name  string
+		e     *screen.Element
+		want  bool // holds one
+		takes bool
 	}{
-		{"none", nil, false},
-		{"secure button", &screen.Element{Role: screen.RoleButton, Label: "Entry", States: []string{screen.StatePassword}}, true},
-		{"secure text", &screen.Element{Role: screen.RoleText, States: []string{screen.StatePassword}}, true},
-		{"named input", &screen.Element{Role: screen.RoleInput, Label: "Password"}, true},
-		{"named editable button", &screen.Element{Role: screen.RoleButton, Label: "Password", States: []string{screen.StateEditable}}, true},
-		{"Change password", &screen.Element{Role: screen.RoleButton, Label: "Change password"}, false},
-		{"Forgot password?", &screen.Element{Role: screen.RoleButton, Label: "Forgot password?", States: []string{screen.StateFocused}}, false},
-		{"plain input", &screen.Element{Role: screen.RoleInput, Label: "Email"}, false},
+		{"none", nil, false, false},
+		{"secure button", &screen.Element{Role: screen.RoleButton, Label: "Entry", States: []string{screen.StateEditable, screen.StatePassword}}, true, true},
+		{"masked text", &screen.Element{Role: screen.RoleText, States: []string{screen.StatePassword}}, true, false},
+		{"named input", &screen.Element{Role: screen.RoleInput, Label: "Password"}, true, true},
+		{"named editable button", &screen.Element{Role: screen.RoleButton, Label: "Password", States: []string{screen.StateEditable}}, true, true},
+		{"Change password", &screen.Element{Role: screen.RoleButton, Label: "Change password"}, false, false},
+		{"Forgot password?", &screen.Element{Role: screen.RoleButton, Label: "Forgot password?", States: []string{screen.StateFocused}}, false, false},
+		{"plain input", &screen.Element{Role: screen.RoleInput, Label: "Email"}, false, false},
 	} {
-		if got := HoldsCredential(tc.e); got != tc.want {
-			t.Errorf("%s: %v", tc.name, got)
+		if holds, takes := HoldsCredential(tc.e), TakesCredential(tc.e); holds != tc.want || takes != tc.takes {
+			t.Errorf("%s: holds %v, takes %v", tc.name, holds, takes)
 		}
 	}
 }

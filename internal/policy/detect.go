@@ -485,7 +485,7 @@ func sendsChatMessage(t *screen.Element, s *screen.Screen, cats []string) bool {
 	composer := false
 	for i := range s.Elements {
 		e := &s.Elements[i]
-		if !isInput(e) && !e.Has(screen.StatePassword) {
+		if !isInput(e) {
 			if y := e.Bounds.Center().Y; hasCurrency(e.Label) && !e.Bounds.Empty() && y >= t.Bounds.Y && y < t.Bounds.Y+t.Bounds.H {
 				return false // a price beside the button: what sending costs
 			}
@@ -855,7 +855,7 @@ func impliedSearchBox(s *screen.Screen) bool {
 	found := false
 	for i := range s.Elements {
 		e := &s.Elements[i]
-		if e.Role == screen.RoleInput || e.Has(screen.StateEditable) || e.Has(screen.StatePassword) || e.Has(screen.StateFocused) {
+		if e.Role == screen.RoleInput || e.Has(screen.StateEditable) || e.Has(screen.StateFocused) {
 			return false
 		}
 		if e.Role == screen.RoleButton || e.Role == screen.RoleLink || e.Bounds.Empty() {
@@ -1076,13 +1076,19 @@ func (in Input) keyPress() (Input, bool) {
 	return in, true
 }
 
-// HoldsCredential reports whether e is a field that takes a credential:
-// one the phone marks as secure, whatever its role, or a text field that is
-// one by its name or identifier. A button called by such a name ("Change
-// password") is none.
+// HoldsCredential reports whether what e shows may be a credential, for
+// masking it: a field that takes one (TakesCredential), or anything the phone
+// marks as secure, such as Android's masked texts.
 func HoldsCredential(e *screen.Element) bool {
-	return e != nil && (e.Has(screen.StatePassword) || isInput(e) && IsCredentialField(e))
+	return e != nil && (e.Has(screen.StatePassword) || TakesCredential(e))
 }
+
+// TakesCredential reports whether e is a field that a credential is typed
+// into: a text field, by its role or as an editable element of any other,
+// that the phone marks as secure or that is one by its name or identifier. A
+// button called by such a name ("Change password") is none, nor is a masked
+// text that nothing is typed into, such as a hidden balance.
+func TakesCredential(e *screen.Element) bool { return isInput(e) && IsCredentialField(e) }
 
 // pressed reports whether a tap on e may press something, which the rules
 // judge by its label: anything but an element whose role is a text field.

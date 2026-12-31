@@ -1069,7 +1069,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 
 	// Until the field is known, any password or code field on the screen
 	// may be the one typed into.
-	p.secret = a.Tool == "type" && (cur == nil || credentialOnScreen(cur))
+	p.secret = a.Tool == "type" && (cur == nil || onScreen(cur, policy.HoldsCredential))
 	if rule, blocked := g.policy.Blocked(fg); blocked && !fgAllowed && a.Tool != "launch" && !(a.Tool == "key" && a.Key == "home") {
 		p.desc = describe(a, p)
 		return p, g.attachScreen(l, blockedAppResult(rule), cur)
@@ -1151,7 +1151,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			// placeholder ("搜索宝贝/帖子/用户", GitHub issue #76): tapping
 			// that focuses the box. A search button would search instead.
 			placeholder := e.Role != screen.RoleButton && e.Role != screen.RoleLink && policy.IsSearchField(e)
-			if e.Role != screen.RoleInput && !e.Has(screen.StateEditable) && !e.Has(screen.StateFocused) && !e.Has(screen.StatePassword) && !placeholder {
+			if e.Role != screen.RoleInput && !e.Has(screen.StateEditable) && !e.Has(screen.StateFocused) && !placeholder {
 				p.secret = true // nothing is typed, and the text may be a password all the same
 				return p, errResult(ErrInvalidArgument, "[%d] is a %s, not a text field. Nothing was done.", a.Ref, e.Role)
 			}
@@ -1160,7 +1160,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		} else if f, ok := cur.Focused(); ok {
 			p.target = &f
 			p.secret = policy.IsCredentialField(&f)
-		} else if credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(p.input) {
+		} else if onScreen(cur, policy.TakesCredential) && !g.policy.CredentialTypingAllowed(p.input) {
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
 				Message: "This screen has a password or code field and Pinky cannot tell which field has focus. Nothing was done. Pass ref to type into a specific field, or call phone_handoff for credentials."}
@@ -1314,13 +1314,13 @@ const hiddenKeypadRefusal = "This touch is on the app's passcode keypad, which i
 	"Pinky treats its keys like a password field: every key, Face ID and delete included, may count as a passcode attempt. Nothing was done. " +
 	"Call phone_handoff so the person can enter the passcode."
 
-func credentialOnScreen(s *screen.Screen) bool {
+// onScreen reports whether is holds for an element of s.
+func onScreen(s *screen.Screen, is func(*screen.Element) bool) bool {
 	if s == nil {
 		return false
 	}
 	for i := range s.Elements {
-		e := &s.Elements[i]
-		if policy.HoldsCredential(e) {
+		if is(&s.Elements[i]) {
 			return true
 		}
 	}
