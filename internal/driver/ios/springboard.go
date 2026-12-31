@@ -531,6 +531,13 @@ func (d *Device) overlayEvents(ctx context.Context, over []sbOverlay, scale floa
 		from[o.key], _ = d.postingApp(ctx, overlayText(o.els))
 	}
 	sw.mu.Lock()
+	// A banner another read named meanwhile keeps its app: this one may have
+	// read less of its text.
+	for _, o := range over {
+		if app := sw.posted[o.key]; app != "" {
+			from[o.key] = app
+		}
+	}
 	// A read that ran out of time reports nothing, so that the next one does;
 	// nor does one a later read overtook, whose record stands.
 	if ctx.Err() == nil && turn > sw.done {

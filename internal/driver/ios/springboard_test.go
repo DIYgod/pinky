@@ -462,6 +462,34 @@ func TestOverlayEventsOverlap(t *testing.T) {
 	}
 }
 
+// TestOverlayEventsKeepsAName: a banner another read named while this one
+// waited for the app list, to name another, keeps its app, though this one
+// read too little of its text to name it.
+func TestOverlayEventsKeepsAName(t *testing.T) {
+	named := banner()
+	d := &Device{apps: &appCatalog{}}
+	d.browseFn = func() (appList, error) {
+		d.sb.mu.Lock() // what the other read records
+		d.sb.shown = map[[2]uint64]bool{named.key: true}
+		d.sb.posted = map[[2]uint64]string{named.key: "com.apple.MobileSMS"}
+		d.sb.mu.Unlock()
+		return appList{apps: []driver.App{{ID: "com.apple.MobileSMS", Name: "Messages"}}}, nil
+	}
+	cut := sbOverlay{key: named.key, els: []raxElement{sbEl(named.key[1], -1, 0, traitButton, "Messages", axpRect{8, 8, 359, 80})}}
+	other := sbOverlay{key: [2]uint64{37, 601}, els: []raxElement{
+		sbEl(601, -1, 0, traitButton, "Northbank, Card charged", axpRect{8, 100, 359, 80}),
+	}}
+	for i, want := range []int{1, 0} { // the other banner, once
+		evs, _, _, notes := d.overlayEvents(context.Background(), []sbOverlay{cut, other}, 3, 1125, 2436)
+		if len(evs) != want || want == 1 && evs[0].Text != "Northbank, Card charged" {
+			t.Errorf("read %d reported %+v", i, evs)
+		}
+		if len(notes) != 2 || notes[0].ID != "pinky:notification:com.apple.MobileSMS" {
+			t.Errorf("read %d lists %+v, want the first with its app", i, notes)
+		}
+	}
+}
+
 // TestOverlayEventsOvertaken: a read that waited for the app list while later
 // ones came and went changes nothing of what they recorded.
 func TestOverlayEventsOvertaken(t *testing.T) {
