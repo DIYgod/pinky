@@ -141,6 +141,12 @@ type Input struct {
 	// Virtual is set for a virtual phone, an emulator or a Simulator on this
 	// computer (File.VirtualCredentials).
 	Virtual bool
+	// VirtualMachine is set for an iPhone in a virtual machine on this
+	// computer (vphone), which Pinky drives as a phone. Typing credentials
+	// there goes through with File.VirtualCredentials on, except where the
+	// field may take its own passcode (PhoneLockScreen); with it off, the
+	// phone goes by File.PhoneCredentials like any other.
+	VirtualMachine bool
 	// AllowBlocked is set when the person allowed the app for the task
 	// although a rule blocks it (a finance app, or one they blocked): rules
 	// that block whole apps do not apply to it. Every other rule still

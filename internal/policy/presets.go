@@ -207,14 +207,26 @@ func (e *Engine) SetPhoneCredentials(on bool) error {
 }
 
 // CredentialTypingAllowed reports whether the credentials rule is lifted
-// outright for a phone: a virtual one, while VirtualCredentials is on. On
-// a phone it never is: PhoneCredentials makes typing into a field it can
+// outright for the phone and screen of in: a virtual phone's, while
+// VirtualCredentials is on, except where an iPhone in a virtual machine may
+// take its own passcode. On a phone it never is: PhoneCredentials makes typing into a field it can
 // name ask (Evaluate), and an app's hidden passcode keypad or a password
 // field beside an unknown focus stay refused.
-func (e *Engine) CredentialTypingAllowed(virtual bool) bool {
+func (e *Engine) CredentialTypingAllowed(in Input) bool {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
-	return virtual && e.file.VirtualCredentials
+	return e.credentialsLiftedLocked(in, e.apps.Categories(in.App))
+}
+
+// credentialsLiftedLocked is CredentialTypingAllowed, for the app's
+// categories. An emulator or a Simulator has no passcode worth keeping from
+// an agent; an iPhone in a virtual machine has one like any iPhone, which
+// Pinky never types.
+func (e *Engine) credentialsLiftedLocked(in Input, cats []string) bool {
+	if !e.file.VirtualCredentials {
+		return false
+	}
+	return in.Virtual || in.VirtualMachine && !PhoneLockScreen(in, cats)
 }
 
 // rulesHeader starts a saved rules file.
@@ -227,9 +239,9 @@ const rulesHeader = `# Pinky policy rules. Settings writes this file; you may ed
 # those rules no longer ask (never a deny or read-only mode; not with preset
 # 3). Settings > Safety lists them.
 # virtual_credentials: true lets agents type passwords and one-time codes on
-# emulators and Simulators. phone_credentials: true lets them on phones, each
-# time asking you unless you always allow it in that app; never the phone's
-# own passcode.
+# emulators, Simulators and vphone's virtual iPhones. phone_credentials: true
+# lets them on phones, each time asking you unless you always allow it in that
+# app; never the phone's own passcode.
 # The bundled defaults, with every field explained, are in Pinky's source:
 # internal/policy/defaults.yaml.
 

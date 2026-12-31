@@ -2085,8 +2085,18 @@ What Pinky does (`vphone.go`, `netmux/machine.go`):
 - **Pairing.** A machine's usbmuxd never asks the guest to trust the Mac, so `askTrust` pairs with such a phone on macOS too, as it does on Windows (`preparer.pairsHere`). It keeps no pair records either: `SavePairRecord` is BADCOMMAND there and `ReadPairRecord` always "no record". The records go to Apple's usbmuxd, which takes one for a guest that is not attached to it. One record on both sides matters: with one of Pinky's own beside Apple's, the guest asked to trust the Mac again at every move. Should Apple's not take a new record, the phone's page says to start the guest again (`virtualStuckDetail`), not to run the Windows command.
 - **Not lost on Wi-Fi.** The search for phones lost on Wi-Fi leaves these guests out (`vphoneUDID`, by the chip id 0xFE01 their UDIDs begin with): their `WiFiMACAddress` is the text `macaddr/wifiaddr,syscfg/WMac/6` for all of them, and one just disconnected was listed as Lost on Wi-Fi.
 
+**Passwords.** `driver.Info.VirtualMachine` marks these guests, vphone 2.x's too (`virtualMachine`): by `HardwarePlatform` (`vresearch101`) or `ModelNumber` (`VM0001`) on 2.x, and on 3.x, which gives no `HardwarePlatform` and a `ModelNumber` of `syscfg/Mod#/0x20,zeroes/0x20`, by the chip, `ChipID` 0xFE01. Only the credentials rule reads it (`policy.Input.VirtualMachine`): Allow passwords on virtual phones covers them, except for their own passcode, and with it off Allow passwords on phones asks as on any iPhone. For everything else, such as asking before `phone_device` changes a setting, they stay phones: `Info.Virtual` would also skip the steps an iPhone needs.
+
 The developer disk image needs vphone 3.2.2 or later on an iPhone guest; before that the guest unmounts it and Pinky shows Setup `disk_image`.
 
 Tried on vphone 3.3.2 with an iPhone 18 Pro guest on iOS 27.0.1 (2026-12-24), with this Mac's pairing taken out of the guest and out of Apple's usbmuxd first: Pinky asked, one Trust saved the record through go-ios's `SavePairRecord` while the guest was not on Apple's usbmuxd, and the guest came online. Moved to Apple's usbmuxd and back twice, it was online again 4 to 8 s after each move, listed once, with the same host id and no prompt.
 
 Not tried: a vphone 2.x guest at the same time as a 3.x guest (the merge is covered by `TestMuxMachines`). Listen does not announce a machine's iPhone (Pinky polls `ListDevices`).
+
+## The passcode's prompt over an app (2026-12-31)
+
+`screenApp` names the app beneath when something of the system's is in front, so the policy's check by app (`deviceLockApps`, `com.apple.CoreAuthUI`) never saw Face ID's passcode fallback over an app: only the prompt's words told, in English, Chinese and Japanese. On a phone in another language, typing there asked the person with Allow passwords on phones on, instead of being refused. Found by reading the code, not on a phone.
+
+- `screen.Screen.SystemInFront` now says that the frontmost process is not the app named (`systemInFront` on the remoteAXService path; `observeInspector` when the walk's elements are of a process it cannot name, or SpringBoard's over an app, but not a web page's). `policy.PhoneLockScreen` is true for such a screen, so any credentials field there is refused. A process Pinky cannot name counts.
+- Not for `com.apple.SafariViewService` (an app's web sign-in, whose fields are the site's) nor for the keyboard and the like (`axBackgroundUI`). Which process remoteAXService names for a web sign-in was not measured; it may be the app itself.
+- WebDriverAgent names the app in front itself; there the words are what tells when it names the app beneath. `phoneLockWords` has the iPhone's prompt in more languages now, from Apple's usual wording.

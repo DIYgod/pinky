@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## 2026.1231.3 (2026-12-31)
+
+- Allow passwords on virtual phones in Settings › Safety now covers the virtual iPhones that vphone runs, so agents can sign in to test accounts there without asking you each time. Their own passcode is still never typed. Thanks to @ljh740.
+- With Allow passwords on phones on, Pinky now refuses to type into the iPhone's own passcode prompt over an app in any language. Before, it recognized the prompt by its words in English, Chinese and Japanese only, and could ask you instead.
+
 ## 2026.1231.2 (2026-12-31)
 
 - When you edit a scheduled task while it runs, the notification about its result now names the task and phone that actually ran, not the edited ones. Thanks to @HanjingLaura.

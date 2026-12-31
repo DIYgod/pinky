@@ -730,3 +730,31 @@ func TestKnewFrontKeepsTheLatest(t *testing.T) {
 		t.Error("a forgotten record named an app")
 	}
 }
+
+// A read that names the app known to be in front, while the walk's elements
+// are of SpringBoard or a system service over it, says so: the passcode's
+// prompt may be what they show. Elements of the app itself or of a web page
+// do not.
+func TestInspectorSystemInFront(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		pid  uint64
+		want bool
+	}{
+		{"SpringBoard over the app", 954, true},
+		{"a system service over the app", 953, true},
+		{"the app", 951, false},
+		{"a web page, its host unknown", 952, false},
+	} {
+		p := newFallbackPhone()
+		p.d.knewFront(notesFront, time.Now().Add(-time.Second))
+		p.insp.nodes = []axNode{owned(c.pid, "Enter"), owned(c.pid, "Cancel")}
+		s, _, err := p.d.observeInspector(context.Background(), driver.ObserveOptions{}, ObserveStats{})
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if s.App != notesFront || s.SystemInFront != c.want {
+			t.Errorf("%s: app %+v, SystemInFront %v, want Notes and %v", c.name, s.App, s.SystemInFront, c.want)
+		}
+	}
+}

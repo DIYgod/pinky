@@ -31,7 +31,11 @@ var deviceLockApps = map[string]bool{
 }
 
 // phoneLockWords name the phone's own passcode on its prompts. They are
-// matched in lower case, with spaces taken out, anywhere on the screen.
+// matched in lower case, with spaces taken out and typographic apostrophes
+// and hyphens made plain, anywhere on the screen. They are a second line:
+// an iPhone's driver tells most such prompts in any language
+// (screen.Screen.SystemInFront). The iPhone's in the languages below the
+// Japanese are from Apple's usual wording, not all seen on a phone.
 var phoneLockWords = []string{
 	"iphonepasscode", "ipadpasscode", "devicepasscode", "phonepasscode", "screenlock", "lockscreen",
 	"devicepin", "phonepin", "devicepassword", "confirmyourpin", "confirmyourpassword",
@@ -39,15 +43,28 @@ var phoneLockWords = []string{
 	"iphone密码", "ipad密码", "锁屏密码", "设备密码", "手机密码", "解锁密码", "屏幕锁定",
 	"iphone密碼", "ipad密碼", "鎖定螢幕", "裝置密碼", "解鎖密碼",
 	"iphoneのパスコード", "ipadのパスコード", "画面ロック", "デバイスのパスコード",
+	"iphone암호", "ipad암호",
+	"iphone-code", "ipad-code",
+	"codedel'iphone", "codedel'ipad",
+	"códigodeliphone", "códigodelipad", "códigodoiphone", "códigodoipad",
+	"codiceiphone", "codiceipad", "codicedell'iphone", "codicedell'ipad", "codicedeliphone", "codicedelipad",
+	"код-парольiphone", "код-парольipad", "кодпарольiphone", "кодпарольipad", "коддопускуiphone", "коддопускуipad",
+	"toegangscodeiphone", "toegangscodeipad", "iphone-toegangscode", "ipad-toegangscode",
+	"iphoneparola", "ipadparola", "mậtmãiphone", "mậtmãipad", "รหัสiphone", "รหัสipad",
+	"kodesandiiphone", "kodesandiipad", "iphone-lösenkod", "ipad-lösenkod", "iphone-adgangskode", "ipad-adgangskode",
 }
 
+// plainPunctuation makes the apostrophes and hyphens of prompts plain.
+var plainPunctuation = strings.NewReplacer("’", "'", "‘", "'", "\u2010", "-", "\u2011", "-", "\u2013", "-")
+
 // PhoneLockScreen reports whether typing a password on this screen of a
-// phone could enter the phone's own passcode: the phone is locked, the app
+// phone could enter the phone's own passcode: the phone is locked, something
+// of the system's is in front of the app (SystemInFront), the app
 // in front is one that asks for it or cannot be told (deviceLockApps, the
 // system and settings categories, an app without id or name), or the
 // screen names it (phoneLockWords). cats are the app's categories.
 func PhoneLockScreen(in Input, cats []string) bool {
-	if in.Screen != nil && in.Screen.Locked {
+	if in.Screen != nil && (in.Screen.Locked || in.Screen.SystemInFront) {
 		return true
 	}
 	app := in.App
@@ -81,7 +98,7 @@ func namesPhoneLock(e *screen.Element) bool {
 		if s == "" {
 			continue
 		}
-		s = strings.ToLower(strings.Join(strings.Fields(s), ""))
+		s = plainPunctuation.Replace(strings.ToLower(strings.Join(strings.Fields(s), "")))
 		for _, w := range phoneLockWords {
 			if strings.Contains(s, w) {
 				return true

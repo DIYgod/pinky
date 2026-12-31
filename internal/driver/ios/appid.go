@@ -75,6 +75,24 @@ func (d *Device) screenApp(ctx context.Context, els []raxElement, locked bool, n
 	return screen.App{Name: front.Label}, false
 }
 
+// webSignIn is Safari's view service, which shows the web page of an app's
+// sign-in: what is typed there is for the site, never the phone's passcode.
+const webSignIn = "com.apple.SafariViewService"
+
+// systemInFront reports whether the frontmost process of a read, which
+// screenApp named app without its elements settling it, is something of the
+// system's in front of app (screen.Screen.SystemInFront): the passcode's
+// prompt is, and its words are in the phone's language. A process Pinky
+// cannot name counts as one. The keyboard and the like, which take no text
+// themselves, and an app's web sign-in do not.
+func (d *Device) systemInFront(ctx context.Context, front raxElement, app screen.App) bool {
+	found, _ := d.appForPID(ctx, uint64(front.Object.PID))
+	if found.ID == "" {
+		return true
+	}
+	return found.ID != app.ID && found.ID != webSignIn && !axBackgroundUI[found.ID]
+}
+
 // traceApp is how a read's trace names an app. The trace goes into the log,
 // and the log into feedback, which takes the apps a person uses out of its
 // app= fields (telemetry.Redactor) but cannot find them in a trace's text: so

@@ -55,7 +55,7 @@ func TestPhoneCredentials(t *testing.T) {
 	if v := e.Evaluate(virtual(pw)); v.Decision != Deny || v.Rule != RuleCredentials {
 		t.Fatalf("on, a virtual phone without VirtualCredentials: %+v", v)
 	}
-	if e.CredentialTypingAllowed(false) {
+	if e.CredentialTypingAllowed(pw) {
 		t.Fatal("the hidden keypad and unknown focus are lifted on a phone")
 	}
 	if v := e.Evaluate(Input{Op: OpType, App: app, Text: "hi", Target: field("Name")}); v.Rule == RuleCredentials {
@@ -67,9 +67,12 @@ func TestPhoneCredentials(t *testing.T) {
 	withField := func(label string) Input { in := pw; in.Target = field(label, screen.StatePassword); return in }
 	locked, prompt := pw, pw
 	locked.Screen = &screen.Screen{App: app, Locked: true}
+	covered := pw // the passcode's prompt over the app, whatever its words
+	covered.Screen = &screen.Screen{App: app, SystemInFront: true}
 	prompt.Screen = &screen.Screen{App: app, Elements: []screen.Element{{Role: screen.RoleText, Label: "Enter iPhone Passcode"}}}
 	lock := map[string]Input{
 		"locked":      locked,
+		"covered":     covered,
 		"springboard": withApp("com.apple.springboard", "SpringBoard"),
 		"face id":     withApp("com.apple.CoreAuthUI", "Face ID"),
 		"settings":    withApp("com.android.settings", "Settings"),
@@ -78,6 +81,11 @@ func TestPhoneCredentials(t *testing.T) {
 		"prompt":      prompt,
 		"field":       withField("Confirm your PIN"),
 		"chinese":     withField("输入锁屏密码"),
+		"korean":      withField("iPhone 암호 입력"),
+		"german":      withField("iPhone-Code eingeben"),
+		"french":      withField("Saisir le code de l’iPhone"),
+		"spanish":     withField("Introduce el código del iPhone"),
+		"russian":     withField("Введите код\u2011пароль iPhone"),
 	}
 	for name, in := range lock {
 		v := e.Evaluate(in)
