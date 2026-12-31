@@ -448,6 +448,7 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	s.App, named = d.screenApp(ctx, els, locked, func(format string, args ...any) {
 		st.Trace = append(st.Trace, fmt.Sprintf(format, args...))
 	})
+	s.SystemInFront = !named && !locked && d.systemInFront(ctx, els[0], s.App)
 	if web := hasWeb(els); web || st.Complete {
 		// A read that ended early (the app's own two or three elements
 		// before the phone stopped answering) does not tell that a page

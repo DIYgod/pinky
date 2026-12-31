@@ -239,6 +239,12 @@ type Screen struct {
 	// what OCR read from a picture, if anything; the app and lock state
 	// are still known when the phone said them.
 	TreeTooSlow bool
+	// SystemInFront: something of the phone's own, not App, is in front,
+	// and the driver names the app beneath it (an iPhone's Face ID or
+	// passcode prompt, an alert, a share sheet) or cannot tell what it is.
+	// A field on such a screen may take the phone's own passcode
+	// (policy.PhoneLockScreen).
+	SystemInFront bool
 }
 
 // Find returns the element with the given ref.
