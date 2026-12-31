@@ -199,6 +199,8 @@ func (s *raxSession) learn(els []raxElement) {
 // screen turns a page with the icons of the page before, and on 2026-12-31 a
 // virtual Duo's Podcasts had the object that was Contacts, and got its
 // identifier. A label that changed in place waits for the second push too.
+// It keeps the type, which such objects have in common, and which tells a
+// scroll area, whose rows are cut off at its edge.
 func (s *raxSession) fill(els []raxElement) ([]raxElement, bool) {
 	out := append([]raxElement(nil), els...)
 	s.mu.Lock()
@@ -207,13 +209,13 @@ func (s *raxSession) fill(els []raxElement) ([]raxElement, bool) {
 	for i := range out {
 		e := &out[i]
 		m, ok := s.meta[[2]uint64{uint64(e.Object.PID), e.Object.ID}]
+		if ok && e.Type == 0 {
+			e.Type = m.Type
+		}
 		if !ok || m.Label != e.Label {
 			known = false
 			e.Bare = true
 			continue
-		}
-		if e.Type == 0 {
-			e.Type = m.Type
 		}
 		if e.Ident == "" {
 			e.Ident = m.Ident
@@ -604,7 +606,7 @@ type raxElement struct {
 	Remote      bool // a view showing another process's elements
 	RemotePID   int  // that process
 	Children    int
-	Bare        bool // of a first push, and no walk or second push told its type and identifier
+	Bare        bool // of a first push, and no walk or second push told what it is now
 }
 
 func raxElementFrom(o *axpObject, ad axpDict, parent, depth int) (raxElement, []*axpObject) {

@@ -3390,6 +3390,14 @@ func (snap *snapshot) changed(cur *screen.Screen, p *prep) bool {
 	return false
 }
 
+// labelElsewhere reports whether an element of s with e's label lies in
+// another place than e.
+func labelElsewhere(s *screen.Screen, e screen.Element) bool {
+	return slices.ContainsFunc(s.Elements, func(o screen.Element) bool {
+		return o.Source != screen.SourceOCR && o.Label == e.Label && !near(o.Bounds, e.Bounds)
+	})
+}
+
 // relocate finds the element the agent knew as ref on the screen it last
 // saw, when the fresh screen gave that element another ref. Refs follow an
 // element's ancestry, which some drivers report differently from one read
@@ -3404,7 +3412,9 @@ func (snap *snapshot) changed(cur *screen.Screen, p *prep) bool {
 // matches one with an id too: an iPhone first gives a new screen's elements
 // without identifiers and types, a read that gets no more goes by those, and
 // the next read gives every one of them another ref. Not a notification,
-// whose id Pinky gives it, and which may lie where the app's element was.
+// whose id Pinky gives it, and which may lie where the app's element was;
+// and only when no other place on either screen has the label: a row that
+// moved up into the place of one that went ("Delete" on each) is another.
 func relocate(seen, cur *screen.Screen, ref int) (screen.Element, bool) {
 	if seen == nil || cur == nil {
 		return screen.Element{}, false
@@ -3415,11 +3425,15 @@ func relocate(seen, cur *screen.Screen, ref int) (screen.Element, bool) {
 	}
 	unknown := func(e screen.Element) bool { return e.Unidentified && e.ID == "" }
 	notification := func(e screen.Element) bool { _, ok := screen.NotificationApp(e.ID); return ok }
+	alone := !labelElsewhere(seen, old) && !labelElsewhere(cur, old)
 	// byID has the elements in its place that may be it by their id, and
 	// noID those whose id this read did not say; of each, any role and its.
 	var byID, noID struct{ same, any []screen.Element }
 	for _, e := range cur.Elements {
 		if e.Ref == 0 || e.Source == screen.SourceOCR || e.Label != old.Label || !near(e.Bounds, old.Bounds) {
+			continue
+		}
+		if !alone && (unknown(old) || unknown(e)) {
 			continue
 		}
 		m := &byID

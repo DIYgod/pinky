@@ -1,8 +1,12 @@
 package ios
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/DIYgod/pinky/internal/screen"
 )
@@ -113,7 +117,7 @@ func TestRAXFillReusedObject(t *testing.T) {
 	if known {
 		t.Error("a reused object counted as known")
 	}
-	if e := got[0]; e.Ident != "" || e.Type != 0 || !e.Bare {
+	if e := got[0]; e.Ident != "" || e.Type != xcIcon || !e.Bare {
 		t.Errorf("Podcasts got what Contacts was: ident %q, type %d, bare %v", e.Ident, e.Type, e.Bare)
 	}
 	if e := got[1]; e.Ident != "Files" || e.Type != xcIcon || e.Bare {
@@ -204,5 +208,55 @@ func TestLargestOutside(t *testing.T) {
 		if got := largestOutside(b, c.o); got != c.want {
 			t.Errorf("largestOutside(%v) = %v, want %v", c.o, got, c.want)
 		}
+	}
+}
+
+// A text that keeps changing makes the phone push a first tree over and
+// over: the read waits for a second one raxSecondPush in all, and then goes
+// by the newest.
+func TestRAXTreeWaitsOnce(t *testing.T) {
+	d := &Device{}
+	d.lastInput.Store(time.Now().Add(-2 * time.Second).UnixNano())
+	app := &axpObject{PID: 7, ID: 1, IsApp: true}
+	quit := make(chan struct{})
+	defer close(quit)
+	s := idleRAX()
+	s.answer = func(r axpRequest) (*axpResponse, error) {
+		if r.Type == axpReqFrontmostApp {
+			return &axpResponse{RequestType: r.Type, Result: app}, nil
+		}
+		<-quit // the walk waits behind the trees the phone builds
+		return nil, errors.New("test: over")
+	}
+	s.treeCh = make(chan struct{})
+	push := func(n int) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		now := time.Now()
+		s.tree = &raxTree{first: true, start: now, at: now, appPID: 7, els: []raxElement{{Object: app, Parent: -1},
+			{Object: &axpObject{PID: 7, ID: 2}, Label: fmt.Sprintf("%d s", n), IsElement: true, Visible: true}}}
+		close(s.treeCh)
+		s.treeCh = make(chan struct{})
+	}
+	push(0)
+	go func() {
+		for n := 1; ; n++ {
+			select {
+			case <-quit:
+				return
+			case <-time.After(raxSecondPush / 4):
+				push(n)
+			}
+		}
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*raxSecondPush)
+	defer cancel()
+	var trace []string
+	els, _, pushed, err := d.raxTree(ctx, s, &trace, nil)
+	if err != nil || !pushed || len(els) != 2 {
+		t.Fatalf("%d elements, pushed %v, %v: %q", len(els), pushed, err, trace)
+	}
+	if els[1].Label == "0 s" || !els[1].Bare {
+		t.Errorf("not the newest push: %+v", els[1])
 	}
 }

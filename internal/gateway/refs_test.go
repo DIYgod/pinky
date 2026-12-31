@@ -202,6 +202,26 @@ func TestRelocate(t *testing.T) {
 			t.Errorf("%s: got [%d], want [%d]", c.name, got, c.want)
 		}
 	}
+	// Rows with the same label, one of which went: the next one is in its
+	// place, or the row is the only one left there.
+	row := func(ref int, id string, y int) screen.Element {
+		e := at(ref, b, id, 10)
+		e.Bounds.Y = y
+		return e
+	}
+	for _, c := range []struct {
+		name      string
+		seen, cur []screen.Element
+	}{
+		{"the next row moved up", []screen.Element{row(7, "?", 100), row(8, "?", 200)}, []screen.Element{row(3, "b", 100)}},
+		{"rows moved up, no ids yet", []screen.Element{row(7, "a", 100), row(8, "b", 200), row(9, "c", 300)}, []screen.Element{row(3, "?", 100), row(4, "?", 200)}},
+		{"a row came above", []screen.Element{row(7, "?", 100)}, []screen.Element{row(3, "b", 100), row(4, "a", 200)}},
+		{"never an id", []screen.Element{row(7, "?", 100), row(8, "?", 200)}, []screen.Element{row(3, "?", 100)}},
+	} {
+		if e, ok := relocate(&screen.Screen{Elements: c.seen}, &screen.Screen{Elements: c.cur}, 7); ok {
+			t.Errorf("%s: got [%d], want none", c.name, e.Ref)
+		}
+	}
 	if _, ok := relocate(nil, &screen.Screen{}, 7); ok {
 		t.Error("found an element with no screen seen")
 	}

@@ -838,7 +838,11 @@ func (d *Device) raxTree(ctx context.Context, rax *raxSession, trace *[]string, 
 		if first == nil || first.start != t.start {
 			note("first push with new or unnamed elements, %v after the input", t.start.Sub(input).Round(time.Millisecond))
 			first = t
-			second = time.After(raxSecondPush)
+			if second == nil {
+				// Once a read: a text that keeps changing pushes a new
+				// tree each time, and would put the end off.
+				second = time.After(raxSecondPush)
+			}
 		}
 		return nil
 	}
