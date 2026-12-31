@@ -453,7 +453,7 @@ func (a *API) deviceView(d *device) gateway.DeviceView {
 	v := gateway.DeviceView{Info: d.info, Features: a.features(d)}
 	running := d.task != nil && !isFinished(d.task.view.State)
 	if running {
-		v.TaskID = d.task.view.ID
+		v.TaskID, v.OwnScreen = d.task.view.ID, !d.background
 	}
 	v.Paused = d.paused
 	v.Streaming = d.info.State == driver.StateOnline && !d.paused && d.streams > 0

@@ -61,6 +61,11 @@ type Device struct {
 	// that failed in a row.
 	doubt    *turnDoubt
 	readFail readFails
+	// windowPID is the app of the last read when its frame is smaller than
+	// the screen, else 0, and window what placeWindow made of it
+	// (axwindow.go).
+	windowPID int
+	window    windowState
 
 	// A phone with several displays (a foldable) shows one at a time; see
 	// display_info.go. two says the model has two screens, whatever its
@@ -200,7 +205,7 @@ type Device struct {
 	axMu        sync.Mutex
 	ax          *axSession
 	rax         *raxSession
-	raxErr      error // why rax could not connect, until raxFailedAt+raxRecheckFailures
+	raxErr      error // why rax could not connect, held for raxRecheckFailures or less (retryDial)
 	raxFailedAt time.Time
 
 	raxDialMu sync.Mutex // one remoteAXService dial at a time (raxReady)
@@ -422,11 +427,7 @@ func (d *Device) startStream(ctx context.Context) error {
 	d.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), restartTimeout+time.Duration(len(ids)-1)*nextDisplayWait)
 	defer cancel()
-	stop := func(m *media) {
-		c, cc := context.WithTimeout(context.Background(), 5*time.Second)
-		m.stop(c)
-		cc()
-	}
+	stop := func(m *media) { d.stopMedia(m, "restart") }
 	d.mu.Lock()
 	old, oldHID := d.m, d.hid
 	d.m, d.hid = nil, nil
@@ -454,7 +455,7 @@ func (d *Device) startStream(ctx context.Context) error {
 			}
 			m, err := start(ctx, d.link(), id)
 			if m != nil {
-				m.setLog(d.log)
+				m.setLog(d.logger().With("device", d.info.ID))
 				m.setProbe(&d.lastInput, hold, d.screenOffNow)
 			}
 			return m, err
@@ -499,6 +500,7 @@ func (d *Device) startStream(ctx context.Context) error {
 	probe := multi && !d.hidProbed
 	d.hidProbed = d.hidProbed || multi
 	d.mu.Unlock()
+	d.logger().Info("iphone: screen stream started", "device", d.info.ID)
 	if multi {
 		d.log.Info("iphone: streaming display", "device", d.info.ID, "display", m.display, "tried", ids,
 			"wanted", want, "shows", shows, "picture", fmt.Sprintf("%dx%d", pw, ph), "displays", describeDisplays(ds),
@@ -1146,14 +1148,28 @@ func swipeSteps(from, to screen.Point, dur time.Duration, w, h int) []driver.Dra
 }
 
 // edgeSwipe reports whether a swipe starts within a fiftieth of the
-// screen of one of its edges and moves away from it: a system gesture.
+// screen of one of its edges and moves away from it: a system gesture. From
+// the left, one that moves mostly sideways may start within a thirty-sixth
+// of an iPhone screen's shorter side, about 12 points (leftBand):
+// agents start a swipe back at x 30 or so (GitHub issue #470).
 func edgeSwipe(from, to screen.Point, w, h int) bool {
 	if w <= 0 || h <= 0 {
 		return false
 	}
 	mx, my := max(w/50, 1), max(h/50, 1)
 	return (from.Y >= h-my && to.Y < from.Y) || (from.Y < my && to.Y > from.Y) ||
-		(from.X < mx && to.X > from.X) || (from.X >= w-mx && to.X < from.X)
+		(from.X < leftBand(from, to, w, h) && to.X > from.X) || (from.X >= w-mx && to.X < from.X)
+}
+
+// leftBand is how wide the left edge is for a swipe from from to to. An
+// iPad's screen, less than 1.6 times as long as wide, keeps the fiftieth,
+// which is wide enough there.
+func leftBand(from, to screen.Point, w, h int) int {
+	band := max(w/50, 1)
+	if dy := to.Y - from.Y; to.X-from.X > max(dy, -dy) && max(w, h)*10 >= min(w, h)*16 {
+		band = max(band, min(w, h)/36)
+	}
+	return band
 }
 
 // edgeStart moves the start of an edge swipe (edgeSwipe) onto the edge it
@@ -1176,7 +1192,7 @@ func edgeStart(from, to screen.Point, w, h int) screen.Point {
 	if from.Y < my && to.Y-from.Y > best {
 		p, best = from, to.Y-from.Y // the top: as given
 	}
-	if from.X < mx && to.X-from.X > best {
+	if from.X < leftBand(from, to, w, h) && to.X-from.X > best {
 		p, best = screen.Point{X: 0, Y: from.Y}, to.X-from.X
 	}
 	if from.X >= w-mx && from.X-to.X > best {
@@ -1435,9 +1451,7 @@ func (d *Device) Close() error {
 		errs = append(errs, h.Close())
 	}
 	if m != nil {
-		c, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		errs = append(errs, m.stop(c))
-		cancel()
+		errs = append(errs, d.stopMedia(m, "closed"))
 	}
 	d.shotMu.Lock() // after a screenshot under way
 	if d.shot != nil {

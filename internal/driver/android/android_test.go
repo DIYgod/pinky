@@ -57,7 +57,7 @@ func TestParseKeyguardOpen(t *testing.T) {
 		"two that disagree": {swipe + "      secure=true\n", false},
 		"nothing":           {"", false},
 	} {
-		if open := parseKeyguardOpen(c.out); open != c.open {
+		if open, _ := parseKeyguardOpen(c.out); open != c.open {
 			t.Errorf("%s: open=%v", name, open)
 		}
 	}

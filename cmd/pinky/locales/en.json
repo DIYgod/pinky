@@ -7504,6 +7504,10 @@
       }
     }
   },
+  "mirrorInputDropped": "Not sent to the phone · pause a moment",
+  "@mirrorInputDropped": {
+    "description": "A small pill at the bottom of an iPhone's screen, on its page and in its own window, while what the person types or scrolls there does not reach the phone: they began while the picture was paused, and Pinky waits until they stop for half a second so that the phone does not get the end of a word. The window can be 184 points wide; the text wraps."
+  },
   "mirrorLocked": "{phone} is locked",
   "@mirrorLocked": {
     "description": "A pill over the dimmed mirror of a locked phone. phone is the phone's name. One line over the phone's picture: keep it short.",
@@ -7535,6 +7539,10 @@
   "mirrorOffline": "The phone went offline.",
   "@mirrorOffline": {
     "description": "Over the mirror when the phone disconnected."
+  },
+  "mirrorPaused": "Paused · point here to show it live",
+  "@mirrorPaused": {
+    "description": "A small pill at the bottom of an idle iPhone's screen, on the phone's page and in its own window, after a minute in which nobody used it: it shows the phone's last picture instead of the live screen, so that the iPhone's camera and microphone work and it can lock. Moving the pointer onto the picture shows it live again. The window can be 184 points wide; the text wraps."
   },
   "mirrorScreenLabel": "{phone} screen, live",
   "@mirrorScreenLabel": {
@@ -8542,6 +8550,20 @@
   "@phoneBannerInControl": {
     "description": "The bold start of the banner above the mirror while the person controls the phone; the rest follows in normal weight (phoneBannerPaused or phoneBannerHandBackHint). English ends with a space before the rest."
   },
+  "phoneBannerAndroidHandBack": "{agent} can resume after {delay} without input.",
+  "@phoneBannerAndroidHandBack": {
+    "description": "Above the mirror during a direct Android takeover with automatic hand-back enabled.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      },
+      "delay": {
+        "type": "String",
+        "example": "2 minutes"
+      }
+    }
+  },
   "phoneBannerPaused": "{agent} is paused.",
   "@phoneBannerPaused": {
     "description": "The banner above the mirror, after the bold phoneBannerInControl: the agent waits until the person hands the phone back.",
@@ -8609,6 +8631,46 @@
   "phoneHelperPasscode": "Enter the passcode on {phone}: iOS asks for it before Pinky on the iPhone can work. Then try again.",
   "@phoneHelperPasscode": {
     "description": "A toast after the person turned the screen (Rotate in ⋯ under the mirror) of an iPhone or iPad over CoreDevice: Pinky moved it to Pinky on the iPhone to turn it, and iOS asks on the phone for its passcode before Pinky on the iPhone starts. phone is the phone's name. WebDriverAgent is a name."
+  },
+  "phoneHiddenDetail": "{phone}'s own screen is hidden.",
+  "@phoneHiddenDetail": {
+    "description": "Under phoneHiddenTitle, on a phone's page and in its own window. phone is the phone's name.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "phoneHiddenFirst": "Show the phone's screen first.",
+  "@phoneHiddenFirst": {
+    "description": "The tooltip of what is off while the phone's own screen is hidden: Back, Home and Recents under it, and Take screenshot in ⋯."
+  },
+  "phoneHiddenShow": "Show once",
+  "@phoneHiddenShow": {
+    "description": "The button on the card in place of a hidden phone screen: shows the screen until the person leaves the page or window, or a task starts."
+  },
+  "phoneHiddenShowLabel": "Show {phone}'s screen once",
+  "@phoneHiddenShowLabel": {
+    "description": "The accessible name of phoneHiddenShow. phone is the phone's name.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "phoneHiddenTitle": "Waiting for a task",
+  "@phoneHiddenTitle": {
+    "description": "The card in place of the phone's own screen, hidden with phoneHideScreen, while no task runs: on its page, its tile in All phones (about 150 points wide) and in its own window."
+  },
+  "phoneHideScreen": "Hide the phone's own screen",
+  "@phoneHideScreen": {
+    "description": "A phone's switch in Settings › Phones and in ⋯ under the mirror, after Work in the background while that is on: this computer does not show the phone's own screen by itself."
+  },
+  "phoneHideScreenDesc": "Pinky's windows show and stream it only when you or a task need it.",
+  "@phoneHideScreenDesc": {
+    "description": "The line under phoneHideScreen; it is the phone's own screen. It names the windows as a browser may still show the screen through the web mirror. Kept short: the ⋯ menu just fits the smallest window."
   },
   "phoneKeyBack": "Back",
   "@phoneKeyBack": {
@@ -11391,6 +11453,22 @@
   "settingsSafetyProtections": "Protections",
   "@settingsSafetyProtections": {
     "description": "Settings › Safety: the accessibility label of the switches below the blocked apps (Read-only mode, Unlock from this computer, Hide codes from agents)."
+  },
+  "settingsSafetyAndroidHandBack": "Hand Android phones back automatically",
+  "@settingsSafetyAndroidHandBack": {
+    "description": "Settings › Safety switch for direct takeovers on Android."
+  },
+  "settingsSafetyAndroidHandBackDesc": "If you take over first, the agent can resume after you stop. If the agent asks for help first, you hand back manually.",
+  "@settingsSafetyAndroidHandBackDesc": {
+    "description": "Under the Android hand-back switch, distinguishing a takeover from a request for help."
+  },
+  "settingsSafetyHandBackAfter": "Hand back after",
+  "@settingsSafetyHandBackAfter": {
+    "description": "Settings › Safety delay for automatic hand-back."
+  },
+  "settingsSafetyHandBackAfterDesc": "Input on the phone or mirror restarts the wait. Locking the phone, turning the screen off or losing touch detection cancels it.",
+  "@settingsSafetyHandBackAfterDesc": {
+    "description": "Under the hand-back delay, explaining which input restarts it."
   },
   "settingsSafetyReadOnly": "Read-only mode",
   "@settingsSafetyReadOnly": {

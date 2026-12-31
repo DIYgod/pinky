@@ -76,6 +76,7 @@ func runDaemon(args []string) error {
 	rg.G.SetSmallerRecordings(s.SmallerRecordings)
 	rg.G.SetRetention(s.KeepDays)
 	rg.G.SetWiFi(s.IOSWiFi)
+	rg.G.SetAndroidHandBack(s.AndroidHandBackDelay())
 	tctx, tstop := context.WithCancel(context.Background())
 	defer tstop()
 	tel := startTelemetry(tctx, rg, c.Crashes, s, "daemon", c.Fake, c.Log)
@@ -190,6 +191,9 @@ func startGateway(c gatewayConfig) (*runningGateway, error) {
 			return nil, err
 		}
 		return nil, fmt.Errorf("listen on %s: %w", dirs.Socket(), err)
+	}
+	if ln.DataErr != nil {
+		log.Warn("no second socket in the data folder: agents and commands may not find Pinky after a new login", "data", dirs.Data, "err", ln.DataErr)
 	}
 	pol, err := policy.Load(dirs.Rules(), dirs.Apps())
 	if err != nil {

@@ -2,6 +2,10 @@
 
 The person gives Pinky's own agent (Ask Pinky) a task to run at set times: once, every day, on weekdays, on some days of the week, or every few hours. A task may carry a condition ("tell me only if it will rain"): it runs every time, but the person hears of it only when the condition holds. This note records how it works on the computer and on Android, what happens when nobody watches, and why the iPhone has no schedules of its own.
 
+If saving a new or edited schedule fails, the scheduler keeps the previous list and sends no change notification. Retrying a new schedule saves it only once. Deleting, pausing and resuming work the same way. How a run ended is kept in memory even when it cannot be written, as the run did happen. Run `go test ./internal/schedule -run 'TestSaveWriteFailure|TestDeletePauseWriteFailure'` to check this with a temporary file.
+
+If the person edits a task or changes its phone during a run, the notification names the task and phone that ran. The saved edits apply to future runs. Check this with `go test ./internal/schedule -run TestReportAfterEditingTaskAndPhone` using a temporary file.
+
 ## Pieces
 
 | Piece | Where | What it does |
@@ -17,8 +21,10 @@ The person gives Pinky's own agent (Ask Pinky) a task to run at set times: once,
 
 - **Repeat**: `once` (a date and a time), `daily`, `weekdays`, `weekly` (days), each at up to 12 times a day, or `interval` (every 1, 2, 3, 4, 6, 8 or 12 hours from a first time to the end of each day).
 - **Zone**: the IANA time zone the times are in. Desktop Pinky saves the computer's; the phone names its own in every command, because Go on Android knows no local zone. A schedule keeps its zone when the person travels; a new one takes the current zone.
-- **Condition** and **cooldown**: the agent says in finish whether the condition holds (`Run.Met`). The person is told only when it holds, and at most once per cooldown (none, an hour, a day).
+- **Condition** and **cooldown**: the agent says in finish whether the condition holds (`Run.Met`). The person is told only when it holds, and at most once per cooldown (none, an hour, a day). If the condition changes during a run, its result stays in the history and is reported under the old condition. It does not count as a match or start a cooldown for the new one.
 - **Paused**: kept, but never due. Run now still works.
+- **Starting a run**: after the host checks the phone, the store checks that the schedule still exists, is active and has not passed that time. A pause, edit, deletion or another tick during the check can therefore prevent a run or skip. If recording the start fails, the task does not run and the time stays due, keeping how long it has waited; the failure is logged.
+- **Retrying a skip**: if saving a skip fails, the next tick checks again without restarting the wait for a busy or disconnected phone. A time already missed gets no new grace period. Run `go test ./internal/schedule -run TestSkipWriteFailureKeepsTheWait` with a fake phone and a temporary file.
 - **Runs**: the last 10, newest first, each with how it ended, its summary, steps and cost. `LastMet` keeps the last run whose condition held even after it drops out of the 10.
 
 Saving a schedule moves its cursor to now, so that an edit never runs a time that was due before it.
@@ -38,10 +44,10 @@ A run started by a schedule is **unattended**; Run now is not (the person presse
 
   | Reason | Desktop | Android | What happens |
   | --- | --- | --- | --- |
-  | `locked` | The phone reports locked | Screen off or keyguard showing, unless the background screen is set up ([below](#only-while-the-phone-is-free)) | Skipped at once. Pinky never unlocks a phone, turns its screen on, or types a PIN for a schedule, not even while the person lets Pinky unlock the phone without asking: the gateway does not use an unlock window for an unattended run (`AgentInfo.Unattended`, through `ConnectUnattended`; [gateway.md](gateway.md#unlock-without-asking)), so a phone that locks during one stops it as before. |
+  | `locked` | The phone reports locked, or is an iPhone that has to be unlocked before Pinky can connect to it (locked on Wi-Fi, or locked as Pinky prepares it) | Screen off or keyguard showing, unless the background screen is set up ([below](#only-while-the-phone-is-free)) | Skipped at once. Pinky never unlocks a phone, turns its screen on, or types a PIN for a schedule, not even while the person lets Pinky unlock the phone without asking: the gateway does not use an unlock window for an unattended run (`AgentInfo.Unattended`, through `ConnectUnattended`; [gateway.md](gateway.md#unlock-without-asking)), so a phone that locks during one stops it as before. |
   | `in_use` | The person took over | Screen on, unlocked, touched less than 60 s ago | Waits up to 15 minutes, looking again every minute, then skipped. |
   | `busy` | Another task or agent has the phone | Another task runs, or an [agent on the phone](standalone-phone.md#agents-on-this-phone) has it | Waits up to 15 minutes, then skipped. |
-  | `offline` | Not connected, paused, connecting or waiting for setup | (never) | Skipped at once. |
+  | `offline` | Not connected, paused, connecting or waiting for setup | (never) | Waits up to 3 minutes (`DefaultConnect`), looking again every minute, then skipped: Pinky may be connecting to the phone after it starts, the computer wakes or Wi-Fi drops. Not longer, so that the person hears soon of a phone that is away and can still run the task. |
   | `no_key` | No model or key | No key for the model service | Skipped at once. |
   | `no_phone` | The phone is no longer Pinky's | (never) | Skipped at once. |
   | `off` | Ask Pinky turned off | On-phone mode turned off | Skipped at once. |
@@ -61,6 +67,8 @@ A scheduled task is a task of Pinky's own agent like any other, so the person ca
 
 `Store.Finish` decides (`Run.Notify`): every unattended run is told, except one the person stopped, one whose condition did not hold, and one whose condition held again within the cooldown. Run now is never told (they watch it). Every run, told or not, stays in the schedule's last runs.
 
+If a daily cooldown would end at a time the clocks skip, it moves forward just like a scheduled run. In New York, a notification at 02:30 the day before the spring change allows the next one from 03:30 on the day of the change. An hourly cooldown still counts elapsed minutes. Run `go test ./internal/schedule -run TestCooldownAcrossAClockChange` to check both.
+
 - **Desktop**: a system notification titled with the task, saying how it went ("Done", "Condition met", "Skipped: the phone was locked") and the summary. Clicking it opens the schedule. While Pinky's window is in front, a toast instead.
 - **Android**: a notification on the "Scheduled tasks" channel, which opens the schedule. The core queues it in `State.Notices` until the app says it posted it (`notice_seen`), so a notice survives the app's screen being closed.
 
@@ -70,7 +78,7 @@ Desktop Pinky runs schedules **while it runs**, with its window closed too. The 
 
 When Pinky is not running, or the computer sleeps, nothing runs. When it starts or wakes:
 
-- a time missed by up to 30 minutes (`DefaultGrace`) runs late; when the phone is busy or in use then, also with another late time's task, it waits its 15 minutes from when Pinky found it, not from when it was due;
+- a time missed by up to 30 minutes (`DefaultGrace`) runs late; when the phone is busy or in use then, also with another late time's task, it waits its 15 minutes from when Pinky found it, not from when it was due (the 3 minutes for a phone that Pinky is still connecting to count from then too);
 - older times are not run: the latest of them is recorded and told as skipped (`not_running`), with the number of times missed, so the person knows rather than finding a run at an odd hour.
 
 ## Android

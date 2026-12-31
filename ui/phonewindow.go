@@ -32,7 +32,9 @@ import (
 // its one bitmap, which each window's renderer uploads for itself. Input
 // goes through mirrorInput, as on the page: a touch takes over and pauses
 // the agent. The mirror stays open while the window shows it, also with
-// the main window hidden, minimized or on another page (inWindow).
+// the main window hidden, minimized or on another page (inWindow). An idle
+// iPhone's holds its last picture once nobody uses it, as its page does
+// (pageStill).
 //
 // The screen fills the window but for the keys under it, at its own
 // aspect: the window keeps that shape, settling to it after the person
@@ -47,6 +49,7 @@ import (
 type phoneWin struct {
 	win    *mygo.Window // nil in tests, which have no windows
 	mirror *mirror      // the mirror it shows, nil while the phone is not live
+	seen   bool         // its last build showed the mirror to the person (pageStill)
 	aspect float32      // the screen's aspect the window is shaped for
 	last   [2]int       // the content size it last had the window take
 	resize int          // counts the person's resizes, to settle after the last
@@ -95,6 +98,7 @@ func (a *app) openPhoneWindow(id string) {
 		pw.aspect = m.aspect(*d)
 	}
 	a.phoneWins[id] = pw
+	delete(a.bg.once, screenAt{id, onWindow}) // the last window's
 	if a.main == nil {
 		return // tests have no windows
 	}
@@ -162,9 +166,13 @@ func (a *app) setWindowOnTop(id string, on bool) {
 // keeps it or lets it go (sweepMirrors).
 func (a *app) dropWindowMirror(pw *phoneWin) {
 	m := pw.mirror
-	pw.mirror = nil
+	pw.mirror, pw.seen = nil, false
 	if m == nil {
 		return
+	}
+	m.windowOn = false
+	if m.inputOn == onWindow {
+		a.liftFinger(m)
 	}
 	if a.main != nil && a.main.IsVisible() && !a.main.IsMinimized() {
 		a.main.Invalidate()
@@ -314,6 +322,7 @@ func (a *app) phoneWindowView(c *mg.Context, id string) {
 	if c.Shortcut(mg.Cmd, mg.KeyW) {
 		a.post(func() { a.closePhoneWindow(id) })
 	}
+	a.quitKey(c)
 	if pw.title != d.Info.Name {
 		pw.title = d.Info.Name
 		if pw.win != nil {
@@ -345,9 +354,26 @@ func (a *app) phoneWindowView(c *mg.Context, id string) {
 func (a *app) phoneWindowScreen(c *mg.Context, pw *phoneWin, d gateway.DeviceView, room [2]float32) {
 	p := pal(c)
 	id := d.Info.ID
-	m := a.mirrorFor(id)
-	pw.mirror = m
 	t := a.taskOf(id)
+	if a.screenHidden(d, t, onWindow) {
+		a.dropHiddenScreens()
+		_, _, sw, sh := fitBezel(pw.aspect, room[0], room[1], 0)
+		_, inner := bezelRadius(bezelOf(d), sw, sh, 0)
+		mg.Box(c.Key("win-hidden-"+id)).Size(sw, sh).Shrink(0).Radius(inner).Border(1, p.line2).
+			Label(locales.PhoneScreenLabel(d.Info.Name)).Children(func() { a.hiddenScreen(c, d, t, inner, onWindow) })
+		return
+	}
+	if m := a.mirrors[id]; m != nil && !a.unseen && !pw.seen {
+		m.usedAt, m.gaveUp = time.Now(), time.Time{} // the window opened, or shows again
+	}
+	pw.seen = !a.unseen
+	var m *mirror
+	if a.pageStill(d, t) {
+		m = a.stillFor(id)
+	} else {
+		m = a.mirrorFor(id)
+	}
+	pw.mirror = m
 	// The window shows the phone's own screen. While an agent works on a
 	// background display, its steps are on that display, not here.
 	shown := t
@@ -428,8 +454,13 @@ func (a *app) phoneWindowBar(c *mg.Context, d gateway.DeviceView, live bool, wid
 		var want controlText
 		pin := true // Keep on top, which a bar short of room leaves out
 		if live {
-			a.phoneKeys(c, d, winKey, "")
-			want, _ = a.controlFor(d, a.taskOf(id))
+			t := a.taskOf(id)
+			off := ""
+			if a.screenHidden(d, t, onWindow) {
+				off = locales.PhoneHiddenFirst()
+			}
+			a.phoneKeys(c, d, winKey, off)
+			want, _ = a.controlFor(d, t)
 		}
 		if want != (controlText{}) {
 			// The banner's bold start says who has the phone, where the bar

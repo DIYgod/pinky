@@ -68,6 +68,7 @@ func (s Settings) clone() Settings {
 	s.BlockedApps = append([]BlockedApp(nil), s.BlockedApps...)
 	s.PilotModels = maps.Clone(s.PilotModels)
 	s.PilotURLs = maps.Clone(s.PilotURLs)
+	s.HidePhoneScreen = maps.Clone(s.HidePhoneScreen)
 	return s
 }
 
@@ -299,6 +300,12 @@ func (a *app) settingsSafety(c *mg.Context) {
 				a.applyReadOnly(st.ReadOnly)
 			}
 		})
+		a.toggleRow(c, "android-hand-back", locales.SettingsSafetyAndroidHandBack(), locales.SettingsSafetyAndroidHandBackDesc(), false, &st.AndroidHandBack)
+		if st.AndroidHandBack {
+			limitRow(c, "hand-back-delay", locales.SettingsSafetyHandBackAfter(), locales.SettingsSafetyHandBackAfterDesc(), false,
+				[]int{1, 2, 5}, int(st.AndroidHandBackDelay()/time.Minute), locales.AskMinutes,
+				func(v int) { st.AndroidHandBackMinutes = v; a.changed() })
+		}
 		desc := locales.SettingsSafetyUnlockDescOther()
 		switch runtime.GOOS {
 		case "darwin":
@@ -437,6 +444,7 @@ func (a *app) settingsPhones(c *mg.Context) {
 				a.windowSettingsRow(c, d)
 				if d.Features.Background {
 					a.backgroundRow(c, d, false)
+					a.hideScreenRow(c, d)
 				}
 				a.trafficRow(c, d, false)
 				a.connectionRows(c, d)

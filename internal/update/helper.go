@@ -66,6 +66,10 @@ type helperJob struct {
 
 // helperProc is a process the helper started or follows.
 type helperProc interface {
+	Pid() int
+	// Ended is how it exited, for the log ("exit status 2"), once Done is
+	// closed; "" when that is not known.
+	Ended() string
 	// Done is closed once the process has exited.
 	Done() <-chan struct{}
 	Kill() error
@@ -82,8 +86,10 @@ type helperOps struct {
 	version func(exe string) (string, error)
 	// start starts Pinky with its arguments and Pinky's own variables.
 	start func(exe string, args, env []string) (helperProc, error)
-	// watch follows a running process by its pid.
-	watch func(pid int) helperProc
+	// watch follows a running process by its pid; one that is gone is
+	// done. An error says the system did not let the helper look, so
+	// whether the process runs is not known.
+	watch func(pid int) (helperProc, error)
 	// snapshot saves what the installer changes besides the files (the
 	// uninstall entry in Settings › Apps) and returns what puts it back.
 	snapshot func() (restore func() error)
@@ -243,9 +249,14 @@ func runHelper(j helperJob, ops helperOps) error {
 // launched (took the gateway's lock) exits first, or when nothing launches
 // within the job's wait, or soon after the process it started exits
 // without anyone having launched. It returns the launched process.
+//
+// A launched process it cannot follow is not taken for one that exited
+// (GitHub issue #479: a new version that logged it was up was put back in
+// the same second): it tries again, and has the job's wait to come up.
 func (h *helper) waitUp(p helperProc) (helperProc, string) {
 	deadline := time.Now().Add(h.job.Wait)
 	var launched helperProc
+	var lost error // why the launched process cannot be followed
 	var exitedAt time.Time
 	for {
 		if exists(h.path("started")) {
@@ -254,7 +265,16 @@ func (h *helper) waitUp(p helperProc) (helperProc, string) {
 		if launched == nil {
 			if data, err := os.ReadFile(h.path("launched")); err == nil {
 				if pid, err := strconv.Atoi(strings.TrimSpace(string(data))); err == nil && pid > 0 {
-					launched = h.ops.watch(pid)
+					if pid == p.Pid() {
+						launched = p // followed since it started
+					} else if w, err := h.ops.watch(pid); err == nil {
+						launched, lost = w, nil
+					} else {
+						if lost == nil {
+							h.say("the new version runs as pid %d, which cannot be followed: %v", pid, err)
+						}
+						lost = err
+					}
 				}
 			}
 		}
@@ -264,18 +284,26 @@ func (h *helper) waitUp(p helperProc) (helperProc, string) {
 			select {
 			case <-launched.Done():
 				if !exists(h.path("started")) {
+					h.say("the new version (pid %d) is gone: %s", launched.Pid(), endedWords(launched))
 					return launched, "didn't start: it exited before it was up"
 				}
 			default:
 			}
 		case now.After(deadline):
+			if lost != nil {
+				h.say("the new version could not be followed, nor stopped: it may still be running")
+			}
 			return nil, fmt.Sprintf("didn't start within %s", h.job.Wait)
+		case lost != nil:
+			// Another process than the one started: that one's end says
+			// nothing.
 		default:
 			select {
 			case <-p.Done():
 				if exitedAt.IsZero() {
 					exitedAt = now
 				} else if now.Sub(exitedAt) > helperGrace {
+					h.say("the new version (pid %d) exited without launching: %s", p.Pid(), endedWords(p))
 					return nil, "didn't start: it exited"
 				}
 			default:
@@ -283,6 +311,13 @@ func (h *helper) waitUp(p helperProc) (helperProc, string) {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+}
+
+func endedWords(p helperProc) string {
+	if how := p.Ended(); how != "" {
+		return how
+	}
+	return "how it exited is not known"
 }
 
 // rollBack puts the old version back after the new one did not work: it

@@ -85,20 +85,23 @@ func startVideoStream(ctx context.Context, svc *cdService, recvIP string, recvPo
 // device stays "observed remotely", with the screen-sharing indicator on and
 // its camera and microphone blocked. The device often drops the channel while
 // stopping, which means it worked.
-func stopMediaStreams(ctx context.Context, svc *cdService) error {
-	_, err := svc.invoke(ctx, featureStopMediaStream, actionMediaStreamStop, map[string]any{"stopAll": true})
+//
+// A connection that was closed before looks the same, so answered says
+// whether the phone replied.
+func stopMediaStreams(ctx context.Context, svc *cdService) (answered bool, err error) {
+	_, err = svc.invoke(ctx, featureStopMediaStream, actionMediaStreamStop, map[string]any{"stopAll": true})
 	if err != nil && isClosedErr(err) {
-		return nil
+		return false, nil
 	}
-	return err
+	return err == nil, err
 }
 
 // stopMediaStreamsFresh stops the streams on a connection of its own, for when
 // the one that started them is gone.
-func stopMediaStreamsFresh(ctx context.Context, entry goios.DeviceEntry) error {
+func stopMediaStreamsFresh(ctx context.Context, entry goios.DeviceEntry) (answered bool, err error) {
 	svc, err := dialCoreDevice(entry, displayService)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer svc.Close()
 	return stopMediaStreams(ctx, svc)

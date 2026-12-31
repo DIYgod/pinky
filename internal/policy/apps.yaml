@@ -49,7 +49,10 @@ finance:
     - com.discoverfinancial.mobile
     - com.usbank.mobilebanking
     - com.pnc.ecommerce.mobile
-    - com.td
+    - com.td                            # TD Canada (Android)
+    - com.td.*                          # TD Canada (iOS), Easy Trade, MySpend
+    - com.tdbank                        # TD Bank (US)
+    - com.tdbank.*
     - com.ally.MobileBanking
     - com.sofi.mobile
     - com.chime.android
@@ -68,6 +71,17 @@ finance:
     - com.bnpparibas.*
     - com.santander.*
     - es.bbva.*
+    # Canadian banks (checked in both app stores)
+    - com.rbc.mobile.android
+    - com.rbc.mobilebanking             # RBC Mobile (iOS)
+    - com.scotiabank.*
+    - com.bmo.*
+    - com.cibc.*
+    - com.CIBC.*                        # CIBC (iOS)
+    - ca.tangerine.*
+    - ca.bnc.*                          # National Bank of Canada
+    - com.desjardins.mobile
+    - com.desjardins.disnat             # Desjardins' brokerage (iOS)
     # Chinese banks: Android package, then iOS bundle id where they differ
     # (checked in Xiaomi's and Tencent's app stores and Apple's lookup)
     - com.icbc
@@ -129,6 +143,8 @@ finance:
     # Brokerages and crypto
     - com.robinhood.android
     - com.robinhood.release.Robinhood
+    - com.wealthsimple.*
+    - com.questrade.*
     - com.fidelity.android
     - com.schwab.mobile
     - com.etrade.mobilepro.activity

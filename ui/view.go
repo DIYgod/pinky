@@ -17,7 +17,10 @@ func iconPNG() []byte { return assets.Icon256 }
 func (a *app) view(c *mg.Context) {
 	p := applyTheme(c)
 	a.buildSeq++
-	a.unseen = c.WindowHidden() || time.Since(a.hidAt) < hideSettle
+	// A window made hidden (Options.Hidden) reads as showing until its first
+	// frame is drawn, and builds none after that while it stays hidden: a
+	// stream this build opened would stay open (issue #469).
+	a.unseen = c.WindowHidden() || a.opt.Hidden && !a.shownOnce || time.Since(a.hidAt) < hideSettle
 	for _, msg := range a.toasts {
 		c.Toast(msg)
 	}
@@ -25,6 +28,7 @@ func (a *app) view(c *mg.Context) {
 	if c.Shortcut(mg.Cmd, mg.KeyW) && a.main != nil {
 		a.main.Hide()
 	}
+	a.quitKey(c)
 	// Where the window shows its material, the root draws no background
 	// and the sidebar none of its own: the material is the sidebar's.
 	if c.Vibrancy() {
@@ -58,6 +62,8 @@ func (a *app) view(c *mg.Context) {
 	a.phoneWiFiDialog(c)
 	a.schedDialog(c)
 	a.liteDialog(c)
+	a.leaveHiddenScreens(false)
+	a.dropHiddenScreens()
 	a.sweepMirrors()
 	// A QR pairing lasts while its step shows, and a recording plays while
 	// Activity does.

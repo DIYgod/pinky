@@ -13,7 +13,7 @@ import (
 // app's own passcode keypad are refused on a phone whatever the switch
 // says, and on a virtual phone until the person turns on
 // VirtualCredentials (Settings › Safety). An iPhone in a virtual machine
-// counts as a virtual phone there.
+// goes by the switch too, but its own passcode stays refused.
 func TestVirtualCredentials(t *testing.T) {
 	g, dev := newTestGateway(t)
 	labels := []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "FaceID", "0", "Delete"}
@@ -90,7 +90,11 @@ func TestVirtualCredentials(t *testing.T) {
 		t.Fatalf("typing without ref on a virtual phone, switch on: %+v", res)
 	}
 
-	// An iPhone in a virtual machine (vphone), switch on: goes through.
+	// An iPhone in a virtual machine (vphone), switch on: goes through in an
+	// app. The home screen may ask for its own passcode.
+	if res := s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}); res.Status != StatusSettled {
+		t.Fatalf("launch: %+v", res)
+	}
 	dev.SetVirtual(false)
 	dev.SetVirtualMachine(true)
 	for deadline := time.Now().Add(3 * time.Second); g.Devices()[0].Info.Virtual || !g.Devices()[0].Info.VirtualMachine; time.Sleep(10 * time.Millisecond) {
@@ -100,5 +104,24 @@ func TestVirtualCredentials(t *testing.T) {
 	}
 	if res := typePassword(); refused(res) || res.Status == StatusBlocked {
 		t.Fatalf("a virtual machine's password field, switch on: %+v", res)
+	}
+	if res := tapKey(); refused(res) || res.Status == StatusBlocked {
+		t.Fatalf("a virtual machine's hidden keypad, switch on: %+v", res)
+	}
+	if res := typeUnfocused(); refused(res) {
+		t.Fatalf("typing without ref on a virtual machine, switch on: %+v", res)
+	}
+
+	// Its own passcode, which the screen names: refused all the same.
+	dev.SetOverlay(append(els, screen.Element{Role: screen.RoleText, Label: "Enter iPhone Passcode", Source: screen.SourceTree,
+		Bounds: screen.Rect{X: 100, Y: 400, W: 800, H: 80}}))
+	if res := typePassword(); !refused(res) {
+		t.Fatalf("typed a virtual machine's own passcode: %+v", res)
+	}
+	if res := tapKey(); !refused(res) {
+		t.Fatalf("tapped a virtual machine's own passcode: %+v", res)
+	}
+	if res := typeUnfocused(); !refused(res) {
+		t.Fatalf("typed a virtual machine's own passcode without ref: %+v", res)
 	}
 }

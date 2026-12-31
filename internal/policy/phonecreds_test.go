@@ -55,7 +55,7 @@ func TestPhoneCredentials(t *testing.T) {
 	if v := e.Evaluate(virtual(pw)); v.Decision != Deny || v.Rule != RuleCredentials {
 		t.Fatalf("on, a virtual phone without VirtualCredentials: %+v", v)
 	}
-	if e.CredentialTypingAllowed(false) {
+	if e.CredentialTypingAllowed(pw) {
 		t.Fatal("the hidden keypad and unknown focus are lifted on a phone")
 	}
 	if v := e.Evaluate(Input{Op: OpType, App: app, Text: "hi", Target: field("Name")}); v.Rule == RuleCredentials {

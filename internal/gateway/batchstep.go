@@ -448,7 +448,7 @@ func (g *Gateway) swipeUntil(ctx context.Context, l *lease, c Call, a Action, lo
 				return r
 			}
 		}
-		if r.IsError() || r.Status != StatusSettled {
+		if r.stopBatch() {
 			if swipes > 0 {
 				r.Message = strings.TrimSpace(fmt.Sprintf("%s without “%s” appearing; then swipe %d: %s",
 					swipedTimes(a, swipes), until, swipes+1, r.Message))

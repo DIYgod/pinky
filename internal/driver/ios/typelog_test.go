@@ -37,6 +37,14 @@ func TestLogType(t *testing.T) {
 		t.Errorf("log %q has an error without one", line)
 	}
 
+	// "cleared" alone does not say whether the clipboard was empty before or
+	// could not be read, and so was lost.
+	buf.Reset()
+	d.logType(TypeStats{Method: "paste", Saved: "unreadable", Restore: "cleared"}, nil)
+	if line := buf.String(); !strings.Contains(line, "saved=unreadable") || !strings.Contains(line, "restore=cleared") {
+		t.Errorf("log %q lacks what was saved of the clipboard", line)
+	}
+
 	buf.Reset()
 	d.logType(TypeStats{Method: "paste"}, notTakenError("paste", "SecretApp"))
 	if line := buf.String(); !strings.Contains(line, `err="not taken"`) || strings.Contains(line, "SecretApp") {
@@ -58,7 +66,10 @@ func TestTypeErrKind(t *testing.T) {
 		{fmt.Errorf("%w. (note)", &refocusError{tapped: true, why: "the field still has no focus"}), "refocus failed after a tap: the field still has no focus"},
 		{errFocusLost, "focus lost"},
 		{fmt.Errorf("%w; Return was not pressed", errUnfocused), "unfocused"},
+		{fmt.Errorf("%w; Return was not pressed", errUnfocusedShown), "unfocused, text shown"},
+		{errUnfocusedKeyboard, "unfocused, keyboard was showing"},
 		{fmt.Errorf("x: %w", driver.ErrConnDropped), "connection dropped"},
+		{fmt.Errorf("%w; Return was not pressed", errOtherApp), "another app in front"},
 		{errors.New("something else"), "other"},
 	} {
 		if got := typeErrKind(c.err); got != c.want {

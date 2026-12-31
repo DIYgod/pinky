@@ -195,6 +195,11 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 	if !ok {
 		return nil, err // nil without usbmuxd: CheckHost says what to install
 	}
+	if err := ctx.Err(); err != nil {
+		// Out of time before any phone was asked: that says nothing about
+		// them (GitHub issue #479).
+		return nil, err
+	}
 	entries := p.entries(list)
 	p.noteWiFiListing(entries)
 	out := make([]driver.Info, len(entries))
@@ -333,7 +338,12 @@ func (p *Provider) inspected(ctx context.Context, e goios.DeviceEntry) driver.In
 	}
 	info := inspect(ctx, e)
 	if ctx.Err() != nil {
-		return info // cut short; do not remember it
+		// Cut short; do not remember it. What the phone was before still
+		// holds, rather than that it does not answer.
+		if ok && k.key == key {
+			return k.info
+		}
+		return info
 	}
 	p.mu.Lock()
 	if p.known == nil {

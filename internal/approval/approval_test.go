@@ -183,3 +183,27 @@ func TestWaitDecidedAsTimeRunsOut(t *testing.T) {
 		}
 	}
 }
+
+// TestForget: a decided approval that is forgotten holds the device no
+// more and its id reads as expired; open ones and others stay.
+func TestForget(t *testing.T) {
+	c := New(Options{Timeout: time.Minute})
+	b := Binding{Device: "pixel", Tool: "phone_handoff"}
+	done, open := c.Open(Request{Kind: KindHandoff, Binding: b}), c.Open(Request{Kind: KindHandoff, Binding: b})
+	if err := c.Decide(done.ID, AllowOnce, "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.Forget(func(i Info) bool { return i.Binding.Device == "other" }); len(got) != 0 {
+		t.Fatalf("forgot %+v", got)
+	}
+	got := c.Forget(func(Info) bool { return true })
+	if len(got) != 1 || got[0].ID != done.ID || got[0].Note != "ok" {
+		t.Fatalf("forgot %+v", got)
+	}
+	if err := c.Check(done.ID, b); !errors.Is(err, ErrExpired) {
+		t.Fatalf("Check = %v", err)
+	}
+	if l := c.List(true); len(l) != 1 || l[0].ID != open.ID {
+		t.Fatalf("left %+v", l)
+	}
+}

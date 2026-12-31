@@ -455,13 +455,28 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 	if d.person {
 		first := !l.tookOverSeen
 		l.tookOverSeen = true
+		after := g.androidHandBack
+		auto := !l.handBackAt.IsZero()
 		g.mu.Unlock()
+		if auto {
+			status := StatusPaused
+			if first {
+				status = StatusTookOver
+			}
+			return g.withCurrentScreen(l, statusResult(status,
+				"The person is in control. Nothing was done. Call phone_handoff to wait. Pinky can hand control back after %s without input. Observe again before continuing.", approval.Human(after)))
+		}
 		if first {
 			return g.withCurrentScreen(l, statusResult(StatusTookOver,
 				"The person took over the phone. Nothing was done. Call phone_handoff to wait for control and their note."))
 		}
 		return g.withCurrentScreen(l, statusResult(StatusPaused,
 			"The person is in control and the agent is paused. Call phone_handoff to wait for control."))
+	}
+	if l.autoNotice {
+		// The target may belong to the screen before the takeover.
+		g.mu.Unlock()
+		return statusResult(StatusStale, "Nothing was done.")
 	}
 	if busy, ok := g.approvals.Busy(d.id); ok && busy.ID != approvalID {
 		g.mu.Unlock()
@@ -1043,11 +1058,11 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	readOnly := l.readOnly
 	fgAllowed := allowsLocked(l, fg)
 	prov := d.provider // discovery sets it again under g.mu
-	virtual := d.info.Virtual || d.info.VirtualMachine
+	virtual, machine := d.info.Virtual, d.info.VirtualMachine
 	g.mu.Unlock()
 	p.input = policy.Input{Device: d.id, App: fg, Screen: cur, TaskApps: apps, LongPress: a.LongPress,
 		ReadOnly: scope.Mode == ScopeReadOnly || readOnly, ReadOnlyAccess: scope.Mode == ScopeReadOnly,
-		AllowBlocked: fgAllowed, Virtual: virtual}
+		AllowBlocked: fgAllowed, Virtual: virtual, VirtualMachine: machine}
 	if scope.Mode == ScopeApps {
 		p.input.Scoped, p.input.ScopeApps = true, scope.Apps
 	}
@@ -1117,7 +1132,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			p.target = hitTest(cur, p.point)
 		}
 		p.hasPt = true
-		if res := g.onHiddenKeypad(a, p, cur, p.point, virtual); res != nil {
+		if res := g.onHiddenKeypad(a, p, cur, p.point); res != nil {
 			return p, res
 		}
 	case "type":
@@ -1145,7 +1160,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		} else if f, ok := cur.Focused(); ok {
 			p.target = &f
 			p.secret = policy.IsCredentialField(&f)
-		} else if credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(virtual) {
+		} else if credentialOnScreen(cur) && !g.policy.CredentialTypingAllowed(p.input) {
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
 				Message: "This screen has a password or code field and Pinky cannot tell which field has focus. Nothing was done. Pass ref to type into a specific field, or call phone_handoff for credentials."}
@@ -1190,7 +1205,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 		}
 		p.input.Move = screen.Point{X: p.to.X - p.from.X, Y: p.to.Y - p.from.Y}
 		p.input.Stroke = &policy.Stroke{From: p.from, To: p.to}
-		if res := g.onHiddenKeypad(a, p, cur, p.from, virtual); res != nil {
+		if res := g.onHiddenKeypad(a, p, cur, p.from); res != nil {
 			return p, res
 		}
 	case "pinch":
@@ -1214,7 +1229,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			return p, res
 		}
 		p.input.Stroke = &policy.Stroke{From: p.from, To: p.to}
-		if res := g.onHiddenKeypad(a, p, cur, p.from, virtual); res != nil {
+		if res := g.onHiddenKeypad(a, p, cur, p.from); res != nil {
 			return p, res
 		}
 	case "key":
@@ -1282,10 +1297,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 // unless the person allows typing credentials: a tap there enters their
 // passcode, and so may a swipe or drag that starts there, as a key may act
 // as soon as it is touched.
-func (g *Gateway) onHiddenKeypad(a Action, p *prep, cur *screen.Screen, at screen.Point, virtual bool) *Result {
+func (g *Gateway) onHiddenKeypad(a Action, p *prep, cur *screen.Screen, at screen.Point) *Result {
 	pad, ok := policy.HiddenKeypad(cur)
 	p.secret = ok && pad.Contains(at)
-	if !p.secret || g.policy.CredentialTypingAllowed(virtual) {
+	if !p.secret || g.policy.CredentialTypingAllowed(p.input) {
 		return nil
 	}
 	p.input.Target = p.target
@@ -2775,9 +2790,10 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 		key := hubKey(d.id, onBG)
 		opt.Frame = func(ctx context.Context) (image.Image, error) { return g.frameShot(ctx, key, dev) }
 	}
+	ask := g.askLock(d)
 	s, err := dev.Observe(ctx, opt)
 	if err != nil && video != nil {
-		video.readFailed(readTok)
+		video.readFailed(readTok, err)
 	}
 	if e, ok := dev.(driver.Ender); ok && err != nil && onBG {
 		if why := e.Ended(); why != nil {
@@ -2813,7 +2829,7 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 	}
 	if s == nil {
 		if video != nil {
-			video.readFailed(readTok)
+			video.readFailed(readTok, nil)
 		}
 		return nil, errors.New("the driver returned no screen")
 	}
@@ -2851,14 +2867,28 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 	g.mu.Unlock()
 	switch {
 	case video != nil && moved:
-		video.readFailed(readTok)
+		video.readFailed(readTok, nil)
 	case video != nil:
 		video.read(readTok, start, recordableScreen(g.policy, s) && !person)
 	}
 	// A background display is always unlocked; the phone's lock shows only
 	// on its own screen.
 	if !onBG && (s.Locked || !reporter) {
-		g.setLocked(d, s.Locked)
+		if !g.recordLock(d, s.Locked, ask) && s.Locked {
+			// A read takes a while: the phone may have been unlocked since
+			// it began, or locked during it. Only the phone can tell, and
+			// soon: the screen is read already.
+			g.mu.Lock()
+			if d.video != video && (d.lease == nil || d.lease.bg == nil) {
+				// A recording that started during the read did not hear of
+				// it, and may hold the lock screen.
+				g.pauseVideoLocked(d)
+			}
+			g.mu.Unlock()
+			lctx, lcancel := context.WithTimeout(ctx, freshLockTimeout)
+			g.checkLock(lctx, d)
+			lcancel()
+		}
 	}
 	return s, nil
 }
@@ -3102,8 +3132,8 @@ const unsettledMessage = "The screen kept changing (an animation or a live page)
 // of view, have none (GitHub issue #291). unplacedNote is the same for
 // other phones.
 const (
-	unplacedAppleNote = "Elements without @x,y have no position in this read: the %s's accessibility service did not answer, " +
-		"so Pinky read the screen another way, which places an element only by its text on the screen (one scrolled out of view has none). " +
+	unplacedAppleNote = "Elements without @x,y have no position in this read: the %s's accessibility service did not answer or, on an iPad, did not say where the app's window is, " +
+		"so Pinky placed elements only by their text on the screen (one scrolled out of view has none). " +
 		"To act on one, observe again, or tap by x and y from a screenshot (phone_observe screenshot: true)."
 	unplacedNote = "Elements without @x,y have no position in this read: the phone did not say where they are. " +
 		"To act on one, observe again, or tap by x and y from a screenshot (phone_observe screenshot: true)."

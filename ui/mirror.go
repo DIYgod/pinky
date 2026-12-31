@@ -35,11 +35,12 @@ type mirror struct {
 	gen     int
 	cancel  context.CancelFunc
 	player  *video.Player
-	bitmap  *mg.Bitmap   // the picture at its own size
-	frame   *video.Frame // the picture the bitmap shows
-	visible video.YUV    // the unpadded view of the frame, sharing its planes and strides
-	state   string       // "connecting", "playing", "failed", "still" (held: no stream, the last picture kept)
-	opening bool         // a try to open the stream is under way
+	bitmap  *mg.Bitmap      // the picture at its own size
+	frame   *video.Frame    // the picture the bitmap shows
+	visible video.YUV       // the unpadded view of the frame, sharing its planes and strides
+	panel   image.Rectangle // sideways panel inside the encoded frame, empty on normal displays
+	state   string          // "connecting", "playing", "failed", "still" (held: no stream, the last picture kept)
+	opening bool            // a try to open the stream is under way
 	err     error
 	retry   time.Time
 	used    int
@@ -89,12 +90,33 @@ type mirror struct {
 	wheelTick bool         // wheel's finger is gliding, a tick to come
 	pinch     *mirrorPinch // two fingers are down (mirrorpinch.go)
 	compose   string       // an input method's composition
+	downAt    screen.Point // where the finger of down is, for liftFinger
 
-	// pointerOn and lookedAt track recent pointer/input activity on the
-	// phone's page so a locked iPhone stays live while in use (pageStill).
+	// What the person does with the phone's page and its own window, for
+	// pageStill: whether the pointer is on the screen of each; lookedAt,
+	// when it last was or the last input came; and usedAt, when the views
+	// were last used: opened, their first picture shown, the pointer moved
+	// on the screen or onto it, input or another call to the phone, and
+	// the end of what kept them live (busy). A pointer that only rests on
+	// the screen does not count as use.
 	pointerOn bool
+	windowOn  bool
 	lookedAt  time.Time
-	lookDue   bool // timer pending to recheck pageStill after pageLookFor
+	usedAt    time.Time
+	busy      bool // a task, the person, a handoff or an unlock had the phone when pageStill last looked
+	pageSeq   int  // the last build of the main window that showed the phone's page
+	lookDue   bool // a timer is pending to look again (lookLater), at lookBy
+	lookBy    time.Time
+	waking    bool // a still's stream was opened again and has sent no picture yet
+	wasLocked bool // the phone was locked when pageStill last looked
+	// gaveUp is when restMirrors closed a locked phone's stream that had sent no picture
+	// for stillGiveUp; stillFor leaves it closed for restAfter.
+	gaveUp time.Time
+
+	// Input that a picture which was not live took (dropInput).
+	wokeAt    time.Time // the first picture after waking
+	droppedAt time.Time // the last input dropped, zero when none is left to wait for
+	dropTyped bool      // keys, text or scrolls among it, so a pill says so
 }
 
 // surface is where a mirror shows. One mirror, and its one stream, may show
@@ -127,6 +149,10 @@ func (a *app) mirrorFor(id string) *mirror {
 		return m
 	}
 	if m.state == "still" {
+		m.waking = m.bitmap != nil
+		if !m.dropping(time.Now()) {
+			m.droppedAt, m.dropTyped = time.Time{}, false // an earlier pause's
+		}
 		m.open()
 	}
 	if m.state == "failed" && !m.opening && time.Now().After(m.retry) && a.videoErr == nil {
@@ -150,21 +176,24 @@ const stillGiveUp = 10 * time.Second
 // its stream for a picture first. A stream nobody watches lets an iPhone
 // stop its display stream, and with it screen sharing, and lock.
 func (a *app) stillFor(id string) *mirror {
-	if m := a.mirrors[id]; m != nil && m.state == "still" {
+	if m := a.mirrors[id]; m != nil && m.state == "still" && (m.bitmap != nil || a.unseen) {
+		m.used = a.buildSeq
+		return m
+	}
+	if m := a.mirrors[id]; m != nil && m.state == "still" && time.Since(m.gaveUp) < a.restAfter {
 		m.used = a.buildSeq
 		return m
 	}
 	m := a.mirrorFor(id)
 	if m.bitmap == nil {
+		if wait := m.holdWait(); wait > 0 && m.state != "still" {
+			// The window may be covered before the picture comes, and
+			// build no more.
+			a.lookLater(m, wait)
+		}
 		return m
 	}
-	// A still opened again (its page, a task) whose stream fails or sends
-	// no new picture keeps the one it has.
-	since, wait := m.firstAt, stillAfter
-	if since.IsZero() {
-		since, wait = m.openedAt, stillGiveUp
-	}
-	if wait -= time.Since(since); wait > 0 && m.state != "failed" {
+	if wait := m.holdWait(); wait > 0 {
 		if !m.holdDue {
 			m.holdDue = true
 			gen := m.gen
@@ -182,6 +211,20 @@ func (a *app) stillFor(id string) *mirror {
 	return m
 }
 
+// holdWait is how much longer the mirror's stream runs before a still may
+// take its place. A still opened again (its page, a task) whose stream
+// fails or sends no new picture keeps the one it has.
+func (m *mirror) holdWait() time.Duration {
+	if m.state == "failed" {
+		return 0
+	}
+	since, wait := m.firstAt, stillAfter
+	if since.IsZero() {
+		since, wait = m.openedAt, stillGiveUp
+	}
+	return wait - time.Since(since)
+}
+
 // sweepMirrors lets go of the mirrors this build did not show, and of
 // all of them while nothing of the main window shows on screen (unseen). A phone's
 // own mirror that has a picture holds it, so that All phones shows it
@@ -189,6 +232,9 @@ func (a *app) stillFor(id string) *mirror {
 // gone or offline, close.
 func (a *app) sweepMirrors() {
 	for id, m := range a.mirrors {
+		if m.pageSeq != a.buildSeq {
+			m.pointerOn = false // the page went from under the pointer
+		}
 		if (m.used == a.buildSeq && !a.unseen) || a.inWindow(m) {
 			continue
 		}
@@ -213,6 +259,7 @@ const hideSettle = time.Second
 func (a *app) mainHid() {
 	a.hidAt = time.Now()
 	a.closeMirrors()
+	a.leaveHiddenScreens(true)
 	time.AfterFunc(hideSettle, func() { a.post(func() {}) })
 }
 
@@ -448,13 +495,17 @@ func (m *mirror) hold() {
 		m.player = nil
 		go p.Close()
 	}
-	m.state, m.err, m.opening, m.holdDue = "still", nil, false, false
+	m.state, m.err, m.opening, m.holdDue, m.waking = "still", nil, false, false, false
 	m.asleep.Store(false)
 }
 
 func (m *mirror) close() {
-	logf("pinky: mirror %s: closed", m.id)
-	m.a.logInfo(fmt.Sprintf("pinky: mirror %s: closed", m.id))
+	// One that never opened a stream has nothing to say: a window nobody
+	// sees makes and drops such mirrors at every build.
+	if m.gen > 0 {
+		logf("pinky: mirror %s: closed", m.id)
+		m.a.logInfo(fmt.Sprintf("pinky: mirror %s: closed", m.id))
+	}
 	m.closed = true
 	if m.cancel != nil {
 		m.cancel()
@@ -710,25 +761,36 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 		way = a.waitingWay(t, step)
 	}
 	scr := mg.Box(c).Fill().Radius(radius).Clip().Background(hex("#000000"))
-	if where == onPage && !m.agent {
-		// Keep a locked iPhone live while hovered and briefly after (pageStill).
+	if !tile && !m.agent {
+		// Keep an iPhone live while hovered and for a while after (pageStill).
 		// pageStill ran earlier in this build, so rebuild when hover changes.
+		was := &m.pointerOn
+		if where == onWindow {
+			was = &m.windowOn
+		}
 		on := scr.Hovered()
-		if on || m.pointerOn {
+		if on || *was {
 			m.lookedAt = time.Now()
 		}
-		if on != m.pointerOn {
+		if on != *was {
+			m.usedAt = time.Now()
 			a.post(func() {})
 		}
-		m.pointerOn = on
+		*was = on
 	}
+	paused, waking := !tile && !a.unseen && a.paused(m, d), !tile && a.wakingStill(m, d)
+	dropping := !tile && m.dropping(time.Now())
+	dropPill := dropping && m.dropTyped && m.inputOn == where
 	switch {
 	case m.agent:
 		scr.Label(locales.MirrorAgentScreenLabel(agentOrTheAgent(t), d.Info.Name))
 	case !tile:
 		scr.Focusable().FocusRing(false).Cursor(mg.CursorPointer).Label(locales.MirrorScreenLabel(d.Info.Name)).
 			HandleInput(func(ev mg.InputEvent) bool {
-				m.lookedAt = time.Now()
+				m.lookedAt, m.usedAt = time.Now(), time.Now()
+				if m.state == "still" {
+					a.post(func() {}) // build again, live (pageStill)
+				}
 				// The event's position is on this surface, at its size.
 				m.boxW, m.boxH = m.boxes[where][0], m.boxes[where][1]
 				m.inputOn = where
@@ -759,6 +821,12 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 					// A tile waiting to hold its picture (stillFor) waits
 					// from now.
 					m.firstAt, m.holdDue = time.Now(), false
+					if m.waking {
+						m.wokeAt = time.Now()
+					}
+					if m.bitmap == nil || m.waking {
+						m.usedAt, m.waking = time.Now(), false
+					}
 					a.post(func() {})
 				}
 				// The bitmap of the picture's own size follows the
@@ -775,6 +843,7 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 				if m.screenW > 0 && m.screenH > 0 && m.screenW <= f.YUV.Width && m.screenH <= f.YUV.Height {
 					m.visible.Width, m.visible.Height = m.screenW, m.screenH
 				}
+				m.panel = yddPanel(d.Info, m.agent, f.Turn, &m.visible)
 				m.bitmap = showPlanes(m.bitmap, &m.visible)
 				m.halves.next(&m.visible)
 				w, h := m.visible.Width, m.visible.Height
@@ -799,8 +868,7 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 		// A still, or a still opening its stream again, shows the picture
 		// it holds: halved as often as this surface's pixels need.
 		if m.bitmap != nil && (m.state == "playing" || m.state == "still" || m.state == "connecting") {
-			bm, src := m.halves.pictureFor(m.bitmap, m.turn, r, pt.Scale())
-			pt.Clip(r, radius, func() { drawTurned(pt, bm, src, r, m.turn) })
+			pt.Clip(r, radius, func() { m.drawPicture(pt, r) })
 		}
 		if outline && !locked && m.picW > 0 {
 			// Keep target outlines inside the screen.
@@ -869,6 +937,20 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 			// or the phone seems to have frozen while it goes on changing.
 			mg.Text(c, locales.MirrorNotLiveTile()).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(10).Padding(3, 8).Radius(999).
 				Background(mg.RGBA(20, 20, 24, 0.72)).TextColor(hex("#ffffff")).FontSize(fsSmall).NoWrap().PassThrough()
+		case paused:
+			// The page and the phone's own window hold an iPhone's last
+			// picture once nobody uses them (pageStill): say so, and how to
+			// see it live again.
+			if !dropPill {
+				stillPill(c, locales.MirrorPaused(), box[0])
+			}
+		case waking:
+			// Until the first new picture, clicks and keys do not go to the
+			// phone (mirrorInput).
+			if !dropPill {
+				stillPill(c, locales.MirrorConnecting(), box[0])
+			}
+			c.After(stillGiveUp - time.Since(m.openedAt))
 		case (m.state == "connecting" || m.state == "playing") && m.bitmap == nil:
 			mg.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(10).PassThrough().Children(func() {
 				spinner(c)
@@ -884,11 +966,161 @@ func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gate
 				}
 			})
 		}
-		if m.compose != "" && !tile && m.inputOn == where {
+		if dropPill {
+			// What the person types or scrolls does not reach the phone:
+			// say so for as long as that lasts.
+			stillPill(c, locales.MirrorInputDropped(), box[0])
+		}
+		if dropping {
+			from := m.droppedAt
+			if m.wokeAt.After(from) {
+				from = m.wokeAt
+			}
+			c.After(max(wakeQuiet-time.Since(from), 0) + 10*time.Millisecond)
+		}
+		// A composition shows only while its text would reach the phone.
+		if m.compose != "" && !tile && m.inputOn == where && !dropping && !paused && !waking {
 			mg.Text(c, m.compose).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(28).MaxWidth(box[0]-32).Padding(6, 10).Radius(8).
 				Background(mg.RGBA(20, 20, 24, 0.9)).TextColor(hex("#ffffff")).FontSize(14).Underline().PassThrough()
 		}
 	})
+}
+
+// stillPill is the small line at the bottom of a screen, width wide, that
+// shows a picture which is not live.
+func stillPill(c *mg.Context, text string, width float32) {
+	mg.Text(c, text).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(14).MaxWidth(max(width-24, 120)).Padding(5, 12).Radius(13).
+		Background(mg.RGBA(20, 20, 24, 0.72)).TextColor(hex("#ffffff")).FontSize(fsSmall).TextAlign(mg.Center).PassThrough()
+}
+
+// paused reports whether m is the last picture of an unlocked iPhone,
+// shown in place of its live screen.
+func (a *app) paused(m *mirror, d gateway.DeviceView) bool {
+	return m.state == "still" && m.bitmap != nil && !m.agent && d.Info.Platform == driver.IOS && !a.isLocked(d)
+}
+
+// wakingStill reports whether m still shows that picture while its stream
+// opens again. A stream that sends nothing for stillGiveUp ends it.
+func (a *app) wakingStill(m *mirror, d gateway.DeviceView) bool {
+	return m.waking && (m.state == "connecting" || m.state == "playing") && time.Since(m.openedAt) < stillGiveUp &&
+		!m.agent && d.Info.Platform == driver.IOS && !a.isLocked(d)
+}
+
+// Input an iPhone's picture that is not live took (dropInput) goes nowhere,
+// and neither does what follows it, or the phone would get the end of a word
+// or of a message:
+const (
+	// wakeQuiet is how long no key, text, composition or scroll may come,
+	// after the last input dropped and after the first new picture, before
+	// they go to the phone again.
+	wakeQuiet = 500 * time.Millisecond
+	// wakeLook is how long the first new picture shows before a click on
+	// it goes to the phone: the person has to see what they click.
+	wakeLook = 300 * time.Millisecond
+	// wakeBound is how long after that picture somebody who never pauses
+	// is kept waiting: from then on, scrolls go to the phone, but for the
+	// momentum of an earlier one, and what is typed does after the next
+	// Enter, where a new message begins.
+	wakeBound = 3 * time.Second
+)
+
+// dropping reports whether keys, text, compositions and scrolls are still
+// dropped after an input that was.
+func (m *mirror) dropping(now time.Time) bool {
+	if m.droppedAt.IsZero() {
+		return false
+	}
+	from := m.droppedAt
+	if m.wokeAt.After(from) {
+		from = m.wokeAt
+	}
+	return now.Sub(from) < wakeQuiet
+}
+
+// notLive reports whether m shows an unlocked iPhone's old picture: paused,
+// or waking.
+func (a *app) notLive(m *mirror, d gateway.DeviceView) bool {
+	return a.paused(m, d) || a.wakingStill(m, d)
+}
+
+// dropInput keeps from the phone the person's input on an iPhone's picture
+// that is not live, which only wakes it (mirrorView's handler counted it as
+// use): the phone's screen may show something else by now. It goes on
+// dropping what belongs to that input once the picture is live. If an agent
+// works on the phone, a click or a key still takes over. dropped is false
+// for the events that mirrorInput handles as ever.
+func (a *app) dropInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) (taken, dropped bool) {
+	now := time.Now()
+	asleep := a.notLive(m, d)
+	drop := asleep || m.dropping(now)
+	late := !asleep && now.Sub(m.wokeAt) > wakeBound
+	compose := m.compose
+	last := false
+	if !drop {
+		// Input reaches the phone again: a picture that comes only now does
+		// not bring back what an earlier one dropped.
+		m.droppedAt, m.dropTyped = time.Time{}, false
+	}
+	switch ev.Kind {
+	case mg.InputPointerDown:
+		seen := d.Info.Platform != driver.IOS || a.isLocked(d) || now.Sub(m.wokeAt) >= wakeLook
+		if !asleep && seen {
+			return false, false
+		}
+		// Its moves and release go nowhere either: they follow m.down.
+	case mg.InputScroll, mg.InputZoom:
+		if !drop || late && (!ev.Momentum || m.scrolling) {
+			return false, false
+		}
+	case mg.InputCompose:
+		if !drop {
+			return false, false
+		}
+		// Kept but not shown (mirrorView): once input goes to the phone
+		// again, its text will too, whole.
+		m.compose = ev.Text
+		if ev.Text == "" && compose == "" {
+			return true, true
+		}
+	case mg.InputText:
+		if !drop {
+			return false, false
+		}
+		m.compose = ""
+	case mg.InputKeyDown:
+		if !drop {
+			return false, false
+		}
+		paste := ev.Mods&mg.Cmd != 0 && ev.Key == mg.KeyV
+		if ev.Mods&(mg.Cmd|mg.Ctrl|mg.Alt) != 0 && !paste && ev.Key != mg.KeyBackspace {
+			return false, true // leave shortcuts to the app
+		}
+		if _, ok := driverKey(ev.Key); !ok && !paste {
+			return false, true // its text follows
+		}
+		last = ev.Key == mg.KeyEnter && late && !ev.Repeat
+	default:
+		return false, false
+	}
+	pill := m.dropTyped && m.dropping(now)
+	if !m.dropping(now) {
+		m.dropTyped = false
+	}
+	m.droppedAt = now
+	m.dropTyped = m.dropTyped || ev.Kind != mg.InputPointerDown
+	if last {
+		m.droppedAt, m.dropTyped = time.Time{}, false
+	}
+	if pill != m.dropTyped || compose != m.compose {
+		a.post(func() {}) // the pill comes or goes, painting does not build it
+	}
+	if ev.Kind == mg.InputPointerDown || ev.Kind == mg.InputKeyDown || ev.Kind == mg.InputText {
+		id := d.Info.ID
+		if t := a.taskOf(id); t != nil && running(t.State) && d.Status != gateway.DeviceInControl {
+			a.call(id, locales.CallTakeOver(), func() error { return a.api.TakeOver(id) })
+		}
+	}
+	return true, true
 }
 
 func mirrorError(err error) string {
@@ -1002,6 +1234,18 @@ func drawOverlay(pt *mg.Painter, r mg.Rect, p *palette, s gateway.StepView, kind
 	pt.AnimationFrame()
 }
 
+// liftFinger lifts the fingers that are down on the phone, for a view that
+// goes away under the pointer: its release comes no more.
+func (a *app) liftFinger(m *mirror) {
+	a.endPinch(m, m.id)
+	if !m.down {
+		return
+	}
+	m.down = false
+	id, pt := m.id, m.toPicture(m.downAt)
+	a.call(id, locales.MirrorCallTouch(), func() error { return a.api.Touch(id, driver.TouchUp, pt) })
+}
+
 // mirrorInput turns the person's pointer, wheel, pinches and keys on the
 // mirror into touches, keys and text in device pixels. The gateway pauses
 // the agent on any of them.
@@ -1017,6 +1261,9 @@ func (a *app) mirrorInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) boo
 	}
 	if m.picW == 0 || m.boxW == 0 || d.Status == gateway.DeviceOffline {
 		return false
+	}
+	if taken, dropped := a.dropInput(m, d, ev); dropped {
+		return taken
 	}
 	id := d.Info.ID
 	toDevice := m.toDevice
@@ -1048,8 +1295,8 @@ func (a *app) mirrorInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) boo
 				a.mirrorDrag(m, id, driver.TouchDown, toDevice(ev.X, ev.Y))
 				return true
 			}
-			m.down = true
-			touch(driver.TouchDown, toDevice(ev.X, ev.Y))
+			m.down, m.downAt = true, toDevice(ev.X, ev.Y)
+			touch(driver.TouchDown, m.downAt)
 		case 1:
 			key(driver.KeyBack) // right click is Back
 		case 2:
@@ -1065,9 +1312,10 @@ func (a *app) mirrorInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) boo
 			return true
 		}
 		if m.down && ev.Button == 0 {
+			m.downAt = toDevice(ev.X, ev.Y)
 			if time.Since(m.lastMove) >= 8*time.Millisecond {
 				m.lastMove = time.Now()
-				touch(driver.TouchMove, toDevice(ev.X, ev.Y))
+				touch(driver.TouchMove, m.downAt)
 			}
 			return true
 		}

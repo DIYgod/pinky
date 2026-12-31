@@ -177,3 +177,14 @@ func TestMirrorLogsTheStreamEnding(t *testing.T) {
 		}
 	}
 }
+
+// TestMirrorNeverOpenedLogsNothing: a window nobody sees makes and drops
+// mirrors at every build; those that never opened a stream leave no line.
+func TestMirrorNeverOpenedLogsNothing(t *testing.T) {
+	var buf bytes.Buffer
+	m, _ := logMirror(t, &buf, &logAPI{API: fakeapi.New(fakeapi.Options{Scenario: fakeapi.NoPhones})})
+	m.close()
+	if buf.Len() != 0 || !m.closed {
+		t.Errorf("closed %v, and the log says:\n%s", m.closed, buf.String())
+	}
+}

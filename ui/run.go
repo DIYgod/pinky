@@ -191,7 +191,10 @@ type Settings struct {
 	BlockedApps        []BlockedApp
 	ReadOnly           bool
 	UnlockFromComputer bool
-	HideCodes          bool
+	// AndroidHandBack applies only to direct foreground takeovers.
+	AndroidHandBack        bool
+	AndroidHandBackMinutes int
+	HideCodes              bool
 	// VirtualCredentials lets agents type passwords and one-time codes on
 	// virtual phones (policy.File.VirtualCredentials).
 	VirtualCredentials bool
@@ -241,6 +244,10 @@ type Settings struct {
 	// adb that comes with Pinky, unless another program uses it
 	// (adb.Client.StopPinkyADB); not when Pinky quits for an update.
 	StopADBOnQuit bool
+	// HidePhoneScreen holds the phones, by ID, whose own screen the client
+	// does not show by itself while they work in the background
+	// (hidescreen.go).
+	HidePhoneScreen map[string]bool `json:",omitempty"`
 	// AskPinky shows the box at the top of Tasks that gives Pinky's own
 	// agent a task (Options.Pilot).
 	AskPinky bool
@@ -270,6 +277,20 @@ type Settings struct {
 	// PilotNoMemory keeps tasks from reading and suggesting the person's
 	// notes (Settings › Agents › Ask Pinky › Memory); the notes stay.
 	PilotNoMemory bool
+}
+
+// AndroidHandBackDelay returns zero for manual hand-back. Old settings
+// files and unrecognized choices use two minutes when enabled.
+func (s Settings) AndroidHandBackDelay() time.Duration {
+	if !s.AndroidHandBack {
+		return 0
+	}
+	switch s.AndroidHandBackMinutes {
+	case 1, 5:
+		return time.Duration(s.AndroidHandBackMinutes) * time.Minute
+	default:
+		return 2 * time.Minute
+	}
 }
 
 // PilotConfig is the pilot.Config of the settings.
@@ -434,7 +455,9 @@ type app struct {
 	hidAt  time.Time // when the main window last hid or minimized (mainHid)
 
 	mirrors map[string]*mirror
-	shots   map[string]*mg.Bitmap // approval screenshots by need ID
+	// restAfter is pageRestAfter, but in tests.
+	restAfter time.Duration
+	shots     map[string]*mg.Bitmap // approval screenshots by need ID
 	// An approval's screenshot shown larger: in viewer, a window beside
 	// the floating panel, for the need viewing; over the main window for
 	// the need shotOpen.
@@ -443,12 +466,22 @@ type app struct {
 	shotOpen string
 	panelMax int // the floating panel's height at most, on its display
 
+	panelKeys bool   // Return and Esc answer in the floating panel (leavePanel)
+	panelLeft bool   // its next frame takes the focus off its buttons
+	panelNeed string // the approval it showed last, which panelKeys is for
+	// When that approval came into the panel, and when each card of Needs
+	// you came or moved, for guardClicks. cards is their order.
+	panelSince time.Time
+	cards      []string
+	cardSince  map[string]time.Time
+
 	noting   map[string]bool   // needs whose Deny with a note is open
 	notes    map[string]string // the notes
 	details  map[string]bool   // tasks whose technical details show
 	answered []answer          // recent answers the approval panel shows
 	panelIdx int               // the approval the floating panel shows
-	notified map[string]bool   // needs a notification went out for
+	floats   bool              // the panel stays over the other windows (panelFloats)
+	notices  map[string]func() // takes back the notification that went out for a need
 	seenNeed map[string]bool
 
 	settings Settings
@@ -538,6 +571,10 @@ type app struct {
 	awayAwakeOn bool
 	exportTo    func() (string, error) // where exports go; tests replace it
 	reveal      func(path string)      // shows an exported file; tests replace it
+	quit        func()                 // quits Pinky; tests replace it
+	// sendNotice sends a system notification and returns what takes it back,
+	// nil where there are none; tests replace it.
+	sendNotice func(o mygo.NotificationOptions) func()
 	// openDialog is the system's open dialog (mygo.Dialog.Open) when nil;
 	// tests replace it.
 	openDialog func(mygo.OpenDialogOptions) ([]string, error)
@@ -567,7 +604,10 @@ func Run(api gateway.API, opt Options) error {
 		// No Dock icon until the window first shows.
 		mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
 	}
-	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { a.quitting = true })
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
+		a.quitting = true
+		a.takeNoticesBack(nil)
+	})
 	mygo.App.OnWindowAllClosed(func() {}) // closing the window keeps the gateway in the menu bar
 	mygo.App.OnActivate(func(bool) { a.showMain() })
 	mygo.App.OnNotificationClick(func(id string) { a.openNeed(id) })
@@ -582,20 +622,21 @@ func newApp(api gateway.API, opt Options) *app {
 	a := &app{
 		api: api, opt: opt, ctx: ctx, end: end,
 		sel:     "",
-		mirrors: map[string]*mirror{}, shots: map[string]*mg.Bitmap{},
+		mirrors: map[string]*mirror{}, restAfter: pageRestAfter, shots: map[string]*mg.Bitmap{},
 		noting: map[string]bool{}, notes: map[string]string{}, details: map[string]bool{},
-		notified: map[string]bool{}, seenNeed: map[string]bool{}, unlocks: map[string]bool{}, more: map[string]bool{},
+		floats: true, notices: map[string]func(){}, seenNeed: map[string]bool{}, unlocks: map[string]bool{}, more: map[string]bool{},
 		callQueue:  map[string]chan func(){},
 		mediaCache: map[string]*mediaEntry{}, previews: map[string]bool{},
-		awake: keepAwake, awayAwake: keepAwakeAway, exportTo: exportFolder, reveal: revealFile,
+		awake: keepAwake, awayAwake: keepAwakeAway, exportTo: exportFolder, reveal: revealFile, quit: mygo.App.Quit,
 	}
+	a.sendNotice = a.systemNotice
 	a.pin = pinState{saved: map[string]bool{}, asked: map[string]bool{}, unlocking: map[string]bool{}, later: map[string]bool{},
 		wrong: map[string]bool{}}
 	a.uw = uwState{busy: map[string]bool{}, want: map[string]bool{}, refused: map[string]bool{}}
 	a.comp = companionState{state: map[string]driver.CompanionState{}, checked: map[string]time.Time{},
 		loading: map[string]bool{}, installing: map[string]time.Time{}, err: map[string]string{}, failure: map[string]string{}, later: map[string]bool{},
 		reinstalled: map[string]bool{}, removed: map[string]bool{}}
-	a.bg = bgState{on: map[string]bool{}, busy: map[string]bool{}, phone: map[string]string{}}
+	a.bg = bgState{on: map[string]bool{}, busy: map[string]bool{}, phone: map[string]string{}, once: map[screenAt]string{}}
 	a.rec = recState{views: map[string]*recEntry{}}
 	a.control = map[string]controlText{}
 	a.phoneWins, a.winTop = map[string]*phoneWin{}, map[string]bool{}
@@ -668,7 +709,7 @@ func (a *app) ready() {
 	// view builds anew and opens them.
 	a.main.OnHide(a.mainHid)
 	a.main.OnMinimize(a.mainHid)
-	a.main.OnShow(a.main.Invalidate)
+	a.main.OnShow(func() { a.shownOnce = true; a.main.Invalidate() })
 	a.main.OnRestore(a.main.Invalidate)
 	a.main.OnFocus(func() { a.focused = true; a.regularApp(); a.syncPanel() })
 	a.main.OnBlur(func() { a.focused = false; a.syncPanel() })
@@ -846,6 +887,8 @@ func (a *app) afterRefresh(first bool) {
 			a.sel = a.devices[0].Info.ID
 		}
 	}
+	a.dropHiddenScreens()
+	a.restMirrors()
 	a.loadPINs()
 	a.noteRefusedPINs()
 	a.setAwake(a.anyRunning())
@@ -1019,6 +1062,12 @@ func (a *app) setNeeds(n []gateway.NeedView) {
 			a.openForNeed(x)
 		}
 	}
+	a.takeNoticesBack(live)
+	for id := range a.seenNeed {
+		if !live[id] {
+			delete(a.seenNeed, id) // a phone's unlock card has the same id each time
+		}
+	}
 	for id := range a.shots {
 		if !live[id] {
 			delete(a.shots, id)
@@ -1094,6 +1143,9 @@ func (a *app) needsOf(deviceID string) []gateway.NeedView {
 // language, a phone that drops fails every touch of a drag, and a
 // driver's error may quote what the person typed.
 func (a *app) call(deviceID, what string, fn func() error) {
+	if m := a.mirrors[deviceID]; m != nil {
+		m.usedAt = time.Now() // the person uses the phone (pageStill)
+	}
 	a.callMu.Lock()
 	q, ok := a.callQueue[deviceID]
 	if !ok {
@@ -1221,8 +1273,16 @@ func inPanel(n gateway.NeedView) bool {
 	return n.Kind != gateway.NeedUnlock && n.Kind != gateway.NeedSetup
 }
 
-// openNeed brings the main window up at the phone a need is about.
+// openNeed brings up what a need is answered in: the floating panel, or the
+// main window at its phone.
 func (a *app) openNeed(id string) {
+	for i, n := range a.approvals() {
+		if n.ID == id {
+			a.panelIdx = i
+			a.showPanel(true)
+			return
+		}
+	}
 	for _, n := range a.needs {
 		if n.ID == id {
 			a.selectPhone(n.DeviceID)
@@ -1235,36 +1295,49 @@ func (a *app) openNeed(id string) {
 }
 
 // notify sends a system notification for a new need while the main
-// window is not in front. A need the floating panel shows gets none: the
-// panel already shows it over every app, at the top right where banners
-// appear, and a banner for the same need would cover it.
+// window is not in front. A need the floating panel shows gets none where
+// the panel floats: it already shows it over every app, at the top right
+// where banners appear, and a banner for the same need would cover it.
+// Elsewhere another window can cover the panel, and the notification stays.
 func (a *app) notify(n gateway.NeedView) {
-	if a.main == nil || a.notified[n.ID] || a.focused || !mygo.NotificationsSupported() {
+	if a.notices[n.ID] != nil || a.focused || a.quitting || a.floats && inPanel(n) {
 		return
 	}
-	if a.panel != nil && inPanel(n) {
-		return
-	}
-	a.notified[n.ID] = true
-	title := needTitle(n)
 	sub := n.DeviceName
 	if n.App != "" {
 		sub += " · " + n.App
 	}
-	nt := mygo.NewNotification(mygo.NotificationOptions{ID: n.ID, Group: "needs", Title: title, Subtitle: sub, Body: needDetail(n)})
-	nt.OnClick(func() {
-		if inPanel(n) {
-			a.showPanel(true)
-		} else {
-			a.openNeed(n.ID)
+	takeBack := a.sendNotice(mygo.NotificationOptions{ID: n.ID, Group: "needs", Title: needTitle(n), Subtitle: sub, Body: needDetail(n)})
+	if takeBack != nil {
+		a.notices[n.ID] = takeBack
+	}
+}
+
+// takeNoticesBack takes back the notifications of the needs that are gone:
+// all but those in live.
+func (a *app) takeNoticesBack(live map[string]bool) {
+	for id, takeBack := range a.notices {
+		if !live[id] {
+			takeBack()
+			delete(a.notices, id)
 		}
-		nt.Close()
-	})
+	}
+}
+
+// systemNotice is sendNotice on the desktop. A click opens the need
+// (App.OnNotificationClick) and takes the notification back.
+func (a *app) systemNotice(o mygo.NotificationOptions) func() {
+	if a.main == nil || !mygo.NotificationsSupported() {
+		return nil
+	}
+	nt := mygo.NewNotification(o)
+	nt.OnClick(nt.Close)
 	go func() {
 		if err := nt.Show(); err != nil && !errors.Is(err, mygo.ErrNotificationsDenied) {
 			a.logWarn("pinky: could not show a notification", "err", err)
 		}
 	}()
+	return nt.Close
 }
 
 func (a *app) registerShortcut() {
@@ -1311,8 +1384,13 @@ func (a *app) shortcutLabel() string {
 
 func (a *app) setMenu() {
 	items := []*mygo.MenuItem{}
-	if runtime.GOOS == "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
 		items = append(items, &mygo.MenuItem{Role: mygo.RoleAppMenu})
+	case "linux":
+		// Quit, Ctrl+Q: GNOME shows no tray icon, whose menu has it too,
+		// without an extension.
+		items = append(items, &mygo.MenuItem{Role: mygo.RoleFileMenu})
 	}
 	items = append(items,
 		&mygo.MenuItem{Role: mygo.RoleEditMenu},
@@ -1333,6 +1411,15 @@ func (a *app) setMenu() {
 		items = append(items, help)
 	}
 	mygo.App.SetMenu(mygo.NewMenu(items))
+}
+
+// quitKey quits Pinky on Ctrl+Q, the key of Quit in the menu on Linux,
+// where MyGo 0.11 gives the keys of its own menu items to the window's
+// content alone. macOS's menu takes ⌘Q itself.
+func (a *app) quitKey(c *mg.Context) {
+	if runtime.GOOS == "linux" && c.Shortcut(mg.Cmd, mg.KeyQ) {
+		a.quit()
+	}
 }
 
 func (a *app) goPage(p page) {

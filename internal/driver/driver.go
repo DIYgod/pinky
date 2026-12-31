@@ -80,9 +80,14 @@ type Info struct {
 	// VirtualMachine marks an iPhone that runs in a virtual machine (Apple's
 	// Virtual Research platform, as vphone runs it) and is driven as an
 	// iPhone: unlike Virtual it needs its helper and the steps of a phone,
-	// and only the policy counts it as a virtual phone, for Settings ›
-	// Safety › Allow passwords on virtual phones.
+	// and only the credentials rule treats it apart
+	// (policy.Input.VirtualMachine).
 	VirtualMachine bool `json:",omitempty"`
+	// Unread: the phone could not say its name, such as one adb lists as
+	// offline or waiting to be allowed. Name and Model are only what its
+	// connection says (adb's serial, its model code), and the gateway
+	// keeps the ones it knows the phone by.
+	Unread bool `json:",omitempty"`
 }
 
 // WiFiConnection is what an iPhone's provider knows of its Wi-Fi connection:
@@ -530,6 +535,21 @@ type PersonWatcher interface {
 	// times a second, while the person touches the screen or presses a key
 	// on the phone. It is closed when the device closes.
 	PersonInput() <-chan struct{}
+}
+
+// PersonWatchReporter is an optional PersonWatcher that can confirm
+// continuous coverage of the phone's touchscreen. The snapshot must be
+// local and must not wait for the phone.
+type PersonWatchReporter interface {
+	PersonWatcher
+	PersonWatchState() PersonWatchState
+}
+
+// PersonWatchState describes the current touchscreen input stream.
+type PersonWatchState struct {
+	Since     time.Time // start of uninterrupted coverage, zero when unavailable
+	LastInput time.Time // includes events coalesced by PersonInput
+	Touching  bool      // a finger is still down
 }
 
 // InputNoter is an optional Device interface: a note for the agent about

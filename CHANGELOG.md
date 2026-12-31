@@ -2,6 +2,249 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## 2026.1231.2 (2026-12-31)
+
+- When you edit a scheduled task while it runs, the notification about its result now names the task and phone that actually ran, not the edited ones. Thanks to @HanjingLaura.
+
+## 2026.1231.1 (2026-12-31)
+
+- Leaving an iPhone's page or its own window open in Pinky no longer keeps its camera and microphone from working. When no task runs and nobody has used the iPhone in Pinky for a minute, the picture pauses until you move the pointer onto it, and the iPhone can lock by itself again.
+
+## 2026.1230.10 (2026-12-30)
+
+- Handing Android phones back automatically works again by itself after you connect Bluetooth earbuds or a keyboard to the phone. Before, it stopped until the phone connected to Pinky again.
+- After an automatic hand-back, the agent can go on as soon as it has heard of it, without asking for the phone once more.
+
+## 2026.1230.9 (2026-12-30)
+
+- When you take over an Android phone from an agent, Pinky can now hand it back by itself once you have stopped using it for 1, 2 or 5 minutes. It is off at first: turn on "Hand Android phones back automatically" in Settings › Safety. When the agent asked for your help, or the phone is locked or its screen is off, you still hand it back yourself. Thanks to @Shinku-Chen.
+
+## 2026.1230.8 (2026-12-30)
+
+- On Android phones whose system doesn't say directly whether a PIN is set, as with some LineageOS versions, Pinky now also looks at the lock settings. When they say that there is none, it opens the lock screen without a PIN. Thanks to @Shinku-Chen.
+
+## 2026.1230.7 (2026-12-30)
+
+- When an agent asks for your help, it no longer takes your answer to an earlier request for an answer to the new one, such as "signed in" when it asked for an address. It now hears which request you answered, and that you have not seen the new one.
+- When you take over the phone again after handing it back, an agent that missed the hand-back is no longer told that it has control.
+- A request for help that nobody answered in time no longer tells the agent that you declined it.
+
+## 2026.1230.6 (2026-12-30)
+
+- For an Android phone with Work in the background on, you can now turn on "Hide the phone's own screen" in Settings › Phones or in the ⋯ menu under its picture. Pinky's windows then show that screen only when you or a task need it, and a card that waits for a task otherwise.
+- In a small window, the ⋯ menu under a phone's picture now scrolls, so that you can reach all of it.
+
+## 2026.1230.5 (2026-12-30)
+
+- iPhones no longer stay offline after a restart or sleep because the computer's adb server for Android phones doesn't answer. Pinky now looks for Android phones and iPhones side by side.
+- On Windows, an update is no longer undone just because Pinky couldn't look at the new version's process while it started. When a new version does quit as it starts, the update log now says how.
+- Canada's large banks, Wealthsimple and Questrade now count as finance apps: agents can't open them until you allow it for the task. Thanks to @SamuelZ12.
+
+## 2026.1230.4 (2026-12-30)
+
+- Pinky's log now says when it starts and stops receiving an iPhone's screen, and why it stopped. The iPhone's camera stays black in between, so this helps find out why when it does not come back.
+
+## 2026.1230.3 (2026-12-30)
+
+- When an agent hands Pinky a task and asks how it is going, the answer now says "1 step", "1 minute" and "continued once" instead of "1 steps", "1 minutes" and "continued 1 times". Thanks to @6moran.
+
+## 2026.1230.2 (2026-12-30)
+
+- When an iPhone or iPad answers neither of the two ways Pinky reads its screen, Pinky now tries to connect again after about 15 seconds instead of 30. Thanks to @codychen123.
+- A task's recording no longer reads the screen while Pinky waits to try again. If the task ends during that wait, the recording leaves out its last pictures that no screen read has checked. Thanks to @codychen123.
+
+## 2026.1230.1 (2026-12-30)
+
+- In Pinky on Android, the box for a scheduled task's text now shows several lines, takes line breaks and scrolls when the text is long. Thanks to @davuses.
+- On an iPhone or iPad, when Pinky's connection for reading the screen times out after a web page and it can't tell which app is in front, it now tries again after 10 seconds instead of 30. Thanks to @codychen123.
+
+## 2026.1229.7 (2026-12-29)
+
+- In Ask Pinky's usage, on the computer and in the phone apps, a cost just under a dollar now shows as US$1.00 instead of US$1.000. Thanks to @6moran.
+
+## 2026.1229.6 (2026-12-29)
+
+- Scheduled tasks that tell you at most once a day no longer do so too early on the day the clocks go forward, when the wait ends in the hour they skip. Thanks to @HanjingLaura.
+
+## 2026.1229.5 (2026-12-29)
+
+- When an agent waits for the screen to change, Pinky no longer returns at once because the screen has text it read from the picture, as on iPhones.
+- On an iPhone, an agent's swipe back from the left now also works when it starts a little way in from the edge.
+
+## 2026.1229.4 (2026-12-29)
+
+- When Pinky starts in the background, as after an automatic update, it no longer keeps showing a phone's screen in a window you can't see. On an iPhone that kept the camera black and the microphone from working in every app.
+
+## 2026.1229.3 (2026-12-29)
+
+- When Pinky can't save that it skipped a scheduled task because the phone was busy or offline, it no longer waits all over again before telling you. Thanks to @HanjingLaura.
+
+## 2026.1229.2 (2026-12-29)
+
+- On an iPhone, Pinky can now also type into a chat's input bar that changes its width as it moves down when the on-screen keyboard hides, and it waits for the bar to stop moving first.
+
+## 2026.1229.1 (2026-12-29)
+
+- Long Ask Pinky tasks no longer stop with a 403 or 413 error on model services that limit the size of a request: Pinky now clears old screenshots before a request grows too large. Thanks to @surqing.
+- When Pinky clears old screens during a long task, the pictures you shared with the task now go last.
+
+## 2026.1228.5 (2026-12-28)
+
+- On a Youdao YDD011, the live picture in Pinky on the computer is now the right way up, and clicks land where you see them. Thanks to @libukai.
+
+## 2026.1228.4 (2026-12-28)
+
+- On an iPhone, Pinky can now type into a chat's input bar that moves down and loses its focus when the on-screen keyboard hides.
+
+## 2026.1228.3 (2026-12-28)
+
+- When Pinky can't save that you deleted, paused or resumed a scheduled task, as with a full disk, the task now stays as it was, so you can try again.
+
+## 2026.1228.2 (2026-12-28)
+
+- When Pinky can't save a scheduled task, as with a full disk, the task keeps its previous settings, and saving again no longer creates a duplicate. Thanks to @HanjingLaura.
+
+## 2026.1228.1 (2026-12-28)
+
+- On an iPhone, the diagnostic log now marks status bar details that come from an earlier read, so a report about a tap near the top of the screen is not misread. Thanks to @HanjingLaura.
+
+## 2026.1227.5 (2026-12-27)
+
+- On an iPhone, when another app is in front after Pinky typed text by keys, Pinky now only tells the agent to check the field first, and no longer also to type the text again. Thanks to @HanjingLaura.
+
+## 2026.1227.4 (2026-12-27)
+
+- A phone that is unlocked while Pinky reads its screen no longer goes back to showing as locked for a moment.
+- If you turn on screen recording just as Pinky reads a locked phone, the lock screen no longer risks ending up in the recording.
+
+## 2026.1227.3 (2026-12-27)
+
+- A phone that was just unlocked no longer shows as locked for a moment when an older answer about its lock arrives late.
+
+## 2026.1227.2 (2026-12-27)
+
+- On an iPhone, when another app comes to the front while Pinky checks whether pasted text went in, and stays there, Pinky now stops instead of typing the text again or pressing Return in that app. Thanks to @HanjingLaura.
+
+## 2026.1227.1 (2026-12-27)
+
+- A scheduled task that you pause, edit or delete while Pinky checks the phone for it no longer runs, and the same time never runs twice. Thanks to @HanjingLaura.
+- If you change a scheduled task's condition while it runs, the result for the old condition no longer keeps you from hearing of the first match for the new one. Thanks to @HanjingLaura.
+- When Pinky can't save that a scheduled task starts, as with a full disk, it now waits and tries again instead of running a task it has no record of.
+
+## 2026.1226.6 (2026-12-26)
+
+- `pinkyctl version` and `pinkyctl needs` now refuse a word or a flag they don't take and exit with status 2, as Pinky's other commands do, and `-h` says what they do. Thanks to @6moran.
+
+## 2026.1226.5 (2026-12-26)
+
+- A chat's button that says "Send message" is no longer taken for a payment because a price stands somewhere in the chat, as was already so for "Send". It stays a payment when an amount is in the message box, on the button or right beside it.
+
+## 2026.1226.4 (2026-12-26)
+
+- On an iPhone, when an app doesn't report which text box is active, as Xianyu's don't, agents that type now read what Pinky saw: whether the text shows on the screen now, or that the on-screen keyboard was showing and typing again may fail the same way. They are told to look first, and to tap the on-screen keys where that helps, instead of typing again and again. Typing into such boxes may still not work.
+
+## 2026.1226.3 (2026-12-26)
+
+- On iPads connected through Pinky on the iPhone (WebDriverAgent), and on iPad Simulators, Pinky now also names and reads the app on top when its window lies over an app that fills the screen. Reading the screen of such an iPad takes 0.1 to 0.2 seconds longer.
+- On such an iPad before iPadOS 26, Pinky names no app while Slide Over is open, and agents can't read the screen. Close Slide Over to go on.
+- On such an iPad, Back does nothing while Pinky can't tell which app is on top, and agents read why and what to do.
+- On such an iPad, agents that read the screen right after opening an app now see the app more often at the first try.
+
+## 2026.1226.2 (2026-12-26)
+
+- On iPads connected through Pinky on the iPhone (WebDriverAgent), and on iPad Simulators, Pinky now names and reads the app on top when apps are in windows. Before, it could take such a screen for the home screen, so agents saw only the Dock.
+- On such an iPad, when Pinky can't tell which app is on top, as in the app switcher, it says so instead of guessing, and doesn't empty a text field before typing. Agents can open the app to go on.
+- On such an iPad, a tap no longer lands on a notification's banner that lies over an app's window.
+
+## 2026.1226.1 (2026-12-26)
+
+- On iPads connected through Pinky on the iPhone (WebDriverAgent), and on iPad Simulators, agents now tap the right place too when an app is in a window that doesn't fill the screen, whichever way the iPad is turned. When Pinky can't tell where the window is, it gives a place only to items whose text it finds on the screen. Reading an app in a window takes about half a second longer.
+- iPhone apps on such an iPad, which show in the middle of the screen or enlarged, are now tapped in the right place as well.
+
+## 2026.1225.5 (2026-12-25)
+
+- On an iPad, agents now tap the right place when an app is in a window that doesn't fill the screen, and see the items in the window's lower part. Taps could land on another item than the one the agent chose, and than the one Pinky checked against your rules. When Pinky can't tell where the window is, it gives a place only to items whose text it finds on the screen. This doesn't cover iPads connected through Pinky on the iPhone (WebDriverAgent) or iPad Simulators yet: keep the app full screen there.
+
+## 2026.1225.4 (2026-12-25)
+
+- Ask Pinky now knows the prices of GPT-6.3 Astra, GPT-6.2 Sol, Gemini Neon, Gemini Helium, Qwen4 Max and GLM-5.4 (on Z.ai): you see what they cost, and a long task with them is no longer stopped well before it reaches your cost limit. Thanks to @pseudoyu.
+- These models are now among the suggested ones in Ask Pinky's settings. The defaults stay the same. Thanks to @pseudoyu.
+
+## 2026.1225.3 (2026-12-25)
+
+- A scheduled task whose time comes up while Pinky is still connecting to the phone, as right after Pinky starts or the computer wakes, now waits up to 3 minutes for the phone instead of being skipped as not connected. Thanks to @pseudoyu.
+- A scheduled task skipped because an iPhone was locked on Wi-Fi now says the phone was locked, not that it wasn't connected. Thanks to @pseudoyu.
+
+## 2026.1225.2 (2026-12-25)
+
+- Ask Pinky now offers Claude Opus 5.6 and Sonnet 5.6, counts their cost correctly, and lets another model take over when they decline a request. Thanks to @pseudoyu.
+- Ask Pinky no longer acts on half of an answer that was cut off, and Continue works after the model declined in the middle of one. Thanks to @pseudoyu.
+- When a phone drops off for a moment, Ask Pinky now waits for it, looks at the screen again and goes on with the task. If the phone comes back but needs you to do something first, Pinky asks you. Thanks to @pseudoyu.
+- With OpenAI's models, the cost Ask Pinky shows and its cost limit now include what OpenAI charges for writing its prompt cache. Tasks used to look 5 to 14% cheaper than they were. Thanks to @pseudoyu.
+- Memory now keeps everyday notes with numbers, such as the day of the month you are paid, your metro line, "within a 10 minute drive" or a budget. It used to refuse them as addresses or long numbers. Thanks to @pseudoyu.
+- On GNOME, an approval now also sends a notification, so you don't miss it when another window covers it; clicking it brings the approval back. Thanks to @pseudoyu.
+- Pinky now notifies you every time an agent waits for you to unlock a phone, not only the first time, and the notification goes away once the phone is unlocked. Thanks to @pseudoyu.
+- Agents that connect while Pinky is still opening a phone or an iOS Simulator now wait for it, instead of asking you to connect one. Thanks to @pseudoyu.
+- While one phone is connecting, Pinky now notices right away when you plug in, unplug or lock another. Thanks to @pseudoyu.
+- An agent's task no longer ends when the phone fails to connect at the first try after you allowed USB debugging or unlocked it. Thanks to @pseudoyu.
+- An Android phone that leaves its Wi-Fi keeps its name in Pinky, and no longer shows up a second time under its network address. Thanks to @pseudoyu.
+- An iOS Simulator that takes more than 30 seconds to connect is no longer started over halfway, which could go on for minutes on a busy Mac. Thanks to @pseudoyu.
+- An iOS Simulator no longer stays online with every action failing after its helper stopped: Pinky starts the helper again within seconds. One you shut down no longer starts again by itself. Thanks to @pseudoyu.
+- Pinky and Appium can now use the same iOS Simulator at the same time. For this, Pinky builds its Simulator helper again once after this update, which takes about a minute, and the old helper's icon stays on your Simulators; you can delete it unless Appium uses it. Thanks to @pseudoyu.
+- After an update of Pinky, Claude Code and other agents on the newest MCP protocol learn again that its tools changed, without a new session. Tools they had already used may stay as they were until a new one. Thanks to @pseudoyu.
+- Agents built with the Python MCP SDK now read "Pinky is not running" when Pinky is closed, instead of failing with an error. Thanks to @pseudoyu.
+
+## 2026.1225.1 (2026-12-25)
+
+- Sharing a very long text to Pinky on your phone now says that only its first 20,000 characters go with the task, and the answer says so too. On the iPhone, long texts in languages such as Hindi and Thai are no longer refused. Thanks to @pseudoyu.
+- Dragging the timeline of a paused recording always stops on the picture at that time, also on a busy computer, and shows it sooner. Thanks to @pseudoyu.
+
+## 2026.1224.21 (2026-12-24)
+
+- On an Android phone, an approval that has just come up over another app no longer takes a touch meant for that app: it waits half a second first, as on the computer.
+
+## 2026.1224.20 (2026-12-24)
+
+- An approval that just came up or moved no longer takes a click meant for something else: it waits half a second first, so a double-click on Allow answers only one. Thanks to @pseudoyu.
+
+## 2026.1224.19 (2026-12-24)
+
+- When one approval takes the place of another in the floating approval window, a click or a More options menu begun on the first no longer answers the new one, also when a new agent asks to connect. Thanks to @pseudoyu.
+
+## 2026.1224.18 (2026-12-24)
+
+- In Activity, Tab now goes past the list of tasks in one step, and the arrow keys, Home and End move inside it. The list of apps for a new agent works the same way. Thanks to @pseudoyu.
+
+## 2026.1224.17 (2026-12-24)
+
+- On Linux with GNOME, an approval that appears while you type in another app is no longer answered by the Return, Space or Esc you press: click it first, or use Tab. Thanks to @pseudoyu.
+- When one approval takes the place of another in the floating approval window, Return, Space and Esc wait until you click the new one, so you can't answer it before you have read it.
+
+## 2026.1224.16 (2026-12-24)
+
+- On Linux, you can now quit Pinky from its window with Ctrl+Q or File › Quit, also on desktops that show no tray icon. Thanks to @pseudoyu.
+
+## 2026.1224.15 (2026-12-24)
+
+- On Linux, agents now find a Pinky that runs as a service, also when it started before you logged in or you have logged out since. Thanks to @pseudoyu.
+
+## 2026.1224.14 (2026-12-24)
+
+- Activity now shows all the tasks Pinky keeps as you scroll down, not only the newest 200, and so does a search there. Thanks to @pseudoyu.
+
+## 2026.1224.13 (2026-12-24)
+
+- With a long history, Pinky no longer keeps agents waiting for minutes after it starts while it deletes old activity. Thanks to @pseudoyu.
+
+## 2026.1224.12 (2026-12-24)
+
+- Exporting a long history from Activity no longer leaves out screenshots when it takes more than two minutes, and needs far less memory. Thanks to @pseudoyu.
+
+## 2026.1224.11 (2026-12-24)
+
+- If Pinky cannot read its settings file, it no longer deletes activity older than 30 days: everything is kept, and no usage statistics or crash reports are shared. Thanks to @pseudoyu.
+- If your computer's video decoder fails while Pinky makes a recording smaller, the original recording is now kept instead of being replaced by one that freezes partway. Thanks to @pseudoyu.
+
 ## 2026.1224.10 (2026-12-24)
 
 - Drags and pinches by agents no longer risk being slow on Android phones that report a screen size of another shape than their picture. Thanks to @pseudoyu.

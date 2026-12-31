@@ -232,7 +232,7 @@ func (g *Gateway) Touch2(deviceID string, a driver.TouchAction, p, q screen.Poin
 			return nil // lost while the phone moves to the helper (helperneed.go)
 		}
 	}
-	d, dev, err := g.personInput(deviceID)
+	d, dev, err := g.mirrorTouch(deviceID, a)
 	if err != nil {
 		return err
 	}

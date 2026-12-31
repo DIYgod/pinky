@@ -482,7 +482,7 @@ The client is built with [MyGo](https://github.com/egoist/mygo)'s native UI: Go 
 | Approval panel that never takes focus | Non-activating floating panel; topmost tool window | Kept-above utility window; a layer-shell overlay on Wayland where the compositor allows it, else a notification |
 | Menu bar or tray | Status item; notification area icon | AppIndicator |
 | Emergency stop | Global shortcut | Key grab on X11; the XDG GlobalShortcuts portal on Wayland |
-| Approval alerts | The floating panel itself; notifications only for unlock cards and steps on the phone, a click opens that phone | The same, through the desktop's notification service |
+| Approval alerts | The floating panel itself; notifications only for unlock cards and steps on the phone, a click opens that phone | The same, through the desktop's notification service; where the panel is a window like any other (GNOME on Wayland), a notification for each approval too |
 | Mirror input | Pointer, wheel, keys and input-method compositions in custom elements | The same |
 | Shipping | App bundle and DMG with notarization; signed Windows installer; signed delta updates | .deb, PKGBUILD and an install script |
 | End-to-end tests | The automation plugin and its `mygo-automation` CLI, which an agent can drive | The same |
@@ -499,7 +499,7 @@ Device grids use lower-resolution streams.
 - Draws the frame bitmap, then the overlay with `ui.Painter`: tap ripples, swipe trails, the target box and its ref label.
 - Maps pointer down, move and up to touches in device coordinates; the wheel becomes scroll swipes; right click is Back and middle click is Home.
 - Sends key presses as keys and committed input-method text as text, so Chinese, Japanese and Korean input works without a phone keyboard.
-- Any input from the person during an agent task triggers takeover.
+- Input from the person during a foreground task triggers takeover. Settings › Safety › Protections can hand an Android phone back after 1, 2 or 5 minutes without detected input (off by default, 2 minutes when enabled). A handoff waiting for this takeover ends with it. Requests the agent initiated before takeover still wait for the person. A lock, a dark screen or loss of touch monitoring cancels automatic return.
 
 ### What we ask upstream
 

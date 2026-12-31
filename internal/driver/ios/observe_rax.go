@@ -2,6 +2,7 @@ package ios
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"image"
 	"math"
@@ -52,6 +53,66 @@ const (
 // phone itself (tunnelOnly) there is no inspector to be left on: every read
 // tries again.
 const raxRecheckFailures = 30 * time.Second
+
+// After a web page, the inspector may answer but have no way to name
+// the app (observeInspector). Give the first silent handshake one earlier
+// retry in that case. With the 5 s handshake that spaces attempts by
+// 15 s. A second timeout goes back to the usual 30 s hold.
+const raxWebRetry = 10 * time.Second
+
+// Each failed handshake has its own record. An overlapping read can
+// shorten the hold only for the timeout it saw. axMu guards hold.
+type raxDialTimeout struct {
+	error
+	first bool
+	hold  time.Duration
+}
+
+func (e *raxDialTimeout) Unwrap() error { return e.error }
+
+// raxRetryError tells the recorder when another read can actually ask
+// remoteAXService again, preserving the original read error.
+type raxRetryError struct {
+	cause error
+	wait  time.Duration
+}
+
+func (e *raxRetryError) Error() string {
+	return fmt.Sprintf("%v. Pinky will try the connection again on a later read (next in %d seconds).",
+		e.cause, (e.wait+time.Second-1)/time.Second)
+}
+
+func (e *raxRetryError) Unwrap() error             { return e.cause }
+func (e *raxRetryError) RetryAfter() time.Duration { return e.wait }
+
+// retryDial gives the first timed-out handshake one earlier retry when
+// the inspector could not name the app after a web page, or when it got
+// no answer to the first requests of a walk either. In the latter case
+// give the daemon a full stuckRetry after the walk. Never postpone a
+// retry another read already arranged.
+func (d *Device) retryDial(dial, cause error) error {
+	timeout, ok := dial.(*raxDialTimeout)
+	if !ok {
+		return cause
+	}
+	d.axMu.Lock()
+	defer d.axMu.Unlock()
+	if d.raxErr != timeout {
+		return cause
+	}
+	if timeout.first {
+		hold := raxWebRetry
+		if errors.Is(cause, errAXWalk) {
+			hold = time.Since(d.raxFailedAt) + stuckRetry
+		}
+		timeout.hold = min(timeout.hold, hold)
+	}
+	wait := time.Until(d.raxFailedAt.Add(timeout.hold))
+	if wait <= 0 {
+		return cause
+	}
+	return &raxRetryError{cause: cause, wait: wait}
+}
 
 // tunnelOnly reports whether the device was opened over the tunnel alone
 // (OpenOverTunnel): Pinky runs on the phone itself, with no usbmuxd and so
@@ -123,6 +184,10 @@ func (d *Device) raxReady(ctx context.Context) (*raxSession, error) {
 	d.axMu.Lock()
 	if err != nil {
 		if ctx.Err() == nil {
+			if !onPhone && errors.Is(err, errRAXTimeout) {
+				_, repeated := d.raxErr.(*raxDialTimeout)
+				err = &raxDialTimeout{error: err, first: !repeated, hold: raxRecheckFailures}
+			}
 			d.raxErr, d.raxFailedAt = err, time.Now()
 		}
 		if onPhone {
@@ -159,10 +224,14 @@ func (d *Device) raxHeld(onPhone bool) (s *raxSession, err error, ok bool) {
 	if s = d.rax; s != nil && !s.alive() {
 		dead, s, d.rax = s, nil, nil
 	}
+	hold := raxRecheckFailures
+	if timeout, ok := d.raxErr.(*raxDialTimeout); ok {
+		hold = timeout.hold
+	}
 	switch {
 	case s != nil:
 		ok = true
-	case d.raxErr != nil && !onPhone && time.Since(d.raxFailedAt) < raxRecheckFailures:
+	case d.raxErr != nil && !onPhone && time.Since(d.raxFailedAt) < hold:
 		err, ok = d.raxErr, true
 	}
 	d.axMu.Unlock()
@@ -271,7 +340,12 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	var shotAt time.Time // when the picture was begun
 	var pictured sync.WaitGroup
 	var gate *captureGate
-	if opt.OCR {
+	d.mu.Lock()
+	windowed := d.windowPID != 0
+	d.mu.Unlock()
+	if opt.OCR || windowed && opt.MayCapture != nil {
+		// Without OCR, the text only tells where the app's window is
+		// (axwindow.go): the read that checks an approval's target again.
 		// The picture waits until the read may take it (capturegate.go).
 		gate = newCaptureGate(opt.MayCapture, func() {
 			pictured.Add(1)
@@ -413,6 +487,26 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	// SpringBoard's frames may come in the device's own frame, a quarter
 	// turn from the interface's (axframes.go).
 	sbQ := sbTurn(si, doubt != nil)
+	windowPID, window := 0, noWindow
+	if !frontSB && !locked && deviceWord(d.info.Model) == "iPad" {
+		var win axpRect
+		if els, win, window = placeWindow(els, si, lines); window != noWindow {
+			app, windowPID = els[0], els[0].Object.PID
+		}
+		switch window {
+		case noWindow:
+			if app.HasFrame && iPhoneSized(app.Frame) {
+				st.Trace = append(st.Trace, fmt.Sprintf("the app's frame, %gx%g points, is an iPhone's: read as one enlarged to fill the screen", app.Frame.W, app.Frame.H))
+			}
+		case windowPlaced:
+			st.Trace = append(st.Trace, fmt.Sprintf("the app is in a window: %.0fx%.0f points at %.0f,%.0f, by the text in the picture", win.W, win.H, win.X, win.Y))
+		case windowUnsure:
+			st.Trace = append(st.Trace, fmt.Sprintf("the app may be in a window, %.0fx%.0f points, and the picture does not tell where: elements are placed by their text", win.W, win.H))
+		}
+	}
+	d.mu.Lock()
+	d.windowPID, d.window = windowPID, window
+	d.mu.Unlock()
 	var scale float64
 	if frontSB {
 		scale = sbScale(app, si)
@@ -461,6 +555,16 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 		st.Trace = append(st.Trace, fmt.Sprintf("%d elements the phone calls not visible are in the picture", n))
 	}
 	s.Elements, s.Keyboard, s.KeyboardFrame = raxScreenElements(els, scale, si.Width, si.Height, s.App.ID, covered...)
+	if window == windowUnsure {
+		for i := range s.Elements {
+			s.Elements[i].Bounds = screen.Rect{}
+		}
+		s.KeyboardFrame = screen.Rect{}
+		placeByOCR(s.Elements, nil, lines, si.Width, si.Height)
+	}
+	if !opt.OCR {
+		lines, shot = nil, nil // taken for the window alone
+	}
 	// Notifications over the app come first, as they are on top.
 	s.Elements = append(append(notes, s.Elements...), dialog...)
 	if asleepRead(ctx, s, d.ScreenOn) {

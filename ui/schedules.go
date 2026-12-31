@@ -13,6 +13,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
+	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
 	"github.com/DIYgod/pinky/internal/mcp"
 	"github.com/DIYgod/pinky/internal/pilot"
@@ -69,6 +70,7 @@ func (a *app) startSchedules() {
 		return
 	}
 	a.sched.sc = schedule.New(st)
+	a.sched.sc.Log = a.opt.Log
 	st.OnChange(func() { a.post(a.readSchedules) })
 	a.readSchedules()
 	a.sched.sc.Loop(schedHost{a})
@@ -121,6 +123,11 @@ func (h schedHost) Check(s schedule.Schedule) string {
 	switch {
 	case d == nil:
 		return schedule.SkipNoPhone
+	case !d.Paused && d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupUnlock:
+		// An iPhone that Pinky connects to once it is unlocked. As any
+		// locked phone, it is skipped at once: a time that waited for it
+		// would start its task in the hands of who unlocks it.
+		return schedule.SkipLocked
 	case d.Paused || d.Status == gateway.DeviceOffline || d.Status == gateway.DeviceConnecting || d.Status == gateway.DeviceNeedsSetup:
 		return schedule.SkipOffline
 	case d.Status == gateway.DeviceLocked:
