@@ -230,6 +230,7 @@ func (a *app) forgetPhone(id string, history bool) {
 	delete(a.bg.on, id)
 	delete(a.bg.busy, id)
 	delete(a.bg.phone, id)
+	delete(a.bg.phoneAt, id)
 	a.setHideScreen(id, false)
 	a.forgetTraffic(id)
 	comp := &a.comp

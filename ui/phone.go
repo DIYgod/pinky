@@ -349,10 +349,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 			}
 			seg := mg.Segmented(c.Key("screen-"+d.Info.ID), &which, locales.PhoneAgentScreen(agentOrTheAgent(t)), locales.PhonePhoneScreen()).Label(locales.PhoneShowOnMirror())
 			if seg.Changed() {
-				a.bg.phone[d.Info.ID] = ""
-				if which == 1 {
-					a.bg.phone[d.Info.ID] = t.ID
-				}
+				a.choosePhone(d.Info.ID, t, which == 1, onPage)
 			}
 			dockSeparator(c)
 		}

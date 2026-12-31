@@ -18,10 +18,12 @@ import (
 
 // bgState is the background displays' part of the client.
 type bgState struct {
-	on    map[string]bool     // Background(id), read with the devices
-	busy  map[string]bool     // a SetBackground is under way
-	phone map[string]string   // the task during which the person chose the phone's own screen, by phone
-	once  map[screenAt]string // where the person shows a hidden screen once (hidescreen.go)
+	on    map[string]bool   // Background(id), read with the devices
+	busy  map[string]bool   // a SetBackground is under way
+	phone map[string]string // the task during which the person chose the phone's own screen, by phone
+	// phoneAt is where they chose it: a hidden screen shows only there.
+	phoneAt map[string]screenAt
+	once    map[screenAt]string // where the person shows a hidden screen once (hidescreen.go)
 }
 
 // readBackground asks the gateway which phones work in the background, off
@@ -82,9 +84,23 @@ func (a *app) backgroundTask(d gateway.DeviceView, t *gateway.TaskView) bool {
 }
 
 // phoneChosen reports whether the person chose the phone's own screen
-// during this task.
+// during this task. For a phone whose own screen is hidden that counts only
+// where they chose it, the phone's page or one canvas (hidescreen.go).
 func (a *app) phoneChosen(id string, t *gateway.TaskView) bool {
-	return t != nil && a.bg.phone[id] == t.ID
+	if t == nil || a.bg.phone[id] != t.ID {
+		return false
+	}
+	d := a.device(id)
+	return d == nil || !a.hidesScreen(*d) || a.stillAt(a.bg.phoneAt[id])
+}
+
+// choosePhone shows the phone's own screen during the task instead of the
+// agent's display, or the display again, as the person chose on the surface.
+func (a *app) choosePhone(id string, t *gateway.TaskView, own bool, where surface) {
+	a.bg.phone[id] = ""
+	if own {
+		a.bg.phone[id], a.bg.phoneAt[id] = t.ID, a.screenOn(id, where)
+	}
 }
 
 // agentMirrorFor returns the mirror of the display an agent works on
@@ -135,7 +151,7 @@ func (a *app) screenFor(d gateway.DeviceView, t *gateway.TaskView, where surface
 	holds := d.Status == gateway.DeviceInControl || handoff || t.State == gateway.TaskPaused
 	if !holds && (!a.phoneChosen(d.Info.ID, t) || where == onTile) {
 		if am := a.agentMirrorFor(d.Info.ID, t.ID); !am.missing() {
-			delete(a.bg.once, screenAt{d.Info.ID, where}) // the task shows
+			delete(a.bg.once, a.screenOn(d.Info.ID, where)) // the task shows
 			return am, true
 		}
 	}

@@ -645,7 +645,7 @@ func newApp(api gateway.API, opt Options) *app {
 	a.comp = companionState{state: map[string]driver.CompanionState{}, checked: map[string]time.Time{},
 		loading: map[string]bool{}, installing: map[string]time.Time{}, err: map[string]string{}, failure: map[string]string{}, later: map[string]bool{},
 		reinstalled: map[string]bool{}, removed: map[string]bool{}}
-	a.bg = bgState{on: map[string]bool{}, busy: map[string]bool{}, phone: map[string]string{}, once: map[screenAt]string{}}
+	a.bg = bgState{on: map[string]bool{}, busy: map[string]bool{}, phone: map[string]string{}, phoneAt: map[string]screenAt{}, once: map[screenAt]string{}}
 	a.rec = recState{views: map[string]*recEntry{}}
 	a.control = map[string]controlText{}
 	a.phoneWins, a.winTop = map[string]*phoneWin{}, map[string]bool{}

@@ -239,6 +239,9 @@ func (a *app) canvasStage(c *mg.Context, cv *Canvas) {
 			return false
 		}
 		if a.canvasHeld(cv) {
+			// Still the canvas's gesture: the rest of it must not become a
+			// swipe on the phone either (canvasLatch).
+			a.cv.movedAt = time.Now()
 			return true
 		}
 		now := canvasView{zoom: cv.Zoom, cx: cv.CenterX, cy: cv.CenterY, w: v.w, h: v.h}
@@ -675,10 +678,7 @@ func (a *app) canvasKeys(c *mg.Context, cv *Canvas, d gateway.DeviceView, m *mir
 					label = locales.PhoneAgentScreen(agentOrTheAgent(t))
 				}
 				if canvasButton(c, "canvas-screen", icLayer, label).Clicked() {
-					a.bg.phone[id] = ""
-					if watching {
-						a.bg.phone[id] = t.ID
-					}
+					a.choosePhone(id, t, watching, onCanvas)
 				}
 				dockSeparator(c)
 			}

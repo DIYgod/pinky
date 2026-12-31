@@ -537,6 +537,69 @@ func TestHideScreenCanvas(t *testing.T) {
 	}
 }
 
+// What the person shows of a hidden screen on one canvas does not show on
+// another, nor on the phone's page, not even for the first build: no stream
+// opens for it.
+func TestHideScreenOtherCanvas(t *testing.T) {
+	h := newHideTest(t, true)
+	one, two := h.newCanvas(), h.newCanvas()
+	h.addToCanvas(two, hidePhone, nil)
+	h.addToCanvas(one, hidePhone, nil)
+	h.frames()
+	h.showOnce(t, h.tt)
+	h.want(t, "canvas 1, once", h.tt, true)
+	own := h.api.own.Load()
+	h.openCanvas(two)
+	h.want(t, "canvas 2", h.tt, false)
+	h.openCanvas(one)
+	h.want(t, "canvas 1 again", h.tt, false)
+	if n := h.api.own.Load(); n != own {
+		t.Errorf("%d more streams of the hidden screen", n-own)
+	}
+}
+
+func TestHideScreenChosenElsewhere(t *testing.T) {
+	h := newHideTest(t, true)
+	one, two := h.newCanvas(), h.newCanvas()
+	h.addToCanvas(one, hidePhone, nil)
+	h.addToCanvas(two, hidePhone, nil)
+	places := []struct {
+		name string
+		open func()
+	}{
+		{"the page", func() { h.selectPhone(hidePhone) }},
+		{"canvas 1", func() { h.openCanvas(one) }},
+		{"canvas 2", func() { h.openCanvas(two) }},
+	}
+	h.work("t1", gateway.TaskWorking, false)
+	h.frames()
+	for i, from := range places {
+		for j, to := range places {
+			if i == j {
+				continue
+			}
+			from.open()
+			h.frames()
+			am := h.mirrors["agent:"+hidePhone]
+			if am == nil {
+				t.Fatalf("%s: no agent's mirror", from.name)
+			}
+			am.state, am.err = "playing", nil // the display is open
+			h.frames()
+			if err := h.tt.Click(locales.PhonePhoneScreen()); err != nil {
+				t.Fatalf("%s: %v", from.name, err)
+			}
+			h.want(t, from.name+", chosen", h.tt, true)
+			own := h.api.own.Load()
+			to.open()
+			h.frames()
+			if _, ok := h.tt.Find(locales.MirrorScreenLabel("Pixel 9")); ok || h.api.own.Load() != own || h.mirrors[hidePhone] != nil {
+				t.Errorf("chosen on %s, the phone's own screen shows on %s", from.name, to.name)
+			}
+		}
+	}
+}
+
 // Removing the phone forgets the choice.
 func TestHideScreenForgotten(t *testing.T) {
 	h := newHideTest(t, true)

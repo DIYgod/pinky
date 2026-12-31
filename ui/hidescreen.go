@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"maps"
+
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
@@ -13,14 +15,31 @@ import (
 // Settings.HidePhoneScreen. While it is on, the phone's page, its tile in All
 // phones, its place on a canvas and its own window show a card in place of
 // the phone's own screen, and no stream of that screen opens for them. Show
-// once on the card shows it there until the person leaves the page or window,
-// or a task starts. The screen shows as ever when the person has to act on
+// once on the card shows it there until the person leaves the page, canvas or
+// window, or a task starts. The screen shows as ever when the person has to act on
 // the phone, and while a task works on it.
 
-// screenAt is a phone's screen on one of the surfaces.
+// screenAt is a phone's screen on one of the surfaces; canvas is which one
+// for onCanvas.
 type screenAt struct {
-	id    string
-	where surface
+	id     string
+	where  surface
+	canvas string
+}
+
+// screenOn is the phone's screen on the surface as it is now: on the open
+// canvas, for onCanvas.
+func (a *app) screenOn(id string, where surface) screenAt {
+	at := screenAt{id: id, where: where}
+	if where == onCanvas {
+		at.canvas = a.cv.id
+	}
+	return at
+}
+
+// stillAt reports whether the main window still shows the phone there.
+func (a *app) stillAt(at screenAt) bool {
+	return a.mainShows(at.id, at.where) && at == a.screenOn(at.id, at.where)
 }
 
 // canHideScreen reports whether the phone has the switch: it works in the
@@ -70,7 +89,7 @@ func (a *app) screenHidden(d gateway.DeviceView, t *gateway.TaskView, where surf
 // shownOnceAt reports whether the person shows the hidden screen once on
 // the surface. A task that started since ends that.
 func (a *app) shownOnceAt(id string, where surface, t *gateway.TaskView) bool {
-	at := screenAt{id, where}
+	at := a.screenOn(id, where)
 	task, ok := a.bg.once[at]
 	if ok && task != taskID(t) {
 		delete(a.bg.once, at)
@@ -105,12 +124,12 @@ func (a *app) mainShows(id string, where surface) bool {
 // them once the window hid.
 func (a *app) leaveHiddenScreens(hid bool) {
 	for at := range a.bg.once {
-		if at.where != onWindow && (hid || !a.mainShows(at.id, at.where)) {
+		if at.where != onWindow && (hid || !a.stillAt(at)) {
 			delete(a.bg.once, at)
 		}
 	}
 	for id := range a.bg.phone {
-		if d := a.device(id); d != nil && a.hidesScreen(*d) && (hid || !a.mainShows(id, onPage) && !a.mainShows(id, onCanvas)) {
+		if d := a.device(id); d != nil && a.hidesScreen(*d) && (hid || !a.stillAt(a.bg.phoneAt[id])) {
 			delete(a.bg.phone, id)
 		}
 	}
@@ -160,9 +179,7 @@ func (a *app) setHideScreen(id string, on bool) {
 		hide[id] = true
 	}
 	a.settings.HidePhoneScreen = hide
-	for _, where := range []surface{onPage, onTile, onWindow, onCanvas} {
-		delete(a.bg.once, screenAt{id, where})
-	}
+	maps.DeleteFunc(a.bg.once, func(at screenAt, _ string) bool { return at.id == id })
 	a.changed()
 	a.dropHiddenScreens()
 	a.post(func() {}) // the phone's own window shows it too
@@ -226,7 +243,7 @@ func (a *app) showOnceButton(c *mg.Context, d gateway.DeviceView, t *gateway.Tas
 	id := d.Info.ID
 	if button(c.Key("show-once-"+id), locales.PhoneHiddenShow(), btnOpt{small: true}).
 		Label(locales.PhoneHiddenShowLabel(d.Info.Name)).Clicked() {
-		a.bg.once[screenAt{id, where}] = taskID(t)
+		a.bg.once[a.screenOn(id, where)] = taskID(t)
 		a.post(func() {})
 	}
 }

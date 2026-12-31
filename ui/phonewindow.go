@@ -98,7 +98,7 @@ func (a *app) openPhoneWindow(id string) {
 		pw.aspect = m.aspect(*d)
 	}
 	a.phoneWins[id] = pw
-	delete(a.bg.once, screenAt{id, onWindow}) // the last window's
+	delete(a.bg.once, a.screenOn(id, onWindow)) // the last window's
 	if a.main == nil {
 		return // tests have no windows
 	}

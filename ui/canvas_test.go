@@ -791,6 +791,40 @@ func TestCanvasHeld(t *testing.T) {
 	}
 }
 
+// TestCanvasHeldLatch: a scroll of the canvas that goes on, as a touchpad's
+// momentum does, while a finger comes down on a phone stays the canvas's
+// for as long as it lasts, past canvasLatch.
+func TestCanvasHeldLatch(t *testing.T) {
+	ta, _ := canvasApp(t, "pixel-9")
+	img, _ := fakeCheckout(t, 360, 800, 3, false)
+	stillMirror(ta, "pixel-9", img)
+	tt := mg.NewTester(ta.view, 1440, 900)
+	tt.Frame()
+	tt.Frame()
+	tt.Scroll(230, 880, 0, 2)
+	tt.Frame()
+	x, y := center(findScreen(t, tt, "Pixel 9"))
+	tt.Move(x, y)
+	tt.Press(x, y)
+	for range 8 {
+		time.Sleep(canvasLatch / 5)
+		tt.Scroll(x, y, 0, 2)
+		tt.Frame()
+	}
+	tt.Release(x, y)
+	lifted := func() bool {
+		in := ta.api.Inputs()
+		return len(in) > 0 && in[len(in)-1].Action == driver.TouchUp
+	}
+	ta.waitFor(t, "the lift", lifted)
+	in := ta.api.Inputs()
+	for _, ev := range in {
+		if ev.Kind != "touch" || ev.Point != in[0].Point {
+			t.Errorf("the canvas's scroll reached the phone: %+v", ev)
+		}
+	}
+}
+
 // TestCanvasHandleOverKeys: the handle of the selected phone works where the
 // bar of its keys or the tools cover its corner, and a drag on the bar
 // itself pans nothing.
