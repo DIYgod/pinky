@@ -341,6 +341,16 @@ func (d *Device) observeOnce(ctx context.Context, opt driver.ObserveOptions) (*s
 		// through lockdown over usbmuxd): say what remoteAXService said.
 		return nil, st, fmt.Errorf("reading the screen: %w", err)
 	}
+	if d.linkGone() {
+		// The tunnel stopped, and with it remoteAXService, screenshots and
+		// input. The inspector goes through usbmuxd and may still answer,
+		// but its elements have no places without a picture, and nothing
+		// opens the phone again while reads succeed: on 2026-12-31 every
+		// read of a virtual iPhone listed its elements without places for
+		// five minutes, until a key press found the tunnel gone. Fail, so
+		// that the gateway opens the phone again (gone).
+		return nil, st, fmt.Errorf("reading the screen: %w", err)
+	}
 	// While the daemon does not answer, ask it at most every stuckRetry
 	// (axstuck.go).
 	if p, ok := d.stuck.paced(time.Now()); ok && lerr == nil {
