@@ -149,10 +149,13 @@ func compareShown(before, after shownText, text string) shownVerdict {
 const shownWait = 1500 * time.Millisecond
 
 // heldField is the focused field as it was before typing: its element and
-// its value, nil when unknown.
+// its value, nil when unknown. front is the process of the app that was in
+// front then, which need not be the field's own: a web page's fields are
+// WebKit's.
 type heldField struct {
 	el    raxElement
 	value *string
+	front int
 }
 
 // heldField describes the field typing goes into, from what was read of it
@@ -170,15 +173,18 @@ func (d *Device) heldField(el *axpObject, value *string) *heldField {
 	if h.el.Object == nil {
 		return nil
 	}
+	if d.typing != nil {
+		h.front = d.typing.front
+	}
 	return &h
 }
 
-// pid is the field's process, 0 when unknown.
-func (h *heldField) pid() int {
+// frontPID is the process of the app in front before typing, 0 when unknown.
+func (h *heldField) frontPID() int {
 	if h == nil {
 		return 0
 	}
-	return h.el.Object.PID
+	return h.front
 }
 
 // took reports whether a walk shows the text in the field: the very same
@@ -213,15 +219,16 @@ func (h *heldField) took(els []raxElement, text string, appended bool, spaces st
 // checkUnread is checkTyped for a field that cannot be read: it compares
 // what the app shows now with before (nil when it was not read before
 // typing), as described at the top of this file, and asks inField (nil when
-// the field is unknown) whether the field in process fieldPID shows the
-// text. Callers hold inputMu.
-func (d *Device) checkUnread(ctx context.Context, text string, before *shownText, fieldPID int, inField func([]raxElement) bool, method string, st *TypeStats) (string, error) {
+// the field is unknown) whether the field shows the text. frontPID is the
+// app in front before typing, for when before does not tell. Callers hold
+// inputMu.
+func (d *Device) checkUnread(ctx context.Context, text string, before *shownText, frontPID int, inField func([]raxElement) bool, method string, st *TypeStats) (string, error) {
 	const unread = "Pinky could not read the field back to check the text; look at the screen to be sure."
 	st.Checked = "unreadable"
 	if before == nil && inField == nil {
 		return "", errUnread
 	}
-	pid := fieldPID
+	pid := frontPID
 	if before != nil {
 		pid = before.pid
 	}

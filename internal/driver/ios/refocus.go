@@ -443,10 +443,11 @@ type deviceFocusIO struct {
 }
 
 func (f deviceFocusIO) focused(ctx context.Context) (*raxElement, error) {
-	o, err := f.rax.focusedElement(ctx)
+	app, o, err := f.rax.focusedIn(ctx)
 	if err != nil || o == nil {
 		return nil, err
 	}
+	f.d.typing.sawFront(app)
 	e, err := f.rax.element(ctx, o)
 	if err != nil {
 		return nil, err

@@ -768,16 +768,23 @@ func (s *raxSession) walkFrom(ctx context.Context, app *axpObject, lim walkLimit
 // focusedElement returns the frontmost app's focused element, or nil when
 // nothing has keyboard focus.
 func (s *raxSession) focusedElement(ctx context.Context) (*axpObject, error) {
-	app, err := s.frontmostApp(ctx)
+	_, el, err := s.focusedIn(ctx)
+	return el, err
+}
+
+// focusedIn is focusedElement with the app it is of, whose process may be
+// another than the element's: a web page's elements are WebKit's.
+func (s *raxSession) focusedIn(ctx context.Context) (app, el *axpObject, err error) {
+	app, err = s.frontmostApp(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	r, err := s.request(ctx, axpRequest{Type: axpReqAttribute, Attribute: axpAttrFocusedElement, Object: app, Client: raxClientType})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	el, _ := r.Result.(*axpObject)
-	return el, nil
+	el, _ = r.Result.(*axpObject)
+	return app, el, nil
 }
 
 // stringAttribute reads one attribute of an element as text.

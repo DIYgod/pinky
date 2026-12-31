@@ -1477,7 +1477,7 @@ So one Type call now keeps what it learns about remoteAXService (`typeCall`, `De
 
 - The paste's own watch read the text in the field (`typeCall.saw`): typed, `Checked` "same".
 - The value read right before Command-V failed (`beforePaste`): what the app shows is walked then, while nothing is typed yet, and compared as for a field that cannot be read at all.
-- The value read failed only later: the field itself is compared (`heldField`), from what was read of it already, its value and the element `attachKeyboard` read. The walk after typing must show the text in the same element, or in the only one of its kind when the app built it anew; then it is typed, `Checked` "shown".
+- The value read failed only later: the field itself is compared (`heldField`), from what was read of it already, its value and the element `attachKeyboard` read. The walk after typing must show the text in the same element, or in the only one of its kind when the app built it anew; then it is typed, `Checked` "shown". The field may be of another process than the app in front, as a web page's are of WebKit's: its own process and ID find it, and the app in front before typing is what a switch to another app is told by (`errOtherApp`). `TestTypeWebFieldStopsAnswering`.
 - Else `errUnread`, logged as `err=unread`. ASCII text that replaces the field's is still typed again as keys first (`keysFallback`).
 
 A field that reads costs no request more than before: a walk of the app before every typing would let `Type` compare the whole app, but takes up to a second on a screen of 100 elements. `TestTypeFieldStopsAnswering`, `TestTypeReadableFieldWalksNothing`, `TestTypeWithoutRAX`, `TestCheckUnreadTellsNothing`, `TestHeldFieldTook`, all with a fake phone; not tried on a real one.

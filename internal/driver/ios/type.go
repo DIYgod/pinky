@@ -441,7 +441,7 @@ func (d *Device) checkTyped(ctx context.Context, text string, appended bool, pri
 		if held != nil {
 			inField = func(els []raxElement) bool { return held.took(els, text, appended, st.Spaces) }
 		}
-		return d.checkUnread(ctx, text, shown, held.pid(), inField, method, st)
+		return d.checkUnread(ctx, text, shown, held.frontPID(), inField, method, st)
 	}
 	field, v, ferr := d.focusedField(ctx)
 	rax, err := d.raxNow()
@@ -791,7 +791,7 @@ func (d *Device) focusedField(ctx context.Context) (*axpObject, string, error) {
 	// No deadline of its own: a request cut short marks the session broken,
 	// and each request already gives up after raxRequestTimeout.
 	c := context.WithoutCancel(ctx)
-	el, err := rax.focusedElement(c)
+	app, el, err := rax.focusedIn(c)
 	if err != nil || el == nil {
 		if err == nil {
 			d.typing.noteValue("none")
@@ -800,6 +800,7 @@ func (d *Device) focusedField(ctx context.Context) (*axpObject, string, error) {
 	}
 	if d.typing != nil {
 		d.typing.focused = true
+		d.typing.sawFront(app)
 	}
 	v, err := d.fieldValue(c, rax, el)
 	if err != nil {

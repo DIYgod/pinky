@@ -147,9 +147,9 @@ func TestHeldFieldTook(t *testing.T) {
 // attachKeyboard's read of the field is what heldField knows it by.
 func TestHeldFieldFromSnap(t *testing.T) {
 	snap := raxElement{Object: &axpObject{PID: 300, ID: 2}, Label: "Name", Value: "old"}
-	d := &Device{typing: &typeCall{snap: &snap}}
+	d := &Device{typing: &typeCall{snap: &snap, front: 200}}
 	v := "new"
-	if h := d.heldField(nil, nil); h == nil || h.el.Label != "Name" || *h.value != "old" || h.pid() != 300 {
+	if h := d.heldField(nil, nil); h == nil || h.el.Label != "Name" || *h.value != "old" || h.frontPID() != 200 {
 		t.Errorf("no later read: %+v", h)
 	}
 	if h := d.heldField(&axpObject{PID: 300, ID: 2}, &v); h.el.Label != "Name" || *h.value != "new" {
@@ -159,7 +159,7 @@ func TestHeldFieldFromSnap(t *testing.T) {
 		t.Errorf("another element: %+v", h)
 	}
 	d.typing = nil
-	if h := d.heldField(nil, nil); h != nil || h.pid() != 0 {
+	if h := d.heldField(nil, nil); h != nil || h.frontPID() != 0 {
 		t.Errorf("unknown: %+v", h)
 	}
 }

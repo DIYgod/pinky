@@ -35,6 +35,9 @@ type typeCall struct {
 	// snap is the field with focus as attachKeyboard read it, whole; nil
 	// when there was none.
 	snap *raxElement
+	// front is the process of the app in front when a field in it last had
+	// focus, 0 when unknown.
+	front int
 	// look keeps what the app shows for the check, once the field turned
 	// out unreadable (typeInto); beforePaste calls it while nothing is
 	// typed yet.
@@ -42,6 +45,13 @@ type typeCall struct {
 	// saw is the value the field changed to on the paste (pasteKey), nil
 	// when no change was read.
 	saw *string
+}
+
+// sawFront notes the app in front, which a field with focus is of.
+func (c *typeCall) sawFront(app *axpObject) {
+	if c != nil {
+		c.front = app.PID
+	}
 }
 
 // isHung reports whether a value read got no answer in the call.
