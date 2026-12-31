@@ -838,7 +838,11 @@ func (d *Device) raxTree(ctx context.Context, rax *raxSession, trace *[]string, 
 		if first == nil || first.start != t.start {
 			note("first push with new or unnamed elements, %v after the input", t.start.Sub(input).Round(time.Millisecond))
 			first = t
-			second = time.After(raxSecondPush)
+			if second == nil {
+				// Once a read: a text that keeps changing pushes a new
+				// tree each time, and would put the end off.
+				second = time.After(raxSecondPush)
+			}
 		}
 		return nil
 	}
@@ -1038,6 +1042,7 @@ func raxScreenElements(els []raxElement, scale float64, w, h int, appID string, 
 		out = append(out, screen.Element{
 			Role: role, Label: label, Bounds: r, States: states,
 			Source: screen.SourceTree, Path: paths[i], ID: e.Ident, Content: raxContent(e, role), Hint: raxHint(e, role),
+			Unidentified: e.Bare && e.Ident == "",
 		})
 		at = append(at, walkedEl{pos: i, area: inArea[i], web: e.Web, bars: barsOf(els, rects, inArea, i, bar), pad: tapReach(e.Type, scale)})
 	}

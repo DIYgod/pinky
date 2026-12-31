@@ -1,8 +1,12 @@
 package ios
 
 import (
+	"context"
+	"errors"
+	"fmt"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/DIYgod/pinky/internal/screen"
 )
@@ -88,8 +92,41 @@ func TestRAXFill(t *testing.T) {
 	if !reflect.DeepEqual(a, b) {
 		t.Errorf("a filled push and a walk differ:\n%+v\n%+v", a, b)
 	}
-	if _, known := s.fill(append(push, raxElement{Object: &axpObject{PID: 7, ID: 9}})); known {
+	filled, known := s.fill(append(push, raxElement{Object: &axpObject{PID: 7, ID: 9}, Label: "Edit"}))
+	if known {
 		t.Error("an element no walk saw counted as known")
+	}
+	// The screen says so of that element alone.
+	for _, e := range toScreen(filled) {
+		if e.Unidentified != (e.Label == "Edit") {
+			t.Errorf("%q: Unidentified %v", e.Label, e.Unidentified)
+		}
+	}
+}
+
+// The home screen reuses the objects of one page's icons for another's: what
+// it told of the old icon is not the new one's.
+func TestRAXFillReusedObject(t *testing.T) {
+	icon := func(id uint64, label, ident string, typ int) raxElement {
+		return raxElement{Object: &axpObject{PID: 37, ID: id}, Label: label, Ident: ident, Type: typ, AXRole: axpRoleButton, Traits: traitButton}
+	}
+	s := &raxSession{}
+	s.learn([]raxElement{icon(1, "Contacts", "Contacts", xcIcon), icon(2, "Files", "Files", xcIcon)})
+	push := []raxElement{icon(1, "Podcasts", "", 0), icon(2, "Files", "", 0)}
+	got, known := s.fill(push)
+	if known {
+		t.Error("a reused object counted as known")
+	}
+	if e := got[0]; e.Ident != "" || e.Type != xcIcon || !e.Bare {
+		t.Errorf("Podcasts got what Contacts was: ident %q, type %d, bare %v", e.Ident, e.Type, e.Bare)
+	}
+	if e := got[1]; e.Ident != "Files" || e.Type != xcIcon || e.Bare {
+		t.Errorf("Files lost its own: ident %q, type %d, bare %v", e.Ident, e.Type, e.Bare)
+	}
+	// The second push says what it is now.
+	s.learn([]raxElement{icon(1, "Podcasts", "Podcasts", xcIcon)})
+	if got, known = s.fill(push); !known || got[0].Ident != "Podcasts" || got[0].Bare {
+		t.Errorf("after the second push: known %v, %+v", known, got[0])
 	}
 }
 
@@ -171,5 +208,55 @@ func TestLargestOutside(t *testing.T) {
 		if got := largestOutside(b, c.o); got != c.want {
 			t.Errorf("largestOutside(%v) = %v, want %v", c.o, got, c.want)
 		}
+	}
+}
+
+// A text that keeps changing makes the phone push a first tree over and
+// over: the read waits for a second one raxSecondPush in all, and then goes
+// by the newest.
+func TestRAXTreeWaitsOnce(t *testing.T) {
+	d := &Device{}
+	d.lastInput.Store(time.Now().Add(-2 * time.Second).UnixNano())
+	app := &axpObject{PID: 7, ID: 1, IsApp: true}
+	quit := make(chan struct{})
+	defer close(quit)
+	s := idleRAX()
+	s.answer = func(r axpRequest) (*axpResponse, error) {
+		if r.Type == axpReqFrontmostApp {
+			return &axpResponse{RequestType: r.Type, Result: app}, nil
+		}
+		<-quit // the walk waits behind the trees the phone builds
+		return nil, errors.New("test: over")
+	}
+	s.treeCh = make(chan struct{})
+	push := func(n int) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		now := time.Now()
+		s.tree = &raxTree{first: true, start: now, at: now, appPID: 7, els: []raxElement{{Object: app, Parent: -1},
+			{Object: &axpObject{PID: 7, ID: 2}, Label: fmt.Sprintf("%d s", n), IsElement: true, Visible: true}}}
+		close(s.treeCh)
+		s.treeCh = make(chan struct{})
+	}
+	push(0)
+	go func() {
+		for n := 1; ; n++ {
+			select {
+			case <-quit:
+				return
+			case <-time.After(raxSecondPush / 4):
+				push(n)
+			}
+		}
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 3*raxSecondPush)
+	defer cancel()
+	var trace []string
+	els, _, pushed, err := d.raxTree(ctx, s, &trace, nil)
+	if err != nil || !pushed || len(els) != 2 {
+		t.Fatalf("%d elements, pushed %v, %v: %q", len(els), pushed, err, trace)
+	}
+	if els[1].Label == "0 s" || !els[1].Bare {
+		t.Errorf("not the newest push: %+v", els[1])
 	}
 }

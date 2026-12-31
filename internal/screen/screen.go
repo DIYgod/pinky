@@ -102,6 +102,11 @@ type Element struct {
 	// shade, or its card in recent apps. Label says so; pictures of the
 	// screen cover Bounds, and are not taken when Bounds is empty.
 	Hidden bool
+	// Unidentified: this read did not say what ID the element has, or
+	// whether it has one, and Role is a guess (an iPhone gives a new screen's
+	// elements without identifiers and types first). The next read may give
+	// the same element an ID, another role and so another ref.
+	Unidentified bool
 }
 
 // notificationID starts the ID of an element that stands for a

@@ -163,10 +163,12 @@ type raxSession struct {
 	meta map[[2]uint64]objMeta
 }
 
-// objMeta is what a first push leaves out of an element.
+// objMeta is what a first push leaves out of an element, and the label the
+// element had: apps reuse an object for another element (see fill).
 type objMeta struct {
 	Type  int
 	Ident string
+	Label string
 }
 
 // maxMeta bounds the elements a session remembers.
@@ -181,16 +183,24 @@ func (s *raxSession) learn(els []raxElement) {
 		s.meta = make(map[[2]uint64]objMeta, len(els))
 	}
 	for _, e := range els {
-		s.meta[[2]uint64{uint64(e.Object.PID), e.Object.ID}] = objMeta{Type: e.Type, Ident: e.Ident}
+		s.meta[[2]uint64{uint64(e.Object.PID), e.Object.ID}] = objMeta{Type: e.Type, Ident: e.Ident, Label: e.Label}
 	}
 }
 
 // fill returns a copy of a first push's elements with the types and
 // identifiers walks and second pushes gave them, and whether it knew every
-// one. Elements seen before then read the same whichever source a read
-// came from: their role, identifier and ancestry, and so their refs, do not
-// change between a read from a first push and the next (field test item
-// 13: refs flipped between two numbers, roles between button and text).
+// one; those it did not know are marked Bare. Elements seen before then
+// read the same whichever source a read came from: their role, identifier
+// and ancestry, and so their refs, do not change between a read from a
+// first push and the next (field test item 13: refs flipped between two
+// numbers, roles between button and text).
+//
+// An object whose label is another now is one it does not know: the home
+// screen turns a page with the icons of the page before, and on 2026-12-31 a
+// virtual Duo's Podcasts had the object that was Contacts, and got its
+// identifier. A label that changed in place waits for the second push too.
+// It keeps the type, which such objects have in common, and which tells a
+// scroll area, whose rows are cut off at its edge.
 func (s *raxSession) fill(els []raxElement) ([]raxElement, bool) {
 	out := append([]raxElement(nil), els...)
 	s.mu.Lock()
@@ -199,12 +209,13 @@ func (s *raxSession) fill(els []raxElement) ([]raxElement, bool) {
 	for i := range out {
 		e := &out[i]
 		m, ok := s.meta[[2]uint64{uint64(e.Object.PID), e.Object.ID}]
-		if !ok {
-			known = false
-			continue
-		}
-		if e.Type == 0 {
+		if ok && e.Type == 0 {
 			e.Type = m.Type
+		}
+		if !ok || m.Label != e.Label {
+			known = false
+			e.Bare = true
+			continue
 		}
 		if e.Ident == "" {
 			e.Ident = m.Ident
@@ -595,6 +606,7 @@ type raxElement struct {
 	Remote      bool // a view showing another process's elements
 	RemotePID   int  // that process
 	Children    int
+	Bare        bool // of a first push, and no walk or second push told what it is now
 }
 
 func raxElementFrom(o *axpObject, ad axpDict, parent, depth int) (raxElement, []*axpObject) {
