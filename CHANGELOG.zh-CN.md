@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2026.1231.5 (2026-12-31)
 
 - iPhone Duo 展开时，智能体点按主屏幕、App 资源库和系统弹窗里的内容，现在都能点中正确的位置。感谢 @ljh740。
 - 在 iPhone 上，Pinky 现在会在更多界面对智能体隐藏被屏蔽 App 的通知。

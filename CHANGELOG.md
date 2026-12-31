@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2026.1231.5 (2026-12-31)
 
 - On an unfolded iPhone Duo, agents' taps on the home screen, in the App Library and on system alerts now land on the right item. Thanks to @ljh740.
 - Pinky now hides notifications of blocked apps from agents in more places on iPhones.
