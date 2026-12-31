@@ -517,3 +517,15 @@ func TestOverlayEventsOvertaken(t *testing.T) {
 		t.Errorf("the alert again: %+v", evs)
 	}
 }
+
+// A banner another read named, read here with less of its text, keeps all of
+// what it says.
+func TestOverlayEventsWithoutAName(t *testing.T) {
+	d := &Device{}
+	d.sb.posted = map[[2]uint64]string{{37, 601}: "com.apple.MobileSMS"}
+	o := sbOverlay{key: [2]uint64{37, 601}, els: []raxElement{sbEl(601, -1, 0, traitButton, "Lunch?", axpRect{8, 100, 359, 80})}}
+	evs, _, _, _ := d.overlayEvents(t.Context(), []sbOverlay{o}, 3, 1125, 2436)
+	if len(evs) != 1 || evs[0].App != "com.apple.MobileSMS" || evs[0].Text != "Lunch?" {
+		t.Errorf("events %+v", evs)
+	}
+}

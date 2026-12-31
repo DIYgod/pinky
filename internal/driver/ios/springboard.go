@@ -559,7 +559,11 @@ func (d *Device) overlayEvents(ctx context.Context, over []sbOverlay, scale floa
 			}
 			now[o.key] = true
 			if app != "" {
-				_, text, _ = strings.Cut(text, ", ") // postingApp found it by the name before
+				// postingApp found it by the name before the comma, maybe in
+				// another read, which had more of the text.
+				if _, rest, ok := strings.Cut(text, ", "); ok {
+					text = rest
+				}
 			}
 			evs = append(evs, screen.Event{Kind: kind, App: app, Text: text})
 		}
