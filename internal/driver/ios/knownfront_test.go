@@ -10,6 +10,7 @@ import (
 	"image/png"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -756,5 +757,37 @@ func TestInspectorSystemInFront(t *testing.T) {
 		if s.App != notesFront || s.SystemInFront != c.want {
 			t.Errorf("%s: app %+v, SystemInFront %v, want Notes and %v", c.name, s.App, s.SystemInFront, c.want)
 		}
+	}
+}
+
+// TestFallbackReadWithTheTunnelGone: once the tunnel stopped, a read does
+// not go on through the inspector, which usbmuxd still reaches, but fails
+// as the phone having dropped, so that the gateway opens it again; reads of
+// a phone whose tunnel stopped listed elements without places for as long
+// as nothing else was asked of it (2026-12-31). A locked phone still reads
+// as locked.
+func TestFallbackReadWithTheTunnelGone(t *testing.T) {
+	p := newFallbackPhone()
+	p.insp.nodes = []axNode{owned(951, "Shopping list"), owned(951, "Milk and eggs")}
+	tun := &Tunnel{done: make(chan struct{})}
+	p.d.l = &link{tunnel: tun}
+	if _, _, err := p.read(t); err != nil {
+		t.Fatalf("with the tunnel up: %v", err)
+	}
+	walks, _ := p.insp.counts()
+	if walks == 0 {
+		t.Fatal("with the tunnel up the read did not use the inspector")
+	}
+	close(tun.done)
+	s, _, err := p.read(t)
+	if s != nil || !errors.Is(err, driver.ErrOffline) || !strings.Contains(err.Error(), errRAXTimeout.Error()) {
+		t.Fatalf("with the tunnel gone: %+v, %v; want driver.ErrOffline and what remoteAXService said", s, err)
+	}
+	if n, _ := p.insp.counts(); n != walks {
+		t.Errorf("with the tunnel gone the read walked the screen")
+	}
+	p.d.lockedFn = func(context.Context) (bool, error) { return true, nil }
+	if s, _, err := p.read(t); err != nil || !s.Locked {
+		t.Errorf("a locked phone with the tunnel gone: %+v, %v; want the lock screen", s, err)
 	}
 }
