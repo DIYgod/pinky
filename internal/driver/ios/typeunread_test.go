@@ -120,6 +120,20 @@ func TestHeldFieldLook(t *testing.T) {
 	el := func(id uint64, label, value string) raxElement {
 		return raxElement{Object: &axpObject{PID: 300, ID: id}, Type: xcButton, AXRole: axpRoleTextField, Label: label, Value: value}
 	}
+	placed := func(e raxElement, y float64) raxElement {
+		e.Frame, e.HasFrame = axpRect{X: 20, Y: y, W: 300, H: 40}, true
+		return e
+	}
+	button := func(id uint64, label string, y float64) raxElement {
+		e := placed(el(id, label, ""), y)
+		e.AXRole = axpRoleButton
+		return e
+	}
+	entry := func(id uint64, label string, y float64) raxElement {
+		e := button(id, label, y)
+		e.Traits = traitTextEntry
+		return e
+	}
 	old := "old "
 	for _, tc := range []struct {
 		name     string
@@ -132,7 +146,18 @@ func TestHeldFieldLook(t *testing.T) {
 		{"the same element", el(2, "", ""), nil, []raxElement{el(2, "", "lamp")}, false, heldTook},
 		{"another element shows it", el(2, "Name", ""), nil, []raxElement{el(2, "Name", ""), el(3, "Name", "lamp")}, false, heldUnknown},
 		{"built anew", el(2, "Name", ""), nil, []raxElement{el(9, "Name", "lamp")}, false, heldTook},
-		{"built anew, no name", el(2, "", ""), nil, []raxElement{el(9, "", "lamp")}, false, heldUnknown},
+		{"built anew, no name", el(2, "", ""), nil, []raxElement{el(9, "", "lamp")}, false, heldTook},
+		{"its label shows it", el(2, "Name", ""), nil, []raxElement{el(2, "lamp", "")}, false, heldTook},
+		{"its label shows it, appended", el(2, "old ", ""), nil, []raxElement{el(2, "old lamp", "")}, true, heldTook},
+		{"its label was the text before", el(2, "lamp", ""), nil, []raxElement{el(2, "lamp", "")}, false, heldUnknown},
+		{"built anew, its label shows it", el(2, "Name", ""), nil, []raxElement{el(9, "lamp", "")}, false, heldTook},
+		{"built anew, another label", el(2, "Name", ""), &old, []raxElement{el(9, "Email", "")}, false, heldUnknown},
+		{"a button with the text", el(2, "Name", ""), nil, []raxElement{button(9, "lamp", 500)}, false, heldUnknown},
+		{"a button with the text beside it", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "old "), button(9, "lamp", 500)}, false, heldSame},
+		{"a button where it was", el(2, "Name", ""), nil, []raxElement{button(9, "lamp", 100)}, false, heldUnknown},
+		{"by its traits, where it was", entry(2, "Name", 100), nil, []raxElement{entry(9, "lamp", 101), entry(10, "Email", 200)}, false, heldTook},
+		{"by its traits, elsewhere", entry(2, "Name", 100), nil, []raxElement{entry(9, "lamp", 500)}, false, heldUnknown},
+		{"two alike, one where it was", placed(el(2, "Name", ""), 100), nil, []raxElement{placed(el(9, "lamp", ""), 100), placed(el(10, "Email", ""), 200)}, false, heldTook},
 		{"built anew, two alike", el(2, "Name", ""), nil, []raxElement{el(9, "Name", "lamp"), el(10, "Name", "")}, false, heldUnknown},
 		{"longer than the text", el(2, "Name", ""), nil, []raxElement{el(2, "Name", "lamps")}, false, heldUnknown},
 		{"appended", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "old lamp")}, true, heldTook},
@@ -142,7 +167,7 @@ func TestHeldFieldLook(t *testing.T) {
 		{"cleared", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "")}, false, heldSame},
 		{"cut", el(2, "Name", ""), &old, []raxElement{el(2, "Name", "la")}, false, heldUnknown},
 	} {
-		h := &heldField{el: tc.field, value: tc.value}
+		h := &heldField{el: tc.field, whole: true, value: tc.value}
 		if got := h.look(tc.els, "lamp", tc.appended, ""); got != tc.want {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
 		}
@@ -230,5 +255,39 @@ func TestUnreadErrorAdvice(t *testing.T) {
 	_, err := finishType(t.Context(), "lamp", driver.TypeOptions{Submit: true}, nil, &st, f.steps(&st))
 	if !errors.Is(err, errUnread) || strings.Count(err.Error(), advice) != 1 || !strings.HasSuffix(err.Error(), "Return was not pressed") {
 		t.Errorf("after the keys: %v", err)
+	}
+}
+
+// GitHub issue #487's run: a Flutter field, listed as a button, gives its
+// value, then no answer; the paste does not show, the text goes in as keys,
+// and the element shows it, as its label or value, the same one or another.
+func TestTypeFlutterFieldByKeys(t *testing.T) {
+	for _, labels := range []bool{false, true} {
+		for _, anew := range []bool{false, true} {
+			p := newHungFieldPhone(true)
+			p.button, p.labels, p.anew, p.noneOnce, p.okReads = true, labels, anew, true, 2
+			st, note, err := p.typeHere(t, "hello", driver.TypeOptions{Submit: true})
+			if err != nil || st.Checked != "shown" || st.Fallback != "keys" || st.Value != "ok+timeout+none" || st.Redials != 1 {
+				t.Errorf("label %v, anew %v: %+v, %v", labels, anew, st, err)
+			}
+			if !strings.HasPrefix(note, "Pasting did not show") || p.value != "hello" || p.strokes[len(p.strokes)-1].usage != keyEnter {
+				t.Errorf("label %v, anew %v: note %q, value %q, keys %s", labels, anew, note, p.value, strokesText(p.strokes))
+			}
+		}
+	}
+}
+
+// The same field takes the paste and stops answering after it, so only the
+// field as it was read before typing tells.
+func TestTypeFlutterFieldByPaste(t *testing.T) {
+	for _, labels := range []bool{false, true} {
+		for _, anew := range []bool{false, true} {
+			p := newHungFieldPhone(true)
+			p.button, p.labels, p.anew, p.okReads, p.takes = true, labels, anew, 2, "ละคร"
+			st, note, err := p.typeHere(t, "ละคร", driver.TypeOptions{Submit: true})
+			if err != nil || note != "" || st.Checked != "shown" || p.strokes[len(p.strokes)-1].usage != keyEnter {
+				t.Errorf("label %v, anew %v: %+v, note %q, %v", labels, anew, st, note, err)
+			}
+		}
 	}
 }

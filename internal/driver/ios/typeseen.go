@@ -152,8 +152,11 @@ const shownWait = 1500 * time.Millisecond
 // its value, nil when unknown. front is the process of the app that was in
 // front then, which need not be the field's own: a web page's fields are
 // WebKit's.
+//
+// whole says that el was read whole, its label and place among the rest.
 type heldField struct {
 	el    raxElement
+	whole bool
 	value *string
 	front int
 }
@@ -165,7 +168,7 @@ type heldField struct {
 func (d *Device) heldField(el *axpObject, value *string) *heldField {
 	var h heldField
 	if c := d.typing; c != nil && c.snap != nil && c.snap.Object != nil && (el == nil || *el == *c.snap.Object) {
-		h.el, h.value = *c.snap, &c.snap.Value
+		h.el, h.whole, h.value = *c.snap, true, &c.snap.Value
 	}
 	if el != nil {
 		h.el.Object, h.value = el, value
@@ -197,38 +200,82 @@ const (
 	heldApart                    // heldUnknown, for a field of another process than the app, whose text shownText leaves out
 )
 
-// look finds the field in a walk, and tells what it shows of the text: the
-// very same element, or, when the app built it anew, the only one of its
-// kind, with an identifier or a label to know it by. Appended text that
-// leaves the value as it was does not count.
+// look finds the field in a walk (find), and tells what it shows of the text:
+// in its value, or in a label that is another than before, as an app's own
+// field may be named by what is in it (GitHub issue #487: `button "hello"`).
+// Appended text that leaves the value as it was does not count.
 func (h *heldField) look(els []raxElement, text string, appended bool, spaces string) heldState {
-	at, alike := -1, 0
-	for i, e := range els {
-		if e.Object == nil {
-			continue
-		}
-		if *e.Object == *h.el.Object {
-			at, alike = i, 1
-			break
-		}
-		if (h.el.Ident != "" || strings.TrimSpace(h.el.Label) != "") && sameEditorKind(e, h.el) {
-			at = i
-			alike++
-		}
-	}
-	if alike != 1 {
+	at, itself := h.find(els)
+	if at < 0 {
 		return heldUnknown
 	}
-	v := els[at].Value
+	v, label := els[at].Value, els[at].Label
 	same := h.value != nil && v == *h.value
+	relabeled := h.whole && strings.TrimSpace(label) != strings.TrimSpace(h.el.Label)
 	switch {
 	case !(appended && (h.value == nil || same)) && typedAs(v, text, appended, h.value, spaces):
 		return heldTook
+	case relabeled && typedAs(label, text, appended, &h.el.Label, spaces):
+		return heldTook
+	case !itself || relabeled:
 	case same, h.value != nil && (v == "" || v == els[at].Placeholder):
 		// Typing clears the field first, which then has its placeholder.
 		return heldSame
 	}
 	return heldUnknown
+}
+
+// find returns where the field is in a walk, -1 when that cannot be told:
+//
+//   - the very same element;
+//   - else, as apps build theirs anew, the only one of its kind, with an
+//     identifier or a label to know it by;
+//   - else the only one like it but for the label, which may show the text
+//     now: where the field was, or, for one the phone calls a text field (the
+//     translator's role), anywhere. A button elsewhere that has the text is
+//     not the field.
+//
+// itself is false for the last, which only the text can tell to be the field.
+func (h *heldField) find(els []raxElement) (at int, itself bool) {
+	only := func(is func(raxElement) bool) int {
+		at := -1
+		for i, e := range els {
+			if e.Object == nil || !is(e) {
+				continue
+			}
+			if at >= 0 {
+				return -1
+			}
+			at = i
+		}
+		return at
+	}
+	if i := only(func(e raxElement) bool { return *e.Object == *h.el.Object }); i >= 0 {
+		return i, true
+	}
+	if !h.whole {
+		return -1, false
+	}
+	if h.el.Ident != "" || strings.TrimSpace(h.el.Label) != "" {
+		if i := only(func(e raxElement) bool { return sameEditorKind(e, h.el) }); i >= 0 {
+			return i, true
+		}
+	}
+	alike := func(e raxElement) bool {
+		e.Label = h.el.Label
+		return sameEditorKind(e, h.el) && e.textEvidence() == h.el.textEvidence()
+	}
+	if i := only(func(e raxElement) bool {
+		there := e
+		there.Label = h.el.Label
+		return alike(e) && sameEditorElement(there, h.el)
+	}); i >= 0 {
+		return i, false
+	}
+	if h.el.AXRole == axpRoleTextField {
+		return only(alike), false
+	}
+	return -1, false
 }
 
 // checkUnread is checkTyped for a field that cannot be read: it compares
