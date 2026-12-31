@@ -635,7 +635,7 @@ func (d *Device) observeInspector(ctx context.Context, opt driver.ObserveOptions
 		CapturedAt:  time.Now(),
 		// Elements of a process the walk cannot name, or of SpringBoard
 		// over an app: not the app's that knownFront names.
-		SystemInFront: !fromWalk && !locked && len(nodes) > 0,
+		SystemInFront: !fromWalk && !locked && d.walkOfSystem(ctx, nodes),
 	}
 	use := gate.late(s)
 	pictured.Wait()
@@ -842,6 +842,19 @@ func (d *Device) walkApp(ctx context.Context, nodes []axNode, locked bool) (app 
 		}
 	}
 	return screen.App{}, false
+}
+
+// walkOfSystem reports whether the elements of a walk that walkApp names no
+// app for are something of the system's (screen.Screen.SystemInFront):
+// SpringBoard's over an app, or those of a process Pinky cannot name. A web
+// page's are not, though walkApp may not know its host.
+func (d *Device) walkOfSystem(ctx context.Context, nodes []axNode) bool {
+	owners := ownerPIDs(nodes)
+	if len(owners) == 0 {
+		return false
+	}
+	_, named := d.appForPID(ctx, owners[0])
+	return named || !d.webProcess(ctx, owners[0])
 }
 
 // The home screen in the inspector's walk. remoteAXService gives each
