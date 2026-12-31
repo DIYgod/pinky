@@ -243,7 +243,8 @@ type Screen struct {
 	// and the driver names the app beneath it (an iPhone's Face ID or
 	// passcode prompt, an alert, a share sheet) or cannot tell what it is.
 	// A field on such a screen may take the phone's own passcode
-	// (policy.PhoneLockScreen).
+	// (policy.PhoneLockScreen), and blocked apps' cards are looked for on
+	// it as on a system screen (gateway.hideBlocked).
 	SystemInFront bool
 }
 

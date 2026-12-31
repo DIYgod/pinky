@@ -56,8 +56,8 @@ var errHiddenShot = errors.New("a blocked app's card is on the screen, and Pinky
 
 // hideHints are what hideParts knows of the blocked apps.
 type hideHints struct {
-	// system is set on the screens of the system UI and launchers and on
-	// the lock screen, where cards in recent apps and widgets are looked
+	// system is set on the screens of the system UI and launchers, over an
+	// app too (screen.Screen.SystemInFront), and on the lock screen, where cards in recent apps and widgets are looked
 	// for.
 	system bool
 	// blockedName reports whether a display name is a blocked app's.
@@ -610,7 +610,9 @@ func (g *Gateway) hideBlocked(ctx context.Context, d *device, dev driver.Device,
 			break
 		}
 	}
-	system := s.Locked || g.policy.IsSystem(s.App)
+	// Over an app an iPhone's driver names the app beneath: SystemInFront
+	// says that the elements are the system's (Notification Center).
+	system := s.Locked || s.SystemInFront || g.policy.IsSystem(s.App)
 	if !notes && !rows && !(system && mayHideCard(s)) {
 		return nil
 	}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -386,6 +387,45 @@ func TestHideNotificationCellOnSpringBoard(t *testing.T) {
 	}
 	if text := labels(s); strings.Contains(text, "Café") || !strings.Contains(text, "Saturday?") || !strings.Contains(text, `button "Northbank"`) {
 		t.Fatalf("wrong elements hidden (the home screen's icon stays):\n%s", text)
+	}
+}
+
+// With something of the system's in front of an app, whose name the read
+// has, a blocked app's cell is hidden and covered as on a system screen; on
+// the app's own screen a row that starts with such a name stays.
+func TestHideNotificationCellOverAnApp(t *testing.T) {
+	var over atomic.Bool
+	g, hd := newHookGateway(t)
+	hd.setObserve(func(sc *screen.Screen) {
+		sc.SystemInFront = over.Load()
+		sc.Elements = []screen.Element{
+			{Role: screen.RoleButton, Label: "Google Wallet, now, Card charged, €12.00 at Café Lumen", Source: screen.SourceTree, Bounds: screen.Rect{X: 30, Y: 600, W: 1000, H: 230}},
+			{Role: screen.RoleButton, Label: "Chatter, now, Sam, Saturday?", Source: screen.SourceTree, Bounds: screen.Rect{X: 30, Y: 850, W: 1000, H: 230}},
+		}
+	})
+	ctx := context.Background()
+	s, _ := connect(t, g, "Order lunch")
+	if res := s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}); res.IsError() {
+		t.Fatalf("launch: %+v", res)
+	}
+	if res := s.Observe(ctx, ObserveRequest{}); !strings.Contains(res.Screen.Render(), "Café") {
+		t.Fatalf("the app's own row is hidden:\n%s", res.Screen.Render())
+	}
+	over.Store(true)
+	res := s.Observe(ctx, ObserveRequest{Screenshot: true})
+	text := res.Screen.Render()
+	if !strings.Contains(text, "Dinely") || strings.Contains(text, "Café") || !strings.Contains(text, "Hidden by Pinky") || !strings.Contains(text, "Saturday?") {
+		t.Fatalf("as the agent reads it:\n%s", text)
+	}
+	if res.Screenshot == nil {
+		t.Fatalf("no screenshot: %s", res.Message)
+	}
+	b := res.Screenshot.Bounds()
+	at := func(y int) bool {
+		return covered(res.Screenshot.At(530*b.Dx()/res.Screen.Width, y*b.Dy()/res.Screen.Height))
+	}
+	if !at(715) || at(965) {
+		t.Fatal("the blocked cell is not covered, or the other one is")
 	}
 }
 
