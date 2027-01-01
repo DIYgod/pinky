@@ -2,6 +2,14 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Pinky now checks again right before an agent's text goes in, and stops if a password prompt or another app has come up in the meantime. A prompt that opens at the very last moment can still be missed. Thanks to @hpizaia for reporting it.
+- On iPhones, Pinky now waits for the on-screen keyboard to come back after typing, and tells the agent to look again when it doesn't. Thanks to @hpizaia for reporting it.
+- On iPhones, one slow moment no longer makes Pinky worse at telling when the screen has stopped moving for the rest of a task. Thanks to @hpizaia for reporting it.
+- Samsung phones may freeze Pinky on the phone to save battery, so that the next step takes up to a minute. The phone's page and its Checkup now tell you when battery settings may be the cause, and can open the right setting on the phone. Thanks to @hpizaia for reporting it.
+- Pinky on an Android phone now suggests keeping itself running also when you only use the phone from a computer.
+
 ## 2026.1231.7 (2026-12-31)
 
 - On iPhones and iPads that use Pinky on the iPhone, Pinky now recognizes notifications in Notification Center and in banners, and hides those of blocked apps from agents in more cases. While Notification Center or the app switcher is open there, agents get no screenshot, and history and recordings leave it out.
