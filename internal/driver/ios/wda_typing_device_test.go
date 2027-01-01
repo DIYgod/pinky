@@ -132,7 +132,7 @@ func TestWDATypingProbe(t *testing.T) {
 		return v
 	}
 	clear := func() {
-		if err := c.clearFocused(ctx); err != nil {
+		if err := c.clearFocused(ctx, nil); err != nil {
 			t.Fatalf("clear: %v", err)
 		}
 		time.Sleep(300 * time.Millisecond)
