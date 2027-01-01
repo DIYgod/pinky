@@ -252,6 +252,9 @@ type Device struct {
 	// fronts are the processes the last reads found in front
 	// (typeguard.go); guarded by mu.
 	fronts []readFront
+	// kbRead is what the last read said of the on-screen keyboard
+	// (keyboardback.go); guarded by mu.
+	kbRead readKeyboard
 
 	typeStats   TypeStats // guarded by mu
 	inputNote   string    // for the agent, about the last Type (TakeInputNote); guarded by mu

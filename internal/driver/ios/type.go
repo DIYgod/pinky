@@ -62,6 +62,11 @@ type TypeStats struct {
 	// focus), "blind" (the focus could not be read, so the keys went
 	// unchecked), "refused"; "" when none was made.
 	Guard string
+	// Keyboard is how the wait for the on-screen keyboard after typing went
+	// (keyboardback.go): "back", "late" (not seen in time), "left" (the field
+	// lost its focus, or another app came), "unread", "input" (the person's
+	// came), "canceled"; "" when there was none.
+	Keyboard string
 }
 
 // LastTypeStats returns how the last Type call went.
@@ -143,13 +148,27 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		d.inputNote = note
 		d.mu.Unlock()
 	}()
+	front := 0 // the app typed into, when its keyboard is to come back
+	defer func() {
+		if err != nil || front == 0 {
+			return
+		}
+		switch st.Keyboard = d.awaitKeyboard(ctx, front, keyboardTimes); st.Keyboard {
+		case "late", "unread":
+			note = strings.TrimSpace(note + " " + noteKeyboardLate)
+		}
+	}()
 	d.inputMu.Lock()
 	defer d.inputMu.Unlock()
+	expected := opt.Judged != nil && d.keyboardExpected()
 	tc := &typeCall{typeGuard: typeGuard{judged: opt.Judged}}
 	d.typing = tc
 	defer func() {
 		st.Value, st.Redials, st.Guard = tc.valueStat(), tc.redials, tc.guardStat()
 		d.typing = nil
+		if expected && st.Before == "field" {
+			front = tc.front
+		}
 	}()
 	defer d.releaseKeyboard()
 	// Choose how to type before touching the field, so text that cannot be
@@ -1318,6 +1337,9 @@ func (d *Device) logType(st TypeStats, err error) {
 	args = append(args, "value", st.Value, "redials", st.Redials)
 	if st.Guard != "" {
 		args = append(args, "guard", st.Guard)
+	}
+	if st.Keyboard != "" {
+		args = append(args, "keyboard", st.Keyboard)
 	}
 	if err != nil {
 		args = append(args, "err", typeErrKind(err))

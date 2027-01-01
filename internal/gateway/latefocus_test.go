@@ -152,3 +152,40 @@ func TestTypeJudged(t *testing.T) {
 		t.Errorf("an unknown focus: %+v", j)
 	}
 }
+
+// noteDev counts reads, and has a note after each typing.
+type noteDev struct {
+	*demo.Device
+	note  string
+	reads int
+}
+
+func (d *noteDev) Observe(ctx context.Context, o driver.ObserveOptions) (*screen.Screen, error) {
+	d.reads++
+	return d.Device.Observe(ctx, o)
+}
+
+func (d *noteDev) Type(context.Context, string, driver.TypeOptions) error { return nil }
+func (d *noteDev) TakeInputNote() string                                  { return d.note }
+
+// A phone_batch step after a typing whose driver was not sure of the screen,
+// as when the on-screen keyboard is still to come back (GitHub issue #470),
+// reads the screen itself; after any other it starts from the last read.
+func TestBatchReadsAgainAfterANote(t *testing.T) {
+	reads := map[string]int{}
+	for _, note := range []string{"", "Observe again."} {
+		base := demo.NewDevice("pixel", "Pixel 9", driver.Android)
+		dev := &noteDev{Device: base, note: note}
+		g := newDevGateway(t, base, dev)
+		s, _ := connect(t, g, "Type")
+		before := dev.reads
+		res := s.Batch(t.Context(), BatchRequest{Steps: []Action{{Tool: "type", Text: "hi"}, {Tool: "tap", Point: &screen.Point{X: 20, Y: 2000}}}})
+		if len(res.Steps) != 2 || res.Status != StatusSettled {
+			t.Fatalf("%+v", res)
+		}
+		reads[note] = dev.reads - before
+	}
+	if reads["Observe again."] != reads[""]+1 {
+		t.Errorf("reads %v, want one more after a note", reads)
+	}
+}

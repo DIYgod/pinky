@@ -2435,7 +2435,10 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	}
 	g.mu.Lock()
 	l.after, l.afterAt = nil, time.Time{}
-	if settled {
+	if settled && inputNote == "" {
+		// With a note the driver was not sure of the screen: the on-screen
+		// keyboard may still come back and move what is on it. The next
+		// phone_batch step reads it again.
 		l.after, l.afterAt = next, time.Now()
 	}
 	g.mu.Unlock()

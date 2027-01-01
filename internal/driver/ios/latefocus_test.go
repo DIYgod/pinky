@@ -41,7 +41,13 @@ type latePhone struct {
 	keys    int
 	// readBack counts the reads of the field that had the text.
 	readBack int
-	clip     string
+	// The on-screen keyboard is back kbBack after the last key; 0: there is
+	// none. leaves: Return takes the focus from the field.
+	kbBack  time.Duration
+	pressed time.Time
+	leaves  bool
+	gone    bool
+	clip    string
 }
 
 // lateField is a field of a process.
@@ -89,6 +95,9 @@ func (p *latePhone) front() *lateField {
 	return &p.app
 }
 
+// keyboardUp reports whether the on-screen keyboard shows.
+func (p *latePhone) keyboardUp() bool { return p.kbBack > 0 && time.Since(p.pressed) >= p.kbBack }
+
 func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -107,6 +116,9 @@ func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 		if p.mute {
 			return nil, fmt.Errorf("test: no focus told")
 		}
+		if p.gone {
+			return ok(nil)
+		}
 		return ok(el)
 	case r.Type == axpReqAttribute && r.Attribute == axpAttrValue:
 		if f.value == lateText {
@@ -117,7 +129,13 @@ func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 		}
 		return ok(whole[axpAttrValue])
 	case r.Type == axpReqAttributes && r.Object.ID == 1:
-		return ok(axpDict{axpAttrChildren: []any{el}})
+		kids := []any{el}
+		if p.keyboardUp() {
+			kids = append(kids, &axpObject{PID: f.pid, ID: 3})
+		}
+		return ok(axpDict{axpAttrChildren: kids})
+	case r.Type == axpReqAttributes && r.Object.ID == 3:
+		return ok(axpDict{axpAttrAutomationType: uint64(xcKeyboard)})
 	case r.Type == axpReqAttributes:
 		return ok(whole)
 	}
@@ -127,7 +145,9 @@ func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 func (p *latePhone) press(strokes []keyStroke) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.pressed = time.Now()
 	for _, s := range strokes {
+		p.gone = p.gone || p.leaves && s.usage == keyEnter
 		f := p.front()
 		f.strokes = append(f.strokes, s)
 		put := func(text string) {

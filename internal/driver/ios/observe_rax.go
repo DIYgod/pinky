@@ -582,6 +582,7 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 		s.Covered = append(s.Covered, assist.r)
 	}
 	s.Events = append(s.Events, atEvents...)
+	d.noteReadKeyboard(start, s.Keyboard)
 	// What a read that cannot tell the app may name (knownfront.go).
 	switch {
 	case s.Locked:

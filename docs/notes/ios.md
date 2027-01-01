@@ -2226,3 +2226,16 @@ An app may reuse its one text field as a secure one, so a read from earlier in t
 **Through WebDriverAgent** (`wda_typeguard.go`) the look is `GET /element/active`, and `GET /element/<id>/name` for its type when it is another element than the look before. The clear asks for the element anyway, so a typing adds: the type, one more `/element/active` and, not on an iPad, `/wda/activeAppInfo`; Return adds one `/element/active`. An allowed credential adds one to three more, for the field's label, placeholder and place. Not measured. While a notification is up WebDriverAgent looks for the focus in SpringBoard and finds none, so the look before the text is blind then; the one before the clear looks in the app.
 
 Tests: `latefocus_test.go` (the gateway and the driver together, with a prompt that opens between the read and each kind of key), `wda_typeguard_test.go`.
+
+## The on-screen keyboard after typing (GitHub issue #470, 2027-01-01)
+
+Measured by the reporter on an iPhone 17 Pro Max, iOS 27.2.1, over USB, in Settings' search: three of five `phone_type` calls returned after 3.3 to 3.5 s with `keyboard hidden` and the old places. The on-screen keyboard then came back and moved the field and its close button up, and a tap by `find` 44 ms later turned on Dictation.
+
+Pinky's keyboard goes as `Type` ends (`releaseKeyboard`), and the phone shows its own about 1.5 s later (iPhone 13 mini, above). The gateway's settle waits for the picture to hold still, which it does in that gap. So `Type` now waits (`keyboardback.go`, `awaitKeyboard`) until a walk shows a keyboard (`keyboardShown`), then counts as an input, so that no tree pushed before it is used; the gateway's settle waits out the animation.
+
+- **When.** Only for an agent's typing that went in, into a field that had the focus, when the last read showed the keyboard. After a tap since that read nothing tells whether it was coming up, so it is expected, unless the last wait ended without one (a hardware keyboard, an app's own input view); a read that shows a keyboard has it expected again. Not for the person's typing, for Return without text, nor for `phone_key`, which hides the keyboard for a moment too.
+- **How long.** Until it is back: by the one measurement about 1.5 s, and up to one walk more. At most 3 s and the walk under way, whose budget is 1.5 s: about 4.5 s, or 8.5 s when the phone stops answering in the middle of it. It ends after 0.8 s without the focus in the same app, as after a Return that leaves the page, and at the person's input.
+- **Not in time**, or the screen cannot be read: the result says so, and the next `phone_batch` step does not start from that read. After any note of `Type` or `Key` it does not.
+- `TypeStats.Keyboard`, in the log as `keyboard=`: `back`, `late`, `left`, `unread`, `input`, `canceled`.
+
+Not checked on a phone: how long the keyboard takes on other iPhones and with SwiftKey, and whether a walk names a keyboard before its animation ends everywhere. A keyboard that `keyboardShown` does not recognize counts as `late`. Tests: `keyboardback_test.go`, `TestBatchReadsAgainAfterANote`.
