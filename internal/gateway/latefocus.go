@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/DIYgod/pinky/internal/driver"
@@ -64,9 +66,6 @@ func focusTaken(e *driver.FocusTakenError, a Action) *Result {
 	case driver.FocusOtherApp:
 		b.WriteString("Another app came to the front after the screen was read, and a field of its has the focus. ")
 		status, rule = StatusStale, ""
-		if e.Typed {
-			status = StatusUncertain
-		}
 	case driver.FocusOtherSecure:
 		b.WriteString("Another password field than the one this was allowed for took the focus after the screen was read, as when a prompt opens late. ")
 	default:
@@ -76,6 +75,9 @@ func focusTaken(e *driver.FocusTakenError, a Action) *Result {
 		}
 		b.WriteString("A password field took the focus after the screen was read, as when a prompt opens late. ")
 	}
+	if e.Typed || e.Cleared {
+		status = StatusUncertain // the others say that nothing was done
+	}
 	switch {
 	case e.Typed:
 		b.WriteString("Nothing was typed into it, but the text may be in the field that had the focus before")
@@ -84,7 +86,11 @@ func focusTaken(e *driver.FocusTakenError, a Action) *Result {
 		}
 		b.WriteString(". ")
 	case e.Cleared:
-		b.WriteString("Nothing was typed, but the field that had the focus before may have been emptied. ")
+		b.WriteString("Nothing was typed, but the field that had the focus before may have been emptied")
+		if a.Submit && a.Text == "" {
+			b.WriteString(", and Enter was not pressed")
+		}
+		b.WriteString(". ")
 	default:
 		b.WriteString("Nothing was typed. ")
 	}
@@ -94,6 +100,74 @@ func focusTaken(e *driver.FocusTakenError, a Action) *Result {
 		b.WriteString("Call phone_handoff if the person should fill it, or observe again and type into the field you mean.")
 	}
 	return &Result{Status: status, Rule: rule, Message: b.String()}
+}
+
+// judgedError stops a phone_type before its text: judged again in the app that
+// its tap brought to the front, the rules do not let it run unasked.
+type judgedError struct {
+	res    *Result
+	screen *screen.Screen
+	secret bool // the text may be a credential there
+}
+
+func (e *judgedError) Error() string { return "the tap opened another app, where the text may not go" }
+
+// judgeAgain judges the text of a, whose tap by ref opened another app, on now,
+// a read made after the tap: as phone_type without ref is judged there, with
+// the app's own rules, the agent's scope and the task's apps. It happens once
+// a call (prep.again). What the person would be asked about is not typed: the
+// approval needs a call of its own. Then p goes on with the new verdict.
+func (g *Gateway) judgeAgain(ctx context.Context, l *lease, a Action, p *prep, now *screen.Screen) error {
+	p.again = true
+	if now.Locked {
+		return driver.ErrLocked
+	}
+	a.Ref, a.Find, a.Role = 0, "", ""
+	q, res := g.prepare(ctx, l, a, now)
+	var v policy.Verdict
+	if res == nil {
+		v = g.evaluate(q, now)
+		switch {
+		case v.Decision == policy.Deny:
+			res = refusal(v)
+		case v.Decision == policy.Ask && !g.granted(l, v, q):
+			res = &Result{Status: StatusBlocked, Rule: v.Rule, Message: fmt.Sprintf(
+				"The tap opened %s. Typing there is what the rule %q asks the person about. Nothing was typed. To type there, call phone_type without ref, which asks them.",
+				appLabel(now.App), v.Rule)}
+		}
+	}
+	if res != nil {
+		return &judgedError{res: res, screen: now, secret: q.secret}
+	}
+	if q.secret {
+		g.hideLate(l, a, p)
+	}
+	for _, r := range v.Exempted {
+		if !slices.Contains(p.exempted, r) {
+			p.exempted = append(p.exempted, r)
+		}
+	}
+	p.settleFull = p.settleFull || personAllowed(v)
+	p.judged = g.typeJudged(q, now)
+	return nil
+}
+
+// retype types a again after the driver found another app in front (err),
+// when this call's own tap by ref is why and nothing went in yet: a search box
+// may open in an app of its own. Any other error comes back as it is.
+func (g *Gateway) retype(ctx context.Context, l *lease, dev driver.Device, a Action, p *prep, err error) error {
+	var taken *driver.FocusTakenError
+	if !errors.As(err, &taken) || taken.Taken != driver.FocusOtherApp || taken.Cleared || taken.Typed || !p.tapped || p.again {
+		return err
+	}
+	now, rerr := g.observe(ctx, l.dev, false)
+	if rerr != nil {
+		return err
+	}
+	if jerr := g.judgeAgain(ctx, l, a, p, now); jerr != nil {
+		return jerr
+	}
+	return dev.Type(ctx, a.Text, driver.TypeOptions{Append: a.Append, Submit: a.Submit, Judged: p.judged})
 }
 
 // hideLate makes the text of a typing a secret that was not known to be one
@@ -145,6 +219,10 @@ func credentialRefused(err error) bool {
 	var taken *driver.FocusTakenError
 	if errors.As(err, &taken) {
 		return taken.Taken != driver.FocusOtherApp
+	}
+	var again *judgedError
+	if errors.As(err, &again) {
+		return again.secret
 	}
 	var no *noFocusError
 	return errors.As(err, &no) && no.verdict.Rule == policy.RuleCredentials

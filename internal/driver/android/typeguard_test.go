@@ -77,8 +77,8 @@ func TestTypeCompanionLateField(t *testing.T) {
 			if target != tc.target {
 				t.Errorf("set_text went to %q, want %q", target, tc.target)
 			}
-			err = d.checkTyping(ctx, c, 0, tc.judged, &driver.FocusLook{}, true)
-			if taken = nil; errors.As(err, &taken) != (tc.taken != "") || taken != nil && !taken.Typed {
+			err = d.checkTyping(ctx, c, 0, tc.judged, &driver.FocusLook{})
+			if taken = nil; errors.As(err, &taken) != (tc.taken != "") {
 				t.Errorf("before Enter: %v", err)
 			}
 		})
@@ -151,7 +151,7 @@ func TestCheckTypingWithoutCompanion(t *testing.T) {
 	j := &driver.TypeJudged{App: s.App, ReadAt: s.CapturedAt, Field: &field}
 	check := func(what string, wantDumps int, want driver.FocusTaken) {
 		t.Helper()
-		err := d.checkTyping(ctx, nil, 0, j, &driver.FocusLook{}, false)
+		err := d.checkTyping(ctx, nil, 0, j, &driver.FocusLook{})
 		var taken *driver.FocusTakenError
 		if errors.As(err, &taken); (taken == nil) != (want == "") || taken != nil && taken.Taken != want {
 			t.Errorf("%s: %v, want %q", what, err, want)
@@ -165,7 +165,7 @@ func TestCheckTypingWithoutCompanion(t *testing.T) {
 	check("nothing changed", 1, "")
 	unknown := *j
 	unknown.Field = nil
-	if err := d.checkTyping(ctx, nil, 0, &unknown, &driver.FocusLook{}, false); err != nil || dumps != 2 {
+	if err := d.checkTyping(ctx, nil, 0, &unknown, &driver.FocusLook{}); err != nil || dumps != 2 {
 		t.Errorf("no focus on the judged read: %v, %d dumps", err, dumps)
 	}
 	mu.Lock()

@@ -174,6 +174,9 @@ func TestOpenClearsScrubbedSecrets(t *testing.T) {
 	if s, err = Open(dir); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := s.db.Exec("PRAGMA secure_delete = OFF"); err != nil { // as it was then
+		t.Fatal(err)
+	}
 	for i := range 50 {
 		if _, err := s.db.Exec(`UPDATE steps SET screen_text = ? WHERE idx = ?`, strings.Repeat(fmt.Sprintf("%s-%d ", pw, i), 20), i); err != nil {
 			t.Fatal(err)

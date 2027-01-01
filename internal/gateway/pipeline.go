@@ -595,6 +595,9 @@ type prep struct {
 	// judged is what the rules let typed text go into, for the driver to
 	// check right before it types (latefocus.go).
 	judged *driver.TypeJudged
+	// tapped is set once a typing tapped its field, and again once its text
+	// was judged a second time, in the app that tap opened (judgeAgain).
+	tapped, again bool
 	// secret is set when the action may enter a password, a one-time code
 	// or a passcode: typing into such a field, typing where Pinky cannot
 	// tell the field and the screen has one, or a tap on an app's hidden
@@ -1412,6 +1415,17 @@ func (g *Gateway) checkFocus(ctx context.Context, l *lease, a Action, p *prep, c
 		now, err := g.observe(ctx, d, false)
 		if err != nil {
 			return err
+		}
+		if cur != nil && !sameApp(now.App, cur.App) && now.App.ID != "" && cur.App.ID != "" {
+			// Another app, which its own rules and the scope must let the
+			// text into. It may still be opening.
+			if err = g.judgeAgain(ctx, l, a, p, now); err == nil || try == 2 {
+				return err
+			}
+			if !sleepCtx(ctx, g.opt.PollInterval, nil) {
+				return ctx.Err()
+			}
+			continue
 		}
 		q := &prep{input: p.input}
 		q.input.App, q.input.Screen, q.input.Target = now.App, now, nil
@@ -2310,6 +2324,9 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	}
 	began := time.Now()
 	err := g.perform(actx, dev, a, p)
+	if err != nil && a.Tool == "type" {
+		err = g.retype(actx, l, dev, a, p, err)
+	}
 	if err != nil && onBG && a.Tool == "launch" && errors.Is(err, driver.ErrUnsupported) {
 		// The app will not run on a background display: the task moves
 		// to the phone's own screen, which may be off or locked.
@@ -2340,6 +2357,12 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 			g.hideLate(l, a, p)
 		}
 		var no *noFocusError
+		var again *judgedError
+		if errors.As(err, &again) {
+			res := g.attachScreen(l, again.res, again.screen)
+			g.recordStep(l, step, a, c, p, res, start, before, "", "")
+			return res
+		}
 		if errors.As(err, &no) {
 			res := g.attachScreen(l, no.result(a.Ref), no.screen)
 			g.recordStep(l, step, a, c, p, res, start, before, "", "")
@@ -2619,6 +2642,7 @@ func (g *Gateway) perform(ctx context.Context, dev driver.Device, a Action, p *p
 			if err := dev.Tap(ctx, p.point, driver.TapOptions{}); err != nil {
 				return err
 			}
+			p.tapped = true
 			if !sleepCtx(ctx, g.opt.PollInterval, nil) {
 				return ctx.Err()
 			}

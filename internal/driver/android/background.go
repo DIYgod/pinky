@@ -622,7 +622,7 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 	c := b.d.companionClientFor(ctx, forBackground)
 	look := &driver.FocusLook{}
 	enter := func() error {
-		if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, look, text != ""); err != nil {
+		if err := driver.BeforeEnter(b.d.checkTyping(ctx, c, b.display, opt.Judged, look), text, opt); err != nil {
 			return err
 		}
 		return b.key(ctx, driver.KeyEnter)
@@ -640,7 +640,7 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 	o := opt
 	o.Submit = false           // after the check: text that did not land is not sent
 	*look = driver.FocusLook{} // nothing went in yet
-	if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, look, false); err != nil {
+	if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, look); err != nil {
 		return err
 	}
 	if err := b.l.input(func() error { return b.l.typeText(ctx, text, o, keys) }); err != nil {

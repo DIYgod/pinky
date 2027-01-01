@@ -2,6 +2,7 @@ package ios
 
 import (
 	"context"
+	"slices"
 	"time"
 )
 
@@ -28,7 +29,7 @@ type keyboardTiming struct {
 	limit time.Duration // for the keyboard to come back
 	walk  time.Duration // for one walk that looks for it
 	poll  time.Duration // between looks
-	left  time.Duration // without focus in the same app, which says it will not come
+	left  time.Duration // without focus in the same app, which ends the wait
 }
 
 var keyboardTimes = keyboardTiming{limit: 3 * time.Second, walk: 1500 * time.Millisecond, poll: 150 * time.Millisecond, left: 800 * time.Millisecond}
@@ -65,9 +66,11 @@ func (d *Device) keyboardExpected() bool {
 }
 
 // awaitKeyboard waits until the on-screen keyboard shows again, once Pinky's
-// own is gone, with the app of process front in front. It returns how it went
+// own is gone, with the app of process front in front. submit says Return was
+// pressed, and field is what was typed into, nil when not known: they tell a
+// page the Return left, where no keyboard comes back. It returns how it went
 // (TypeStats.Keyboard). Callers do not hold inputMu.
-func (d *Device) awaitKeyboard(ctx context.Context, front int, tm keyboardTiming) string {
+func (d *Device) awaitKeyboard(ctx context.Context, front int, submit bool, field *raxElement, tm keyboardTiming) string {
 	input := d.lastInputAt()
 	c := context.WithoutCancel(ctx) // a request cut short breaks the session
 	focused := time.Now()
@@ -82,9 +85,13 @@ func (d *Device) awaitKeyboard(ctx context.Context, front int, tm keyboardTiming
 			return "unread"
 		case el == nil || app.PID != front:
 			// A keyboard extension reads as the app in front for a moment.
-			if time.Since(focused) >= tm.left {
+			if time.Since(focused) < tm.left {
+				break
+			}
+			if submit && (app.PID != front || d.fieldGone(c, rax, field, tm.walk)) {
 				return "left"
 			}
+			return "lost"
 		default:
 			focused = time.Now()
 			lim := d.walkLimits()
@@ -114,4 +121,22 @@ func (d *Device) awaitKeyboard(ctx context.Context, front int, tm keyboardTiming
 			return "canceled"
 		}
 	}
+}
+
+// fieldGone reports whether a walk made now, and whole, no longer has field.
+func (d *Device) fieldGone(ctx context.Context, rax *raxSession, field *raxElement, budget time.Duration) bool {
+	if field == nil || field.Object == nil {
+		return false
+	}
+	lim := d.walkLimits()
+	lim.Budget = min(lim.Budget, budget)
+	ctx, cancel := context.WithTimeout(ctx, lim.Budget+raxRequestTimeout)
+	defer cancel()
+	els, complete, err := rax.walk(ctx, lim)
+	if err != nil || !complete {
+		return false
+	}
+	return !slices.ContainsFunc(els, func(e raxElement) bool {
+		return e.Visible && e.Object != nil && (*e.Object == *field.Object || sameEditorKind(e, *field))
+	})
 }

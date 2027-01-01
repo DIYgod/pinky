@@ -48,10 +48,9 @@ func (d *Device) focusMoved(j *driver.TypeJudged, win string) bool {
 }
 
 // checkTyping returns a driver.FocusTakenError when the field with the focus
-// on display is not one the rules judged; typed says the text went out
-// before, and only Enter is left. It checks nothing for a nil j, or when the
+// on display is not one the rules judged. It checks nothing for a nil j, or when the
 // screen cannot be read. c is the companion, nil without one.
-func (d *Device) checkTyping(ctx context.Context, c *companion.Client, display int, j *driver.TypeJudged, look *driver.FocusLook, typed bool) error {
+func (d *Device) checkTyping(ctx context.Context, c *companion.Client, display int, j *driver.TypeJudged, look *driver.FocusLook) error {
 	var taken driver.FocusTaken
 	var unsure bool
 	switch {
@@ -89,7 +88,7 @@ func (d *Device) checkTyping(ctx context.Context, c *companion.Client, display i
 	if taken == "" {
 		return nil
 	}
-	return &driver.FocusTakenError{Taken: taken, Typed: typed, Unsure: unsure}
+	return &driver.FocusTakenError{Taken: taken, Unsure: unsure}
 }
 
 // logGuard logs how a look without a known focus went; "" logs nothing.

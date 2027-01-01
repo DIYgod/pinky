@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -65,6 +66,17 @@ type FocusTakenError struct {
 
 func (e *FocusTakenError) Error() string {
 	return "type: another field took the focus after the screen was read (" + string(e.Taken) + ")"
+}
+
+// BeforeEnter completes a FocusTakenError from the last look of a Type, when
+// only Enter was left: text was in the field by then or, for none, the field
+// had been emptied. Any other err comes back as it is.
+func BeforeEnter(err error, text string, opt TypeOptions) error {
+	var taken *FocusTakenError
+	if errors.As(err, &taken) {
+		taken.Typed, taken.Cleared = text != "", text == "" && !opt.Append
+	}
+	return err
 }
 
 // Check returns why typing must stop with f in focus, or "" when it may go

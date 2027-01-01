@@ -346,7 +346,7 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 		return d.wrap(err)
 	}
 	if opt.Submit && !r.Submitted {
-		if err := enterTarget(ctx, d.c, 0, opt.Judged, look); err != nil {
+		if err := enterTarget(ctx, d.c, 0, text, opt, look); err != nil {
 			return err
 		}
 		return d.Key(ctx, driver.KeyEnter)
@@ -354,14 +354,11 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 	return nil
 }
 
-// enterTarget checks the focus again before Enter, once the text is in.
-func enterTarget(ctx context.Context, c *companion.Client, display int, j *driver.TypeJudged, look *driver.FocusLook) error {
-	_, _, err := c.JudgedTarget(ctx, display, j, look, nil)
-	var taken *driver.FocusTakenError
-	if errors.As(err, &taken) {
-		taken.Typed = true
-	}
-	return err
+// enterTarget checks the focus again before Enter, once text is in the field
+// or, for none, the field was emptied.
+func enterTarget(ctx context.Context, c *companion.Client, display int, text string, opt driver.TypeOptions, look *driver.FocusLook) error {
+	_, _, err := c.JudgedTarget(ctx, display, opt.Judged, look, nil)
+	return driver.BeforeEnter(err, text, opt)
 }
 
 // Key presses back, home, recents or the keyboard's action key (enter).

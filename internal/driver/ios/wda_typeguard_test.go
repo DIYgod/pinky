@@ -117,6 +117,7 @@ func TestWDATypeLateField(t *testing.T) {
 			[]string{"clear E1", "keys E1"}, driver.FocusSecure, true, true},
 		{"another app", &lateWDA{first: "TextField", opensAt: "clear", app: "com.example.mail", typ: "TextField"}, ordinary, false,
 			[]string{"clear E1"}, driver.FocusOtherApp, true, false},
+		{"another app before the clear", &lateWDA{open: true, app: "com.example.mail", typ: "TextField"}, ordinary, false, nil, driver.FocusOtherApp, false, false},
 		{"under a notification", &lateWDA{first: "TextField", opensAt: "clear", app: springBoard, typ: "TextField"}, ordinary, false,
 			[]string{"clear E1", "keys E2"}, "", false, false},
 		{"an allowed credential", &lateWDA{first: "SecureTextField", label: "Passphrase"}, secret, false, []string{"clear E1", "keys E1"}, "", false, false},

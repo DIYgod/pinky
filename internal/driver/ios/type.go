@@ -60,13 +60,15 @@ type TypeStats struct {
 	// Guard is how the looks at the focus right before keys went (typeguard.go),
 	// each result once, in order, joined by "+": "ok"; where the
 	// phone did not tell the focus, "looked" (the screen, read once more,
-	// has no secure field that is new) or "blind" (that read failed too, so
+	// has no secure field that is new), "partial" (nor has the part that
+	// was read) or "blind" (that read failed too, so
 	// the keys went unchecked); "none" (nothing had focus, and no read was
 	// due); "refused"; "" when none was made.
 	Guard string
 	// Keyboard is how the wait for the on-screen keyboard after typing went
-	// (keyboardback.go): "back", "late" (not seen in time), "left" (the field
-	// lost its focus, or another app came), "unread", "input" (the person's
+	// (keyboardback.go): "back", "late" (not seen in time), "left" (the
+	// Return left the page or the app), "lost" (the field lost its focus
+	// otherwise), "unread", "input" (the person's
 	// came), "canceled"; "" when there was none.
 	Keyboard string
 }
@@ -151,12 +153,13 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		d.mu.Unlock()
 	}()
 	front := 0 // the app typed into, when its keyboard is to come back
+	var field *raxElement
 	defer func() {
 		if err != nil || front == 0 {
 			return
 		}
-		switch st.Keyboard = d.awaitKeyboard(ctx, front, keyboardTimes); st.Keyboard {
-		case "late", "unread":
+		switch st.Keyboard = d.awaitKeyboard(ctx, front, opt.Submit, field, keyboardTimes); st.Keyboard {
+		case "late", "unread", "lost":
 			note = strings.TrimSpace(note + " " + noteKeyboardLate)
 		}
 	}()
@@ -169,7 +172,7 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		st.Value, st.Redials, st.Guard = tc.valueStat(), tc.redials, tc.guardStat()
 		d.typing = nil
 		if expected && st.Before == "field" {
-			front = tc.front
+			front, field = tc.front, tc.known
 		}
 	}()
 	defer d.releaseKeyboard()
@@ -739,7 +742,11 @@ func (d *Device) paste(ctx context.Context, pb pasteboard, saved *pbSnapshot, te
 func (d *Device) beforePaste(ctx context.Context) (*axpObject, string, error) {
 	field, before, err := d.focusedField(ctx)
 	if err == nil {
-		return field, before, d.judgeFocus(ctx, true)
+		err := d.judgeFocus(ctx, true)
+		if err == nil && field == nil && d.typing != nil && d.typing.el != nil {
+			field, before, _ = d.focusedField(ctx) // it was gone for a moment
+		}
+		return field, before, err
 	}
 	if d.typing != nil && d.typing.look != nil {
 		d.typing.look()

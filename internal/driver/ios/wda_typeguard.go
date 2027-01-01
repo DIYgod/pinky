@@ -17,8 +17,8 @@ import (
 // text in one request, which a prompt may still come into the middle of.
 //
 // A look asks for the focused element, and for its type when it is another
-// than the look before found; the one before the text asks which app is in
-// front as well. When it finds no focused element, or fails, the tree is read
+// than the look before found; those before the clear and the text ask which
+// app is in front as well. When it finds no focused element, or fails, the tree is read
 // once more (lookSecure), unless the app's trees are known to be slow or one
 // is being built. What WebDriverAgent does not answer then stops nothing.
 type wdaTypeGuard struct {
@@ -36,7 +36,7 @@ func (g *wdaTypeGuard) element(ctx context.Context, id string) error {
 	if g.judged == nil {
 		return nil
 	}
-	if err := g.judge(ctx, id, false); err != nil {
+	if err := g.judge(ctx, id, g.otherApp(ctx)); err != nil {
 		return err
 	}
 	g.cleared = true
@@ -52,14 +52,18 @@ func (g *wdaTypeGuard) check(ctx context.Context, app bool) error {
 	if err != nil {
 		return g.lookSecure(ctx)
 	}
-	other := false
-	// On an iPad WebDriverAgent often names another app than the one on top
-	// (wda_front.go), and under a notification it names SpringBoard.
-	if app && !g.d.iPad() && g.judged.App.ID != "" {
-		now, err := g.d.c.activeApp(ctx)
-		other = err == nil && now.BundleID != "" && now.BundleID != springBoard && now.BundleID != g.judged.App.ID
+	return g.judge(ctx, id, app && g.otherApp(ctx))
+}
+
+// otherApp asks whether another app is in front than on the judged read. On an
+// iPad WebDriverAgent often names another than the one on top (wda_front.go),
+// and under a notification it names SpringBoard.
+func (g *wdaTypeGuard) otherApp(ctx context.Context) bool {
+	if g.d.iPad() || g.judged.App.ID == "" {
+		return false
 	}
-	return g.judge(ctx, id, other)
+	now, err := g.d.c.activeApp(ctx)
+	return err == nil && now.BundleID != "" && now.BundleID != springBoard && now.BundleID != g.judged.App.ID
 }
 
 func (g *wdaTypeGuard) judge(ctx context.Context, id string, otherApp bool) error {

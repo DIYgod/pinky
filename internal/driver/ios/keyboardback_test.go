@@ -32,7 +32,8 @@ func TestTypeWaitsForTheKeyboard(t *testing.T) {
 		{"not up before", func(p *latePhone) { p.d.noteReadKeyboard(time.Now(), false) }, judged, "", false},
 		{"a tap since the read", func(p *latePhone) { p.d.noteReadKeyboard(time.Now().Add(-time.Second), false); p.d.markInput() }, judged, "back", false},
 		{"a tap, and none came the last time", func(p *latePhone) { p.d.markInput(); p.d.kbRead.absent = true }, judged, "", false},
-		{"the field gives up its focus", func(p *latePhone) { p.d.noteReadKeyboard(time.Now(), true); p.leaves = true }, judged, "left", false},
+		{"the field gives up its focus", func(p *latePhone) { p.d.noteReadKeyboard(time.Now(), true); p.leaves = true }, judged, "lost", true},
+		{"the Return leaves the page", func(p *latePhone) { p.d.noteReadKeyboard(time.Now(), true); p.leaves, p.turns = true, true }, judged, "left", false},
 		{"the person's typing", func(p *latePhone) { p.d.noteReadKeyboard(time.Now(), true) }, nil, "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

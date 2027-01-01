@@ -385,7 +385,7 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 		return b.d.wrap(err)
 	}
 	if opt.Submit && !r.Submitted {
-		if err := enterTarget(ctx, b.d.c, b.display, opt.Judged, look); err != nil {
+		if err := enterTarget(ctx, b.d.c, b.display, text, opt, look); err != nil {
 			return err
 		}
 		return b.Key(ctx, driver.KeyEnter)

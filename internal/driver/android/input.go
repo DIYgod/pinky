@@ -234,7 +234,7 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 	c := d.companionClient(ctx)
 	look := &driver.FocusLook{}
 	enter := func() error {
-		if err := d.checkTyping(ctx, c, 0, opt.Judged, look, text != ""); err != nil {
+		if err := driver.BeforeEnter(d.checkTyping(ctx, c, 0, opt.Judged, look), text, opt); err != nil {
 			return err
 		}
 		return d.withInput(ctx, false, func(l *live) error { return l.key(keycodeEnter, 0) })
@@ -252,7 +252,7 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 	o := opt
 	o.Submit = false           // after the check: text that did not land is not sent
 	*look = driver.FocusLook{} // nothing went in yet
-	if err := d.checkTyping(ctx, c, 0, opt.Judged, look, false); err != nil {
+	if err := d.checkTyping(ctx, c, 0, opt.Judged, look); err != nil {
 		return err
 	}
 	if err := d.withInput(ctx, false, func(l *live) error { return l.typeText(ctx, text, o, keys) }); err != nil {

@@ -106,12 +106,12 @@ func (d *Device) lookSecure(ctx context.Context, why string) error {
 		// Pinky's own hides.
 		j.Secure = was
 	}
-	if j.NewSecure(secureFields(els, true), d.otherFront(ctx, &j, els[0].Object.PID)) {
+	if j.NewSecure(secureFields(els, true), d.otherFront(ctx, &j, els[0].Object.PID) != frontSame) {
 		tc.noteGuard("refused")
 		return &driver.FocusTakenError{Taken: driver.FocusSecure, Cleared: tc.cleared, Typed: tc.typed, Unsure: true}
 	}
 	if !complete {
-		tc.noteGuard("blind")
+		tc.noteGuard("partial")
 		return nil
 	}
 	tc.noteGuard("looked")
@@ -141,6 +141,14 @@ func (d *Device) judgeFocus(ctx context.Context, fresh bool) error {
 	if tc == nil || tc.judged == nil {
 		return nil
 	}
+	if (tc.el == nil || tc.app == nil) && (tc.known != nil || tc.snap != nil) {
+		// A keyboard extension reads as the app in front for a moment while
+		// Pinky's keyboard comes or goes, with nothing focused.
+		if err := d.refindFocus(ctx); err != nil {
+			return err
+		}
+		fresh = true
+	}
 	if tc.el == nil || tc.app == nil {
 		return d.lookSecure(ctx, "none")
 	}
@@ -157,13 +165,47 @@ func (d *Device) judgeFocus(ctx context.Context, fresh bool) error {
 		tc.known = &e
 	}
 	tc.unseen.Known()
-	f := driver.TypeFocus{Secure: tc.known.secure(), OtherApp: d.otherFront(ctx, tc.judged, tc.app.PID)}
+	front := d.otherFront(ctx, tc.judged, tc.app.PID)
+	f := driver.TypeFocus{Secure: tc.known.secure(), OtherApp: front == frontOther}
+	if f.Secure && front == frontUnknown {
+		f.OtherApp = true // a credential goes only where it is known to belong
+	}
 	f.OtherField = f.Secure && !judgedField(tc.judged, *tc.known, d.screen())
 	if taken := tc.judged.Check(f); taken != "" {
 		tc.noteGuard("refused")
 		return &driver.FocusTakenError{Taken: taken, Cleared: tc.cleared, Typed: tc.typed}
 	}
 	tc.noteGuard("ok")
+	return nil
+}
+
+// How long a focus that was there is asked for again before "none" counts.
+const (
+	refindWait = 300 * time.Millisecond
+	refindPoll = 50 * time.Millisecond
+)
+
+// refindFocus asks for the focus, which nothing has, for refindWait.
+func (d *Device) refindFocus(ctx context.Context) error {
+	tc := d.typing
+	for deadline := time.Now().Add(refindWait); time.Now().Before(deadline); {
+		if err := sleepCtx(ctx, refindPoll); err != nil {
+			return err
+		}
+		rax, err := d.typeRAX(ctx)
+		if err != nil {
+			return nil
+		}
+		app, el, err := rax.focusedIn(context.WithoutCancel(ctx))
+		if err != nil {
+			tc.lost = true
+			return nil
+		}
+		if el != nil {
+			tc.app, tc.el = app, el
+			return nil
+		}
+	}
 	return nil
 }
 
@@ -219,22 +261,41 @@ func (d *Device) judgedSecure(at time.Time) (secure []screen.Element, ok bool) {
 	return nil, false
 }
 
-// otherFront reports whether the process pid, in front now, is known to be
-// of another app than the one in front on the read that j was judged by.
-func (d *Device) otherFront(ctx context.Context, j *driver.TypeJudged, pid int) bool {
+// frontIs is what is known of the app in front now against the judged one.
+type frontIs int
+
+const (
+	frontUnknown frontIs = iota
+	frontSame
+	frontOther
+)
+
+// otherFront compares the process pid, in front now, with the app in front on
+// the read that j was judged by. It is another one only when the phone's lists
+// say so: an app with another bundle id, or none of the apps, such as a prompt
+// of the system's. A list that did not come, or a judged read without an app
+// id, leaves it unknown, which does not stop an ordinary typing.
+func (d *Device) otherFront(ctx context.Context, j *driver.TypeJudged, pid int) frontIs {
 	d.mu.Lock()
 	i := slices.IndexFunc(d.fronts, func(f readFront) bool { return f.at.Equal(j.ReadAt) })
-	known := i >= 0
-	same := known && d.fronts[i].pid == pid
+	same := i >= 0 && d.fronts[i].pid == pid
 	d.mu.Unlock()
 	if same {
-		return false
+		return frontSame
 	}
-	if j.App.ID != "" {
-		if app, ok := d.appForPID(ctx, uint64(pid)); ok {
-			return app.ID != j.App.ID
+	if j.App.ID == "" {
+		return frontUnknown
+	}
+	if app, ok := d.appForPID(ctx, uint64(pid)); ok {
+		if app.ID == j.App.ID {
+			return frontSame
 		}
+		return frontOther
 	}
-	// A process that is no app, such as a prompt of the system's.
-	return known
+	d.svcMu.Lock()
+	defer d.svcMu.Unlock()
+	if _, noApp := d.pidMiss[uint64(pid)]; noApp { // listed, and no app
+		return frontOther
+	}
+	return frontUnknown
 }

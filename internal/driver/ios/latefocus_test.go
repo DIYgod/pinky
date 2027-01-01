@@ -42,9 +42,14 @@ type latePhone struct {
 	also    []lateField // the app's other fields, which never have the focus
 	walks   int
 	noTree  bool // walks fail
-	ignores bool // the app's field ignores Command-V
-	mute    bool // the phone does not say what has the focus
-	keys    int
+	crowded bool // the app has more elements than a walk takes
+	// blink is for how long nothing has the focus after the SET, instead of
+	// the prompt opening.
+	blink    time.Duration
+	blinkEnd time.Time
+	ignores  bool // the app's field ignores Command-V
+	mute     bool // the phone does not say what has the focus
+	keys     int
 	// readBack counts the reads of the field that had the text.
 	readBack int
 	// The on-screen keyboard is back kbBack after the last key; 0: there is
@@ -52,6 +57,7 @@ type latePhone struct {
 	kbBack  time.Duration
 	pressed time.Time
 	leaves  bool
+	turns   bool // and shows another page
 	gone    bool
 	clip    string
 }
@@ -87,6 +93,7 @@ func newLatePhone(t *testing.T) *latePhone {
 		foreground: func(context.Context) []axApp { return nil },
 		procsFn:    func(context.Context) (map[uint64]string, error) { return nil, nil },
 		pidApps:    map[uint64]driver.App{300: {ID: lateApp, Name: "Notes"}, 301: {ID: "com.example.mail", Name: "Mail"}},
+		pidMiss:    map[uint64]time.Time{500: time.Now()}, // listed, and no app
 		pressFn:    p.press,
 		pbFn:       func() pasteboard { return p },
 	}
@@ -123,6 +130,9 @@ func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 		if p.mute {
 			return nil, fmt.Errorf("test: no focus told")
 		}
+		if time.Now().Before(p.blinkEnd) {
+			return ok(nil)
+		}
 		if p.gone || p.silent == "all" || p.silent == "prompt" && p.open {
 			return ok(nil)
 		}
@@ -136,10 +146,20 @@ func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 		}
 		return ok(whole[axpAttrValue])
 	case r.Type == axpReqAttributes && r.Object.ID == 1:
+		if p.crowded {
+			kids := []any{el}
+			for i := range raxLimits.MaxElements {
+				kids = append(kids, &axpObject{PID: f.pid, ID: uint64(1000 + i)})
+			}
+			return ok(axpDict{axpAttrChildren: kids})
+		}
 		if p.noTree {
 			return nil, fmt.Errorf("test: no tree")
 		}
 		kids := []any{el}
+		if p.gone && p.turns {
+			kids = nil
+		}
 		if !p.open {
 			for i := range p.also {
 				kids = append(kids, &axpObject{PID: f.pid, ID: uint64(10 + i)})
@@ -154,6 +174,8 @@ func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 		return ok(axpDict{axpAttrChildren: kids})
 	case r.Type == axpReqAttributes && r.Object.ID == 3:
 		return ok(axpDict{axpAttrAutomationType: uint64(xcKeyboard)})
+	case r.Type == axpReqAttributes && r.Object.ID >= 1000:
+		return ok(axpDict{})
 	case r.Type == axpReqAttributes && r.Object.ID >= 10:
 		return ok(axpDict{axpAttrLabel: p.also[r.Object.ID-10].label, axpAttrIsElement: true, axpAttrTraits: uint64(traitSecureText)})
 	case r.Type == axpReqAttributes:
@@ -214,7 +236,8 @@ func (p *latePhone) set(_ context.Context, items []any) (*pbSnapshot, error) {
 		data := items[0].(map[string]any)["data"].(map[string]any)["public.utf8-plain-text"]
 		p.clip = string(data.(map[string]any)["data"].([]byte))
 		if p.opensAt == "set" {
-			p.open = true
+			p.open = p.blink == 0
+			p.blinkEnd = time.Now().Add(p.blink)
 		}
 	}
 	return &pbSnapshot{}, nil
@@ -234,7 +257,7 @@ func (p *latePhone) Observe(context.Context, driver.ObserveOptions) (*screen.Scr
 	}
 	s := &screen.Screen{App: screen.App{ID: f.id, Name: f.name}, Width: 1125, Height: 2436, Orientation: "portrait",
 		CapturedAt: time.Now(), Elements: []screen.Element{e}}
-	if p.silent == "all" || p.silent == "prompt" && p.open {
+	if p.silent == "all" || p.silent == "prompt" && p.open || p.opensAt == "tap" && !p.open {
 		s.Elements[0].States = slices.DeleteFunc(s.Elements[0].States, func(x string) bool { return x == screen.StateFocused })
 	}
 	var secure []raxElement
@@ -249,7 +272,12 @@ func (p *latePhone) Observe(context.Context, driver.ObserveOptions) (*screen.Scr
 	return s, nil
 }
 
-func (p *latePhone) Tap(context.Context, screen.Point, driver.TapOptions) error { return nil }
+func (p *latePhone) Tap(context.Context, screen.Point, driver.TapOptions) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.open = p.open || p.opensAt == "tap"
+	return nil
+}
 
 func (p *latePhone) Type(ctx context.Context, text string, opt driver.TypeOptions) error {
 	return p.d.Type(ctx, text, opt)
@@ -336,8 +364,12 @@ func TestLateSecureFieldGetsNothing(t *testing.T) {
 				{Tool: "tap", Point: &screen.Point{X: 500, Y: 1500}},
 				{Tool: "type", Text: lateText, Submit: tc.submit},
 			}})
-			if res.Status != gateway.StatusBlocked || res.Rule != policy.RuleCredentials || len(res.Steps) != 2 {
-				t.Fatalf("result %+v", res)
+			status := gateway.StatusBlocked
+			if strings.Contains(tc.gets, "⌘A") {
+				status = gateway.StatusUncertain // something was done
+			}
+			if res.Status != status || res.Rule != policy.RuleCredentials || len(res.Steps) != 2 {
+				t.Fatalf("result %+v, want %s", res, status)
 			}
 			if msg := res.Steps[1].Message; !strings.Contains(msg, tc.says) || !strings.Contains(msg, "phone_handoff") {
 				t.Errorf("message %q does not say %q", msg, tc.says)
@@ -443,7 +475,7 @@ func TestLateFieldForACredential(t *testing.T) {
 			allow(t, g)
 			res := s.Act(t.Context(), gateway.Call{}, gateway.Action{Tool: "type", Text: lateText})
 			if late {
-				if res.Status != gateway.StatusBlocked || res.Rule != policy.RuleCredentials || p.prompt.value != "" {
+				if res.Status != gateway.StatusUncertain || res.Rule != policy.RuleCredentials || p.prompt.value != "" {
 					t.Errorf("result %+v, the prompt holds %q", res, p.prompt.value)
 				}
 				return
@@ -469,11 +501,11 @@ func TestLateOrdinaryField(t *testing.T) {
 		{"another app", func(p *latePhone) {
 			p.prompt = lateField{pid: 301, fieldPID: 301, id: "com.example.mail", name: "Mail", label: "Subject"}
 			p.opensAt = "set"
-		}, gateway.StatusStale, "", "ok+refused"},
+		}, gateway.StatusUncertain, "", "ok+refused"},
 		{"a process that is no app", func(p *latePhone) {
 			p.prompt = lateField{pid: 500, fieldPID: 500, label: "Code"}
 			p.opensAt = "set"
-		}, gateway.StatusStale, "", "ok+refused"},
+		}, gateway.StatusUncertain, "", "ok+refused"},
 		{"a web page's field", func(p *latePhone) { p.app.fieldPID = 400 }, gateway.StatusSettled, lateText, "ok"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -545,19 +577,22 @@ func TestOtherFront(t *testing.T) {
 		t.Errorf("%d reads kept", len(p.d.fronts))
 	}
 	at := now.Add(keptFronts + 2)
+	p.d.pidMiss[998] = time.Now() // listed, and no app
 	for _, tc := range []struct {
 		j    driver.TypeJudged
 		pid  int
-		want bool
+		want frontIs
 	}{
-		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 1000 + keptFronts + 2, false}, // a sheet over the app
-		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 300, false},
-		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 301, true},
-		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 999, true},
-		{driver.TypeJudged{ReadAt: now.Add(-time.Hour), App: screen.App{ID: lateApp}}, 999, false}, // nothing tells
+		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 1000 + keptFronts + 2, frontSame}, // a sheet over the app
+		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 300, frontSame},
+		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 301, frontOther},
+		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 998, frontOther},
+		{driver.TypeJudged{ReadAt: at, App: screen.App{ID: lateApp}}, 999, frontUnknown}, // the list does not have it
+		{driver.TypeJudged{ReadAt: at, App: screen.App{Name: "Notes"}}, 301, frontUnknown},
+		{driver.TypeJudged{ReadAt: now.Add(-time.Hour), App: screen.App{ID: lateApp}}, 301, frontOther},
 	} {
 		if got := p.d.otherFront(t.Context(), &tc.j, tc.pid); got != tc.want {
-			t.Errorf("%+v in front of %d: %v", tc.j, tc.pid, got)
+			t.Errorf("%+v in front of %d: %v, want %v", tc.j, tc.pid, got, tc.want)
 		}
 	}
 	if !slices.ContainsFunc(p.d.fronts, func(f readFront) bool { return f.at.Equal(at) }) {
@@ -608,6 +643,8 @@ func TestTypeUnknownFocus(t *testing.T) {
 		{"a prompt's, called the same", func(p *latePhone) {
 			p.silent, p.also, p.opensAt, p.prompt.label = "all", []lateField{secret}, "walk 1", secret.label
 		}, driver.TypeOptions{}, true, "refused", ""},
+		{"a tree cut short", func(p *latePhone) { p.silent, p.crowded = "all", true }, driver.TypeOptions{}, false, "partial+none", lateText},
+		{"the focus gone for a moment", func(p *latePhone) { p.opensAt, p.blink = "set", 200*time.Millisecond }, driver.TypeOptions{}, false, "ok", lateText},
 		{"no tree either", func(p *latePhone) { p.silent, p.noTree = "all", true }, driver.TypeOptions{}, false, "blind", lateText},
 		{"the focus lost to a prompt", func(p *latePhone) { p.silent, p.opensAt = "prompt", "set" }, driver.TypeOptions{}, true, "ok+refused", ""},
 		{"added to the text, the prompt open at the paste", func(p *latePhone) { p.silent, p.opensAt = "all", "set" },
@@ -636,5 +673,44 @@ func TestTypeUnknownFocus(t *testing.T) {
 				t.Errorf("the app's field holds %q, the prompt got %q", p.app.value, p.prompt.entered())
 			}
 		})
+	}
+}
+
+// With nothing to tell whose the process in front is, an ordinary field is
+// typed into, and a secure one is not, allowed or not.
+func TestTypeUnknownFront(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		app                screen.App
+		secure, credential bool
+		taken              driver.FocusTaken
+	}{
+		{"ordinary, not in the list", screen.App{ID: lateApp}, false, false, ""},
+		{"ordinary, the judged app has no id", screen.App{Name: "Notes"}, false, false, ""},
+		{"secure", screen.App{ID: lateApp}, true, false, driver.FocusSecure},
+		{"secure, a credential", screen.App{ID: lateApp}, true, true, driver.FocusOtherSecure},
+	} {
+		p := newLatePhone(t)
+		p.app.pid, p.app.fieldPID, p.app.secure = 777, 777, tc.secure
+		err := p.d.Type(t.Context(), lateText, driver.TypeOptions{Judged: &driver.TypeJudged{App: tc.app, Credential: tc.credential}})
+		var taken *driver.FocusTakenError
+		if errors.As(err, &taken); tc.taken == "" && (err != nil || p.app.value != lateText) ||
+			tc.taken != "" && (taken == nil || taken.Taken != tc.taken || p.app.entered() != "") {
+			t.Errorf("%s: %v, the field got %q", tc.name, err, p.app.entered())
+		}
+	}
+}
+
+// A search box that opens in an app of its own takes the text, once the
+// gateway judged it there.
+func TestTypeIntoTheAppTheTapOpened(t *testing.T) {
+	p := newLatePhone(t)
+	p.prompt = lateField{pid: 301, fieldPID: 301, id: "com.example.mail", name: "Mail", label: "Search"}
+	p.opensAt = "tap"
+	_, s := lateGateway(t, p, false)
+	obs := s.Observe(t.Context(), gateway.ObserveRequest{})
+	res := s.Act(t.Context(), gateway.Call{}, gateway.Action{Tool: "type", Ref: obs.Screen.Elements[0].Ref, Text: "zebra"})
+	if res.Status != gateway.StatusSettled || p.prompt.value != "zebra" || p.app.entered() != "" {
+		t.Errorf("result %+v, the new app's field holds %q, the old got %q", res, p.prompt.value, p.app.entered())
 	}
 }
