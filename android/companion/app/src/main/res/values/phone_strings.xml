@@ -70,6 +70,7 @@
     <string name="phone_history_more">Show more</string>
     <string name="phone_history_empty">No finished tasks yet.</string>
     <string name="phone_history_failed">Couldn\'t read Activity.</string>
+    <string name="phone_history_copy">Copy</string>
     <string name="phone_history_gone">This task is no longer in Activity.</string>
     <string name="phone_today">Today</string>
     <string name="phone_yesterday">Yesterday</string>
