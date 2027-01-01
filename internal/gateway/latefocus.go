@@ -15,7 +15,8 @@ import (
 // #490): a typing is judged by a read made before it, and a prompt may open
 // between that read and the text. The gateway tells the driver what was
 // judged (typeJudged), and the driver, which alone can look right before the
-// keys, refuses another field (driver.FocusTakenError).
+// keys, refuses another field (driver.FocusTakenError). That leaves a small gap, as
+// a field may still take the focus between its last look and the key.
 //
 // So phone_type without ref in phone_batch still starts from the read that
 // ended the step before it (startScreen): a read of its own would cost up to
@@ -36,6 +37,11 @@ func (g *Gateway) typeJudged(p *prep, cur *screen.Screen) *driver.TypeJudged {
 		return j
 	}
 	j.App, j.ReadAt = cur.App, cur.CapturedAt
+	for _, e := range cur.Elements {
+		if e.Has(screen.StatePassword) {
+			j.Secure = append(j.Secure, e)
+		}
+	}
 	if f := p.target; f != nil && j.Credential {
 		n := 0
 		for i := range cur.Elements {
@@ -64,6 +70,10 @@ func focusTaken(e *driver.FocusTakenError, a Action) *Result {
 	case driver.FocusOtherSecure:
 		b.WriteString("Another password field than the one this was allowed for took the focus after the screen was read, as when a prompt opens late. ")
 	default:
+		if e.Unsure {
+			b.WriteString("A password field came onto the screen after it was read, and the phone does not say which field has the focus. ")
+			break
+		}
 		b.WriteString("A password field took the focus after the screen was read, as when a prompt opens late. ")
 	}
 	switch {

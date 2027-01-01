@@ -3,6 +3,7 @@ package ios
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -35,9 +36,14 @@ type latePhone struct {
 	app     lateField // what is in front, with its focused field
 	prompt  lateField
 	open    bool   // the prompt is up
-	opensAt string // what opens it: "set" (the pasteboard's SET), "keys <n>" (the nth key stroke went in), "checked" (Type has read the text back)
-	ignores bool   // the app's field ignores Command-V
-	mute    bool   // the phone does not say what has the focus
+	opensAt string // what opens it: "set" (the pasteboard's SET), "keys <n>" (the nth key stroke went in), "checked" (Type has read the text back),
+	// "walk 1" (the app was walked once)
+	silent  string      // whose field reports no focus: "all", "prompt"
+	also    []lateField // the app's other fields, which never have the focus
+	walks   int
+	noTree  bool // walks fail
+	ignores bool // the app's field ignores Command-V
+	mute    bool // the phone does not say what has the focus
 	keys    int
 	// readBack counts the reads of the field that had the text.
 	readBack int
@@ -57,6 +63,7 @@ type lateField struct {
 	name          string
 	label         string
 	secure        bool
+	covered       bool // the agent's screen leaves it out
 	value         string
 	selected      bool
 	strokes       []keyStroke // what went to it
@@ -116,7 +123,7 @@ func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 		if p.mute {
 			return nil, fmt.Errorf("test: no focus told")
 		}
-		if p.gone {
+		if p.gone || p.silent == "all" || p.silent == "prompt" && p.open {
 			return ok(nil)
 		}
 		return ok(el)
@@ -129,13 +136,26 @@ func (p *latePhone) answer(r axpRequest) (*axpResponse, error) {
 		}
 		return ok(whole[axpAttrValue])
 	case r.Type == axpReqAttributes && r.Object.ID == 1:
+		if p.noTree {
+			return nil, fmt.Errorf("test: no tree")
+		}
 		kids := []any{el}
+		if !p.open {
+			for i := range p.also {
+				kids = append(kids, &axpObject{PID: f.pid, ID: uint64(10 + i)})
+			}
+		}
+		if p.walks++; p.opensAt == fmt.Sprintf("walk %d", p.walks) {
+			defer func() { p.open = true }()
+		}
 		if p.keyboardUp() {
 			kids = append(kids, &axpObject{PID: f.pid, ID: 3})
 		}
 		return ok(axpDict{axpAttrChildren: kids})
 	case r.Type == axpReqAttributes && r.Object.ID == 3:
 		return ok(axpDict{axpAttrAutomationType: uint64(xcKeyboard)})
+	case r.Type == axpReqAttributes && r.Object.ID >= 10:
+		return ok(axpDict{axpAttrLabel: p.also[r.Object.ID-10].label, axpAttrIsElement: true, axpAttrTraits: uint64(traitSecureText)})
 	case r.Type == axpReqAttributes:
 		return ok(whole)
 	}
@@ -214,7 +234,18 @@ func (p *latePhone) Observe(context.Context, driver.ObserveOptions) (*screen.Scr
 	}
 	s := &screen.Screen{App: screen.App{ID: f.id, Name: f.name}, Width: 1125, Height: 2436, Orientation: "portrait",
 		CapturedAt: time.Now(), Elements: []screen.Element{e}}
-	p.d.noteReadFront(s.CapturedAt, f.pid)
+	if p.silent == "all" || p.silent == "prompt" && p.open {
+		s.Elements[0].States = slices.DeleteFunc(s.Elements[0].States, func(x string) bool { return x == screen.StateFocused })
+	}
+	var secure []raxElement
+	for i, a := range p.also {
+		secure = append(secure, raxElement{Object: &axpObject{PID: f.pid, ID: uint64(10 + i)}, Label: a.label, Traits: traitSecureText})
+		if !a.covered {
+			s.Elements = append(s.Elements, screen.Element{Role: screen.RoleInput, Label: a.label, Bounds: screen.Rect{X: 60, Y: 600 + 200*i, W: 900, H: 120},
+				Source: screen.SourceTree, States: []string{screen.StateEditable, screen.StatePassword}})
+		}
+	}
+	p.d.noteReadFront(s.CapturedAt, f.pid, secureFields(secure, false))
 	return s, nil
 }
 
@@ -469,7 +500,7 @@ func TestTypeFocusUnchecked(t *testing.T) {
 		t.Errorf("the person's typing: %v, %q", err, p.prompt.value)
 	}
 	p = newLatePhone(t)
-	p.mute = true
+	p.mute, p.noTree = true, true
 	p.d.typing = &typeCall{typeGuard: typeGuard{judged: &driver.TypeJudged{}}}
 	if err := p.d.checkFocus(t.Context()); err != nil || p.d.typing.guardStat() != "blind" {
 		t.Errorf("unreadable: %v, %q", err, p.d.typing.guardStat())
@@ -508,7 +539,7 @@ func TestOtherFront(t *testing.T) {
 	p := newLatePhone(t)
 	now := time.Now()
 	for i := range keptFronts + 3 {
-		p.d.noteReadFront(now.Add(time.Duration(i)), 1000+i)
+		p.d.noteReadFront(now.Add(time.Duration(i)), 1000+i, nil)
 	}
 	if len(p.d.fronts) != keptFronts {
 		t.Errorf("%d reads kept", len(p.d.fronts))
@@ -531,5 +562,79 @@ func TestOtherFront(t *testing.T) {
 	}
 	if !slices.ContainsFunc(p.d.fronts, func(f readFront) bool { return f.at.Equal(at) }) {
 		t.Error("the last read is gone")
+	}
+}
+
+// A prompt whose field reports no focus, opened after Type's first walk of
+// the app: only a walk made right before the keys has it, not the read that
+// ended the batch's step before nor the walk Type began with.
+func TestLateFieldWithoutFocus(t *testing.T) {
+	p := newLatePhone(t)
+	p.silent, p.opensAt = "all", "walk 1"
+	g, s := lateGateway(t, p, false)
+	res := s.Batch(t.Context(), gateway.BatchRequest{Steps: []gateway.Action{
+		{Tool: "tap", Point: &screen.Point{X: 500, Y: 1500}},
+		{Tool: "type", Text: lateText},
+	}})
+	if res.Status != gateway.StatusBlocked || res.Rule != policy.RuleCredentials || len(res.Steps) != 2 ||
+		!strings.Contains(res.Steps[1].Message, "does not say which field has the focus") {
+		t.Errorf("result %+v", res)
+	}
+	if p.prompt.entered() != "" || p.app.entered() != "" {
+		t.Errorf("the prompt got %q, the app %q", p.prompt.entered(), p.app.entered())
+	}
+	if p.walks != 2 {
+		t.Errorf("%d walks, want Type's own and the one before the keys", p.walks)
+	}
+	notKept(t, g, s, p)
+}
+
+// Where the phone does not tell the focus, only a secure field that is new
+// stops the typing.
+func TestTypeUnknownFocus(t *testing.T) {
+	secret := lateField{label: "Passphrase"}
+	for _, tc := range []struct {
+		name    string
+		set     func(p *latePhone)
+		opt     driver.TypeOptions
+		refused bool
+		guard   string
+		text    string // what the app's field holds
+	}{
+		{"no secure field", func(p *latePhone) { p.silent = "all" }, driver.TypeOptions{}, false, "looked+none", lateText},
+		{"a sign-in page", func(p *latePhone) { p.silent = "all"; p.also = []lateField{secret} }, driver.TypeOptions{}, false, "looked+none", lateText},
+		{"one the keyboard covered", func(p *latePhone) { c := secret; c.covered = true; p.silent = "all"; p.also = []lateField{c} },
+			driver.TypeOptions{}, false, "looked+none", lateText},
+		{"a prompt's, called the same", func(p *latePhone) {
+			p.silent, p.also, p.opensAt, p.prompt.label = "all", []lateField{secret}, "walk 1", secret.label
+		}, driver.TypeOptions{}, true, "refused", ""},
+		{"no tree either", func(p *latePhone) { p.silent, p.noTree = "all", true }, driver.TypeOptions{}, false, "blind", lateText},
+		{"the focus lost to a prompt", func(p *latePhone) { p.silent, p.opensAt = "prompt", "set" }, driver.TypeOptions{}, true, "ok+refused", ""},
+		{"added to the text, the prompt open at the paste", func(p *latePhone) { p.silent, p.opensAt = "all", "set" },
+			driver.TypeOptions{Append: true}, true, "refused", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := newLatePhone(t)
+			tc.set(p)
+			s, _ := p.Observe(t.Context(), driver.ObserveOptions{})
+			j := &driver.TypeJudged{App: s.App, ReadAt: s.CapturedAt}
+			for _, e := range s.Elements {
+				if e.Has(screen.StatePassword) {
+					j.Secure = append(j.Secure, e)
+				}
+			}
+			tc.opt.Judged = j
+			err := p.d.Type(t.Context(), lateText, tc.opt)
+			var taken *driver.FocusTakenError
+			if errors.As(err, &taken) != tc.refused || taken != nil && (taken.Taken != driver.FocusSecure || !taken.Unsure) {
+				t.Errorf("error %v", err)
+			}
+			if got := p.d.LastTypeStats().Guard; got != tc.guard {
+				t.Errorf("guard %q, want %q", got, tc.guard)
+			}
+			if p.app.value != tc.text || p.prompt.entered() != "" {
+				t.Errorf("the app's field holds %q, the prompt got %q", p.app.value, p.prompt.entered())
+			}
+		})
 	}
 }

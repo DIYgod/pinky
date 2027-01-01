@@ -620,15 +620,16 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 	// read back; only a note that the key itself may not have arrived
 	// replaces it (keyVia).
 	c := b.d.companionClientFor(ctx, forBackground)
+	look := &driver.FocusLook{}
 	enter := func() error {
-		if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, text != ""); err != nil {
+		if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, look, text != ""); err != nil {
 			return err
 		}
 		return b.key(ctx, driver.KeyEnter)
 	}
 	var refused error
 	if c != nil && b.d.comp.displays() {
-		done, why, err := b.d.typeCompanion(ctx, c, text, opt.Append, opt.Submit, b.display, opt.Judged, b.recentTap, enter)
+		done, why, err := b.d.typeCompanion(ctx, c, text, opt.Append, opt.Submit, b.display, opt.Judged, look, b.recentTap, enter)
 		if done {
 			return err
 		}
@@ -637,8 +638,9 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 	keys := plainASCII(text) && b.d.keysReachField(ctx)
 	check := b.d.checkField(ctx, c, b.display)
 	o := opt
-	o.Submit = false // after the check: text that did not land is not sent
-	if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, false); err != nil {
+	o.Submit = false           // after the check: text that did not land is not sent
+	*look = driver.FocusLook{} // nothing went in yet
+	if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, look, false); err != nil {
 		return err
 	}
 	if err := b.l.input(func() error { return b.l.typeText(ctx, text, o, keys) }); err != nil {

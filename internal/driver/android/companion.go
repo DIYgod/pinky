@@ -1124,10 +1124,11 @@ func refusedText(err error) bool {
 // FeatureSetTextFallback reads the field back: text that reads otherwise
 // is an error, and is not submitted. A field that j does not allow
 // (JudgedTarget) is an error too, and gets nothing.
-func (d *Device) typeCompanion(ctx context.Context, c *companion.Client, text string, append, submit bool, display int, j *driver.TypeJudged, tap func() (screen.Point, bool), enter func() error) (done bool, refused, err error) {
+func (d *Device) typeCompanion(ctx context.Context, c *companion.Client, text string, append, submit bool, display int, j *driver.TypeJudged, look *driver.FocusLook, tap func() (screen.Point, bool), enter func() error) (done bool, refused, err error) {
 	o := companion.SetTextOptions{Append: append, Submit: submit, Display: display}
 	set := func(at *screen.Point) (*companion.SetTextResult, error) {
-		to, err := c.JudgedTarget(ctx, display, j, at)
+		to, guard, err := c.JudgedTarget(ctx, display, j, look, at)
+		d.logGuard(guard)
 		if err != nil {
 			return nil, err
 		}
@@ -1136,6 +1137,7 @@ func (d *Device) typeCompanion(ctx context.Context, c *companion.Client, text st
 	res, err := set(nil)
 	if refusedText(err) {
 		if p, ok := tap(); ok {
+			*look = driver.FocusLook{} // nothing went in yet
 			res, err = set(&p)
 		}
 	}

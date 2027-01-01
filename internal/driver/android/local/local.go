@@ -336,7 +336,8 @@ func (d *Device) Swipe(ctx context.Context, from, to screen.Point, dur time.Dura
 // Type writes text into the focused field with set_text: any script, no
 // clipboard and no keyboard.
 func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) error {
-	to, err := d.c.JudgedTarget(ctx, 0, opt.Judged, nil)
+	look := &driver.FocusLook{}
+	to, _, err := d.c.JudgedTarget(ctx, 0, opt.Judged, look, nil)
 	if err != nil {
 		return err
 	}
@@ -345,7 +346,7 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 		return d.wrap(err)
 	}
 	if opt.Submit && !r.Submitted {
-		if err := enterTarget(ctx, d.c, 0, opt.Judged); err != nil {
+		if err := enterTarget(ctx, d.c, 0, opt.Judged, look); err != nil {
 			return err
 		}
 		return d.Key(ctx, driver.KeyEnter)
@@ -354,8 +355,8 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 }
 
 // enterTarget checks the focus again before Enter, once the text is in.
-func enterTarget(ctx context.Context, c *companion.Client, display int, j *driver.TypeJudged) error {
-	_, err := c.JudgedTarget(ctx, display, j, nil)
+func enterTarget(ctx context.Context, c *companion.Client, display int, j *driver.TypeJudged, look *driver.FocusLook) error {
+	_, _, err := c.JudgedTarget(ctx, display, j, look, nil)
 	var taken *driver.FocusTakenError
 	if errors.As(err, &taken) {
 		taken.Typed = true

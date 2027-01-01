@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/screen"
@@ -25,6 +26,9 @@ type lateWDA struct {
 	typ     string // the later field's type
 	label   string // both fields' label
 	first   string // the first field's type
+	silent  bool   // no element has the focus
+	page    string // the secure field's label in the tree; "" for "Late" once open, and none before
+	trees   int
 	did     []string
 	asked   []string
 }
@@ -50,6 +54,20 @@ func (f *lateWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case path == "/session":
 		fmt.Fprint(w, `{"value":{"sessionId":"s1"},"sessionId":"s1"}`)
+	case path == "/element/active" && f.silent:
+		w.WriteHeader(404)
+		fmt.Fprint(w, `{"value":{"error":"no such element","message":"none"}}`)
+	case path == "/source":
+		f.trees++
+		label := f.page
+		if f.open && label == "" {
+			label = "Late"
+		}
+		kid := ""
+		if label != "" {
+			kid = fmt.Sprintf(`{"type":"SecureTextField","label":%q,"isVisible":"1","isAccessible":"1","rect":{"x":10,"y":200,"width":300,"height":40}}`, label)
+		}
+		fmt.Fprintf(w, `{"value":{"type":"Application","isVisible":"1","rect":{"x":0,"y":0,"width":393,"height":852},"children":[%s]}}`, kid)
 	case path == "/element/active":
 		fmt.Fprintf(w, `{"value":{"ELEMENT":%q}}`, id)
 	case path == "/wda/activeAppInfo":
@@ -123,6 +141,50 @@ func TestWDATypeLateField(t *testing.T) {
 			}
 			if tc.judged == nil && slices.ContainsFunc(tc.f.asked, func(p string) bool { return strings.HasSuffix(p, "/name") }) {
 				t.Errorf("asked %q", tc.f.asked)
+			}
+		})
+	}
+}
+
+// When WebDriverAgent finds no focus, the tree read then tells a secure field
+// that is new; not where the app's trees are slow, or one is being built.
+func TestWDATypeUnknownFocus(t *testing.T) {
+	notes := screen.App{ID: "com.example.notes"}
+	known := []screen.Element{{Role: screen.RoleInput, Label: "Passphrase", States: []string{screen.StatePassword}}}
+	for _, tc := range []struct {
+		name  string
+		f     *lateWDA
+		set   func(d *WDADevice)
+		taken bool
+		trees int
+	}{
+		{"none", &lateWDA{silent: true}, nil, false, 1},
+		{"a known one", &lateWDA{silent: true, page: "Passphrase"}, nil, false, 1},
+		{"a new one", &lateWDA{silent: true, open: true, app: notes.ID}, nil, true, 1},
+		{"a known name in another app", &lateWDA{silent: true, open: true, page: "Passphrase", app: springBoard}, nil, true, 1},
+		{"a slow app", &lateWDA{silent: true, open: true, app: notes.ID}, func(d *WDADevice) {
+			d.trees.sawApp(wdaApp{BundleID: notes.ID})
+			d.trees.slower(notes.ID, treeFull, time.Now())
+		}, false, 0},
+		{"a tree asked for before", &lateWDA{silent: true, open: true, app: notes.ID}, func(d *WDADevice) {
+			d.trees.inflight = &treeCall{depth: wdaDepth, done: make(chan struct{})}
+		}, false, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(tc.f)
+			defer srv.Close()
+			d := &WDADevice{c: newWDAURL(srv.URL, ""), scale: 3}
+			d.width, d.height = 1179, 2556
+			if tc.set != nil {
+				tc.set(d)
+			}
+			err := d.Type(t.Context(), "hi", driver.TypeOptions{Append: true, Submit: true, Judged: &driver.TypeJudged{App: notes, Secure: known}})
+			var taken *driver.FocusTakenError
+			if errors.As(err, &taken) != tc.taken || !tc.taken && err != nil {
+				t.Errorf("error %v", err)
+			}
+			if typed := len(tc.f.did) > 0; typed == tc.taken || tc.f.trees != tc.trees {
+				t.Errorf("did %q after %d trees", tc.f.did, tc.f.trees)
 			}
 		})
 	}

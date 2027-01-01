@@ -373,7 +373,8 @@ func (b *Background) Touch(ctx context.Context, a driver.TouchAction, p screen.P
 }
 
 func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptions) error {
-	to, err := b.d.c.JudgedTarget(ctx, b.display, opt.Judged, nil)
+	look := &driver.FocusLook{}
+	to, _, err := b.d.c.JudgedTarget(ctx, b.display, opt.Judged, look, nil)
 	if err != nil {
 		return err
 	}
@@ -384,7 +385,7 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 		return b.d.wrap(err)
 	}
 	if opt.Submit && !r.Submitted {
-		if err := enterTarget(ctx, b.d.c, b.display, opt.Judged); err != nil {
+		if err := enterTarget(ctx, b.d.c, b.display, opt.Judged, look); err != nil {
 			return err
 		}
 		return b.Key(ctx, driver.KeyEnter)

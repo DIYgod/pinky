@@ -58,9 +58,11 @@ type TypeStats struct {
 	// after a value read broke the session (typeRAX).
 	Redials int
 	// Guard is how the looks at the focus right before keys went (typeguard.go),
-	// each result once, in order, joined by "+": "ok", "none" (nothing had
-	// focus), "blind" (the focus could not be read, so the keys went
-	// unchecked), "refused"; "" when none was made.
+	// each result once, in order, joined by "+": "ok"; where the
+	// phone did not tell the focus, "looked" (the screen, read once more,
+	// has no secure field that is new) or "blind" (that read failed too, so
+	// the keys went unchecked); "none" (nothing had focus, and no read was
+	// due); "refused"; "" when none was made.
 	Guard string
 	// Keyboard is how the wait for the on-screen keyboard after typing went
 	// (keyboardback.go): "back", "late" (not seen in time), "left" (the field
@@ -287,9 +289,12 @@ func (d *Device) typeInto(ctx context.Context, text string, opt driver.TypeOptio
 	}
 	var err error
 	if st.Method == "paste" {
-		if perr == nil {
+		switch {
+		case opt.Append:
+			// Command-V is the first key; beforePaste looks.
+		case perr == nil:
 			err = d.judgeFocus(ctx, false)
-		} else {
+		default:
 			err = d.checkFocus(ctx)
 		}
 		if err == nil {
@@ -871,6 +876,9 @@ func (d *Device) focusedField(ctx context.Context) (*axpObject, string, error) {
 	app, el, err := rax.focusedIn(c)
 	if d.typing != nil {
 		d.typing.app, d.typing.el = app, el
+		if err != nil && d.typing.judged != nil {
+			d.typing.lost = true // checkFocus looks again, on a new connection
+		}
 	}
 	if err != nil || el == nil {
 		if err == nil {

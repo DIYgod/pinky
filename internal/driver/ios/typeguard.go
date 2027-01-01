@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/DIYgod/pinky/internal/driver"
+	"github.com/DIYgod/pinky/internal/screen"
 )
 
 // Looking at the focus again right before keys go (GitHub issue #490).
@@ -20,8 +21,17 @@ import (
 // (driver.TypeJudged.Check).
 //
 // The app in front is compared, not the field's process: a web page's fields
-// are WebKit's. When the focus cannot be read, or nothing has it, typing
-// goes on as before (TypeStats.Guard counts both).
+// are WebKit's.
+//
+// When the focus cannot be read, or nothing has it, and the text was not
+// judged as a credential, Type walks the app in front, once before the first
+// key and again only when a focus it knew is gone (driver.FocusLook), and
+// stops when that shows a secure field the judged read did not have
+// (lookSecure). Apps whose fields never report the focus are typed into as
+// before, and so is everything when the walk fails.
+//
+// None of this closes the gap, it makes it small: a prompt may still come
+// between the last answer and the key.
 //
 // The keys of one call to pressKeys go out without another look: 24 ms a
 // character, so a long text typed by keys stays open to a prompt that comes
@@ -37,6 +47,7 @@ type typeGuard struct {
 	cleared bool        // the field's text was cleared
 	typed   bool        // Command-V or the text's keys went out
 	guards  []string    // how the looks went, each once, in order
+	unseen  driver.FocusLook
 }
 
 // sent notes that the text goes out.
@@ -64,14 +75,61 @@ func (d *Device) checkFocus(ctx context.Context) error {
 		return nil
 	}
 	rax, err := d.typeRAX(ctx)
-	if err == nil {
-		tc.app, tc.el, err = rax.focusedIn(context.WithoutCancel(ctx))
-	}
 	if err != nil {
+		return d.lookSecure(ctx, "blind")
+	}
+	if tc.app, tc.el, err = rax.focusedIn(context.WithoutCancel(ctx)); err != nil {
+		tc.lost = true // connect again if that broke the session
+		return d.lookSecure(ctx, "blind")
+	}
+	return d.judgeFocus(ctx, true)
+}
+
+// lookSecure is checkFocus where the phone does not tell what has the focus
+// (why: "none" or "blind"): a walk made now, never a tree from before, of up
+// to about a second, and unfocusedWalk at most.
+func (d *Device) lookSecure(ctx context.Context, why string) error {
+	tc := d.typing
+	if tc.judged.Credential || !tc.unseen.Due() {
+		tc.noteGuard(why)
+		return nil
+	}
+	els, complete, ok := d.walkShown(ctx, d.unfocusedLimits())
+	if !ok {
+		tc.lost = true
 		tc.noteGuard("blind")
 		return nil
 	}
-	return d.judgeFocus(ctx, true)
+	j := *tc.judged
+	if was, ok := d.judgedSecure(j.ReadAt); ok {
+		// With those the agent was not shown, as under the keyboard, which
+		// Pinky's own hides.
+		j.Secure = was
+	}
+	if j.NewSecure(secureFields(els, true), d.otherFront(ctx, &j, els[0].Object.PID)) {
+		tc.noteGuard("refused")
+		return &driver.FocusTakenError{Taken: driver.FocusSecure, Cleared: tc.cleared, Typed: tc.typed, Unsure: true}
+	}
+	if !complete {
+		tc.noteGuard("blind")
+		return nil
+	}
+	tc.noteGuard("looked")
+	return nil
+}
+
+// secureFields are the secure fields of a walk, those on the screen alone
+// with visible, as driver.TypeJudged.NewSecure compares them.
+func secureFields(els []raxElement, visible bool) []screen.Element {
+	var out []screen.Element
+	for _, e := range els {
+		if !e.secure() || visible && !e.Visible {
+			continue
+		}
+		out = append(out, screen.Element{Role: screen.RoleInput, Label: strings.TrimSpace(e.Label), ID: e.Ident,
+			Hint: strings.TrimSpace(e.Placeholder), States: []string{screen.StatePassword}, Unidentified: e.Bare && e.Ident == ""})
+	}
+	return out
 }
 
 // judgeFocus is checkFocus for the focus focusedField just read. The element
@@ -84,22 +142,21 @@ func (d *Device) judgeFocus(ctx context.Context, fresh bool) error {
 		return nil
 	}
 	if tc.el == nil || tc.app == nil {
-		tc.noteGuard("none")
-		return nil
+		return d.lookSecure(ctx, "none")
 	}
 	if fresh || tc.known == nil || tc.known.Object == nil || *tc.known.Object != *tc.el {
 		rax, err := d.typeRAX(ctx)
 		if err != nil {
-			tc.noteGuard("blind")
-			return nil
+			return d.lookSecure(ctx, "blind")
 		}
 		e, err := rax.element(context.WithoutCancel(ctx), tc.el)
 		if err != nil {
-			tc.noteGuard("blind")
-			return nil
+			tc.lost = true
+			return d.lookSecure(ctx, "blind")
 		}
 		tc.known = &e
 	}
+	tc.unseen.Known()
 	f := driver.TypeFocus{Secure: tc.known.secure(), OtherApp: d.otherFront(ctx, tc.judged, tc.app.PID)}
 	f.OtherField = f.Secure && !judgedField(tc.judged, *tc.known, d.screen())
 	if taken := tc.judged.Check(f); taken != "" {
@@ -128,24 +185,38 @@ func judgedField(j *driver.TypeJudged, e raxElement, si screenInfo) bool {
 	return e.HasFrame && f.Bounds.Contains(pixelRect(e.Frame, si.Scale, si.Width, si.Height).Center())
 }
 
-// readFront is the process a read found in front.
+// readFront is the process a read found in front, with the secure fields of
+// its tree, those not shown too.
 type readFront struct {
-	at  time.Time // the read's screen.Screen.CapturedAt
-	pid int
+	at     time.Time // the read's screen.Screen.CapturedAt
+	pid    int
+	secure []screen.Element
 }
 
 // keptFronts is how many reads' processes are kept: an action is judged by
 // one of the last few reads.
 const keptFronts = 16
 
-// noteReadFront keeps the process a read found in front, for otherFront.
-func (d *Device) noteReadFront(at time.Time, pid int) {
+// noteReadFront keeps the process a read found in front, for otherFront, and
+// its secure fields, for lookSecure.
+func (d *Device) noteReadFront(at time.Time, pid int, secure []screen.Element) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.fronts = append(d.fronts, readFront{at, pid})
+	d.fronts = append(d.fronts, readFront{at, pid, secure})
 	if n := len(d.fronts) - keptFronts; n > 0 {
 		d.fronts = slices.Delete(d.fronts, 0, n)
 	}
+}
+
+// judgedSecure returns the secure fields of the read made at at; ok is false
+// when that is not one of the last reads.
+func (d *Device) judgedSecure(at time.Time) (secure []screen.Element, ok bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if i := slices.IndexFunc(d.fronts, func(f readFront) bool { return f.at.Equal(at) }); i >= 0 {
+		return d.fronts[i].secure, true
+	}
+	return nil, false
 }
 
 // otherFront reports whether the process pid, in front now, is known to be

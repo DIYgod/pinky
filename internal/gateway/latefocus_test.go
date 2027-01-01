@@ -139,7 +139,7 @@ func TestTypeJudged(t *testing.T) {
 	if j := g.typeJudged(&prep{target: &cur.Elements[0]}, cur); j.Credential || j.Alike {
 		t.Errorf("an ordinary field: %+v", j)
 	}
-	if j := g.typeJudged(&prep{target: &secret, secret: true}, cur); !j.Credential || !j.Alike {
+	if j := g.typeJudged(&prep{target: &secret, secret: true}, cur); !j.Credential || !j.Alike || len(j.Secure) != 2 {
 		t.Errorf("one of two alike: %+v", j)
 	}
 	cur.Elements = cur.Elements[:2]
@@ -187,5 +187,18 @@ func TestBatchReadsAgainAfterANote(t *testing.T) {
 	}
 	if reads["Observe again."] != reads[""]+1 {
 		t.Errorf("reads %v, want one more after a note", reads)
+	}
+}
+
+// What the person types on the mirror is judged by nothing, so that no driver
+// refuses it.
+func TestPersonTypingIsNotJudged(t *testing.T) {
+	base := demo.NewDevice("pixel", "Pixel 9", driver.Android)
+	dev := &lateDev{Device: base}
+	g := newDevGateway(t, base, dev)
+	connect(t, g, "Watch")
+	g.Text("pixel", "1234")
+	if len(dev.judged) != 1 || dev.judged[0] != nil {
+		t.Errorf("judged %+v", dev.judged)
 	}
 }

@@ -10,7 +10,8 @@ import (
 // TypeJudged is what the rules let a Type go into, by a read of the screen
 // made before it (TypeOptions.Judged). A prompt may open after that read and
 // take the focus (GitHub issue #490), so the driver looks at the focus again
-// as late as it can and refuses what the rules did not judge (Check).
+// as late as it can and refuses what the rules did not judge (Check). That
+// makes the gap small; it does not close it.
 type TypeJudged struct {
 	// Credential says the text was judged, and allowed, as typing a
 	// credential.
@@ -24,6 +25,10 @@ type TypeJudged struct {
 	// Alike says another field of that read has Field's name and
 	// identifier, so that only its place tells the two apart.
 	Alike bool
+	// Secure are the secure fields that read showed. Where the phone does not
+	// tell what has the focus, one that is not among them may have taken it
+	// (NewSecure).
+	Secure []screen.Element
 }
 
 // TypeFocus is what a driver found to have the focus right before typing.
@@ -53,6 +58,9 @@ type FocusTakenError struct {
 	// Cleared: the field typed into before was emptied. Typed: the text, or
 	// some of it, was sent before, when another field had the focus.
 	Cleared, Typed bool
+	// Unsure: the phone did not tell what has the focus, and a secure field
+	// is on the screen that was not on the one judged.
+	Unsure bool
 }
 
 func (e *FocusTakenError) Error() string {
@@ -86,3 +94,59 @@ func NameOfField(label string) string {
 	}
 	return strings.TrimSpace(label)
 }
+
+// NewSecure reports whether now, the elements of a read made right before
+// typing, has a secure field that the judged read did not show. With another
+// app in front (otherApp) every one is new, whatever it is called.
+func (j *TypeJudged) NewSecure(now []screen.Element, otherApp bool) bool {
+	known := make([]bool, len(j.Secure))
+next:
+	for i := range now {
+		e := &now[i]
+		if !e.Has(screen.StatePassword) || e.Role != screen.RoleInput && !e.Has(screen.StateEditable) {
+			continue
+		}
+		if !otherApp {
+			for k := range j.Secure {
+				if !known[k] && sameSecure(&j.Secure[k], e) {
+					known[k] = true
+					continue next
+				}
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// sameSecure compares two reads of a secure field by its identifier, unless
+// the judged read was too early to tell it, its name and its placeholder.
+func sameSecure(was, now *screen.Element) bool {
+	name := func(e *screen.Element) string {
+		n := NameOfField(e.Label)
+		// A driver names a nameless field by its placeholder or identifier.
+		if n == e.Hint || n == e.ID || n != "" && strings.HasSuffix(e.ID, "/"+n) {
+			return ""
+		}
+		return n
+	}
+	return (was.ID == now.ID || was.Unidentified) && was.Hint == now.Hint && name(was) == name(now)
+}
+
+// FocusLook says, in one Type, when a focus the phone does not tell is worth
+// a read of the screen: once, before the first key, and again when the focus
+// was known since and no longer is.
+type FocusLook struct{ known, looked bool }
+
+// Known notes that the phone told what has the focus.
+func (l *FocusLook) Known() { l.known = true }
+
+// Due reports whether to read the screen now, and counts that read.
+func (l *FocusLook) Due() bool {
+	due := l.Pending()
+	l.known, l.looked = false, true
+	return due
+}
+
+// Pending is Due without counting a read.
+func (l *FocusLook) Pending() bool { return l.known || !l.looked }
