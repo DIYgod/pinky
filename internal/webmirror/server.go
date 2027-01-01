@@ -459,7 +459,7 @@ type deviceInfo struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Platform string `json:"platform"`
-	Model    string `json:"model,omitempty"` // for the bezel: an iPad's corners differ
+	Model    string `json:"model,omitempty"` // for the bezel: the corners of iPads and Home button iPhones differ
 }
 
 type serverMsg struct {
