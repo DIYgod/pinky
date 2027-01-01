@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/DIYgod/pinky/internal/driver"
@@ -11,7 +12,8 @@ import (
 // the right way up, which the picture gives (mirror.aspect): portrait, or
 // landscape when the phone is turned, an iPad's either way. Its corners
 // round with the screen's short side, so they stay the same turned, and
-// less on an iPad, whose corners are rounded less for its size. Pinky
+// less on an iPad, whose corners are rounded less for its size, and hardly
+// at all on an iPhone with a Home button, whose corners are square. Pinky
 // draws no notch or Dynamic Island: the picture shows the phone's own top,
 // which turns with it.
 
@@ -21,6 +23,7 @@ type bezelKind int
 const (
 	bezelAndroid bezelKind = iota
 	bezelIPhone
+	bezelIPhoneHome // an iPhone with a Home button, whose screen has square corners
 	bezelIPad
 )
 
@@ -31,8 +34,22 @@ func bezelOf(d gateway.DeviceView) bezelKind {
 		return bezelAndroid
 	case strings.HasPrefix(d.Info.Model, "iPad"):
 		return bezelIPad
+	case hasHomeButton(d.Info.Model):
+		return bezelIPhoneHome
 	}
 	return bezelIPhone
+}
+
+// homeButtonIPhones are the iPhones with a Home button that Pinky names
+// (the iOS driver's models), without "Plus"; every iPhone SE has one too.
+var homeButtonIPhones = []string{"iPhone 6s", "iPhone 7", "iPhone 8"}
+
+// hasHomeButton reports whether an iPhone has a Home button, by its
+// model's name. The web mirror's page tells them the same way
+// (internal/webmirror/page.html).
+func hasHomeButton(model string) bool {
+	return strings.HasPrefix(model, "iPhone SE") ||
+		slices.Contains(homeButtonIPhones, strings.TrimSuffix(model, " Plus"))
 }
 
 // defaultAspect is a screen's width over its height before its picture
@@ -41,6 +58,8 @@ func (k bezelKind) defaultAspect() float32 {
 	switch k {
 	case bezelIPhone:
 		return 1206.0 / 2622
+	case bezelIPhoneHome:
+		return 750.0 / 1334
 	case bezelIPad:
 		return 1668.0 / 2388
 	}
@@ -49,11 +68,14 @@ func (k bezelKind) defaultAspect() float32 {
 
 // cornerShare is a screen's corner radius as a share of its short side,
 // after the prototype's phones: 42 for an iPhone's screen 282 wide, 38 for
-// an Android phone's 276.
+// an Android phone's 276. A Home button iPhone's screen is square: it gets
+// bezelRadius's least, which cuts nothing off the status bar.
 func (k bezelKind) cornerShare() float32 {
 	switch k {
 	case bezelIPhone:
 		return 0.15
+	case bezelIPhoneHome:
+		return 0
 	case bezelIPad:
 		return 0.027
 	}
