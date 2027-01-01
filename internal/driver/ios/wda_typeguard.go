@@ -19,8 +19,8 @@ import (
 // A look asks for the focused element, and for its type when it is another
 // than the look before found; those before the clear and the text ask which
 // app is in front as well. When it finds no focused element, or fails, the tree is read
-// once more (lookSecure), unless the app's trees are known to be slow or one
-// is being built. What WebDriverAgent does not answer then stops nothing.
+// once more (lookSecure), unless the app's trees are known to be slow. A tree
+// that takes too long stops the typing; an error that comes back does not.
 type wdaTypeGuard struct {
 	d              *WDADevice
 	judged         *driver.TypeJudged // nil: nothing is checked
@@ -84,14 +84,23 @@ func (g *wdaTypeGuard) judge(ctx context.Context, id string, otherApp bool) erro
 }
 
 // lookSecure refuses typing when the focus is unknown and the tree, read now,
-// has a secure field that the judged read did not. The caller holds inputMu.
+// has a secure field that the judged read did not, or while the phone is still
+// building a tree. The caller holds inputMu.
 func (g *wdaTypeGuard) lookSecure(ctx context.Context) error {
 	if g.judged.Credential || !g.look.Due() {
 		return nil
 	}
 	d := g.d
-	root, err := d.freshTree(ctx)
-	if err != nil {
+	root, err := d.freshTree(ctx, g.judged.App.ID)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.Is(err, errTreeLate), errors.Is(err, errTreeBusy):
+		if d.log != nil {
+			d.log.Info("iphone: type", "device", d.info.ID, "guard", "building", "err", err)
+		}
+		return &treeBuildingError{cleared: g.cleared, typed: g.typed}
+	case err != nil:
 		if d.log != nil {
 			d.log.Info("iphone: type", "device", d.info.ID, "guard", "blind", "err", err)
 		}
@@ -110,42 +119,96 @@ func (g *wdaTypeGuard) lookSecure(ctx context.Context) error {
 	return nil
 }
 
-// wdaLookWait bounds freshTree.
-const wdaLookWait = 5 * time.Second
+// wdaLookWait is how long freshTree waits for its tree.
+var wdaLookWait = 5 * time.Second
 
 // errTreeSlow: the app's trees take too long to read one before typing.
 var errTreeSlow = errors.New("the app's tree is known to be slow")
 
-// freshTree asks for the whole tree of the app in front, now: it takes no
-// answer to a request made before, and returns an error rather than wait for
-// one. It does not go through tree, which may ask for inputMu (treeOf). The
-// caller holds that.
-func (d *WDADevice) freshTree(ctx context.Context) (*wdaNode, error) {
-	t := &d.trees
-	app := t.last()
-	if t.level(app, time.Now()) != treeFull || t.wasSlow(app) {
-		return nil, errTreeSlow
+// errTreeLate: the tree did not come within wdaLookWait.
+var errTreeLate = errors.New("the phone is still building the tree")
+
+// treeBuildingError refuses typing while the phone builds a tree: it runs
+// WebDriverAgent's requests one at a time, so the text would wait behind the
+// tree and go into whatever has the focus by then. Nothing was sent after the
+// look. With nothing sent before it either, it is a driver.ErrUnsupported, as
+// topLostError is.
+type treeBuildingError struct{ cleared, typed bool }
+
+func (e *treeBuildingError) Error() string {
+	const why = "the phone is still building its screen for Pinky, which could not tell what has the focus, "
+	switch {
+	case e.typed:
+		return why + "so Enter was not pressed; the text was typed before. Observe again"
+	case e.cleared:
+		return why + "so nothing was typed; the field may have been emptied. Observe again, then type again"
 	}
+	return why + "so it typed nothing; observe again, then type again"
+}
+
+func (e *treeBuildingError) Is(target error) bool {
+	return target == driver.ErrUnsupported && !e.cleared && !e.typed
+}
+
+// freshTree asks for the whole tree of the app in front, now: it takes no
+// answer to a request made before. It waits wdaBusyWait for one in flight to
+// end (errTreeBusy), and wdaLookWait for its own (errTreeLate), which then
+// stays the one in flight until the phone answers. It does not go through
+// tree, which may ask for inputMu (treeOf). The caller holds that.
+func (d *WDADevice) freshTree(ctx context.Context, app string) (*wdaNode, error) {
+	t := &d.trees
+	if last := t.last(); last != "" {
+		app = last
+	}
+	busy := time.NewTimer(wdaBusyWait)
+	defer busy.Stop()
 	t.mu.Lock()
-	if t.inflight != nil {
+	for t.inflight != nil {
+		c := t.inflight
 		t.mu.Unlock()
-		return nil, errTreeBusy
+		select {
+		case <-c.done:
+		case <-busy.C:
+			return nil, errTreeBusy
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+		t.mu.Lock()
+	}
+	if s, ok := t.slow[app]; t.was[app] || ok && time.Now().Before(s.until) {
+		t.mu.Unlock()
+		return nil, errTreeSlow
 	}
 	c := &treeCall{depth: aloneDepth, started: time.Now(), done: make(chan struct{})}
 	t.inflight = c
+	go d.runLook(t.bg(), c)
 	t.mu.Unlock()
-	defer func() {
-		t.mu.Lock()
-		t.inflight = nil
-		t.mu.Unlock()
-		close(c.done)
-	}()
-	ctx, cancel := context.WithTimeout(ctx, wdaLookWait)
-	defer cancel()
-	if err := d.c.setDepth(ctx, wdaDepth); err != nil {
-		return nil, err
+	late := time.NewTimer(wdaLookWait)
+	defer late.Stop()
+	select {
+	case <-c.done:
+		return c.root, c.err
+	case <-late.C:
+		t.slower(app, treeFull, time.Now())
+		return nil, errTreeLate
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	return d.c.source(ctx)
+}
+
+// runLook performs freshTree's request, as runTree does a read's.
+func (d *WDADevice) runLook(ctx context.Context, c *treeCall) {
+	ctx, cancel := context.WithTimeout(ctx, wdaTreeMax)
+	defer cancel()
+	if c.err = d.c.setDepth(ctx, wdaDepth); c.err == nil {
+		c.root, c.err = d.c.source(ctx)
+	}
+	d.trees.mu.Lock()
+	if d.trees.inflight == c {
+		d.trees.inflight = nil
+	}
+	d.trees.mu.Unlock()
+	close(c.done)
 }
 
 // same reports whether the secure field id is the one that was judged, by
