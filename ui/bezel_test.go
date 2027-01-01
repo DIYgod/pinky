@@ -231,3 +231,32 @@ func TestFitBezel(t *testing.T) {
 		t.Error("default shapes")
 	}
 }
+
+// TestBezelHomeButton: an iPhone with a Home button has a square screen,
+// whose status bar an iPhone's round corners would cut, and a 16:9 one.
+func TestBezelHomeButton(t *testing.T) {
+	for model, want := range map[string]bezelKind{
+		"iPhone SE (2nd generation)": bezelIPhoneHome,
+		"iPhone SE (3rd generation)": bezelIPhoneHome,
+		"iPhone SE":                  bezelIPhoneHome,
+		"iPhone 8":                   bezelIPhoneHome,
+		"iPhone 8 Plus":              bezelIPhoneHome,
+		"iPhone 6s Plus":             bezelIPhoneHome,
+		"iPhone X":                   bezelIPhone,
+		"iPhone 16 Plus":             bezelIPhone,
+		"iPhone 17":                  bezelIPhone,
+		"iPhone17,3":                 bezelIPhone,
+		"iPad Pro 11-inch (M5)":      bezelIPad,
+	} {
+		d := gateway.DeviceView{Info: driver.Info{Platform: driver.IOS, Model: model}}
+		if got := bezelOf(d); got != want {
+			t.Errorf("%s: kind %v, want %v", model, got, want)
+		}
+	}
+	if outer, inner := bezelRadius(bezelIPhoneHome, 375, 667, 9); inner != 4 || outer != 12 {
+		t.Errorf("radius %v/%v, want 12/4", outer, inner)
+	}
+	if a := bezelIPhoneHome.defaultAspect(); a < 0.56 || a > 0.57 {
+		t.Errorf("default aspect %v, want 16:9", a)
+	}
+}
