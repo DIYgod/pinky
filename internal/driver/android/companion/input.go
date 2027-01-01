@@ -88,7 +88,7 @@ func (c *Client) Gesture(ctx context.Context, display int, strokes ...Stroke) er
 	if display != 0 {
 		params["display"] = display
 	}
-	return c.callFor(ctx, longest+gestureSlack, "gesture", params, nil)
+	return c.callFor(ctx, longest+gestureSlack, longest, "gesture", params, nil)
 }
 
 // Segments moves one finger through segs without lifting it between them
@@ -113,7 +113,7 @@ func (c *Client) Segments(ctx context.Context, display int, segs []Segment, opt 
 	if opt.Hold {
 		params["hold"] = true
 	}
-	return c.callFor(ctx, total+gestureSlack, "gesture", params, nil)
+	return c.callFor(ctx, total+gestureSlack, total, "gesture", params, nil)
 }
 
 // Global presses back, home, recents, notifications or enter (the

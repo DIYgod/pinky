@@ -370,11 +370,12 @@ func (c *Client) call(ctx context.Context, cmd string, params map[string]any, ou
 }
 
 // callFor is call for a command that may take up to limit, longer than
-// defaultTimeout, such as a long gesture. Never retried.
-func (c *Client) callFor(ctx context.Context, limit time.Duration, cmd string, params map[string]any, out any) error {
+// defaultTimeout, such as a long gesture, usual of it the command's own time
+// (callLocked). Never retried.
+func (c *Client) callFor(ctx context.Context, limit, usual time.Duration, cmd string, params map[string]any, out any) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.callLocked(ctx, max(limit, defaultTimeout), limit, cmd, params, out)
+	return c.callLocked(ctx, max(limit, defaultTimeout), usual, cmd, params, out)
 }
 
 // callLocked sends a request and waits for its answer up to limit. usual is

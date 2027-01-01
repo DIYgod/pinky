@@ -4,6 +4,8 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/DIYgod/pinky/internal/screen"
 )
 
 // slowClient is a client whose phone answers set_text only when told to, and
@@ -110,5 +112,58 @@ func TestNotSlow(t *testing.T) {
 	_ = c.Close()
 	if len(*heard) != 0 {
 		t.Fatalf("heard %+v", *heard)
+	}
+}
+
+// TestNotSlowGestureAfterACancel: a gesture's own time is no wait either when
+// it goes on a silence that a cancelled request began.
+func TestNotSlowGestureAfterACancel(t *testing.T) {
+	p, c, heard := slowClient(t)
+	p.setText = func(map[string]any) (any, *Error) { time.Sleep(time.Second); return nil, nil }
+	p.input = func(map[string]any) *Error { time.Sleep(300 * time.Millisecond); return nil }
+	if err := typeWithin(t, c, 20*time.Millisecond); err == nil {
+		t.Fatal("the request was not cancelled")
+	}
+	if err := c.Gesture(t.Context(), 0, Stroke{Points: []screen.Point{{X: 1, Y: 1}}, Duration: 300 * time.Millisecond}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*heard) != 0 {
+		t.Fatalf("heard %+v", *heard)
+	}
+}
+
+// TestSlowInput: a gesture or an overlay display that a frozen app leaves
+// unanswered is a wait: the slack in its limit is not its own time.
+func TestSlowInput(t *testing.T) {
+	old := overlayOwnWait
+	overlayOwnWait = 50 * time.Millisecond
+	t.Cleanup(func() { overlayOwnWait = old })
+	pts := []screen.Point{{X: 1, Y: 1}}
+	for name, call := range map[string]func(context.Context, *Client) error{
+		"gesture": func(ctx context.Context, c *Client) error {
+			return c.Gesture(ctx, 0, Stroke{Points: pts, Duration: 50 * time.Millisecond})
+		},
+		"segments": func(ctx context.Context, c *Client) error {
+			return c.Segments(ctx, 0, []Segment{{Points: pts, Duration: 50 * time.Millisecond}}, SegmentOptions{})
+		},
+		"overlay display": func(ctx context.Context, c *Client) error {
+			_, err := c.OpenOverlayDisplay(ctx, 1080, 2400, 420)
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, c, heard := slowClient(t)
+			p.input = func(map[string]any) *Error { time.Sleep(time.Second); return nil }
+			p.overlay = func(map[string]any) (any, *Error) { time.Sleep(time.Second); return nil, nil }
+			ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+			defer cancel()
+			if err := call(ctx, c); err == nil {
+				t.Fatal("an answer from a frozen app")
+			}
+			_ = c.Close()
+			if h := *heard; len(h) != 1 || h[0].Answered || h[0].Waited < 200*time.Millisecond {
+				t.Fatalf("heard %+v, want one wait without an answer", h)
+			}
+		})
 	}
 }

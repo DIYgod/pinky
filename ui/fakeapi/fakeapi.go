@@ -183,6 +183,7 @@ type device struct {
 	companion  driver.CompanionState   // Android only; "" is on
 	background bool                    // agents work on a background display
 	battery    driver.CompanionBattery // its battery setting for the companion app
+	batteryErr error                   // what reading the setting fails with
 	batteryAsk int                     // times AskCompanionBattery opened the question
 	batteryOld bool                    // it has no such question: App info opens instead
 	checkup    *driver.Checkup         // what its own checkup finds; nil for the default

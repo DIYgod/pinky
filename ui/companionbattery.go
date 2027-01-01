@@ -84,6 +84,9 @@ func (a *app) batteryFor(c *mg.Context, d gateway.DeviceView) driver.CompanionBa
 			b, err := br.CompanionBattery(ctx, id)
 			a.post(func() {
 				s.loading[id], s.at[id] = false, time.Now()
+				if err != nil && a.batteryAsked(id) {
+					return // the person is answering: keep saying what to tap
+				}
 				if err != nil {
 					b = driver.CompanionBattery{} // unknown, which shows nothing
 				}

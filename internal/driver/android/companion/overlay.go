@@ -28,9 +28,12 @@ type OverlayDisplay struct {
 	Private bool `json:"private"`
 }
 
-// overlayOpenWait bounds opening the display: the app waits up to 5 s for
-// Android to add it.
+// overlayOpenWait bounds opening the display.
 const overlayOpenWait = 15 * time.Second
+
+// overlayOwnWait is how long the app itself waits for Android to add the
+// display. A variable for tests.
+var overlayOwnWait = 5 * time.Second
 
 // OpenOverlayDisplay asks the app for an overlay display of w×h pixels at
 // dpi that hosts its own tasks, or the one it opened before. Android shows
@@ -40,7 +43,7 @@ const overlayOpenWait = 15 * time.Second
 func (c *Client) OpenOverlayDisplay(ctx context.Context, w, h, dpi int) (*OverlayDisplay, error) {
 	var d OverlayDisplay
 	params := map[string]any{"op": "open", "width": w, "height": h, "density_dpi": dpi}
-	if err := c.callFor(ctx, overlayOpenWait, "overlay_display", params, &d); err != nil {
+	if err := c.callFor(ctx, overlayOpenWait, overlayOwnWait, "overlay_display", params, &d); err != nil {
 		return nil, err
 	}
 	return &d, nil

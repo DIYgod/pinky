@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -157,6 +158,33 @@ func TestBatteryAskOpensAppInfo(t *testing.T) {
 	mustHave(t, tt, locales.CompanionBatteryAskedInfo())
 	if hasText(tt, locales.CompanionBatteryAsked()) {
 		t.Errorf("it speaks of Allow: %q", tt.Texts())
+	}
+}
+
+// TestBatteryCardOutlastsAFailedRead: while the person answers on the phone, a
+// read that fails leaves the card, which says what to tap. Otherwise the
+// setting is unknown then, and the card goes.
+func TestBatteryCardOutlastsAFailedRead(t *testing.T) {
+	ut, tt := batteryApp(t, samsungOptimized)
+	ut.frameUntil(t, tt, "the card", func() bool { return hasText(tt, locales.CompanionBatteryTitle()) })
+	if err := tt.Click(locales.CompanionBatteryOpen()); err != nil {
+		t.Fatal(err)
+	}
+	ut.frameUntil(t, tt, "what to do on the phone", func() bool { return hasText(tt, locales.CompanionBatteryAsked()) })
+	ut.api.SetBatteryError("pixel-9", errors.New("closed"))
+	failedRead := func() {
+		t.Helper()
+		ut.waitFor(t, "no read under way", func() bool { return !ut.comp.battery.loading["pixel-9"] })
+		readBattery(ut)
+		ut.frameUntil(t, tt, "the failed read", func() bool { return !ut.comp.battery.at["pixel-9"].IsZero() })
+	}
+	failedRead()
+	mustHave(t, tt, locales.CompanionBatteryTitle(), locales.CompanionBatteryAsked())
+
+	ut.comp.battery.asked["pixel-9"] = time.Now().Add(-batteryWait)
+	failedRead()
+	if hasText(tt, locales.CompanionBatteryTitle()) {
+		t.Error("the card shows with the setting unknown")
 	}
 }
 

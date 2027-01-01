@@ -38,10 +38,12 @@ type silence struct {
 // not frozen.
 func (c *Client) noteLocked(ctx context.Context, cmd string, start time.Time, usual time.Duration, err error) {
 	now := time.Now()
+	own := min(usual, now.Sub(start)) // the command's own time, as far as it got
 	if c.silent.from.IsZero() || start.Sub(c.silent.to) > silenceGap {
 		c.gaveUpLocked()
-		c.silent = silence{cmd: cmd, from: start.Add(usual)}
+		c.silent = silence{cmd: cmd, from: start}
 	}
+	c.silent.from = c.silent.from.Add(own)
 	c.silent.to = now
 	var answer *Error
 	switch {
