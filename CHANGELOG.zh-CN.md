@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2027.101.3 (2027-01-01)
 
 - 带主屏幕按钮的 iPhone（如 iPhone SE）投屏时，屏幕四角不会再被切掉。感谢 @ljh740。
 - iPhone 6s 到 iPhone X 现在会显示机型名称，不再显示“iPhone10,1”这样的代号。感谢 @ljh740。
