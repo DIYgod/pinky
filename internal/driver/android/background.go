@@ -619,11 +619,16 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 	// Enter keeps the note the typing left, such as a field Pinky could not
 	// read back; only a note that the key itself may not have arrived
 	// replaces it (keyVia).
-	enter := func() error { return b.key(ctx, driver.KeyEnter) }
 	c := b.d.companionClientFor(ctx, forBackground)
+	enter := func() error {
+		if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, text != ""); err != nil {
+			return err
+		}
+		return b.key(ctx, driver.KeyEnter)
+	}
 	var refused error
 	if c != nil && b.d.comp.displays() {
-		done, why, err := b.d.typeCompanion(ctx, c, text, opt.Append, opt.Submit, b.display, b.recentTap, enter)
+		done, why, err := b.d.typeCompanion(ctx, c, text, opt.Append, opt.Submit, b.display, opt.Judged, b.recentTap, enter)
 		if done {
 			return err
 		}
@@ -633,6 +638,9 @@ func (b *Background) Type(ctx context.Context, text string, opt driver.TypeOptio
 	check := b.d.checkField(ctx, c, b.display)
 	o := opt
 	o.Submit = false // after the check: text that did not land is not sent
+	if err := b.d.checkTyping(ctx, c, b.display, opt.Judged, false); err != nil {
+		return err
+	}
 	if err := b.l.input(func() error { return b.l.typeText(ctx, text, o, keys) }); err != nil {
 		return err
 	}

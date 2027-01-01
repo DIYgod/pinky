@@ -45,6 +45,7 @@ type typeCall struct {
 	// saw is the value the field changed to on the paste (pasteKey), nil
 	// when no change was read.
 	saw *string
+	typeGuard
 }
 
 // sawFront notes the app in front, which a field with focus is of.

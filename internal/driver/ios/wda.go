@@ -620,27 +620,42 @@ func (c *wdaClient) hidEvent(ctx context.Context, page, usage int, hold time.Dur
 	return c.do(ctx, c.long, http.MethodPost, "/wda/performIoHidEvent", body, nil)
 }
 
-// clearFocused empties the text field that has the keyboard focus (the
-// active element, in WebDriver's terms). It returns errNoFocus when no
-// field has it.
-func (c *wdaClient) clearFocused(ctx context.Context) error {
+// clearFocused empties the text field that has the keyboard focus, unless
+// check (nil for none), called with its id first, returns an error. It returns errNoFocus
+// when no field has the focus.
+func (c *wdaClient) clearFocused(ctx context.Context, check func(ctx context.Context, id string) error) error {
+	id, err := c.focused(ctx)
+	if err != nil {
+		return err
+	}
+	if check != nil {
+		if err := check(ctx, id); err != nil {
+			return err
+		}
+	}
+	return c.do(ctx, c.long, http.MethodPost, "/element/"+id+"/clear", map[string]any{}, nil)
+}
+
+// focused returns the id of the element that has the keyboard focus (the
+// active element, in WebDriver's terms), or errNoFocus.
+func (c *wdaClient) focused(ctx context.Context) (string, error) {
 	var el map[string]string
 	err := c.do(ctx, c.hc, http.MethodGet, "/element/active", nil, &el)
 	if err != nil {
 		var we *wdaError
 		if errors.As(err, &we) && we.Code == "no such element" {
-			return fmt.Errorf("no text field has the keyboard focus: %w", errNoFocus)
+			return "", fmt.Errorf("no text field has the keyboard focus: %w", errNoFocus)
 		}
-		return err
+		return "", err
 	}
 	id := el["ELEMENT"]
 	if id == "" {
 		id = el["element-6066-11e4-a52e-4f735466cecf"]
 	}
 	if id == "" {
-		return fmt.Errorf("no text field has the keyboard focus: %w", errNoFocus)
+		return "", fmt.Errorf("no text field has the keyboard focus: %w", errNoFocus)
 	}
-	return c.do(ctx, c.long, http.MethodPost, "/element/"+id+"/clear", map[string]any{}, nil)
+	return id, nil
 }
 
 var errNoFocus = errors.New("no focused field")

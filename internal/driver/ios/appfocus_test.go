@@ -270,8 +270,11 @@ func TestTypeIntoFlutterField(t *testing.T) {
 		return d.pressKeys(t.Context(), []keyStroke{{usage: keyA, mod: keyLeftGUI}, {usage: keyBackspace}})
 	}
 	paste := func() error {
-		el, before := d.beforePaste(t.Context())
-		_, err := d.pasteKey(t.Context(), el, before, &st)
+		el, before, err := d.beforePaste(t.Context())
+		if err != nil {
+			return err
+		}
+		_, err = d.pasteKey(t.Context(), el, before, &st)
 		return err
 	}
 	note, err := d.typeInto(t.Context(), text, driver.TypeOptions{Submit: true}, nil, nil, clear, paste, &st)

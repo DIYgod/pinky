@@ -392,6 +392,11 @@ func (opt TapOptions) Taps() int { return max(opt.Count, 1) }
 type TypeOptions struct {
 	Append bool // keep the field's current text
 	Submit bool // press Enter afterwards
+	// Judged is what the rules let the text go into. With it, a driver
+	// returns a FocusTakenError, and types nothing more, when another field
+	// has the focus right before it types. nil checks nothing: the person's
+	// own typing, and tools.
+	Judged *TypeJudged
 }
 
 // App is an installed app.

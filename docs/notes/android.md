@@ -882,3 +882,12 @@ That the phones had no card at all after the restart was the gateway's part ([ga
 Each fix was taken out and its test run again: 22 times in the driver and `adb`, 14 in the gateway, client and app, and every run failed. Add phone's restart (2026-12-07) added 19 runs in the gateway, client and app, and every one failed too. One passed at first: the once-per-run rule for an idle restart, because the test moved a zero time, which is no longer zero once moved. `TestReconnectOthersIdleServerCutOff` and the older `TestReconnectServerCutOffAgain` now move it only when it is set, and the first also checks that CheckHost speaks of Pinky's restart.
 
 Not seen: the real case on a Mac, which needs Pinky started next to another program's server that has no Local Network access.
+
+## A field that takes the focus late (GitHub issue #490, 2027-01-01)
+
+The report is an iPhone's ([ios.md](ios.md)); the same gap was here. `checkFocus` in the gateway looked again only after a tap by `ref`, and only for a text with a space, a line break or `submit`. The driver now looks right before typing, whatever the text (`typeguard.go`), by what the gateway judged (`driver.TypeOptions.Judged`), and returns a `driver.FocusTakenError` for a secure field that was not judged, or an ordinary one with another app in front.
+
+- **With the companion**, `Client.JudgedTarget` reads the tree (5 to 50 ms) and `set_text` gets the node that was looked at, not "the focused input", so nothing can come between. The second try, at the last tap, is looked at the same way. Before keys, a paste or Enter through scrcpy there is one more tree, and they go to whatever has the focus a moment later.
+- **Without it**, only `uiautomator dump` tells a secure field, in about 2.2 s. So the window with the focus (`mCurrentFocus`) is compared first with the one at the last dump, one short command. The screen is dumped again when the window is another, when Pinky tapped since that dump (so for typing by `ref` into a field without the focus), or when the phone does not name the window. A secure field that takes the focus by itself inside the same window is missed. On a screen that never stops changing nothing is checked.
+
+Checked with fakes only. Not checked: the command's output on Android 9 and older, where it may be empty and every typing then takes a dump.

@@ -2198,3 +2198,31 @@ Ordinary apps were read on an iPhone 17 and an iPad Pro 11-inch (M5), on 26.5 an
 When the cards do not tell, `pinky.log` says so once a minute for a phone (`noteUnclear`): the iOS version, the number of cards, their frames against their window's, and whether icons, an alert or banners were there. It names no app and holds no label. iOS 17 was not measured.
 
 Not checked: a real iPhone or iPad, iOS 17, Split View and Slide Over with a notification, languages other than English.
+
+## A field that takes the focus late (GitHub issue #490, 2027-01-01)
+
+Reported on an iPhone 17 Pro Max, iOS 27.2.1, Pinky 2026.1230.1: in a `phone_batch`, a tap by `x`,`y` opened an Apple Account prompt, and the `phone_type` after it, 1.1 s later and without `ref`, was judged by the read before the prompt had its field. The text went into the prompt's secure field and the call said `settled`. Found by the report and by reading the code; not reproduced on a phone.
+
+**What Pinky does now** (`typeguard.go`, `driver.TypeOptions.Judged`, `driver.FocusTakenError`, both additive). The gateway tells the driver what it judged: the app in front, the read's `CapturedAt`, the field, and whether the text was allowed as a credential. The driver looks at the focus again and sends no more keys when
+
+- the focused element is secure (`raxElement.secure`) and the text was no credential;
+- it is secure and the text was allowed, but another app is in front, or its identifier, name or placeholder is another than the judged field's (`judgedField`; its place, when those do not tell it from another field of that read);
+- it is an ordinary field and another app is in front.
+
+The app in front is compared, by its process on the read that was judged (`noteReadFront`, the last 16 reads) and else by its bundle id, never the field's process: a web page's field is WebKit's. What the person types on the mirror, and `iosctl`, send no `Judged` and are not checked.
+
+| When | Requests added (5 to 60 ms each, about 10 when the phone is idle) |
+| --- | --- |
+| Before the clear | none: `keepFocus` has just read the focused element whole |
+| Right before Command-V | 1, the element's traits. The field's value is read after the pasteboard's SET now, not before it, so the other reads are as late |
+| Before the keyboard probes, and before the clear and the keys (also the keys fallback) | 3 each |
+| Before Return | 3 |
+| Before taking off a smart space | 3 |
+
+An app may reuse its one text field as a secure one, so a read from earlier in the call does not do for the later looks.
+
+**What stays open.** The time between the last answer and the key, one request and the key's 12 ms; the keys of a long text typed by keys, 24 ms a character, with no look in between; a code field that only its name tells, which the driver does not judge; and a focus the phone does not report. `TypeStats.Guard`, in the log as `guard=`, counts the last: `blind` when it could not be read, `none` when nothing had it. How often that is, is not known.
+
+**Through WebDriverAgent** (`wda_typeguard.go`) the look is `GET /element/active`, and `GET /element/<id>/name` for its type when it is another element than the look before. The clear asks for the element anyway, so a typing adds: the type, one more `/element/active` and, not on an iPad, `/wda/activeAppInfo`; Return adds one `/element/active`. An allowed credential adds one to three more, for the field's label, placeholder and place. Not measured. While a notification is up WebDriverAgent looks for the focus in SpringBoard and finds none, so the look before the text is blind then; the one before the clear looks in the app.
+
+Tests: `latefocus_test.go` (the gateway and the driver together, with a prompt that opens between the read and each kind of key), `wda_typeguard_test.go`.

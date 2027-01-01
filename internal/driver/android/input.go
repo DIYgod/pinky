@@ -231,13 +231,16 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 	if _, err := d.inputSession(ctx); err != nil {
 		return err
 	}
+	c := d.companionClient(ctx)
 	enter := func() error {
+		if err := d.checkTyping(ctx, c, 0, opt.Judged, text != ""); err != nil {
+			return err
+		}
 		return d.withInput(ctx, false, func(l *live) error { return l.key(keycodeEnter, 0) })
 	}
-	c := d.companionClient(ctx)
 	var refused error
 	if c != nil {
-		done, why, err := d.typeCompanion(ctx, c, text, opt.Append, opt.Submit, 0, d.recentTap, enter)
+		done, why, err := d.typeCompanion(ctx, c, text, opt.Append, opt.Submit, 0, opt.Judged, d.recentTap, enter)
 		if done {
 			return err
 		}
@@ -247,6 +250,9 @@ func (d *Device) Type(ctx context.Context, text string, opt driver.TypeOptions) 
 	check := d.checkField(ctx, c, 0)
 	o := opt
 	o.Submit = false // after the check: text that did not land is not sent
+	if err := d.checkTyping(ctx, c, 0, opt.Judged, false); err != nil {
+		return err
+	}
 	if err := d.withInput(ctx, false, func(l *live) error { return l.typeText(ctx, text, o, keys) }); err != nil {
 		return err
 	}

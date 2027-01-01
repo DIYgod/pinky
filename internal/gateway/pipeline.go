@@ -592,6 +592,9 @@ type prep struct {
 	// focused checks, once the tap on the field to type into went out,
 	// that the text goes into a field (checkFocus).
 	focused func(context.Context) error
+	// judged is what the rules let typed text go into, for the driver to
+	// check right before it types (latefocus.go).
+	judged *driver.TypeJudged
 	// secret is set when the action may enter a password, a one-time code
 	// or a passcode: typing into such a field, typing where Pinky cannot
 	// tell the field and the screen has one, or a tap on an app's hidden
@@ -1420,6 +1423,12 @@ func (g *Gateway) checkFocus(ctx context.Context, l *lease, a Action, p *prep, c
 		v := g.evaluate(q, now)
 		v.Asks = slices.DeleteFunc(slices.Clone(v.Asks), func(r string) bool { return slices.Contains(allowed, r) })
 		if v.Decision == policy.Allow || v.Decision == policy.Ask && (len(v.Asks) == 0 || g.granted(l, v, q)) {
+			// The text was judged by this read now.
+			if q.target != nil && policy.IsCredentialField(q.target) {
+				g.hideLate(l, a, p)
+			}
+			q.secret = p.secret
+			p.judged = g.typeJudged(q, now)
 			return nil
 		}
 		// A slow app may still be giving the field the focus.
@@ -2285,6 +2294,7 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 		p.follow = g.followDrag(d, dev, onBG, cur, p)
 	}
 	if a.Tool == "type" {
+		p.judged = g.typeJudged(p, cur)
 		p.focused = func(ctx context.Context) error { return g.checkFocus(ctx, l, a, p, cur) }
 	}
 	if dev == nil {
@@ -2326,9 +2336,18 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 		g.mu.Unlock()
 	}
 	if err != nil {
+		if credentialRefused(err) {
+			g.hideLate(l, a, p)
+		}
 		var no *noFocusError
 		if errors.As(err, &no) {
 			res := g.attachScreen(l, no.result(a.Ref), no.screen)
+			g.recordStep(l, step, a, c, p, res, start, before, "", "")
+			return res
+		}
+		var taken *driver.FocusTakenError
+		if errors.As(err, &taken) {
+			res := g.withCurrentScreen(l, focusTaken(taken, a))
 			g.recordStep(l, step, a, c, p, res, start, before, "", "")
 			return res
 		}
@@ -2606,7 +2625,7 @@ func (g *Gateway) perform(ctx context.Context, dev driver.Device, a Action, p *p
 				}
 			}
 		}
-		return dev.Type(ctx, a.Text, driver.TypeOptions{Append: a.Append, Submit: a.Submit})
+		return dev.Type(ctx, a.Text, driver.TypeOptions{Append: a.Append, Submit: a.Submit, Judged: p.judged})
 	case "swipe":
 		return dev.Swipe(ctx, p.from, p.to, p.dur)
 	case "pinch":

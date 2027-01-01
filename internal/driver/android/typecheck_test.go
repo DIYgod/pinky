@@ -184,7 +184,7 @@ func TestTypeCompanionChecksWhatLanded(t *testing.T) {
 				t.Fatal("no companion")
 			}
 			entered := false
-			done, refused, err := d.typeCompanion(ctx, c, "你好", false, true, 0, noTap, func() error { entered = true; return nil })
+			done, refused, err := d.typeCompanion(ctx, c, "你好", false, true, 0, nil, noTap, func() error { entered = true; return nil })
 			if !done || refused != nil {
 				t.Fatalf("done %v, refused %v", done, refused)
 			}
@@ -215,7 +215,7 @@ func TestTypeCompanionRefused(t *testing.T) {
 	ctx := context.Background()
 	c := d.companionClient(ctx)
 	tap := func() (screen.Point, bool) { return screen.Point{X: 540, Y: 250}, true }
-	done, refused, err := d.typeCompanion(ctx, c, "你好", false, false, 0, tap, nil)
+	done, refused, err := d.typeCompanion(ctx, c, "你好", false, false, 0, nil, tap, nil)
 	if done || err != nil {
 		t.Fatalf("done %v, err %v; want the caller to type the text", done, err)
 	}

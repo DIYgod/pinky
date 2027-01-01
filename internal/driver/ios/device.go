@@ -246,6 +246,12 @@ type Device struct {
 	// pressFn takes the strokes pressKeys would send; nil: the phone's
 	// virtual keyboard. For tests.
 	pressFn func(strokes []keyStroke) error
+	// pbFn returns the pasteboard Type uses, and then Type attaches no
+	// keyboard either (pressFn); nil: the phone's. For tests.
+	pbFn func() pasteboard
+	// fronts are the processes the last reads found in front
+	// (typeguard.go); guarded by mu.
+	fronts []readFront
 
 	typeStats   TypeStats // guarded by mu
 	inputNote   string    // for the agent, about the last Type (TakeInputNote); guarded by mu

@@ -518,6 +518,7 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 		st.Trace = append(st.Trace, "SpringBoard's frames are in the device's own frame: turned into the interface's")
 	}
 	d.noteFront(app.Object, frontSB)
+	d.noteReadFront(s.CapturedAt, app.Object.PID)
 	overScale := overlayScale(si, scale)
 	var covered []screen.Rect
 	var dialog, notes []screen.Element

@@ -270,7 +270,7 @@ func (d *Device) observeDump(ctx context.Context) (*screen.Screen, textScan, err
 	}()
 	statec := make(chan string, 1)
 	go func() {
-		out, err := d.client.Shell(ctx, d.info.ID, keyguardCmd+"; echo --ime--; "+imeWindowCmd)
+		out, err := d.client.Shell(ctx, d.info.ID, keyguardCmd+"; echo --ime--; "+imeWindowCmd+"; echo --window--; "+focusWindowCmd)
 		if err != nil {
 			d.cfg.logf("android: %s: read state: %v", d.info.ID, err)
 		}
@@ -294,6 +294,7 @@ func (d *Device) observeDump(ctx context.Context) (*screen.Screen, textScan, err
 	}
 	w, h := rotate(natW, natH, r.tree.Rotation)
 	sec := splitSections(stateOut)
+	d.noteFocusWindow(captured, sec["window"])
 	locked, _ := parseKeyguard(sec[""])
 	scr := &screen.Screen{
 		Width:       w,

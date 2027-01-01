@@ -740,7 +740,7 @@ func TestWDAClient(t *testing.T) {
 	if f.sessions != 2 || !strings.Contains(f.bodies["POST /wda/keys"][0], "你好") {
 		t.Fatalf("sessions %d, keys %v", f.sessions, f.bodies["POST /wda/keys"])
 	}
-	if err := c.clearFocused(ctx); err != nil {
+	if err := c.clearFocused(ctx, nil); err != nil {
 		t.Fatal(err)
 	}
 	// Errors come back typed.

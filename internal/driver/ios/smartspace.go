@@ -165,6 +165,9 @@ func (d *Device) undoSmartSpaces(ctx context.Context, field *axpObject, before, 
 	if !ok {
 		return "kept"
 	}
+	if d.checkFocus(ctx) != nil {
+		return "kept"
+	}
 	if err := d.pressKeys(ctx, strokes); err != nil {
 		return "unconfirmed"
 	}

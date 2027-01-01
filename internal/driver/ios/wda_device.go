@@ -1172,8 +1172,9 @@ func (d *WDADevice) Type(ctx context.Context, text string, opt driver.TypeOption
 	if err := d.unpin(ctx); err != nil {
 		return fmt.Errorf("type: %w", err)
 	}
+	g := &wdaTypeGuard{d: d, judged: opt.Judged}
 	if !opt.Append {
-		if err := d.clearField(ctx); err != nil {
+		if err := d.clearField(ctx, g); err != nil {
 			if errors.Is(err, errNoFocus) {
 				return fmt.Errorf("type: %v: %w", err, driver.ErrNotFound)
 			}
@@ -1181,11 +1182,18 @@ func (d *WDADevice) Type(ctx context.Context, text string, opt driver.TypeOption
 		}
 	}
 	if text != "" {
+		if err := g.check(ctx, true); err != nil {
+			return err
+		}
+		g.typed = true
 		if err := d.c.keys(ctx, text); err != nil {
 			return fmt.Errorf("type: %w", err)
 		}
 	}
 	if opt.Submit {
+		if err := g.check(ctx, text == ""); err != nil {
+			return err
+		}
 		if err := d.c.keys(ctx, "\n"); err != nil {
 			return fmt.Errorf("type: submit: %w", err)
 		}
@@ -1214,9 +1222,9 @@ const (
 // clearField empties the field with the keyboard focus, which WebDriverAgent
 // looks for in the active app: the one on top, where Pinky knows better than
 // it which that is (wda_front.go). Text goes to the focus, whosever it is.
-// While nothing tells which app is on top, the field is left alone. The
-// caller holds inputMu.
-func (d *WDADevice) clearField(ctx context.Context) error {
+// While nothing tells which app is on top, the field is left alone, as is one
+// that g refuses. The caller holds inputMu.
+func (d *WDADevice) clearField(ctx context.Context, g *wdaTypeGuard) error {
 	if d.topLost.Load() {
 		return ErrTopLost
 	}
@@ -1227,7 +1235,7 @@ func (d *WDADevice) clearField(ctx context.Context) error {
 			return err
 		}
 	}
-	return d.c.clearFocused(ctx)
+	return d.c.clearFocused(ctx, g.element)
 }
 
 // wdaKeys are the keys WDA types as characters (XCUIKeyboardKey values).

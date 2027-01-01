@@ -200,8 +200,11 @@ func (p *hungFieldPhone) typeHere(t *testing.T, text string, opt driver.TypeOpti
 		return d.pressKeys(ctx, []keyStroke{{usage: keyA, mod: keyLeftGUI}, {usage: keyBackspace}})
 	}
 	paste := func() error {
-		field, before := d.beforePaste(ctx)
-		_, err := d.pasteKey(ctx, field, before, &st)
+		field, before, err := d.beforePaste(ctx)
+		if err != nil {
+			return err
+		}
+		_, err = d.pasteKey(ctx, field, before, &st)
 		return err
 	}
 	note, err := d.typeInto(ctx, text, opt, nil, nil, clear, paste, &st)

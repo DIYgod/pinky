@@ -452,6 +452,9 @@ func (f deviceFocusIO) focused(ctx context.Context) (*raxElement, error) {
 	if err != nil {
 		return nil, err
 	}
+	if f.d.typing != nil {
+		f.d.typing.known = &e
+	}
 	return &e, nil
 }
 
@@ -542,12 +545,14 @@ func (d *Device) attachKeyboard(ctx context.Context, st *TypeStats) (refocusResu
 			}
 		}
 	}
-	h, err := d.waitInput(ctx)
-	if err != nil {
-		return refocusResult{}, err
-	}
-	if _, err := h.ensureKeyboard(ctx); err != nil {
-		return refocusResult{}, err
+	if d.pbFn == nil {
+		h, err := d.waitInput(ctx)
+		if err != nil {
+			return refocusResult{}, err
+		}
+		if _, err := h.ensureKeyboard(ctx); err != nil {
+			return refocusResult{}, err
+		}
 	}
 	if snap == nil {
 		return refocusResult{}, nil

@@ -57,6 +57,11 @@ type TypeStats struct {
 	// Redials counts the times the call connected to remoteAXService again
 	// after a value read broke the session (typeRAX).
 	Redials int
+	// Guard is how the looks at the focus right before keys went (typeguard.go),
+	// each result once, in order, joined by "+": "ok", "none" (nothing had
+	// focus), "blind" (the focus could not be read, so the keys went
+	// unchecked), "refused"; "" when none was made.
+	Guard string
 }
 
 // LastTypeStats returns how the last Type call went.
@@ -140,17 +145,17 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 	}()
 	d.inputMu.Lock()
 	defer d.inputMu.Unlock()
-	tc := &typeCall{}
+	tc := &typeCall{typeGuard: typeGuard{judged: opt.Judged}}
 	d.typing = tc
 	defer func() {
-		st.Value, st.Redials = tc.valueStat(), tc.redials
+		st.Value, st.Redials, st.Guard = tc.valueStat(), tc.redials, tc.guardStat()
 		d.typing = nil
 	}()
 	defer d.releaseKeyboard()
 	// Choose how to type before touching the field, so text that cannot be
 	// typed leaves it as it was.
 	var (
-		pb     *pbConn
+		pb     pasteboard
 		saved  *pbSnapshot
 		keys   []keyStroke
 		method = "keys"
@@ -174,7 +179,7 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		// Before the pasteboard is saved: what the person copies between
 		// that and Pinky's own SET is lost, so nothing slow goes there.
 		d.lookUnfocused(ctx)
-		if pb = d.pasteboard(); pb != nil && !d.byKeys() {
+		if pb = d.typingPasteboard(); pb != nil && !d.byKeys() {
 			t0 := time.Now()
 			saved, st.Saved, pbErr = savePasteboard(ctx, pb)
 			st.Save = time.Since(t0)
@@ -197,6 +202,7 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		if opt.Append {
 			return nil
 		}
+		tc.cleared = true
 		return d.pressKeys(ctx, []keyStroke{{usage: keyA, mod: keyLeftGUI}, {usage: keyBackspace}})
 	}
 	// The virtual keyboard goes on before the first key, so that a field
@@ -205,6 +211,9 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 	if text == "" {
 		if !opt.Append {
 			if ref, err = d.attachKeyboard(ctx, &st); err != nil {
+				return err
+			}
+			if err := d.checkFocus(ctx); err != nil {
 				return err
 			}
 		}
@@ -221,6 +230,9 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		return err
 	}
 	if opt.Submit {
+		if err := d.checkFocus(ctx); err != nil {
+			return err
+		}
 		return d.pressKeys(ctx, []keyStroke{{usage: keyEnter}})
 	}
 	return nil
@@ -256,7 +268,15 @@ func (d *Device) typeInto(ctx context.Context, text string, opt driver.TypeOptio
 	}
 	var err error
 	if st.Method == "paste" {
-		if err = clear(); err == nil {
+		if perr == nil {
+			err = d.judgeFocus(ctx, false)
+		} else {
+			err = d.checkFocus(ctx)
+		}
+		if err == nil {
+			err = clear()
+		}
+		if err == nil {
 			look()
 			err = paste()
 		}
@@ -281,7 +301,12 @@ func (d *Device) typeInto(ctx context.Context, text string, opt driver.TypeOptio
 		keys: func(strokes []keyStroke) error {
 			return d.typeKeys(ctx, strokes, clear, errPasteIgnored, st)
 		},
-		submit: func() error { return d.pressKeys(ctx, []keyStroke{{usage: keyEnter}}) },
+		submit: func() error {
+			if err := d.checkFocus(ctx); err != nil {
+				return err
+			}
+			return d.pressKeys(ctx, []keyStroke{{usage: keyEnter}})
+		},
 	})
 }
 
@@ -616,6 +641,17 @@ func keyStrokesFor(text string, pbErr error) ([]keyStroke, error) {
 	return keys, err
 }
 
+// typingPasteboard is the pasteboard Type pastes through, or nil.
+func (d *Device) typingPasteboard() pasteboard {
+	if d.pbFn != nil {
+		return d.pbFn()
+	}
+	if pb := d.pasteboard(); pb != nil {
+		return pb
+	}
+	return nil
+}
+
 // pasteboard returns the pasteboard connection, or nil when the phone has
 // no pasteboard service.
 func (d *Device) pasteboard() *pbConn {
@@ -632,10 +668,10 @@ func (d *Device) pasteboard() *pbConn {
 }
 
 // paste types text through the pasteboard, whose old contents savePasteboard
-// read into saved, and puts them back. Callers hold inputMu.
-func (d *Device) paste(ctx context.Context, pb *pbConn, saved *pbSnapshot, text string, st *TypeStats) error {
-	field, before := d.beforePaste(ctx)
-
+// read into saved, and puts them back. The field is read, and the focus
+// checked, after the SET, which may wait long: right before Command-V.
+// Callers hold inputMu.
+func (d *Device) paste(ctx context.Context, pb pasteboard, saved *pbSnapshot, text string, st *TypeStats) error {
 	t1 := time.Now()
 	sctx, cancel := context.WithTimeout(ctx, pbStalled)
 	mine, err := pb.set(sctx, textItems(text))
@@ -655,6 +691,10 @@ func (d *Device) paste(ctx context.Context, pb *pbConn, saved *pbSnapshot, text 
 		st.Restore = restorePasteboard(pb, saved, mine)
 		st.Restored = time.Since(t2)
 	}()
+	field, before, err := d.beforePaste(ctx)
+	if err != nil {
+		return err
+	}
 	// Put the pasteboard back only once the app has read it: restoring
 	// first would paste the person's own clipboard into the field.
 	after, err := d.pasteKey(ctx, field, before, st)
@@ -669,18 +709,24 @@ func (d *Device) paste(ctx context.Context, pb *pbConn, saved *pbSnapshot, text 
 }
 
 // beforePaste is focusedValue right before a paste. A field that cannot be
-// read then has what the app shows kept, while nothing is typed yet.
-func (d *Device) beforePaste(ctx context.Context) (*axpObject, string) {
+// read then has what the app shows kept, while nothing is typed yet. It
+// returns an error when the paste must not go into what has the focus
+// (judgeFocus).
+func (d *Device) beforePaste(ctx context.Context) (*axpObject, string, error) {
 	field, before, err := d.focusedField(ctx)
-	if err != nil && d.typing != nil && d.typing.look != nil {
+	if err == nil {
+		return field, before, d.judgeFocus(ctx, true)
+	}
+	if d.typing != nil && d.typing.look != nil {
 		d.typing.look()
 	}
-	return field, before
+	return field, before, d.checkFocus(ctx)
 }
 
 // pasteKey presses Command-V and waits until field's value differs from
 // before (st.Confirmed), and returns the new value.
 func (d *Device) pasteKey(ctx context.Context, field *axpObject, before string, st *TypeStats) (string, error) {
+	d.typing.sent()
 	if err := d.pressKeys(ctx, []keyStroke{{usage: keyV, mod: keyLeftGUI}}); err != nil {
 		return "", err
 	}
@@ -745,11 +791,17 @@ type pbPuller interface {
 	pull(ctx context.Context, policy string) (*pbSnapshot, error)
 }
 
+// pasteboard reads and sets the pasteboard, as pbConn does.
+type pasteboard interface {
+	pbPuller
+	set(ctx context.Context, items []any) (*pbSnapshot, error)
+}
+
 // restorePasteboard puts saved back (an empty pasteboard when saved is nil)
 // unless the pasteboard changed since Pinky's own SET, whose result is
 // mine (nil when unknown): then someone copied something newer, which
 // wins. It uses its own deadline, so a cancelled Type still restores.
-func restorePasteboard(pb *pbConn, saved, mine *pbSnapshot) string {
+func restorePasteboard(pb pasteboard, saved, mine *pbSnapshot) string {
 	ctx, cancel := context.WithTimeout(context.Background(), pbStalled)
 	defer cancel()
 	if mine != nil && mine.HasCount {
@@ -798,6 +850,9 @@ func (d *Device) focusedField(ctx context.Context) (*axpObject, string, error) {
 	// and each request already gives up after raxRequestTimeout.
 	c := context.WithoutCancel(ctx)
 	app, el, err := rax.focusedIn(c)
+	if d.typing != nil {
+		d.typing.app, d.typing.el = app, el
+	}
 	if err != nil || el == nil {
 		if err == nil {
 			d.typing.noteValue("none")
@@ -887,13 +942,24 @@ func asciiStrokes(text string) ([]keyStroke, error) {
 // the field, unless the text is appended, and the strokes go. pbErr is why
 // the pasteboard did not do, for the error. Callers hold inputMu.
 func (d *Device) typeKeys(ctx context.Context, strokes []keyStroke, clear func() error, pbErr error, st *TypeStats) error {
-	rax, err := d.typeRAX(ctx)
-	if err != nil {
-		// The keyboard cannot be checked.
+	// The focus is looked at before the probes, and again before the field
+	// is cleared, as the probes take up to a few seconds.
+	enter := func() error {
+		if err := d.checkFocus(ctx); err != nil {
+			return err
+		}
 		if err := clear(); err != nil {
 			return err
 		}
+		d.typing.sent()
 		return d.pressKeys(ctx, strokes)
+	}
+	rax, err := d.typeRAX(ctx)
+	if err != nil {
+		return enter() // the keyboard cannot be checked
+	}
+	if err := d.checkFocus(ctx); err != nil {
+		return err
 	}
 	t0 := time.Now()
 	note := func(format string, args ...any) {
@@ -904,10 +970,7 @@ func (d *Device) typeKeys(ctx context.Context, strokes []keyStroke, clear func()
 		return err
 	}
 	if first.kind == kbLatin {
-		if err := clear(); err != nil {
-			return err
-		}
-		return d.pressKeys(ctx, strokes)
+		return enter()
 	}
 	toggle := []keyStroke{{usage: keySpace, mod: keyLeftCtrl}}
 	if err := d.pressKeys(ctx, toggle); err != nil {
@@ -917,14 +980,15 @@ func (d *Device) typeKeys(ctx context.Context, strokes []keyStroke, clear func()
 	if err := sleepCtx(ctx, keyboardSwitch); err != nil {
 		return err
 	}
-	kb, err := d.probeKeyboard(ctx, rax, note)
+	var kb keyboardProbe
+	if err = d.checkFocus(ctx); err == nil {
+		kb, err = d.probeKeyboard(ctx, rax, note)
+	}
 	switch {
 	case err != nil:
 	case kb.kind == kbLatin:
 		if err = d.spendSwitchSpace(ctx, note); err == nil {
-			if err = clear(); err == nil {
-				err = d.pressKeys(ctx, strokes)
-			}
+			err = enter()
 		}
 		note("typed")
 	case kb.kind == kbLayout:
@@ -1252,6 +1316,9 @@ func (d *Device) logType(st TypeStats, err error) {
 		args = append(args, "confirmed", st.Confirmed, "saved", st.Saved, "restore", st.Restore, "fallback", st.Fallback)
 	}
 	args = append(args, "value", st.Value, "redials", st.Redials)
+	if st.Guard != "" {
+		args = append(args, "guard", st.Guard)
+	}
 	if err != nil {
 		args = append(args, "err", typeErrKind(err))
 	}
@@ -1261,7 +1328,10 @@ func (d *Device) logType(st TypeStats, err error) {
 // typeErrKind names the kind of a Type error for the log.
 func typeErrKind(err error) string {
 	var re *refocusError
+	var taken *driver.FocusTakenError
 	switch {
+	case errors.As(err, &taken):
+		return "focus taken: " + string(taken.Taken)
 	case errors.As(err, &re):
 		if re.tapped {
 			return "refocus failed after a tap: " + re.why

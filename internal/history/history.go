@@ -531,6 +531,26 @@ func (s *Store) SaveStep(ctx context.Context, st Step) error {
 	return err
 }
 
+// HideInSteps puts mask in place of text in the intents of a task's steps,
+// and of inArgs, the text as JSON has it, in their arguments, which hold the
+// intent too: text that turned out to be a secret once they were kept.
+func (s *Store) HideInSteps(ctx context.Context, taskID, text, inArgs, mask string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, err := s.db.ExecContext(ctx, `UPDATE steps SET intent = REPLACE(intent, ?, ?), args = REPLACE(args, ?, ?) WHERE task_id = ?`,
+		text, mask, inArgs, mask, taskID)
+	return err
+}
+
+// HideInTitles puts mask in place of text in the titles of a task's
+// approvals, for the same reason.
+func (s *Store) HideInTitles(ctx context.Context, taskID, text, mask string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, err := s.db.ExecContext(ctx, `UPDATE approvals SET title = REPLACE(title, ?, ?) WHERE task_id = ?`, text, mask, taskID)
+	return err
+}
+
 // SetStepMedia sets a step's before or after screenshot, or both, and leaves
 // the rest of the step as it is. An empty id leaves that picture unchanged.
 func (s *Store) SetStepMedia(ctx context.Context, taskID string, index int, before, after string) error {
