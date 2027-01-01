@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2027.101.1 (2027-01-01)
 
 - Pinky now checks again right before an agent's text goes in, and stops if a password prompt or another app has come up in the meantime. A prompt that opens at the very last moment can still be missed. Thanks to @hpizaia for reporting it.
 - On iPhones, Pinky now waits for the on-screen keyboard to come back after typing, and tells the agent to look again when it doesn't. Thanks to @hpizaia for reporting it.

@@ -2,7 +2,7 @@
 
 Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版本号是发布当天的日期（Asia/Shanghai 时区）加上当天的序号：2026.1107.2 是 2026 年 11 月 7 日的第二个版本。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
-## Unreleased
+## 2027.101.1 (2027-01-01)
 
 - 智能体的文字输入前，Pinky 现在会再检查一次；如果这期间弹出了密码框，或者切到了别的 App，就会停下来。在最后一瞬间才弹出的密码框仍有可能漏过。感谢 @hpizaia 反馈。
 - 在 iPhone 上输入后，Pinky 现在会等屏幕键盘恢复显示；如果一直没恢复，会让智能体重新查看屏幕。感谢 @hpizaia 反馈。
