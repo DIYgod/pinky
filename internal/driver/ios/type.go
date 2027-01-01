@@ -69,8 +69,10 @@ type TypeStats struct {
 	// (keyboardback.go): "back", "late" (not seen in time), "left" (the
 	// Return left the page or the app), "lost" (the field lost its focus
 	// otherwise), "unread", "input" (the person's
-	// came), "canceled"; "" when there was none.
-	Keyboard string
+	// came), "canceled"; "" when there was none. KeyboardWait is how long it
+	// took, which Total includes.
+	Keyboard     string
+	KeyboardWait time.Duration
 }
 
 // LastTypeStats returns how the last Type call went.
@@ -158,7 +160,10 @@ func (d *Device) typeText(ctx context.Context, text string, opt driver.TypeOptio
 		if err != nil || front == 0 {
 			return
 		}
-		switch st.Keyboard = d.awaitKeyboard(ctx, front, opt.Submit, field, keyboardTimes); st.Keyboard {
+		t0 := time.Now()
+		st.Keyboard = d.awaitKeyboard(ctx, front, opt.Submit, field, keyboardTimes)
+		st.KeyboardWait = time.Since(t0)
+		switch st.Keyboard {
 		case "late", "unread", "lost":
 			note = strings.TrimSpace(note + " " + noteKeyboardLate)
 		}
@@ -1347,14 +1352,15 @@ func (d *Device) logType(st TypeStats, err error) {
 		"refocus", st.Refocus, "checked", st.Checked,
 		"total", st.Total.Round(time.Millisecond)}
 	if st.Method == "paste" {
-		args = append(args, "confirmed", st.Confirmed, "saved", st.Saved, "restore", st.Restore, "fallback", st.Fallback)
+		args = append(args, "confirmed", st.Confirmed, "saved", st.Saved, "restore", st.Restore, "fallback", st.Fallback,
+			"save", st.Save.Round(time.Millisecond), "paste", st.Paste.Round(time.Millisecond))
 	}
 	args = append(args, "value", st.Value, "redials", st.Redials)
 	if st.Guard != "" {
 		args = append(args, "guard", st.Guard)
 	}
 	if st.Keyboard != "" {
-		args = append(args, "keyboard", st.Keyboard)
+		args = append(args, "keyboard", st.Keyboard, "keyboardWait", st.KeyboardWait.Round(time.Millisecond))
 	}
 	if err != nil {
 		args = append(args, "err", typeErrKind(err))
