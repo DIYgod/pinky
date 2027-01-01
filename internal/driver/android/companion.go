@@ -294,7 +294,9 @@ func (d *Device) companionOnLocked(ctx context.Context) error {
 // newCompanion returns a client for the build of the companion this Pinky
 // carries.
 func (d *Device) newCompanion() *companion.Client {
-	return companion.NewFor(d.companionRunner(), companionApp())
+	c := companion.NewFor(d.companionRunner(), companionApp())
+	c.OnSlow = d.companionSlow
+	return c
 }
 
 // companionRunner runs the companion's adb commands.

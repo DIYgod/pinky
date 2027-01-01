@@ -93,6 +93,8 @@ type Device struct {
 	comp    companionLink
 	person  personWatch
 	textLog textLog // OCR failures, logged once until they change
+	// slowLogged is when companionSlow last logged, in Unix nanoseconds.
+	slowLogged atomic.Int64
 	// lang keeps the languages OCR reads the screen in (text.go); nil reads
 	// in ocr.Languages. The provider's Open sets it.
 	lang *ocr.Phone

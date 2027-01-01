@@ -143,6 +143,7 @@ func (c *Client) Disable(ctx context.Context) error {
 	c.setMu.Lock()
 	defer c.setMu.Unlock()
 	c.mu.Lock()
+	c.gaveUpLocked()
 	c.dropLocked()
 	c.mu.Unlock()
 	return c.restoreLocked(ctx)
@@ -258,6 +259,7 @@ func (c *Client) ForceDisable(ctx context.Context) error {
 	c.setMu.Lock()
 	defer c.setMu.Unlock()
 	c.mu.Lock()
+	c.gaveUpLocked()
 	c.dropLocked()
 	c.mu.Unlock()
 	c.restore = nil

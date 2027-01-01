@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -50,6 +51,9 @@ func (d *Device) Checkup(ctx context.Context) (driver.Checkup, error) {
 	if runtime.GOOS == "darwin" {
 		checks = append(checks, d.checkLocalNetwork)
 	}
+	if freezesApps(cu.Family) {
+		checks = append(checks, d.checkBattery)
+	}
 	cu.Checks = make([]driver.Check, len(checks))
 	var wg sync.WaitGroup
 	for i, check := range checks {
@@ -63,7 +67,44 @@ func (d *Device) Checkup(ctx context.Context) (driver.Checkup, error) {
 	if ctx.Err() != nil {
 		return driver.Checkup{}, ctx.Err()
 	}
+	cu.Checks = withoutIdleBattery(cu.Checks)
 	return cu, nil
+}
+
+// checkBattery says whether the phone may freeze Pinky on the phone, on
+// phones whose maker does (freezesApps). A setting it cannot read is no
+// problem to show.
+func (d *Device) checkBattery(ctx context.Context) driver.Check {
+	b, err := d.CompanionBattery(ctx)
+	return batteryCheck(b, err)
+}
+
+func batteryCheck(b driver.CompanionBattery, err error) driver.Check {
+	c := driver.Check{ID: driver.CheckCompanionBattery, Status: driver.CheckSkip}
+	switch {
+	case err != nil:
+		c.Detail = err.Error()
+	case b.Limits == driver.BatteryExempt:
+		c.Status, c.Detail = driver.CheckPass, "exempt from battery optimization"
+	case b.Hurts():
+		c.Status, c.Fix = driver.CheckWarn, driver.FixCompanionBattery
+		c.Detail = "not exempt from battery optimization, and this phone freezes such apps in the background"
+	default:
+		c.Detail = "the phone does not say whether the app is exempt from battery optimization"
+	}
+	return c
+}
+
+// withoutIdleBattery drops the battery item of a phone without the companion
+// app, which has nothing to exempt yet.
+func withoutIdleBattery(checks []driver.Check) []driver.Check {
+	have := slices.ContainsFunc(checks, func(c driver.Check) bool {
+		return c.ID == driver.CheckCompanion && c.Status != driver.CheckSkip && c.Fix != driver.FixInstallCompanion
+	})
+	if have {
+		return checks
+	}
+	return slices.DeleteFunc(checks, func(c driver.Check) bool { return c.ID == driver.CheckCompanionBattery })
 }
 
 func (d *Device) checkADB(ctx context.Context) driver.Check {

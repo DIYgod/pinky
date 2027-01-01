@@ -107,6 +107,12 @@ type Client struct {
 	rd     *bufio.Reader
 	nextID int64
 
+	// OnSlow, when set before the client is used, hears of a request that
+	// waited unusually long (slow.go). It must neither block nor call the
+	// client.
+	OnSlow func(Slow)
+	silent silence // guarded by mu
+
 	// skew is the phone's clock minus the host's, in milliseconds,
 	// estimated by Ping.
 	skew atomic.Int64
@@ -158,6 +164,7 @@ func (c *Client) Close() error {
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gaveUpLocked()
 	c.dropLocked()
 	if c.fwd != "" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -316,7 +323,9 @@ func (c *Client) WaitIdle(ctx context.Context, quiet, max time.Duration) (bool, 
 	params := map[string]any{"quiet_ms": quiet.Milliseconds(), "timeout_ms": max.Milliseconds()}
 	ctx, cancel := context.WithTimeout(ctx, max+5*time.Second)
 	defer cancel()
-	if err := c.call(ctx, "wait_idle", params, &r, false); err != nil {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if err := c.callLocked(ctx, defaultTimeout, max, "wait_idle", params, &r); err != nil {
 		return false, err
 	}
 	return r.Settled, nil
@@ -351,11 +360,11 @@ func (c *Client) call(ctx context.Context, cmd string, params map[string]any, ou
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	reused := c.conn != nil
-	err := c.callLocked(ctx, defaultTimeout, cmd, params, out)
+	err := c.callLocked(ctx, defaultTimeout, 0, cmd, params, out)
 	// A kept connection may have died with an earlier service instance;
 	// try once on a fresh one.
 	if err != nil && retry && reused && errors.Is(err, ErrNotRunning) && ctx.Err() == nil {
-		err = c.callLocked(ctx, defaultTimeout, cmd, params, out)
+		err = c.callLocked(ctx, defaultTimeout, 0, cmd, params, out)
 	}
 	return err
 }
@@ -365,10 +374,20 @@ func (c *Client) call(ctx context.Context, cmd string, params map[string]any, ou
 func (c *Client) callFor(ctx context.Context, limit time.Duration, cmd string, params map[string]any, out any) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.callLocked(ctx, max(limit, defaultTimeout), cmd, params, out)
+	return c.callLocked(ctx, max(limit, defaultTimeout), limit, cmd, params, out)
 }
 
-func (c *Client) callLocked(ctx context.Context, limit time.Duration, cmd string, params map[string]any, out any) error {
+// callLocked sends a request and waits for its answer up to limit. usual is
+// how long the command itself may take, which does not count as waiting
+// (OnSlow).
+func (c *Client) callLocked(ctx context.Context, limit, usual time.Duration, cmd string, params map[string]any, out any) error {
+	start := time.Now()
+	err := c.exchangeLocked(ctx, limit, cmd, params, out)
+	c.noteLocked(ctx, cmd, start, usual, err)
+	return err
+}
+
+func (c *Client) exchangeLocked(ctx context.Context, limit time.Duration, cmd string, params map[string]any, out any) error {
 	if c.conn == nil {
 		if err := c.connectLocked(ctx); err != nil {
 			return err
@@ -442,7 +461,7 @@ func (c *Client) connError(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	return fmt.Errorf("%w: %v", ErrNotRunning, err)
+	return fmt.Errorf("%w: %w", ErrNotRunning, err)
 }
 
 func (c *Client) connectLocked(ctx context.Context) error {
