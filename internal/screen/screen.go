@@ -51,6 +51,10 @@ const (
 	// person watching in Pinky, does not show: the app draws it in a layer
 	// the system leaves out of screenshots and mirroring.
 	StateNotInScreenshot = "not_in_screenshot"
+	// StateClipped is shown for an element whose label Pinky cut
+	// (Element.Clipped). Line adds it; it is never in States, so nothing
+	// that compares an element's states depends on it.
+	StateClipped = "clipped"
 )
 
 // Normalized roles. Drivers map platform classes onto these.
@@ -107,6 +111,18 @@ type Element struct {
 	// elements without identifiers and types first). The next read may give
 	// the same element an ID, another role and so another ref.
 	Unidentified bool
+	// Clipped is set when Pinky cut Label: it ends in an ellipsis that is
+	// Pinky's, not the app's. Line shows it as StateClipped.
+	Clipped bool
+	// Full is, for a Clipped element, the whole label with its whitespace
+	// collapsed, or its first MaxFull runes (FullCut). Empty when the driver
+	// did not keep it, or when Pinky could not make sure that it shows no
+	// more than Label may (policy.MaskElements, gateway.guardFull). Only
+	// phone_observe with a ref gives it to agents: it goes into no screen an
+	// agent, history or the person gets, and into no JSON.
+	Full string `json:"-"`
+	// FullCut says that Full is not all of the text either.
+	FullCut bool `json:"-"`
 }
 
 // notificationID starts the ID of an element that stands for a
@@ -167,6 +183,9 @@ func (e Element) Line() string {
 	for _, st := range e.States {
 		b.WriteByte(' ')
 		b.WriteString(st)
+	}
+	if e.Clipped {
+		b.WriteString(" " + StateClipped)
 	}
 	return b.String()
 }

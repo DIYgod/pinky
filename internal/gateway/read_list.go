@@ -1067,7 +1067,7 @@ func appendScanLines(view *ScanView, page int, lines []viewportLine, direction s
 			continue
 		}
 		text, clipped := truncateRunesMarked(text, 1000)
-		clippedAny = clippedAny || clipped
+		clippedAny = clippedAny || clipped || line.Clipped
 		if bytes+len(text)+3 > readListOutputBytes {
 			return false
 		}
@@ -1076,7 +1076,7 @@ func appendScanLines(view *ScanView, page int, lines []viewportLine, direction s
 	}
 	view.OutputBytes = bytes
 	if clippedAny {
-		view.Truncated = true
+		view.Truncated, view.clipped = true, true
 	}
 	if len(out) > 0 {
 		section := ScanPage{Number: page, Lines: out}
@@ -1090,6 +1090,9 @@ func appendScanLines(view *ScanView, page int, lines []viewportLine, direction s
 	return true
 }
 
+// clippedLinesNote goes with a read some of whose lines Pinky cut.
+const clippedLinesNote = "Some lines are longer than shown and end in an ellipsis: for the whole text of one that is on the screen, call phone_observe with its ref."
+
 func readListResult(l *lease, view *ScanView) *Result {
 	res := &Result{Status: StatusSettled, Device: l.dev.id, DeviceName: l.dev.name(), Scan: view}
 	state := "Read"
@@ -1099,6 +1102,9 @@ func readListResult(l *lease, view *ScanView) *Result {
 	res.Message = fmt.Sprintf("%s the list: %d screen%s, %d new line%s, %d overlapping line%s; stopped at %s.",
 		state, view.Pages, plural(view.Pages), view.Lines, plural(view.Lines),
 		view.Overlap, plural(view.Overlap), strings.ReplaceAll(view.Stop, "_", " "))
+	if view.clipped {
+		res.Message += " " + clippedLinesNote
+	}
 	if view.gap != "" {
 		res.Message += " " + view.gap
 	}

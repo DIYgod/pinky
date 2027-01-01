@@ -162,6 +162,7 @@ note: "<the person's note>"
 - The first line is the status, or `error: <code>` for errors (then the MCP result also has `isError: true`). Details follow as `key: value`, separated by ` · `: `approval_id`, `rule`, `decision`, `settle`, `matched`, `holder`, `setup`, and `no change` when the screen did not change (never after a read that `settle_ms` cut short, which may come before the change).
 - The screen is the format in DESIGN.md: a header line, then events (`toast:`, `notification:`, `dialog:`), then one element per line `[ref] role "label" @x,y state`, then `ocr` lines.
 - An element without `@x,y` has no position in that read. An iPhone or iPad whose `remoteAXService` does not answer is read through the accessibility inspector's walk, which gives no positions: an element gets the place where OCR finds its label, so icons and elements scrolled out of view have none. The first result that lists such elements, after one that listed none, says so once, with what to do: observe again, or tap by `x,y` from a screenshot. The results after it that list some too do not repeat it; `phone_connect` does. Elements that no read would place do not count: AssistiveTouch's open menu, listed without a position on purpose; what Pinky hid of a blocked app (its card in recent apps, its notification) where it could not tell the place, a line labelled "Hidden by Pinky: …"; and an iPhone's banner drawn by another process.
+- `clipped` at the end of an element's line means that Pinky cut its label, which then ends in `…`: on Android at 1,000 characters, at 500 when a row's label is made of the texts in it, and at 200 without the companion app. An `…` without `clipped` is the app's own. [phone_observe](#phone_observe) with the element's `ref` returns the whole text.
 - `ocr` lines are text read from the screen's pixels that no element shows; they have no ref and are tapped by `x,y`. iPhones add them on every read that shows the agent the screen. Android phones add them where the element tree is empty or sparse over a web view or a canvas (mini-programs and other pages in super-apps' own web views, games, maps), and only there; `phone_observe { ocr: true }` asks for all the text no element shows. OCR uses Vision on macOS and Windows.Media.Ocr on Windows; a computer without it (Linux) marks those Android areas with the state `no_ocr` instead. The picture OCR reads stays in memory and is dropped once read: none is taken of a locked phone, nor of a blocked app the person has not allowed for the task.
 - After an action, only the changes are sent: `+` added, `-` removed, `~` changed (including `~ screen …` for a changed header). A new app, size, orientation or lock state, or a diff longer than the screen, sends the whole screen.
 - `phone_connect`, `phone_observe` and `phone_handoff` always send the whole screen.
@@ -303,10 +304,30 @@ Returns the whole current screen.
 | `screenshot` | boolean | Add a JPEG screenshot at the phone's full resolution, in the screen's pixel space (1125×2436 on an iPhone X-sized screen). Some clients show the model a smaller copy of tool images: to keep or pass on the picture, use `save`. None while the phone is locked or a blocked app is in front |
 | `save` | string | Save that screenshot as a file for a bug report or a pull request, such as `onboarding-1.png`, and return its path ([below](#saving-screenshots-and-reports)). The image itself comes back only with `screenshot: true` |
 | `ocr` | boolean | Add all the text the pixels show that no element does, as `ocr` lines, however complete the list looks (Android adds such lines by itself only where the list is empty or sparse). On a computer without OCR, the result says so |
+| `ref` | integer | Return the text of this element instead of the screen ([below](#the-whole-text-of-an-element)). Not with the arguments above |
+| `offset` | integer | With `ref`: the character to start at. Default 0 |
+| `limit` | 1–8000 | With `ref`: how many characters to return. Default 4000 |
 
 A screenshot is followed by another read, which checks that the app in front is still the one the screen shows, and both fit in the call's 45 s: the screenshot must end in time to leave the second read as long as the first took (at least 3 s), and none is taken with less than 2 s for it. When the phone answers too slowly for them, the result stays `settled` with the screen but without a picture, and nothing is saved for `save`: "No screenshot: the phone answered too slowly to take one within the call's 45 s. Observe again to get one." (after `wait_ms`: "Observe again without wait_ms to get one."). A picture the second read did not check is never returned.
 
 Works while the person is in control and while an approval is open.
+
+#### The whole text of an element
+
+`phone_observe { ref: 31, offset: 4000 }` reads the screen again, finds the element as an action would, and returns a part of its text. It works for any element, `clipped` or not:
+
+```text
+settled · Pixel 9 · characters: 4000-8000 of 12034 · next offset: 8000 · version: 3fa2b1c4
+There is more: call phone_observe again with ref 31 and offset 8000. If the version differs then, the text changed: start again from 0.
+[31] text "…"
+```
+
+- Characters are Unicode code points, and whitespace is collapsed as in labels. `next offset` is there while more follows. `version` stands for the whole text: parts with the same one belong together.
+- `partial: true` means that the text goes on past the total. Pinky keeps the first 20,000 characters of a text. It gives only the label's part, and says so, where the rest could show what it hides: in notifications, on system screens (the home screen, the notification shade, recent apps, and anything of the system's in front of an app) and in password and code fields.
+- One-time codes are masked in the whole text before it is split, whichever side of the cut the code and the words about it are on; in a text longer than 20,000 characters, every number shaped like a code is. A screenshot covers an element with a code past its cut, as it covers one with a code in its label.
+- Policy rules, history and recordings go by the label alone; the rest of a text is not stored.
+- `invalid_argument`: `offset` or `limit` without `ref`, `ref` with `wait_ms`, `screenshot`, `save` or `ocr`, a `limit` over 8000, or an `offset` past the end, which says how long the text is now. `not_found`: the element is gone; the current screen follows. A blocked app in front returns `blocked_by_policy` and a locked phone `device_locked`, without text.
+- The result has no screen, and the next one still tells what changed since the last screen the agent got.
 
 When another app is in front than on the screen the agent last received, and nothing Pinky knows of brought it up (no action of the agent's and no other call that may change the screen, no input from the person on the computer, no lock, no hand back, and nothing within 5 s of the agent's last action, as a link may open its app late), the result stays `settled` and its message says so: "Chatter is in front now instead of Dinely, and none of your calls opened it: the person may be using the phone, or a call, an alarm or a link that opened late brought it up. …". An iPhone does not report the person's touches on the phone itself, so this is how an agent learns that they may be using it; on Android those touches take over (`user_took_over`). An action other than `phone_launch` and `phone_key { key: "home" }` that finds such an app in front is not sent: it returns `stale` with the same words and the current screen, since what it aimed at is gone. Said once: the next call goes on from the screen it returned. Not on a background display, nor while the person is in control.
 

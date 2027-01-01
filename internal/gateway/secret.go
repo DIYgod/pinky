@@ -121,6 +121,7 @@ func hideTyped(s *screen.Screen) *screen.Screen {
 		m := &out.Elements[i]
 		m.Label = maskContent(m.Label, m.Content)
 		m.Content = secretMask
+		m.DropFull()
 		// OCR reads the field's pixels too, and a line it misread is an
 		// element of its own.
 		for j := range out.Elements {

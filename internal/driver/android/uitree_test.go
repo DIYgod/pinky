@@ -334,3 +334,35 @@ func TestParseUIDumpDropsAWebPagesOldFocus(t *testing.T) {
 		t.Errorf("focused = %q, want Pay\n%s", f.Label, strings.Join(lines(s.Elements), "\n"))
 	}
 }
+
+// A label cut without the companion app is marked and keeps its whole text;
+// an app's own ellipsis is no cut (GitHub issue #491).
+func TestConvertClippedLabels(t *testing.T) {
+	long := strings.Repeat("\u6587", 1200) + "END"
+	own := strings.Repeat("x", maxLabelRunes-1) + "\u2026"
+	for _, c := range []struct{ name, attrs, full string }{
+		{"long text", `text="` + long + `"`, long},
+		{"long description", `text="" content-desc="` + long + `"`, long},
+		{"the app's own ellipsis at the limit", `text="` + own + `"`, ""},
+		{"one over", `text="` + own + `x"`, own + "x"},
+	} {
+		tree, err := parseUIDump([]byte(`<hierarchy rotation="0"><node ` + c.attrs +
+			` class="android.widget.TextView" package="p" enabled="true" bounds="[0,0][100,100]" /></hierarchy>`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := convertTree(tree, 1000, 1000)[0]
+		if len([]rune(e.Label)) != maxLabelRunes || e.Clipped != (c.full != "") || e.Full != c.full {
+			t.Errorf("%s: %+v", c.name, e)
+		}
+	}
+	// A row keeps a text too long to merge as a line of its own, and the
+	// ellipsis of a merged one is the app's.
+	tree, _ := parseUIDump([]byte(`<hierarchy rotation="0"><node text="" class="android.widget.FrameLayout" package="p" clickable="true" enabled="true" bounds="[0,0][100,100]">
+	<node text="More` + "\u2026" + `" class="android.widget.TextView" package="p" enabled="true" bounds="[0,0][100,50]" />
+	<node text="Now" class="android.widget.TextView" package="p" enabled="true" bounds="[0,50][100,100]" />
+	</node></hierarchy>`))
+	if els := convertTree(tree, 1000, 1000); len(els) != 1 || els[0].Clipped || els[0].Full != "" {
+		t.Errorf("merged: %+v", els)
+	}
+}

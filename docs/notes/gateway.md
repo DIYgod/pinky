@@ -910,3 +910,15 @@ The look skips every child of SpringBoard that carries `traitStatusBar`, and the
 - The `uncertain` note of a tap that left its app (`tapSwitched`) also names the breadcrumb, and says to tap lower inside a button at the top left by x and y.
 
 Once a log shows the breadcrumb, the check can count where it takes taps. Test: `TestStatusLines`. Not run on a phone.
+
+## The whole text of a clipped label (GitHub issue #491, 2027-01-01)
+
+An Android label over 1,000 characters arrived cut, with an ellipsis that could as well be the app's, and no tool gave the rest.
+
+- **Drivers** call `screen.Element.SetFull` with the uncut text: `Clipped` is set only when the label differs from it, and `Full` keeps up to `screen.MaxFull` (20,000) runes, never ending inside a number (`FullCut` when there is more). Companion: 1,000 runes, 500 for a merged row. Without the companion: 200. The iOS driver cuts only the text of SpringBoard's banners (300) and marks those without keeping the text. `Label` is as before, so refs, diffs, rules and approvals are too; the state `clipped` is added by `Element.Line`, not to `States`.
+- **The read** is `textPart` (`fulltext.go`): `phone_observe { ref, offset, limit }` takes a fresh read, finds the ref on the agent's view (then `relocate`, as actions do) and cuts a part from the raw read. It leaves the lease's baseline alone, since the agent got no screen. `version` is a hash of the text as the agent may read it, so a masked code cannot be guessed from it.
+- **`Full` shows no more than `Label` may.** `policy.MaskElements` masks it as one text, copies what the label masks to the same places, and drops it where they cannot be matched. `guardFull` drops it on locked phones, system screens, notification lists and rows, and in credential fields, where blocked apps are told by labels. `hideParts` replaces elements whole. `agentView` drops it from every screen that agents, history, settling and approvals use, and it is `json:"-"`. What is left of it is in `device.last`, in memory.
+- **A code only in `Full`** marks the element `Masked`, so pictures cover it, and leaves the label as it was: a label that shows digits whose words lie past the cut still shows them, as before.
+- **Rules** still judge the label. A button whose label says only past the cut that it pays is not recognized by it, as before.
+
+Tests: `fulltext_test.go`, `internal/policy/fullcodes_test.go`, `internal/screen/full_test.go`, and the drivers' `TestScreenClippedLabels` and `TestConvertClippedLabels`. Not tried on a phone.

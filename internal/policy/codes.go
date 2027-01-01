@@ -28,6 +28,10 @@ import (
 // OCR read from one wrapped text count as one text, and a number shown on
 // its own ("482913") counts as a code when an element right next to it
 // talks about one ("Your verification code").
+//
+// A label that was cut keeps its whole text beside it (Element.Full), which
+// is masked as one text: words on one side of the cut count for numbers on
+// the other (maskFull). The label itself is judged by what it shows.
 
 // MaskCodes masks the one-time codes in a text that talks about a code, in
 // any supported language: "Your code is 482913" becomes "Your code is
@@ -56,7 +60,9 @@ func (e *Engine) MaskScreen(s *screen.Screen) int {
 // MaskElements masks the one-time codes in the labels of elements on one
 // screen, whatever the setting, and marks the elements it changed Masked.
 // It returns els itself when nothing changed, else a copy, and how many
-// elements it masked.
+// elements it masked. The whole text of a label that was cut is masked too,
+// or dropped where that cannot be done for certain; an element with a code
+// only there is marked Masked with its label as it was.
 func MaskElements(els []screen.Element) ([]screen.Element, int) {
 	var out []screen.Element
 	n := 0
@@ -95,10 +101,79 @@ func MaskElements(els []screen.Element) ([]screen.Element, int) {
 			set(i, m)
 		}
 	}
+	for i, e := range els {
+		if e.Full == "" {
+			continue
+		}
+		shown := e.Label
+		if out != nil {
+			shown = out[i].Label
+		}
+		full, code, ok := maskFull(e, shown)
+		if ok && full == e.Full && !code {
+			continue
+		}
+		if out == nil {
+			out = append([]screen.Element(nil), els...)
+		}
+		if !ok {
+			out[i].DropFull()
+			continue
+		}
+		out[i].Full = full
+		if code && !out[i].Masked {
+			out[i].Masked = true
+			n++
+		}
+	}
 	if out == nil {
 		return els, 0
 	}
 	return out, n
+}
+
+// maskFull masks the one-time codes in e.Full, the whole text of e.Label,
+// which agents get as shown. code reports whether Full talks about a code
+// and held one. ok is false when Full cannot be masked as far as shown is:
+// it must be dropped.
+//
+// Besides the codes in Full as a text of its own, every digit masked in
+// shown is masked at its place in Full, with the rest of a number the cut
+// went through: what follows it may make Full's number no code ("1234" cut
+// from "1234元"), but the label hides it. When Full itself was cut
+// (FullCut), words past its end may make any number a code, so all that are
+// shaped like one are masked.
+func maskFull(e screen.Element, shown string) (full string, code, ok bool) {
+	full = e.Full
+	words := hasCodeWords(full) || hasCodeWords(e.Label)
+	if words || e.FullCut {
+		var any bool
+		full, any = maskNumbers(full)
+		code = any && words
+	}
+	if shown == e.Label {
+		return full, code, true
+	}
+	was, now, whole, rs := []rune(e.Label), []rune(shown), []rune(e.Full), []rune(full)
+	if len(was) != len(now) {
+		return "", false, false
+	}
+	same := true // Label and Full still run alike
+	for i := range was {
+		same = same && i < len(whole) && was[i] == whole[i]
+		if was[i] == now[i] {
+			continue
+		}
+		if !same {
+			return "", false, false // past the cut: a slider's value
+		}
+		for k := i; k < len(whole) && (isDigit(whole[k]) || (isJoiner(whole[k]) && k+1 < len(whole) && isDigit(whole[k+1]))); k++ {
+			if isDigit(whole[k]) {
+				rs[k] = '•'
+			}
+		}
+	}
+	return string(rs), true, true
 }
 
 // maskLoneCode masks element i when its label is a number shaped like a

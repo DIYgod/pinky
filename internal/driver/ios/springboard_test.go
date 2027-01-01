@@ -56,6 +56,13 @@ func TestOverlayText(t *testing.T) {
 	if got := []rune(overlayText(long)); len(got) != maxEventText+1 {
 		t.Errorf("long text kept %d characters", len(got))
 	}
+	r := screen.Rect{X: 0, Y: 0, W: 10, H: 10}
+	if e, ok := notificationElement(sbOverlay{els: long}, r, ""); !ok || !e.Clipped || e.Full != "" {
+		t.Errorf("a cut banner: %+v", e)
+	}
+	if e, ok := notificationElement(banner(), r, ""); !ok || e.Clipped {
+		t.Errorf("a whole banner: %+v", e)
+	}
 }
 
 func TestOverlayEvents(t *testing.T) {

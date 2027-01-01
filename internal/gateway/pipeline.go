@@ -2896,6 +2896,7 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 	// So are blocked apps' notifications and cards on other screens
 	// (hidden.go); their notification events are matched by name too.
 	names := g.hideBlocked(ctx, d, dev, s)
+	g.guardFull(s)
 	d.refs.Assign(s)
 	evs := g.policy.FilterEventsNamed(s.Events, names)
 	_, blocked := g.policy.Blocked(s.App)
@@ -3125,7 +3126,8 @@ func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen, r
 }
 
 // agentView hides a blocked app's screen, unless the person allowed the
-// app for the lease's task.
+// app for the lease's task. What agents, history and the person's own views
+// get of a screen comes from it, so it holds no text past a label's cut.
 func (g *Gateway) agentView(l *lease, raw *screen.Screen) (*screen.Screen, string) {
 	if rule, blocked := g.policy.Blocked(raw.App); blocked && !g.allows(l, raw.App) {
 		return &screen.Screen{Width: raw.Width, Height: raw.Height, App: screen.App{Name: "blocked app"},
@@ -3139,6 +3141,9 @@ func (g *Gateway) agentView(l *lease, raw *screen.Screen) (*screen.Screen, strin
 		if e.Source == screen.SourceOCR && ocrInStatusBar(raw, e) {
 			continue
 		}
+		// Text past a label's cut is only for phone_observe with a ref,
+		// which takes it from raw (fulltext.go).
+		e.DropFull()
 		cp.Elements = append(cp.Elements, e)
 	}
 	cp.Events = nil

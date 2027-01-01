@@ -20,6 +20,8 @@ type viewportLine struct {
 	Role   string
 	Source screen.Source
 	Bounds screen.Rect
+	// Clipped: the driver cut the label (screen.Element.Clipped).
+	Clipped bool
 }
 
 // collectViewport returns the labelled content whose centres are inside
@@ -47,7 +49,7 @@ func collectViewportIn(s *screen.Screen, area screen.Rect, excludeRef int) []vie
 			e.Bounds.Empty() || !area.Contains(e.Bounds.Center()) {
 			continue
 		}
-		line := viewportLine{Text: text, Role: e.Role, Source: e.Source, Bounds: e.Bounds}
+		line := viewportLine{Text: text, Role: e.Role, Source: e.Source, Bounds: e.Bounds, Clipped: e.Clipped}
 		// A few platform trees repeat the same visible node at exactly the
 		// same place. Keep equal labels elsewhere, but discard those exact
 		// duplicates before they affect overlap detection.
@@ -459,8 +461,8 @@ func viewportKeys(lines []viewportLine) []string {
 // purpose: missing an end is harmless, claiming one the app did not show
 // is not.
 func endMarker(lines []viewportLine) bool {
-	if len(lines) == 0 {
-		return false
+	if len(lines) == 0 || lines[len(lines)-1].Clipped {
+		return false // a cut line says more than it shows
 	}
 	text := strings.TrimSpace(strings.ToLower(lines[len(lines)-1].Text))
 	text = strings.TrimSpace(strings.Trim(text, "-–—_.·"))

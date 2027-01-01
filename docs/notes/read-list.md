@@ -44,6 +44,7 @@ Every swipe is a step in the task's history, with the screen it settled on (text
 - Every swipe is an action through the pipeline, so the lease, lock, takeover, open approval, watch-only, read-only, app-scope and policy checks apply to it as to `phone_swipe`, before and after it. Reading the first screen is allowed wherever `phone_observe` is.
 - A blocked app contributes no text unless the person allowed it for this task. When allowed, text may be read while screenshots and recordings remain withheld, and its text stays out of stored task history.
 - One-time codes are masked before collection.
+- A line the driver cut (`screen.Element.Clipped`) or the read cut itself (1,000 characters) makes the result partial, never `complete`, and the message says how to read the whole text: `phone_observe` with the element's ref. A cut line is never an end marker. The text past the cut is not part of the read.
 - A swipe that would start on a protected control stops the read instead of asking. Where the tree shows nothing under the start, the pipeline checks OCR (`ocrForVerdict`), so a pixel-only control cannot be mistaken for blank space.
 - `max_ms` is at most 45 seconds. A partial result is explicit and must not be described as a complete list unless `complete: true`.
 

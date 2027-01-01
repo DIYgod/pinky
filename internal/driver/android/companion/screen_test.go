@@ -682,3 +682,49 @@ func TestScreenKeyboardSheet(t *testing.T) {
 		t.Errorf("region from the wire: %+v, %v", w.Region, err)
 	}
 }
+
+// A cut label is marked and keeps its whole text; an app's own ellipsis is
+// no cut, at the limit either (GitHub issue #491).
+func TestScreenClippedLabels(t *testing.T) {
+	b := Bounds{0, 100, 1000, 300}
+	one := func(n *Node) screen.Element {
+		t.Helper()
+		tree := &Tree{Display: Display{Width: screenW, Height: screenH, DensityDPI: 420},
+			Windows: []Window{appWindow("com.example", "Example", n)}}
+		els := tree.Screen(ScreenOptions{}).Elements
+		if len(els) != 1 {
+			t.Fatalf("elements: %+v", els)
+		}
+		return els[0]
+	}
+	long := strings.Repeat("文", 1200) + "END"
+	part := strings.Repeat("a", 300)
+	for _, c := range []struct {
+		name  string
+		n     *Node
+		label int // runes
+		full  string
+	}{
+		{"short", tv("Hello", b), 5, ""},
+		{"at the limit", tv(strings.Repeat("x", maxLabel), b), maxLabel, ""},
+		{"the app's own ellipsis at the limit", tv(strings.Repeat("x", maxLabel-1)+"…", b), maxLabel, ""},
+		{"one over", tv(strings.Repeat("x", maxLabel+1), b), maxLabel, strings.Repeat("x", maxLabel+1)},
+		{"long", tv(long, b), maxLabel, long},
+		{"whitespace", tv(strings.Repeat("ab \n\t", 500), b), maxLabel, strings.TrimSpace(strings.Repeat("ab ", 500))},
+		{"description", &Node{Class: "android.view.View", Desc: long, Text: "short", Bounds: b}, maxLabel, long},
+		{"field", &Node{Class: "android.widget.EditText", Editable: true, Text: long, Hint: "Note", Bounds: b}, maxLabel, long},
+		{"slider", &Node{Class: "android.widget.SeekBar", Desc: long, State: "33%", Bounds: b}, maxLabel + 5, long + ", 33%"},
+		{"merged", &Node{Class: "android.widget.LinearLayout", Clickable: true, Bounds: b,
+			Children: []*Node{tv(part, b), tv(part, b)}}, maxMergedLabel, part + ", " + part},
+		{"merged from a cut text", &Node{Class: "android.widget.LinearLayout", Clickable: true, Bounds: b,
+			Children: []*Node{tv("Title", b), tv(long, b)}}, maxMergedLabel, "Title, " + long},
+		{"merged with the app's ellipsis", &Node{Class: "android.widget.LinearLayout", Clickable: true, Bounds: b,
+			Children: []*Node{tv("Read more…", b), tv("Now", b)}}, 15, ""},
+	} {
+		e := one(c.n)
+		if n := len([]rune(e.Label)); n != c.label || e.Clipped != (c.full != "") || e.Full != c.full || e.FullCut {
+			t.Errorf("%s: label of %d runes, clipped %v, full of %d runes; want %d, %d", c.name, n, e.Clipped,
+				len([]rune(e.Full)), c.label, len([]rune(c.full)))
+		}
+	}
+}

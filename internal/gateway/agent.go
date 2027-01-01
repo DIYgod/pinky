@@ -144,6 +144,7 @@ type Result struct {
 	Screenshot image.Image
 	Steps      []*Result // phone_batch, one per step that ran
 	Scan       *ScanView // phone_read_list
+	Text       *TextPart // phone_observe with a ref (fulltext.go)
 	Task       string    // phone_connect: the task id
 	Folder     string    // phone_files: the folder on the computer
 	Files      []FileView
@@ -255,6 +256,10 @@ type ObserveRequest struct {
 	// Save saves the screenshot under this name in the phone's folder on
 	// Pinky's computer (save.go), with or without Screenshot.
 	Save string
+	// Ref asks for the text of one element, from Offset on and at most
+	// Limit runes (DefaultTextPart when 0), instead of the screen
+	// (fulltext.go). It goes with none of the other fields.
+	Ref, Offset, Limit int
 }
 
 // WaitForRequest is phone_wait_for.
@@ -333,6 +338,9 @@ type ScanView struct {
 	Continuation string
 	// gap says why a read stopped at a gap (gapNote), for the message.
 	gap string
+	// clipped: some lines were cut, by the driver or to the read's own
+	// limit (clippedLinesNote).
+	clipped bool
 	// notes are further sentences for the message: where the read
 	// scrolled when no list was found, or how slow the phone's reads were.
 	notes []string
@@ -1731,6 +1739,9 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 	if req.WaitMS < 0 || time.Duration(req.WaitMS)*time.Millisecond > MaxObserveWait {
 		return errResult(ErrInvalidArgument, "wait_ms must be between 0 and 30000.")
 	}
+	if res := checkTextPart(req); res != nil {
+		return res
+	}
 	var save string
 	if strings.TrimSpace(req.Save) != "" {
 		name, why := shotName(req.Save)
@@ -1790,6 +1801,13 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 		return g.finish(l, g.readError(l, err))
 	}
 	from, to, switched := g.switchedApp(l, cur, readAt, false)
+	if req.Ref > 0 {
+		res = g.textPart(l, req, cur, r)
+		if switched && res.Screen != nil {
+			res.Message = strings.TrimSpace(res.Message + " " + switchedNote(from, to))
+		}
+		return g.finish(l, res)
+	}
 	res = g.screenResult(l, cur, true)
 	res.Status = StatusSettled
 	if switched {

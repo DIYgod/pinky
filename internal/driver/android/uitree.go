@@ -388,6 +388,11 @@ func (c *converter) element(n *uiNode, path []string, parentLabel string) (scree
 		Path:   strings.Join(path, "/"),
 		ID:     n.ResID,
 	}
+	// Only a node's own text is ever cut: texts too long to merge are not
+	// merged. The ellipsis may be the app's; SetFull tells.
+	if strings.Contains(label, "\u2026") && ownLabel(n) != "" {
+		e.SetFull(labelWith(n, squashLabel))
+	}
 	if isInputNode(n) {
 		if e.Content = inputContent(n); e.Content != "" {
 			e.Hint = cleanLabel(n.Hint)
@@ -437,23 +442,27 @@ func (c *converter) labelOf(n *uiNode) string {
 
 // ownLabel is the node's own text, or its description. Inputs show their
 // content, or their hint while empty; password fields never show content.
-func ownLabel(n *uiNode) string {
+func ownLabel(n *uiNode) string { return labelWith(n, cleanLabel) }
+
+// labelWith is ownLabel with its texts put through tidy: cleanLabel, or
+// squashLabel for the whole text.
+func labelWith(n *uiNode, tidy func(string) string) string {
 	if isInputNode(n) {
 		text := n.Text
 		if n.Password || text == n.Hint {
 			text = ""
 		}
 		for _, s := range []string{text, n.Hint, n.Desc} {
-			if s = cleanLabel(s); s != "" {
+			if s = tidy(s); s != "" {
 				return s
 			}
 		}
 		return ""
 	}
-	if s := cleanLabel(n.Text); s != "" {
+	if s := tidy(n.Text); s != "" {
 		return s
 	}
-	return cleanLabel(n.Desc)
+	return tidy(n.Desc)
 }
 
 // inputContent is the text typed into an input, as ownLabel shows it: ""
@@ -470,15 +479,17 @@ func inputContent(n *uiNode) string {
 
 // cleanLabel collapses whitespace and cuts long text.
 func cleanLabel(s string) string {
-	if s == "" {
-		return ""
-	}
-	s = strings.Join(strings.FieldsFunc(s, unicode.IsSpace), " ")
+	s = squashLabel(s)
 	if utf8.RuneCountInString(s) > maxLabelRunes {
 		r := []rune(s)
 		s = string(r[:maxLabelRunes-1]) + "\u2026"
 	}
 	return s
+}
+
+// squashLabel collapses whitespace.
+func squashLabel(s string) string {
+	return strings.Join(strings.FieldsFunc(s, unicode.IsSpace), " ")
 }
 
 // idName is the part of a resource id after ":id/".

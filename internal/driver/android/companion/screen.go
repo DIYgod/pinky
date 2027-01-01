@@ -223,16 +223,21 @@ func (cv *converter) node(n *Node, path string, merged bool) {
 	self := path + ">" + segment(n)
 	switch {
 	case n.Editable:
-		cv.emit(n, path, inputLabel(n), nil)
+		cv.emit(n, path, inputLabel(n), fullLabel(n, inputLabel(n)), nil)
 		cv.children(n, self, true)
 	case isTarget(n):
 		label := ownLabel(n)
+		full := fullLabel(n, label)
 		var check *Node
 		mergedChildren := false
 		if label == "" && cv.mergeable(n) {
 			var parts []string
-			parts, check = mergedLabels(n, nil, nil)
+			parts, check = mergedLabels(n, clean, nil, nil)
 			label = truncate(strings.Join(parts, ", "), maxMergedLabel)
+			if mayBeCut(label) {
+				parts, _ = mergedLabels(n, squash, nil, nil)
+				full = strings.Join(parts, ", ")
+			}
 			mergedChildren = true
 		}
 		// An unlabeled target is listed only when it is small and mostly on
@@ -241,7 +246,7 @@ func (cv *converter) node(n *Node, path string, merged bool) {
 		// off screen.
 		if label != "" || n.Checkable || check != nil ||
 			(cv.area(n) <= maxUnlabeledArea*cv.screenArea && cv.mostlyVisible(n)) {
-			cv.emit(n, path, label, check)
+			cv.emit(n, path, label, full, check)
 		}
 		cv.children(n, self, mergedChildren)
 	case n.Scrollable:
@@ -250,13 +255,13 @@ func (cv *converter) node(n *Node, path string, merged bool) {
 		// same size); list the outer one only.
 		if prev := cv.last(); label != "" || prev == nil || prev.Role != screen.RoleList || prev.Label != "" ||
 			prev.Bounds != intersect(n.Bounds.rect(), cv.clip) || !strings.HasPrefix(path, prev.Path) {
-			cv.emit(n, path, label, nil)
+			cv.emit(n, path, label, fullLabel(n, label), nil)
 		}
 		cv.children(n, self, false)
 	default:
 		if !merged {
 			if label := ownLabel(n); label != "" {
-				cv.emit(n, path, label, nil)
+				cv.emit(n, path, label, fullLabel(n, label), nil)
 			}
 		}
 		cv.children(n, self, merged)
@@ -270,9 +275,10 @@ func (cv *converter) children(n *Node, path string, merged bool) {
 	}
 }
 
-// emit adds n as an element. check is the node whose checkable state the
+// emit adds n as an element. full is what label was cut from, "" when it was
+// not (screen.Element.SetFull). check is the node whose checkable state the
 // element shows, when it differs from n (a row that holds a switch).
-func (cv *converter) emit(n *Node, path, label string, check *Node) {
+func (cv *converter) emit(n *Node, path, label, full string, check *Node) {
 	b := intersect(n.Bounds.rect(), cv.clip)
 	if b.Empty() {
 		return
@@ -298,6 +304,7 @@ func (cv *converter) emit(n *Node, path, label string, check *Node) {
 	if e.Content != "" {
 		e.Hint = clean(firstNonEmpty(n.Hint, n.Desc))
 	}
+	e.SetFull(full)
 	cv.out = append(cv.out, e)
 	cv.from = append(cv.from, cv.cur)
 }
@@ -392,8 +399,9 @@ func (cv *converter) mergeable(n *Node) bool {
 }
 
 // mergedLabels collects the labels of n's descendants that are not targets
-// themselves, in order, and the first checkable one among them.
-func mergedLabels(n *Node, parts []string, check *Node) ([]string, *Node) {
+// themselves, in order, and the first checkable one among them. tidy is
+// clean, or squash for their whole texts.
+func mergedLabels(n *Node, tidy func(string) string, parts []string, check *Node) ([]string, *Node) {
 	for _, c := range n.Children {
 		if c.Invisible || c.Editable || isTarget(c) || c.Scrollable {
 			continue
@@ -401,10 +409,10 @@ func mergedLabels(n *Node, parts []string, check *Node) ([]string, *Node) {
 		if c.Checkable && check == nil {
 			check = c
 		}
-		if l := ownLabel(c); l != "" {
+		if l := labelOf(c, tidy); l != "" {
 			parts = append(parts, l)
 		}
-		parts, check = mergedLabels(c, parts, check)
+		parts, check = mergedLabels(c, tidy, parts, check)
 	}
 	return parts, check
 }
@@ -416,17 +424,34 @@ func isTarget(n *Node) bool {
 
 // ownLabel is what a screen reader would say for the node itself: the
 // content description, else the text.
-func ownLabel(n *Node) string {
+func ownLabel(n *Node) string { return labelOf(n, clean) }
+
+// fullLabel is what label, n's own, was cut from, "" when it was not.
+func fullLabel(n *Node, label string) string {
+	if !mayBeCut(label) {
+		return ""
+	}
+	return labelOf(n, squash)
+}
+
+// mayBeCut reports whether a label may be cut: truncate leaves an ellipsis,
+// in the middle where a slider's value follows its name. It may be the app's
+// own too; comparing the label with the whole text tells.
+func mayBeCut(label string) bool { return strings.Contains(label, "…") }
+
+// labelOf is ownLabel with its texts put through tidy: clean, or squash for
+// the whole text.
+func labelOf(n *Node, tidy func(string) string) string {
 	if n.Password {
-		return clean(firstNonEmpty(n.Hint, n.Desc))
+		return tidy(firstNonEmpty(n.Hint, n.Desc))
 	}
 	if n.Editable {
-		return inputLabel(n)
+		return tidy(firstNonEmpty(n.Text, n.Hint, n.Desc))
 	}
-	label := clean(firstNonEmpty(n.Desc, n.Text))
+	label := tidy(firstNonEmpty(n.Desc, n.Text))
 	// A slider reads as its name and then its value: Android 11+ gives a
 	// SeekBar's value ("33%") as its state description.
-	if v := clean(n.State); v != "" && strings.Contains(shortClass(n.Class), "SeekBar") {
+	if v := tidy(n.State); v != "" && strings.Contains(shortClass(n.Class), "SeekBar") {
 		if label == "" {
 			return v
 		}
@@ -437,12 +462,7 @@ func ownLabel(n *Node) string {
 
 // inputLabel is the field's text, or its hint or description when empty.
 // Password text never reaches the client.
-func inputLabel(n *Node) string {
-	if n.Password {
-		return clean(firstNonEmpty(n.Hint, n.Desc))
-	}
-	return clean(firstNonEmpty(n.Text, n.Hint, n.Desc))
-}
+func inputLabel(n *Node) string { return labelOf(n, clean) }
 
 // inputContent is the text typed into an editable field, as inputLabel
 // shows it: "" while it shows its hint (the companion sends no text then)
@@ -597,9 +617,11 @@ func largestOutside(a, o screen.Rect) screen.Rect {
 	return best
 }
 
-// clean collapses whitespace runs, including newlines, into single spaces
-// and caps the length.
-func clean(s string) string {
+// clean is squash with the length capped.
+func clean(s string) string { return truncate(squash(s), maxLabel) }
+
+// squash collapses whitespace runs, including newlines, into single spaces.
+func squash(s string) string {
 	if s == "" {
 		return ""
 	}
@@ -616,7 +638,7 @@ func clean(s string) string {
 		space = false
 		b.WriteRune(r)
 	}
-	return truncate(b.String(), maxLabel)
+	return b.String()
 }
 
 func truncate(s string, n int) string {

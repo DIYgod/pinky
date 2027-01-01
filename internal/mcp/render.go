@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"image/jpeg"
 	"strings"
+	"unicode/utf8"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -71,6 +72,16 @@ func StatusLine(res *gateway.Result) string {
 		if res.Scan.Truncated {
 			parts = append(parts, "partial: true")
 		}
+	}
+	if t := res.Text; t != nil {
+		parts = append(parts, fmt.Sprintf("characters: %d-%d of %d", t.Offset, t.Offset+utf8.RuneCountInString(t.Text), t.Total))
+		if t.Next > 0 {
+			parts = append(parts, fmt.Sprintf("next offset: %d", t.Next))
+		}
+		if t.Cut {
+			parts = append(parts, "partial: true")
+		}
+		parts = append(parts, "version: "+t.Version)
 	}
 	if !res.Full && res.Screen != nil && len(res.Diff) == 0 && len(res.Steps) == 0 && !res.Early {
 		// After a read that settle_ms made early, the action may not have
@@ -165,6 +176,9 @@ func writeResult(b *strings.Builder, res *gateway.Result, indent string) {
 		if res.Scan.Continuation != "" {
 			line("continuation: " + res.Scan.Continuation)
 		}
+	}
+	if t := res.Text; t != nil {
+		line(fmt.Sprintf("[%d] %s %q", t.Ref, t.Role, t.Text))
 	}
 	switch {
 	case res.Screen == nil:

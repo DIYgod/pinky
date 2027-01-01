@@ -461,6 +461,12 @@ func overlayKind(els []raxElement) screen.EventKind {
 // overlayText is what an overlay says: its elements' labels and values as
 // agents read them, in order, each once.
 func overlayText(els []raxElement) string {
+	text, _ := cutOverlayText(els)
+	return text
+}
+
+// cutOverlayText is overlayText, and whether it was cut.
+func cutOverlayText(els []raxElement) (text string, cut bool) {
 	var parts []string
 	seen := map[string]bool{}
 	for _, e := range els {
@@ -475,11 +481,11 @@ func overlayText(els []raxElement) string {
 		seen[l] = true
 		parts = append(parts, l)
 	}
-	text := strings.Join(parts, ", ")
+	text = strings.Join(parts, ", ")
 	if r := []rune(text); len(r) > maxEventText {
-		text = string(r[:maxEventText]) + "…"
+		return string(r[:maxEventText]) + "…", true
 	}
-	return text
+	return text, false
 }
 
 // maxEventText bounds an event's text, in characters.
@@ -613,12 +619,14 @@ func homeUp(over []sbOverlay) bool {
 // process's has no place: the gateway then withholds a screenshot of a
 // blocked app's.
 func notificationElement(o sbOverlay, r screen.Rect, app string) (screen.Element, bool) {
-	text := overlayText(o.els)
+	// Text past the cut is not kept: the gateway gives none of a
+	// notification's (guardFull).
+	text, cut := cutOverlayText(o.els)
 	if text == "" {
 		return screen.Element{}, false
 	}
 	return screen.Element{Role: screen.RoleButton, Label: text, Bounds: r, Source: screen.SourceTree,
-		Path: springBoard, ID: screen.NotificationID(app)}, true
+		Path: springBoard, ID: screen.NotificationID(app), Clipped: cut}, true
 }
 
 // dialogElements turns the elements of SpringBoard's alerts into screen
