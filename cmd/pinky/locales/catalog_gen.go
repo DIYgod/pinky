@@ -7503,6 +7503,54 @@ func (msgs Messages) CheckBusy() string {
 	return Catalog.Format(msgs.locale, "checkBusy", nil)
 }
 
+// CheckCompanionBatteryPass says "The phone lets Pinky run in the background without battery limits."
+// in the language the app shows.
+//
+// The checkup, the battery item on Samsung phones: passed. Pinky on the
+// phone is exempt from battery optimization.
+func CheckCompanionBatteryPass() string { return In(i18n.Locale()).CheckCompanionBatteryPass() }
+
+// CheckCompanionBatteryPass says "The phone lets Pinky run in the background without battery limits."
+// in the language of msgs.
+//
+// The checkup, the battery item on Samsung phones: passed. Pinky on the
+// phone is exempt from battery optimization.
+func (msgs Messages) CheckCompanionBatteryPass() string {
+	return Catalog.Format(msgs.locale, "checkCompanionBatteryPass", nil)
+}
+
+// CheckCompanionBatteryTitle says "Battery use of Pinky on the phone"
+// in the language the app shows.
+//
+// The checkup: the item, on Samsung phones, for whether the phone holds
+// back Pinky on the phone to save battery.
+func CheckCompanionBatteryTitle() string { return In(i18n.Locale()).CheckCompanionBatteryTitle() }
+
+// CheckCompanionBatteryTitle says "Battery use of Pinky on the phone"
+// in the language of msgs.
+//
+// The checkup: the item, on Samsung phones, for whether the phone holds
+// back Pinky on the phone to save battery.
+func (msgs Messages) CheckCompanionBatteryTitle() string {
+	return Catalog.Format(msgs.locale, "checkCompanionBatteryTitle", nil)
+}
+
+// CheckCompanionBatteryUnknown says "Not checked: the phone didn't say whether it limits Pinky's battery use."
+// in the language the app shows.
+//
+// The checkup, the battery item on Samsung phones: Pinky could not read the
+// setting. Not a problem.
+func CheckCompanionBatteryUnknown() string { return In(i18n.Locale()).CheckCompanionBatteryUnknown() }
+
+// CheckCompanionBatteryUnknown says "Not checked: the phone didn't say whether it limits Pinky's battery use."
+// in the language of msgs.
+//
+// The checkup, the battery item on Samsung phones: Pinky could not read the
+// setting. Not a problem.
+func (msgs Messages) CheckCompanionBatteryUnknown() string {
+	return Catalog.Format(msgs.locale, "checkCompanionBatteryUnknown", nil)
+}
+
 // CheckCompanionManual says "Installed, but this phone doesn't let Pinky turn on its accessibility service over USB debugging. Turn on Pinky in th…"
 // in the language the app shows.
 //
@@ -9711,6 +9759,144 @@ func CompanionAllowHintXiaomi() string { return In(i18n.Locale()).CompanionAllow
 // Xiaomi's prompt: use its Simplified Chinese name.
 func (msgs Messages) CompanionAllowHintXiaomi() string {
 	return Catalog.Format(msgs.locale, "companionAllowHintXiaomi", nil)
+}
+
+// CompanionBatteryAsked says "Opened on the phone. Unlock it if it's locked, then tap Allow."
+// in the language the app shows.
+//
+// The battery card and the checkup, after a click on Open on the phone:
+// what to do now. Allow is the button of Android's own dialog: use
+// Android's own word for it in each language.
+func CompanionBatteryAsked() string { return In(i18n.Locale()).CompanionBatteryAsked() }
+
+// CompanionBatteryAsked says "Opened on the phone. Unlock it if it's locked, then tap Allow."
+// in the language of msgs.
+//
+// The battery card and the checkup, after a click on Open on the phone:
+// what to do now. Allow is the button of Android's own dialog: use
+// Android's own word for it in each language.
+func (msgs Messages) CompanionBatteryAsked() string {
+	return Catalog.Format(msgs.locale, "companionBatteryAsked", nil)
+}
+
+// CompanionBatteryBody says "To save battery, Samsung phones can freeze Pinky a few seconds after each use. The next step then waits up to a minut…"
+// in the language the app shows.
+//
+// The battery card on a Samsung phone's page, and the checkup's item: why
+// the phone's battery setting for Pinky on the phone matters. Calm: nothing
+// is broken.
+func CompanionBatteryBody() string { return In(i18n.Locale()).CompanionBatteryBody() }
+
+// CompanionBatteryBody says "To save battery, Samsung phones can freeze Pinky a few seconds after each use. The next step then waits up to a minut…"
+// in the language of msgs.
+//
+// The battery card on a Samsung phone's page, and the checkup's item: why
+// the phone's battery setting for Pinky on the phone matters. Calm: nothing
+// is broken.
+func (msgs Messages) CompanionBatteryBody() string {
+	return Catalog.Format(msgs.locale, "companionBatteryBody", nil)
+}
+
+// CompanionBatteryCall says "open the battery setting on the phone"
+// in the language the app shows.
+//
+// A verb phrase that completes the toast "Couldn't …: <error>" when
+// opening the phone's battery question fails.
+func CompanionBatteryCall() string { return In(i18n.Locale()).CompanionBatteryCall() }
+
+// CompanionBatteryCall says "open the battery setting on the phone"
+// in the language of msgs.
+//
+// A verb phrase that completes the toast "Couldn't …: <error>" when
+// opening the phone's battery question fails.
+func (msgs Messages) CompanionBatteryCall() string {
+	return Catalog.Format(msgs.locale, "companionBatteryCall", nil)
+}
+
+// CompanionBatteryDismiss says "Don't show again"
+// in the language the app shows.
+//
+// The battery card on a Samsung phone's page: the quiet button that puts
+// the card away for this phone for good.
+func CompanionBatteryDismiss() string { return In(i18n.Locale()).CompanionBatteryDismiss() }
+
+// CompanionBatteryDismiss says "Don't show again"
+// in the language of msgs.
+//
+// The battery card on a Samsung phone's page: the quiet button that puts
+// the card away for this phone for good.
+func (msgs Messages) CompanionBatteryDismiss() string {
+	return Catalog.Format(msgs.locale, "companionBatteryDismiss", nil)
+}
+
+// CompanionBatteryOpen says "Open on the phone"
+// in the language the app shows.
+//
+// The battery card and the checkup: the button that opens, on the phone's
+// own screen, Android's question whether Pinky may always run in the
+// background. It changes nothing by itself.
+func CompanionBatteryOpen() string { return In(i18n.Locale()).CompanionBatteryOpen() }
+
+// CompanionBatteryOpen says "Open on the phone"
+// in the language of msgs.
+//
+// The battery card and the checkup: the button that opens, on the phone's
+// own screen, Android's question whether Pinky may always run in the
+// background. It changes nothing by itself.
+func (msgs Messages) CompanionBatteryOpen() string {
+	return Catalog.Format(msgs.locale, "companionBatteryOpen", nil)
+}
+
+// CompanionBatteryPath says "Settings › Apps › Pinky › Battery"
+// in the language the app shows.
+//
+// The battery card and the checkup: where a Samsung phone keeps an app's
+// battery use. Write it as menu names joined by ›, as the phone shows
+// them in each language. Pinky is the app's name on the phone.
+func CompanionBatteryPath() string { return In(i18n.Locale()).CompanionBatteryPath() }
+
+// CompanionBatteryPath says "Settings › Apps › Pinky › Battery"
+// in the language of msgs.
+//
+// The battery card and the checkup: where a Samsung phone keeps an app's
+// battery use. Write it as menu names joined by ›, as the phone shows
+// them in each language. Pinky is the app's name on the phone.
+func (msgs Messages) CompanionBatteryPath() string {
+	return Catalog.Format(msgs.locale, "companionBatteryPath", nil)
+}
+
+// CompanionBatteryTitle says "Keep Pinky running on the phone"
+// in the language the app shows.
+//
+// The title of the card on a Samsung phone's page that says the phone may
+// freeze Pinky on the phone to save battery.
+func CompanionBatteryTitle() string { return In(i18n.Locale()).CompanionBatteryTitle() }
+
+// CompanionBatteryTitle says "Keep Pinky running on the phone"
+// in the language of msgs.
+//
+// The title of the card on a Samsung phone's page that says the phone may
+// freeze Pinky on the phone to save battery.
+func (msgs Messages) CompanionBatteryTitle() string {
+	return Catalog.Format(msgs.locale, "companionBatteryTitle", nil)
+}
+
+// CompanionBatteryWhere says "To do it by hand, choose Unrestricted here on the phone:"
+// in the language the app shows.
+//
+// The battery card and the checkup: the way to do it by hand on the phone;
+// the menu path follows below. Unrestricted is the phone's own name of the
+// choice: use the phone's own word in each language.
+func CompanionBatteryWhere() string { return In(i18n.Locale()).CompanionBatteryWhere() }
+
+// CompanionBatteryWhere says "To do it by hand, choose Unrestricted here on the phone:"
+// in the language of msgs.
+//
+// The battery card and the checkup: the way to do it by hand on the phone;
+// the menu path follows below. Unrestricted is the phone's own name of the
+// choice: use the phone's own word in each language.
+func (msgs Messages) CompanionBatteryWhere() string {
+	return Catalog.Format(msgs.locale, "companionBatteryWhere", nil)
 }
 
 // CompanionByHandHow says "How to install it by hand"

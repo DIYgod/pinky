@@ -34,6 +34,7 @@ func (a *app) rightPanel(c *mg.Context) {
 		}
 		if d := a.device(a.sel); d != nil && d.Features.Companion {
 			a.companionCard(c, *d)
+			a.batteryCard(c, *d)
 		}
 		if d := a.device(a.sel); d != nil {
 			a.phoneTasksCard(c, *d)

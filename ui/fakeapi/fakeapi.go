@@ -178,12 +178,14 @@ type device struct {
 	source     string // ffmpeg lavfi test source
 	locked     bool
 	inControl  bool
-	statusLine string                // when an agent works on it
-	task       *task                 // the task running on it, if any
-	companion  driver.CompanionState // Android only; "" is on
-	background bool                  // agents work on a background display
-	checkup    *driver.Checkup       // what its own checkup finds; nil for the default
-	installErr error                 // what installing the companion app fails with
+	statusLine string                  // when an agent works on it
+	task       *task                   // the task running on it, if any
+	companion  driver.CompanionState   // Android only; "" is on
+	background bool                    // agents work on a background display
+	battery    driver.CompanionBattery // its battery setting for the companion app
+	batteryAsk int                     // times AskCompanionBattery opened the question
+	checkup    *driver.Checkup         // what its own checkup finds; nil for the default
+	installErr error                   // what installing the companion app fails with
 	// replace: the installed companion is signed with another key, so
 	// updates and installs leave it (driver.ErrNeedsReplace), and only
 	// ReplaceCompanion replaces it, unless it is newer than the bundled

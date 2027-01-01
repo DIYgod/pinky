@@ -95,6 +95,7 @@ func (u *Updater) State() State {
 	s := u.state
 	s.Changes = append([]Change(nil), s.Changes...)
 	s.CompanionByHand = maps.Clone(s.CompanionByHand)
+	s.BatteryHintSeen = maps.Clone(s.BatteryHintSeen)
 	return s
 }
 

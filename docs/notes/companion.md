@@ -231,6 +231,26 @@ An Android phone that restarted keeps user 0 `RUNNING_LOCKED` (Direct Boot) unti
 
 Tests: `TestEnableBeforeFirstUnlock`, `TestTurnOnBeforeFirstUnlock`, `TestEnableWhileUnlocking` and `TestBootLocked` (the fake phone prints Android's format), and in the driver `TestCompanionNotUnlockedFastFailAndResetAfterUnlock` and `TestCompanionTriedAgainOnceSeenUnlocked`. Not tried here on a phone or an emulator.
 
+## When Samsung freezes the app (GitHub issue #489, 2027-01-01)
+
+On a Galaxy M35 (One UI 8.5, Android 16, USB, background display), Samsung's `FreecessController` froze the companion about 6 s after its last use (`FZ … reason: Bg`), although its accessibility service was on, and unfroze it only once Android found the service not responding (`UFZ … reason: ServiceANR`), 43 to 54 s later. The connection stays open meanwhile and nothing answers. A request gives up after 15 s and is tried once more, so a call took 30 s or more, or fell back to uiautomator. Samsung's "Never auto sleeping apps" did not help; exempting the app from battery optimization did ("stop trying to freeze"), in a small sample.
+
+What the phone's app had already: the "Keep Pinky running" card and Settings › Battery ([android-app.md](android-app.md)), which ask with Android's dialog. They show only to someone who opens Pinky on the phone.
+
+What the computer does now:
+
+- **Reads the setting** (`driver.CompanionBatteryReader`, `battery.go`) with `dumpsys deviceidle whitelist`, which needs no change to the app: `system-excidle,…`, `system,…` and `user,…` lines of package and uid. `system` and `user` are what `PowerManager.isIgnoringBatteryOptimizations` goes by. With an argument the same command changes the list, so Pinky never passes one. A line that does not parse, an empty list or an error is unknown, which shows nothing on the phone's page and "Not checked" in the checkup. The client reads it while the phone's page shows, when it opens and every 30 s, as it does `CompanionState`.
+- **Shows it on Samsung phones only** (`freezesApps`). Nearly every phone is not exempt, and Android itself freezes cached apps only, which an app with a bound accessibility service is not, so a hint everywhere would mostly ask for something that changes nothing. Add a maker there once a report shows that it freezes the app too; the log line below tells. LineageOS on a Galaxy does not count.
+- **A card on the phone's page** (`ui/companionbattery.go`), once the app itself needs nothing. Don't show again holds for the phone across connects and restarts (`battery_hint_seen` in `update.json`), until the person removes the phone. **The checkup's item** (`companion_battery`) warns and does not count as something to fix; it stays after the card is put away.
+- **Open on the phone** (`AskCompanionBattery`) starts `android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for the app, and App info where that does not start. The dialog checks that the app it asks about holds `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, not its caller, so the shell may open it; for an app from before 2026-11-12, without the permission, it closes at once, and the menu path on the card is the way. It counts as the person's input: the phone wakes, and an agent on the phone's own screen pauses, so that it cannot answer. Pinky never changes the setting itself.
+- **Logs a long silence** (`companion.Client.OnSlow`, `slow.go`) in `pinky.log` at any level, at most once a minute per phone: requests in a row without an answer for 10 s or more, and whether the app then answered or Pinky gave up. `the companion answered only after 47.1s (tree); the phone may have frozen it in the background (battery use: optimized, a maker known to freeze apps: true)`. It holds the command's name and nothing of the screen. A gesture's or `wait_idle`'s own time does not count, nor does a connection that closes at once (the service is off).
+
+Names: Settings › Apps › (app) › Battery › Unrestricted is as reported for One UI in English. The Chinese and Japanese paths were not checked on a Samsung phone. AOSP's Chinese calls the choice 无限制; the texts say 不受限制, as Pinky on the phone does.
+
+Not tried on a Samsung phone: the list's output there, whether the dialog opens from the shell, what One UI calls its buttons, and whether the exemption lasts across a restart.
+
+Tests: `TestParseBatteryList`, `TestCompanionBattery`, `TestAskCompanionBattery`, `TestCompanionSlowLog` in the driver, `TestSlow…` in the client library, `TestAskCompanionBattery` in the gateway, `TestBattery…` in `ui` (`PINKY_SCREENSHOTS=dir go test ./ui -run TestBatteryTextsFit` draws the card and the checkup).
+
 ## Results
 
 ### Round 3: the two emulators

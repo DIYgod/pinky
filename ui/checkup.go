@@ -231,7 +231,7 @@ func iphoneWiFiText(d gateway.DeviceView, ck driver.Check) string {
 }
 
 // checkOrder is the order items show in; others follow.
-var checkOrder = []string{driver.CheckHost, driver.CheckADB, driver.CheckConnection, driver.CheckAuthorized, driver.CheckCompanion,
+var checkOrder = []string{driver.CheckHost, driver.CheckADB, driver.CheckConnection, driver.CheckAuthorized, driver.CheckCompanion, driver.CheckCompanionBattery,
 	driver.CheckDeveloperMode, driver.CheckDiskImage, driver.CheckHelper,
 	driver.CheckInput, driver.CheckScreen, driver.CheckReading, driver.CheckBackground, driver.CheckWiFi, driver.CheckLocalNetwork}
 
@@ -479,6 +479,19 @@ func (a *app) checkWords(d gateway.DeviceView, v gateway.CheckupView, ck driver.
 		if msg := a.comp.err[d.Info.ID]; msg != "" && !pass && !keep {
 			w.note = msg
 		}
+	case driver.CheckCompanionBattery:
+		switch {
+		case pass:
+			w.text, w.detail = locales.CheckCompanionBatteryPass(), false
+		case ck.Fix == driver.FixCompanionBattery:
+			w.text, w.detail = locales.CompanionBatteryBody(), false
+			w.steps, w.path = []string{locales.CompanionBatteryWhere()}, locales.CompanionBatteryPath()
+			if a.batteryAsked(d.Info.ID) {
+				w.note = locales.CompanionBatteryAsked()
+			}
+		default:
+			w.text = locales.CheckCompanionBatteryUnknown()
+		}
 	case driver.CheckInput:
 		switch {
 		case pass:
@@ -645,6 +658,8 @@ func checkTitle(id string) string {
 		return locales.CheckAuthorizedTitle()
 	case driver.CheckCompanion:
 		return locales.CheckCompanionTitle()
+	case driver.CheckCompanionBattery:
+		return locales.CheckCompanionBatteryTitle()
 	case driver.CheckInput:
 		return locales.CheckInputTitle()
 	case driver.CheckScreen:
@@ -704,6 +719,8 @@ func (a *app) checkAction(c *mg.Context, d gateway.DeviceView, ck driver.Check) 
 		if !busy {
 			a.companionByHand(c, d)
 		}
+	case driver.FixCompanionBattery:
+		mg.Row(c).Margin(4, 0, 0, 0).Children(func() { a.batteryAskButton(c, d, btnOpt{small: true}) })
 	case driver.FixLocalNetwork:
 		if runtime.GOOS == "darwin" {
 			mg.Row(c).Margin(4, 0, 0, 0).Children(func() {

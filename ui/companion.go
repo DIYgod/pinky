@@ -60,6 +60,7 @@ type companionState struct {
 	apk                 string
 	build               int
 	apkRead, apkReading bool
+	battery             batteryState // companionbattery.go
 }
 
 // companionByHandDocs is how to install the companion app by hand, in the

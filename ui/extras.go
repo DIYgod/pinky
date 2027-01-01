@@ -84,6 +84,13 @@ type (
 		CompanionState(ctx context.Context, deviceID string) (driver.CompanionState, error)
 		InstallCompanion(ctx context.Context, deviceID string) error
 	}
+	// companionBatteryReader tells whether the phone may freeze its
+	// companion app to save battery, and opens the phone's question about
+	// it (companionbattery.go).
+	companionBatteryReader interface {
+		CompanionBattery(ctx context.Context, deviceID string) (driver.CompanionBattery, error)
+		AskCompanionBattery(ctx context.Context, deviceID string) error
+	}
 	// companionReplacer reinstalls a phone's companion app signed with
 	// another key, which deletes the app's data, once the person confirmed
 	// it (companionDialog).

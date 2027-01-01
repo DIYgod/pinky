@@ -28,7 +28,7 @@ func (a *API) Checkup(ctx context.Context, deviceID string) (gateway.CheckupView
 		a.mu.Unlock()
 		return gateway.CheckupView{}, fmt.Errorf("fakeapi: no device %q: %w", deviceID, driver.ErrNotFound)
 	}
-	info, comp, set := d.info, d.companion, d.checkup
+	info, comp, set, batt := d.info, d.companion, d.checkup, d.battery
 	cut := info.Platform == driver.Android && a.serverCutOffLocked()
 	a.mu.Unlock()
 	select {
@@ -55,6 +55,9 @@ func (a *API) Checkup(ctx context.Context, deviceID string) (gateway.CheckupView
 		cu.Checks = append([]driver.Check(nil), set.Checks...)
 	case info.Platform == driver.Android:
 		cu = defaultCheckup(info)
+	}
+	if c, ok := batteryCheck(batt, comp); ok {
+		cu.Checks = append(cu.Checks, c)
 	}
 	// The companion item follows the fake's app, which installs change.
 	for i, c := range cu.Checks {

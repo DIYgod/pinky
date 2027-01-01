@@ -2692,6 +2692,18 @@
   "@checkBusy": {
     "description": "A check of the model: HTTP 429 or the service's own error (5xx)."
   },
+  "checkCompanionBatteryPass": "The phone lets Pinky run in the background without battery limits.",
+  "@checkCompanionBatteryPass": {
+    "description": "The checkup, the battery item on Samsung phones: passed. Pinky on the phone is exempt from battery optimization."
+  },
+  "checkCompanionBatteryTitle": "Battery use of Pinky on the phone",
+  "@checkCompanionBatteryTitle": {
+    "description": "The checkup: the item, on Samsung phones, for whether the phone holds back Pinky on the phone to save battery."
+  },
+  "checkCompanionBatteryUnknown": "Not checked: the phone didn't say whether it limits Pinky's battery use.",
+  "@checkCompanionBatteryUnknown": {
+    "description": "The checkup, the battery item on Samsung phones: Pinky could not read the setting. Not a problem."
+  },
   "checkCompanionManual": "Installed, but this phone doesn't let Pinky turn on its accessibility service over USB debugging. Turn on Pinky in the phone's accessibility settings by hand before an agent works on the phone. It then stays on until you turn it off there, and while it's on, the phone's apps, banking apps among them, can see it.",
   "@checkCompanionManual": {
     "description": "The checkup, Pinky on the phone, on a phone that took Pinky's change to its accessibility settings without an error and kept nothing of it (vivo's OriginOS 6 does): only the person can turn the app's service on, in the phone's settings. Pinky then leaves it on after tasks, until the person turns it off on the phone, and the phone's apps can see an accessibility service that is on (banking apps check for such services). A note follows that says where the switch is. Pinky is the app's name on the phone."
@@ -3303,6 +3315,38 @@
   "companionAllowHintXiaomi": "On the phone, tap Install within 10 seconds; keep it unlocked.",
   "@companionAllowHintXiaomi": {
     "description": "The Pinky on the phone card and the checkup, on a Xiaomi phone, while Pinky installs the app: what to do on the phone. Install is the button of Xiaomi's prompt: use its Simplified Chinese name."
+  },
+  "companionBatteryAsked": "Opened on the phone. Unlock it if it's locked, then tap Allow.",
+  "@companionBatteryAsked": {
+    "description": "The battery card and the checkup, after a click on Open on the phone: what to do now. Allow is the button of Android's own dialog: use Android's own word for it in each language."
+  },
+  "companionBatteryBody": "To save battery, Samsung phones can freeze Pinky a few seconds after each use. The next step then waits up to a minute. Letting Pinky always run in the background should prevent this.",
+  "@companionBatteryBody": {
+    "description": "The battery card on a Samsung phone's page, and the checkup's item: why the phone's battery setting for Pinky on the phone matters. Calm: nothing is broken."
+  },
+  "companionBatteryCall": "open the battery setting on the phone",
+  "@companionBatteryCall": {
+    "description": "A verb phrase that completes the toast \"Couldn't …: <error>\" when opening the phone's battery question fails."
+  },
+  "companionBatteryDismiss": "Don't show again",
+  "@companionBatteryDismiss": {
+    "description": "The battery card on a Samsung phone's page: the quiet button that puts the card away for this phone for good."
+  },
+  "companionBatteryOpen": "Open on the phone",
+  "@companionBatteryOpen": {
+    "description": "The battery card and the checkup: the button that opens, on the phone's own screen, Android's question whether Pinky may always run in the background. It changes nothing by itself."
+  },
+  "companionBatteryPath": "Settings › Apps › Pinky › Battery",
+  "@companionBatteryPath": {
+    "description": "The battery card and the checkup: where a Samsung phone keeps an app's battery use. Write it as menu names joined by ›, as the phone shows them in each language. Pinky is the app's name on the phone."
+  },
+  "companionBatteryTitle": "Keep Pinky running on the phone",
+  "@companionBatteryTitle": {
+    "description": "The title of the card on a Samsung phone's page that says the phone may freeze Pinky on the phone to save battery."
+  },
+  "companionBatteryWhere": "To do it by hand, choose Unrestricted here on the phone:",
+  "@companionBatteryWhere": {
+    "description": "The battery card and the checkup: the way to do it by hand on the phone; the menu path follows below. Unrestricted is the phone's own name of the choice: use the phone's own word in each language."
   },
   "companionByHandHow": "How to install it by hand",
   "@companionByHandHow": {

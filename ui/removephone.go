@@ -242,6 +242,7 @@ func (a *app) forgetPhone(id string, history bool) {
 	delete(comp.failure, id)
 	delete(comp.later, id)
 	a.forgetRefused(id)
+	a.forgetBattery(id)
 	conn := &a.conn // Settings › Phones' connection choice, read again should it come back
 	delete(conn.got, id)
 	delete(conn.at, id)
