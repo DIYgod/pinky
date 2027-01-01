@@ -211,6 +211,7 @@
     <string name="phone_app_info_desc">Pinky の電池使用量と制限付き設定。</string>
     <string name="phone_battery_title">Pinky を動かし続ける</string>
     <string name="phone_battery_body">長いタスクの途中で、Android がバックグラウンドの Pinky を停止することがあります。Pinky の電池使用を「制限なし」にしてください。</string>
+    <string name="phone_battery_body_computer">Samsung のスマホは、節電のため、使用の数秒後に Pinky を凍結することがあります。すると、パソコンからの次の操作が最長1分ほど待たされます。Pinky の常時バックグラウンド実行を許可すると防げるはずです。</string>
     <string name="phone_battery_allow">許可</string>
     <string name="phone_autostart_body">このスマホは、自動起動が許可されていないアプリも停止します。Pinky の自動起動をオンにしてください。</string>
     <string name="phone_autostart_open">自動起動を開く</string>

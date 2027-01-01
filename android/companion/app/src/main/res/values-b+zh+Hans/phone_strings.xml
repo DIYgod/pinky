@@ -210,6 +210,7 @@
     <string name="phone_app_info_desc">Pinky 的耗电和受限制的设置。</string>
     <string name="phone_battery_title">让 Pinky 保持运行</string>
     <string name="phone_battery_body">在较长的任务中，Android 可能会在后台停止 Pinky。请允许 Pinky 不受限制地使用电池。</string>
+    <string name="phone_battery_body_computer">为了省电，三星手机可能会在每次用完 Pinky 几秒后就把它冻结。用电脑操作这台手机时，下一步就要等将近一分钟。允许 Pinky 一直在后台运行，应该就能避免。</string>
     <string name="phone_battery_allow">允许</string>
     <string name="phone_autostart_body">这台手机还会停止没有开启自启动的应用。请为 Pinky 开启自启动。</string>
     <string name="phone_autostart_open">打开自启动设置</string>

@@ -20,7 +20,10 @@ func (b *batteryDev) CompanionBattery(context.Context) (driver.CompanionBattery,
 	return driver.CompanionBattery{Limits: driver.BatteryOptimized, Freezes: true}, nil
 }
 
-func (b *batteryDev) AskCompanionBattery(context.Context) error { b.asks++; return nil }
+func (b *batteryDev) AskCompanionBattery(context.Context) (driver.BatteryScreen, error) {
+	b.asks++
+	return driver.BatteryAppInfo, nil
+}
 
 type batteryProvider struct {
 	*demo.Provider
@@ -53,8 +56,8 @@ func TestAskCompanionBattery(t *testing.T) {
 	x.mu.Lock()
 	x.screenOn = false
 	x.mu.Unlock()
-	if err := g.AskCompanionBattery(ctx, "galaxy"); err != nil {
-		t.Fatal(err)
+	if scr, err := g.AskCompanionBattery(ctx, "galaxy"); err != nil || scr != driver.BatteryAppInfo {
+		t.Fatalf("opened %q, %v", scr, err)
 	}
 	if on, _ := x.ScreenOn(ctx); !on || dev.asks != 1 {
 		t.Errorf("screen on %v, asked %d times", on, dev.asks)
@@ -70,7 +73,7 @@ func TestCompanionBatteryUnsupported(t *testing.T) {
 	if _, err := g.CompanionBattery(ctx, "pixel"); !errors.Is(err, driver.ErrUnsupported) {
 		t.Errorf("read: %v", err)
 	}
-	if err := g.AskCompanionBattery(ctx, "pixel"); !errors.Is(err, driver.ErrUnsupported) {
+	if _, err := g.AskCompanionBattery(ctx, "pixel"); !errors.Is(err, driver.ErrUnsupported) {
 		t.Errorf("ask: %v", err)
 	}
 }

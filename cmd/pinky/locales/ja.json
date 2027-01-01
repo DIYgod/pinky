@@ -528,6 +528,7 @@
   "companionAllowHintOppo": "「権限に関するヒント」が出たら「インストールを続行」をタップしてください。OPPO アカウントの確認を求められる機種もあります。",
   "companionAllowHintXiaomi": "10秒以内にスマホの「インストールを続行」をタップし、ロック解除のままにしてください。",
   "companionBatteryAsked": "スマホで開きました。ロック中の場合は解除して、「許可」をタップしてください。",
+  "companionBatteryAskedInfo": "スマホで Pinky のアプリ情報を開きました。ロック中の場合は解除し、「バッテリー」をタップして「制限なし」を選んでください。",
   "companionBatteryBody": "Samsung のスマホは、節電のため、使用の数秒後に Pinky を凍結することがあります。すると次の操作が最長1分ほど待たされます。Pinky の常時バックグラウンド実行を許可すると防げるはずです。",
   "companionBatteryCall": "スマホで電池の設定を表示",
   "companionBatteryDismiss": "今後表示しない",

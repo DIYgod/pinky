@@ -184,6 +184,7 @@ type device struct {
 	background bool                    // agents work on a background display
 	battery    driver.CompanionBattery // its battery setting for the companion app
 	batteryAsk int                     // times AskCompanionBattery opened the question
+	batteryOld bool                    // it has no such question: App info opens instead
 	checkup    *driver.Checkup         // what its own checkup finds; nil for the default
 	installErr error                   // what installing the companion app fails with
 	// replace: the installed companion is signed with another key, so

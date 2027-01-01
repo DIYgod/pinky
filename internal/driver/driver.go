@@ -1243,9 +1243,19 @@ type CompanionBatteryReader interface {
 	CompanionBattery(ctx context.Context) (CompanionBattery, error)
 	// AskCompanionBattery opens the phone's own question whether the app
 	// may always run in the background, on the phone's screen. Only the
-	// person's answer there changes the setting. Only when they ask.
-	AskCompanionBattery(ctx context.Context) error
+	// person's answer there changes the setting. Only when they ask. It
+	// returns the screen that opened.
+	AskCompanionBattery(ctx context.Context) (BatteryScreen, error)
 }
+
+// BatteryScreen is the phone's screen AskCompanionBattery opened.
+type BatteryScreen string
+
+// Battery screens.
+const (
+	BatteryQuestion BatteryScreen = "question" // the question, with Allow
+	BatteryAppInfo  BatteryScreen = "app_info" // the app's App info, where the person finds its battery use
+)
 
 // ErrNeedsReplace means the installed companion app is signed with another
 // key than the bundled one, so Android does not update it in place: only

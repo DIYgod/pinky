@@ -243,6 +243,8 @@
     <string name="phone_app_info_desc">Battery use and restricted settings for Pinky.</string>
     <string name="phone_battery_title">Keep Pinky running</string>
     <string name="phone_battery_body">Android may stop Pinky in the background during a long task. Let Pinky use the battery without restrictions.</string>
+    <!-- The same card on a Samsung phone that is used from a computer only. -->
+    <string name="phone_battery_body_computer">To save battery, Samsung phones can freeze Pinky a few seconds after each use. When a computer uses this phone, its next step then waits up to a minute. Letting Pinky always run in the background should prevent this.</string>
     <string name="phone_battery_allow">Allow</string>
     <string name="phone_autostart_body">This phone also stops apps that aren\'t allowed to start on their own. Turn on Autostart for Pinky.</string>
     <string name="phone_autostart_open">Open Autostart</string>

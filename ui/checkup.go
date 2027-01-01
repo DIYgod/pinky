@@ -487,7 +487,7 @@ func (a *app) checkWords(d gateway.DeviceView, v gateway.CheckupView, ck driver.
 			w.text, w.detail = locales.CompanionBatteryBody(), false
 			w.steps, w.path = []string{locales.CompanionBatteryWhere()}, locales.CompanionBatteryPath()
 			if a.batteryAsked(d.Info.ID) {
-				w.note = locales.CompanionBatteryAsked()
+				w.note = a.batteryAskedText(d.Info.ID)
 			}
 		default:
 			w.text = locales.CheckCompanionBatteryUnknown()

@@ -184,18 +184,19 @@ func (g *Gateway) CompanionBattery(ctx context.Context, deviceID string) (driver
 // AskCompanionBattery opens the phone's own question whether its companion
 // app may always run in the background, where the person answers it. It is
 // the person's input, as a tap on the mirror: an agent working on the
-// phone's own screen pauses, so that it does not answer for them.
-func (g *Gateway) AskCompanionBattery(ctx context.Context, deviceID string) error {
+// phone's own screen pauses, so that it does not answer for them. It returns
+// the screen that opened.
+func (g *Gateway) AskCompanionBattery(ctx context.Context, deviceID string) (driver.BatteryScreen, error) {
 	if _, err := g.batteryReader(deviceID); err != nil {
-		return err // before anything pauses
+		return "", err // before anything pauses
 	}
 	_, dev, err := g.personInput(deviceID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	br, ok := dev.(driver.CompanionBatteryReader)
 	if !ok {
-		return driver.ErrUnsupported
+		return "", driver.ErrUnsupported
 	}
 	if w, ok := dev.(driver.Waker); ok {
 		if err := w.Wake(ctx); err != nil {

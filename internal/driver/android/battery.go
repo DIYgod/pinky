@@ -92,14 +92,20 @@ func parseBatteryList(out, pkg string) driver.BatteryLimits {
 // the app it asks about, not the caller, holds
 // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, which the companion has since
 // November 2026.
-func (d *Device) AskCompanionBattery(ctx context.Context) error {
+func (d *Device) AskCompanionBattery(ctx context.Context) (driver.BatteryScreen, error) {
 	pkg := companionApp().Package
 	err := d.startSettings(ctx, "android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", pkg)
-	if err == nil || ctx.Err() != nil {
-		return err
+	if err == nil {
+		return driver.BatteryQuestion, nil
+	}
+	if ctx.Err() != nil {
+		return "", err
 	}
 	d.cfg.logf("android: %s: %v; opening App info instead", d.info.ID, err)
-	return d.startSettings(ctx, "android.settings.APPLICATION_DETAILS_SETTINGS", pkg)
+	if err := d.startSettings(ctx, "android.settings.APPLICATION_DETAILS_SETTINGS", pkg); err != nil {
+		return "", err
+	}
+	return driver.BatteryAppInfo, nil
 }
 
 // startSettings opens one of the phone's settings screens about an app.

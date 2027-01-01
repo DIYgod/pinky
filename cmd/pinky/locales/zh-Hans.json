@@ -528,6 +528,7 @@
   "companionAllowHintOppo": "如果手机显示“权限提示”，请点按“继续安装”；部分手机会要求验证 OPPO 账号。",
   "companionAllowHintXiaomi": "请在 10 秒内点按手机上的“继续安装”，并保持手机解锁。",
   "companionBatteryAsked": "已在手机上打开。手机锁着的话请先解锁，然后点按“允许”。",
+  "companionBatteryAskedInfo": "已在手机上打开 Pinky 的应用信息。手机锁着的话请先解锁，然后点按“电池”，选择“不受限制”。",
   "companionBatteryBody": "为了省电，三星手机可能会在每次用完 Pinky 几秒后就把它冻结，下一步操作要等将近一分钟。允许 Pinky 一直在后台运行，应该就能避免。",
   "companionBatteryCall": "在手机上打开电池设置",
   "companionBatteryDismiss": "不再显示",

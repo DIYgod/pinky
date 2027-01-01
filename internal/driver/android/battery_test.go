@@ -151,13 +151,14 @@ func TestAskCompanionBattery(t *testing.T) {
 	for _, c := range []struct {
 		r    *batteryRunner
 		want []string
+		scr  driver.BatteryScreen
 	}{
-		{&batteryRunner{}, []string{dialog}},
-		{&batteryRunner{noDialog: true}, []string{dialog, info}},
+		{&batteryRunner{}, []string{dialog}, driver.BatteryQuestion},
+		{&batteryRunner{noDialog: true}, []string{dialog, info}, driver.BatteryAppInfo},
 	} {
 		d, _ := batteryDevice(t, c.r)
-		if err := d.AskCompanionBattery(t.Context()); err != nil {
-			t.Error(err)
+		if scr, err := d.AskCompanionBattery(t.Context()); err != nil || scr != c.scr {
+			t.Errorf("opened %q, %v; want %q", scr, err, c.scr)
 		}
 		if !slices.Equal(c.r.cmds, c.want) {
 			t.Errorf("ran %q, want %q", c.r.cmds, c.want)

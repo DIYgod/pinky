@@ -141,6 +141,25 @@ func TestBatteryAsk(t *testing.T) {
 	ut.frameUntil(t, tt, "the card gone", func() bool { return !hasText(tt, locales.CompanionBatteryTitle()) })
 }
 
+// TestBatteryAskOpensAppInfo: where the phone opened App info instead of the
+// question, the card and the checkup speak of its battery setting, not of
+// Allow.
+func TestBatteryAskOpensAppInfo(t *testing.T) {
+	ut, tt := batteryApp(t, samsungOptimized)
+	ut.api.SetNoBatteryQuestion("pixel-9")
+	ut.frameUntil(t, tt, "the card", func() bool { return hasText(tt, locales.CompanionBatteryTitle()) })
+	if err := tt.Click(locales.CompanionBatteryOpen()); err != nil {
+		t.Fatal(err)
+	}
+	ut.frameUntil(t, tt, "what to do in App info", func() bool { return hasText(tt, locales.CompanionBatteryAskedInfo()) })
+	ut.openCheckup(*ut.device("pixel-9"))
+	ut.frameUntil(t, tt, "the checkup", func() bool { return hasText(tt, locales.CheckCompanionBatteryTitle()) })
+	mustHave(t, tt, locales.CompanionBatteryAskedInfo())
+	if hasText(tt, locales.CompanionBatteryAsked()) {
+		t.Errorf("it speaks of Allow: %q", tt.Texts())
+	}
+}
+
 // TestBatteryCheckup: the checkup's item, which a card put away does not
 // hide, and which passes once the person allowed it.
 func TestBatteryCheckup(t *testing.T) {
@@ -208,6 +227,11 @@ func TestBatteryTextsFit(t *testing.T) {
 			fits(1280-rightPanelWidth, locales.CompanionBatteryTitle(), locales.CompanionBatteryBody(), locales.CompanionBatteryAsked(),
 				locales.CompanionBatteryOpen(), locales.CompanionBatteryDismiss(), locales.CompanionBatteryWhere(), last[len(last)-1])
 			shoot("battery-card")
+			ut.comp.battery.screen["pixel-9"] = driver.BatteryAppInfo
+			tt.Frame()
+			fits(1280-rightPanelWidth, locales.CompanionBatteryAskedInfo(), last[len(last)-1])
+			shoot("battery-card-appinfo")
+			ut.comp.battery.screen["pixel-9"] = driver.BatteryQuestion
 			ut.openCheckup(*ut.device("pixel-9"))
 			ut.frameUntil(t, tt, "the checkup", func() bool { r := ut.checkupOf("pixel-9"); return r != nil && r.have && !r.running })
 			fits(0, locales.CheckCompanionBatteryTitle(), locales.CompanionBatteryBody(), locales.CompanionBatteryOpen())

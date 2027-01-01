@@ -49,6 +49,10 @@ object Battery {
         start(activity, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", activity.packageName, null)))
     }
 
+    /** Whether this phone's maker freezes Pinky in the background unless it is unrestricted (BatteryRules). */
+    fun freezes(context: Context): Boolean =
+        BatteryRules.freezes(Build.MANUFACTURER, context.packageManager.hasSystemFeature("org.lineageos.android"))
+
     /** Whether this phone's vendor adds an autostart switch (AUTOSTART). */
     fun hasAutostart(): Boolean = vendor() != null
 

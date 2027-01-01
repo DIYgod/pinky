@@ -27,8 +27,9 @@ type batteryState struct {
 	got     map[string]driver.CompanionBattery
 	at      map[string]time.Time
 	loading map[string]bool
-	asked   map[string]time.Time // when the question was opened on the phone
-	seen    map[string]bool      // phones whose card the person put away; nil until read
+	asked   map[string]time.Time            // when the question was opened on the phone
+	screen  map[string]driver.BatteryScreen // what opened then
+	seen    map[string]bool                 // phones whose card the person put away; nil until read
 }
 
 const (
@@ -42,6 +43,7 @@ func (s *batteryState) init() {
 	if s.got == nil {
 		s.got, s.at = map[string]driver.CompanionBattery{}, map[string]time.Time{}
 		s.loading, s.asked = map[string]bool{}, map[string]time.Time{}
+		s.screen = map[string]driver.BatteryScreen{}
 	}
 }
 
@@ -49,6 +51,14 @@ func (s *batteryState) init() {
 func (a *app) batteryAsked(id string) bool {
 	at, ok := a.comp.battery.asked[id]
 	return ok && time.Since(at) < batteryWait
+}
+
+// batteryAskedText says what to do on the screen that opened on the phone.
+func (a *app) batteryAskedText(id string) string {
+	if a.comp.battery.screen[id] == driver.BatteryAppInfo {
+		return locales.CompanionBatteryAskedInfo()
+	}
+	return locales.CompanionBatteryAsked()
 }
 
 // batteryFor returns what the gateway last said of the phone's battery
@@ -124,6 +134,7 @@ func (a *app) forgetBattery(id string) {
 	delete(s.at, id)
 	delete(s.loading, id)
 	delete(s.asked, id)
+	delete(s.screen, id)
 	if !a.batterySeen()[id] {
 		return
 	}
@@ -143,12 +154,12 @@ func (a *app) askBattery(d gateway.DeviceView) {
 	a.call(id, locales.CompanionBatteryCall(), func() error {
 		ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
 		defer cancel()
-		err := br.AskCompanionBattery(ctx, id)
+		screen, err := br.AskCompanionBattery(ctx, id)
 		if err == nil {
 			a.post(func() {
 				s := &a.comp.battery
 				s.init()
-				s.asked[id] = time.Now()
+				s.asked[id], s.screen[id] = time.Now(), screen
 			})
 		}
 		return err
@@ -192,7 +203,7 @@ func (a *app) batteryCard(c *mg.Context, d gateway.DeviceView) {
 		})
 		mg.Text(c, locales.CompanionBatteryBody()).FontSize(fsSmall).TextColor(p.ink2).LineHeight(1.4)
 		if a.batteryAsked(id) {
-			mg.Text(c, locales.CompanionBatteryAsked()).FontSize(fsSmall).FontWeight(fwSemibold).LineHeight(1.4).Role(mg.RoleStatus)
+			mg.Text(c, a.batteryAskedText(id)).FontSize(fsSmall).FontWeight(fwSemibold).LineHeight(1.4).Role(mg.RoleStatus)
 		}
 		mg.Row(c).Gap(12).Wrap().AlignItems(mg.Center).Margin(4, 0, 0, 0).Children(func() {
 			a.batteryAskButton(c, d, btnOpt{kind: btnPrimary})

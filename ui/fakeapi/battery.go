@@ -32,15 +32,18 @@ func (a *API) CompanionBattery(ctx context.Context, deviceID string) (driver.Com
 
 // AskCompanionBattery opens the fake phone's question, which nobody answers
 // until SetCompanionBattery.
-func (a *API) AskCompanionBattery(ctx context.Context, deviceID string) error {
+func (a *API) AskCompanionBattery(ctx context.Context, deviceID string) (driver.BatteryScreen, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	d := a.device(deviceID)
 	if d == nil {
-		return fmt.Errorf("fakeapi: no device %q: %w", deviceID, driver.ErrNotFound)
+		return "", fmt.Errorf("fakeapi: no device %q: %w", deviceID, driver.ErrNotFound)
 	}
 	d.batteryAsk++
-	return nil
+	if d.batteryOld {
+		return driver.BatteryAppInfo, nil
+	}
+	return driver.BatteryQuestion, nil
 }
 
 // BatteryAsks is how often the phone's question was opened.
@@ -66,4 +69,14 @@ func batteryCheck(b driver.CompanionBattery, cs driver.CompanionState) (driver.C
 		c.Status, c.Fix = driver.CheckWarn, driver.FixCompanionBattery
 	}
 	return c, true
+}
+
+// SetNoBatteryQuestion makes AskCompanionBattery open App info, as on a
+// phone without the question.
+func (a *API) SetNoBatteryQuestion(deviceID string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if d := a.device(deviceID); d != nil {
+		d.batteryOld = true
+	}
 }

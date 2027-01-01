@@ -53,6 +53,7 @@ class TaskActivity : Activity() {
     private var serviceOn = false
     private var hasKey = false
     private var unrestricted = true // Android lets Pinky use the battery without limits (Battery)
+    private var freezes = false // this phone's maker freezes Pinky in the background (Battery)
     private var starting = false
     private var checkingUpdate = false
     private var update: UpdateCheck.Update? = null
@@ -126,6 +127,7 @@ class TaskActivity : Activity() {
         settings = TaskSettings(this)
         secrets = Secrets(this)
         hasCore = Core.available(this)
+        freezes = Battery.freezes(this)
         val col = look.column()
         val header = look.header(getString(R.string.app_name), mark = true)
         header.addView(
@@ -227,9 +229,11 @@ class TaskActivity : Activity() {
         noCoreCard.shown(!hasCore)
         if (!hasCore) {
             // A phone the core does not run on: Pinky works there with a
-            // computer, and this screen says only that.
+            // computer, and this screen says only that, and what keeps it
+            // running for the computer.
+            renderBattery(ready = false, setUp = false, running = false)
             for (v in listOf(
-                updateCard, coreCard, setupCard, batteryCard, computerCard, runCard, steerBox, endCard.view,
+                updateCard, coreCard, setupCard, computerCard, runCard, steerBox, endCard.view,
                 continueBox, askBox, error, stepsHeading, steps.group, historyHeading, historyGroup,
             )) v.shown(false)
             return
@@ -268,14 +272,7 @@ class TaskActivity : Activity() {
             coreTitle.say(getString(if (startingCore) R.string.phone_core_starting else R.string.phone_core_failed))
             coreDetail.say(if (startingCore) "" else whyNotReady(device))
         }
-        // Once Pinky is set up, what keeps it running through a long task,
-        // until the person allows it or puts it off. Whether a vendor's
-        // autostart is on cannot be read, so that card stays until put off.
-        batteryCard.shown(
-            ready && setUp && !running && !settings.batteryPutOff && (!unrestricted || Battery.hasAutostart()),
-        )
-        batteryBody.shown(!unrestricted)
-        batteryAllow.shown(!unrestricted)
+        renderBattery(ready, setUp, running)
 
         // An agent on this phone, or Pinky on a computer (its claim),
         // drives the phone: a task here waits until it is done.
@@ -826,6 +823,22 @@ class TaskActivity : Activity() {
         c.addView(coreDetail)
         coreCard = c
         return c
+    }
+
+    // What keeps Pinky running, until the person allows it or puts it off.
+    // Whether a vendor's autostart is on cannot be read, so that card stays
+    // until put off.
+    private fun renderBattery(ready: Boolean, setUp: Boolean, running: Boolean) {
+        batteryCard.shown(
+            BatteryRules.cardShown(
+                freezes = freezes, unrestricted = unrestricted, autostart = Battery.hasAutostart(),
+                ready = ready, setUp = setUp, running = running, putOff = settings.batteryPutOff,
+            ),
+        )
+        val computer = BatteryRules.forComputer(freezes, setUp)
+        batteryBody.text = getString(if (computer) R.string.phone_battery_body_computer else R.string.phone_battery_body)
+        batteryBody.shown(!unrestricted)
+        batteryAllow.shown(!unrestricted)
     }
 
     private fun batteryCard(): View {

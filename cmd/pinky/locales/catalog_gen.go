@@ -9779,6 +9779,28 @@ func (msgs Messages) CompanionBatteryAsked() string {
 	return Catalog.Format(msgs.locale, "companionBatteryAsked", nil)
 }
 
+// CompanionBatteryAskedInfo says "App info opened on the phone. Unlock it if it's locked, tap Battery, then choose Unrestricted."
+// in the language the app shows.
+//
+// The battery card and the checkup, after a click on Open on the phone, on
+// a phone that opened the App info page of Pinky instead of Android's
+// question: what to do there. Battery and Unrestricted are the phone's own
+// names: use the same words as companionBatteryPath and
+// companionBatteryWhere.
+func CompanionBatteryAskedInfo() string { return In(i18n.Locale()).CompanionBatteryAskedInfo() }
+
+// CompanionBatteryAskedInfo says "App info opened on the phone. Unlock it if it's locked, tap Battery, then choose Unrestricted."
+// in the language of msgs.
+//
+// The battery card and the checkup, after a click on Open on the phone, on
+// a phone that opened the App info page of Pinky instead of Android's
+// question: what to do there. Battery and Unrestricted are the phone's own
+// names: use the same words as companionBatteryPath and
+// companionBatteryWhere.
+func (msgs Messages) CompanionBatteryAskedInfo() string {
+	return Catalog.Format(msgs.locale, "companionBatteryAskedInfo", nil)
+}
+
 // CompanionBatteryBody says "To save battery, Samsung phones can freeze Pinky a few seconds after each use. The next step then waits up to a minut…"
 // in the language the app shows.
 //

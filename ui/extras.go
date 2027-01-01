@@ -89,7 +89,7 @@ type (
 	// it (companionbattery.go).
 	companionBatteryReader interface {
 		CompanionBattery(ctx context.Context, deviceID string) (driver.CompanionBattery, error)
-		AskCompanionBattery(ctx context.Context, deviceID string) error
+		AskCompanionBattery(ctx context.Context, deviceID string) (driver.BatteryScreen, error)
 	}
 	// companionReplacer reinstalls a phone's companion app signed with
 	// another key, which deletes the app's data, once the person confirmed
