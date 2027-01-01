@@ -674,14 +674,16 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	appRead := make(chan struct{})
 	go func() { defer close(appRead); app, _ = d.c.activeApp(tctx) }()
 	level := treeFull
-	if d.trees.anySlow(start) || d.trees.wasSlow("") {
+	// Before appRead is closed, app is still being written.
+	known := d.trees.anySlow(start) || d.trees.wasSlow("")
+	if known {
 		// The app in front says how to read its tree; WDA names it at once
 		// when no tree holds it up.
 		<-appRead
 		level = d.trees.level(d.appOr(app), time.Now())
 	}
 	tm.level = level
-	if opt.OCR && level != treeNone && d.trees.wasSlow(d.appOr(app)) {
+	if known && opt.OCR && level != treeNone && d.trees.wasSlow(d.appOr(app)) {
 		first = d.readTextFirst(tctx, opt, app)
 	}
 	wg.Add(2)
