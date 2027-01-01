@@ -98,8 +98,9 @@ type Element struct {
 	// in place of. It names the field to the policy, as the hint of an empty
 	// field does in Label. It is never shown to agents.
 	Hint string
-	// Masked is set when Pinky masked a one-time code in Label (policy);
-	// pictures of the screen cover Bounds. It is never shown to agents.
+	// Masked is set when Pinky masked a one-time code in Label, or in Full
+	// past the cut (policy); pictures of the screen cover Bounds. It is never
+	// shown to agents.
 	Masked bool
 	// Hidden is set on the element that stands in for what Pinky hid from
 	// agents on another app's screen: a blocked app's notification in the

@@ -325,7 +325,7 @@ There is more: call phone_observe again with ref 31 and offset 8000. If the vers
 - Characters are Unicode code points, and whitespace is collapsed as in labels. `next offset` is there while more follows. `version` stands for the whole text: parts with the same one belong together.
 - `partial: true` means that the text goes on past the total. Pinky keeps the first 20,000 characters of a text. It gives only the label's part, and says so, where the rest could show what it hides: in notifications, on system screens (the home screen, the notification shade, recent apps, and anything of the system's in front of an app) and in password and code fields.
 - One-time codes are masked in the whole text before it is split, whichever side of the cut the code and the words about it are on; in a text longer than 20,000 characters, every number shaped like a code is. A screenshot covers an element with a code past its cut, as it covers one with a code in its label.
-- Policy rules, history and recordings go by the label alone; the rest of a text is not stored.
+- Policy rules go by the label alone, and the text past the cut is not stored.
 - `invalid_argument`: `offset` or `limit` without `ref`, `ref` with `wait_ms`, `screenshot`, `save` or `ocr`, a `limit` over 8000, or an `offset` past the end, which says how long the text is now. `not_found`: the element is gone; the current screen follows. A blocked app in front returns `blocked_by_policy` and a locked phone `device_locked`, without text.
 - The result has no screen, and the next one still tells what changed since the last screen the agent got.
 
