@@ -190,9 +190,20 @@ func (sl *sessionless) noteInit(agent, sid string, params json.RawMessage) {
 // this User-Agent whose session nobody sent an id for: the client that
 // does not keep ids.
 func (sl *sessionless) initParamsLocked(agent string) json.RawMessage {
-	recs := sl.inits[agent]
+	now := time.Now()
+	recs := slices.DeleteFunc(sl.inits[agent], func(ir initRecord) bool {
+		return now.Sub(ir.at) > httpSessionTimeout
+	})
+	if len(recs) == 0 {
+		delete(sl.inits, agent)
+		return nil
+	}
+	sl.inits[agent] = recs
 	for i := len(recs) - 1; i >= 0; i-- {
-		if _, ok := sl.claimed[recs[i].session]; !ok && len(recs[i].params) > 0 {
+		if _, ok := sl.claimed[recs[i].session]; ok {
+			continue
+		}
+		if bytes.HasPrefix(bytes.TrimSpace(recs[i].params), []byte("{")) {
 			return recs[i].params
 		}
 	}

@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -139,4 +140,59 @@ func TestClientWithoutInitialize(t *testing.T) {
 	if code != http.StatusUnauthorized || out != nil {
 		t.Fatalf("wrong token: %d %v", code, out)
 	}
+}
+
+func TestSessionlessInitParamsExpiryAndNull(t *testing.T) {
+	t.Run("expired record ignored and pruned", func(t *testing.T) {
+		sl := newSessionless()
+		sl.inits["Agent/1"] = []initRecord{{
+			session: "expired-sid",
+			params:  json.RawMessage(`{"protocolVersion":"2025-06-18"}`),
+			at:      time.Now().Add(-httpSessionTimeout - time.Minute),
+		}}
+		if got := sl.initParamsLocked("Agent/1"); got != nil {
+			t.Fatalf("expired initParamsLocked = %s, want nil", got)
+		}
+		if len(sl.inits["Agent/1"]) != 0 {
+			t.Fatalf("expired records not pruned: %+v", sl.inits["Agent/1"])
+		}
+	})
+
+	t.Run("fresh valid record preferred over expired record", func(t *testing.T) {
+		sl := newSessionless()
+		expiredRec := initRecord{
+			session: "expired-sid",
+			params:  json.RawMessage(`{"clientInfo":{"name":"old"}}`),
+			at:      time.Now().Add(-httpSessionTimeout - time.Minute),
+		}
+		freshRec := initRecord{
+			session: "fresh-sid",
+			params:  json.RawMessage(`{"clientInfo":{"name":"fresh"}}`),
+			at:      time.Now(),
+		}
+		sl.inits["Agent/1b"] = []initRecord{expiredRec, freshRec}
+		if got := sl.initParamsLocked("Agent/1b"); string(got) != string(freshRec.params) {
+			t.Fatalf("initParamsLocked = %s, want %s", got, freshRec.params)
+		}
+		if len(sl.inits["Agent/1b"]) != 1 {
+			t.Fatalf("expected 1 remaining record, got %d", len(sl.inits["Agent/1b"]))
+		}
+	})
+
+	t.Run("null and non-object params ignored", func(t *testing.T) {
+		sl := newSessionless()
+		valid := json.RawMessage(`{"clientInfo":{"name":"bot"}}`)
+		sl.noteInit("Agent/2", "sid-valid", valid)
+		sl.noteInit("Agent/2", "sid-null", json.RawMessage("null"))
+		sl.noteInit("Agent/2", "sid-arr", json.RawMessage("[]"))
+		sl.noteInit("Agent/2", "sid-ws", json.RawMessage("   "))
+		if got := sl.initParamsLocked("Agent/2"); string(got) != string(valid) {
+			t.Fatalf("initParamsLocked(Agent/2) = %s, want %s", got, valid)
+		}
+
+		sl.noteInit("Agent/3", "sid-only-null", json.RawMessage("null"))
+		if got := sl.initParamsLocked("Agent/3"); got != nil {
+			t.Fatalf("initParamsLocked(Agent/3) = %s, want nil", got)
+		}
+	})
 }
