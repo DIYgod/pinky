@@ -194,6 +194,7 @@ func (h *HTTP) CloseSessions() {
 		ss.Close()
 	}
 	h.s.g.EndKeptLeases()
+	h.s.forgetUploads()
 	h.s.forgetDownloads()
 	h.sl.reset()
 }
