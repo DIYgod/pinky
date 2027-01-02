@@ -65,6 +65,7 @@ class ScheduleEditActivity : Activity() {
         settings = TaskSettings(this)
         secrets = Secrets(this)
         id = intent.getStringExtra(EXTRA_ID).orEmpty()
+        if (id.isEmpty()) task = intent.getStringExtra(EXTRA_TASK).orEmpty()
         val col = look.column()
         col.addView(
             look.header(getString(if (id.isEmpty()) R.string.phone_sched_title_new else R.string.phone_sched_title_edit)),
@@ -94,7 +95,7 @@ class ScheduleEditActivity : Activity() {
         renderRuns()
         if (id.isEmpty()) {
             schedulePreview()
-            editTask()
+            if (task.isBlank()) editTask()
         } else {
             load()
         }
@@ -524,6 +525,9 @@ class ScheduleEditActivity : Activity() {
 
     companion object {
         const val EXTRA_ID = "schedule"
+
+        /** Initial instructions for a new schedule opened from Activity. */
+        const val EXTRA_TASK = "initial_task"
         private const val TAG = "PinkyScreens"
     }
 }

@@ -55,6 +55,7 @@
     <string name="phone_history_more">显示更多</string>
     <string name="phone_history_empty">还没有已结束的任务。</string>
     <string name="phone_history_failed">无法载入活动。</string>
+    <string name="phone_history_copy">复制</string>
     <string name="phone_history_gone">活动里已经没有这个任务了。</string>
     <string name="phone_today">今天</string>
     <string name="phone_yesterday">昨天</string>

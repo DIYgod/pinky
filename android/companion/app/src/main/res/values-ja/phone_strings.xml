@@ -56,6 +56,7 @@
     <string name="phone_history_more">さらに表示</string>
     <string name="phone_history_empty">完了したタスクはまだありません。</string>
     <string name="phone_history_failed">アクティビティを読み込めませんでした。</string>
+    <string name="phone_history_copy">コピー</string>
     <string name="phone_history_gone">このタスクはもうアクティビティにありません。</string>
     <string name="phone_today">今日</string>
     <string name="phone_yesterday">昨日</string>
