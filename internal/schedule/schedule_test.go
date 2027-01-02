@@ -37,7 +37,7 @@ func TestParseTimes(t *testing.T) {
 	if err != nil || !slices.Equal(got, []string{"08:00", "12:30", "20:00"}) {
 		t.Fatalf("ParseTimes = %v, %v", got, err)
 	}
-	for _, bad := range []string{"24:00", "8:60", "noon", "8:5:1", "-1"} {
+	for _, bad := range []string{"24:00", "8:60", "noon", "8:5:1", "-1", "+8:00", "-0:00", "+8", "8:+5", "8:-0"} {
 		if _, err := ParseTimes(bad); !errors.Is(err, ErrTime) {
 			t.Errorf("ParseTimes(%q) = %v, want ErrTime", bad, err)
 		}
@@ -175,6 +175,14 @@ func TestValidate(t *testing.T) {
 		c.change(&s)
 		if err := s.Validate(now, shanghai); !errors.Is(err, c.want) {
 			t.Errorf("case %d: Validate = %v, want %v", i, err, c.want)
+		}
+	}
+	for _, s := range []Schedule{
+		{Task: "x", Repeat: Once, Date: "2027-06-01", Times: []string{"08:00", "bad"}},
+		{Task: "x", Repeat: Interval, Every: 4, Times: []string{"08:00", "bad"}},
+	} {
+		if err := s.Normalize().Validate(now, shanghai); !errors.Is(err, ErrTime) {
+			t.Errorf("Normalize().Validate() for %s = %v, want ErrTime", s.Repeat, err)
 		}
 	}
 }
