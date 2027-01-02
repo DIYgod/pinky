@@ -460,16 +460,16 @@ func isSignOutLabel(label string) bool {
 }
 
 var deletePhrases = phrases(
-	"delete", "remove", "trash", "bin", "erase", "clear",
+	"delete", "trash", "bin", "erase", "clear",
 	"delete all", "clear all", "clear search", "clear history", "delete history",
 	"move to bin", "move to trash",
-	"eliminar", "borrar", "excluir", "apagar", "quitar", "remover",
-	"supprimer", "enlever", "löschen", "entfernen",
-	"elimina", "cancella", "rimuovi", "удалить", "убрать",
+	"eliminar", "borrar", "excluir", "apagar",
+	"supprimer", "löschen",
+	"elimina", "cancella", "удалить",
 )
 
 var cjkDeleteLabels = []string{
-	"删除", "刪除", "移除", "清空", "清除",
+	"删除", "刪除", "清空", "清除",
 	"全部删除", "全部刪除", "全部清空", "全部清除",
 	"删除历史", "刪除歷史", "删除搜索历史", "删除历史搜索",
 	"清空历史", "清空搜索历史", "清除历史", "清除搜索历史",
@@ -477,9 +477,9 @@ var cjkDeleteLabels = []string{
 	"삭제", "전체삭제", "모두삭제", "검색어삭제",
 }
 
-// isDeleteOnlyLabel reports whether a label says only to delete, remove or
-// clear, with no digits or money words: an amount elsewhere on the screen
-// does not make tapping it a payment. It stays a commit.
+// isDeleteOnlyLabel reports whether a label says only to delete or clear,
+// with no digits or money words: an amount elsewhere on the screen does not
+// make tapping it a payment. It stays a commit.
 func isDeleteOnlyLabel(label string) bool {
 	if strings.ContainsFunc(label, unicode.IsDigit) || hasCurrency(label) || movesMoney(label) {
 		return false
@@ -496,8 +496,8 @@ func isDeleteOnlyLabel(label string) bool {
 	return false
 }
 
-func isDeleteOnly(t *screen.Element) bool {
-	if t == nil {
+func isDeleteOnly(t *screen.Element, cats []string) bool {
+	if t == nil || contains(cats, CatFinance) {
 		return false
 	}
 	if t.Source == screen.SourceOCR {
@@ -512,7 +512,13 @@ func isDeleteOnly(t *screen.Element) bool {
 		}
 		return isDeleteOnlyLabel(t.Label)
 	}
-	return isDeleteOnlyLabel(t.Label) || isDeleteOnlyIcon(t)
+	if names := iconNames(t); len(names) > 0 {
+		if len(names) == 1 && isDeleteOnlyLabel(t.Label) {
+			return true
+		}
+		return isDeleteOnlyIcon(t)
+	}
+	return isDeleteOnlyLabel(t.Label)
 }
 
 // bareNumberRe matches a field's text that is a number alone, as a
@@ -1243,7 +1249,7 @@ func detect(in Input, cats []string) []Kind {
 		// screen does not make a payment.
 		if (hasKind(kinds, Commit) || hasKind(kinds, InstallApp)) &&
 			(money || isMoneyIcon(t) || hasCurrency(label) ||
-				(screenHasCurrency(in.Screen) && (hasKind(kinds, InstallApp) || !isSignOutLabel(label) && !isDeleteOnly(t) && !sendsChatMessage(t, in.Screen, cats)))) {
+				(screenHasCurrency(in.Screen) && (hasKind(kinds, InstallApp) || !isSignOutLabel(label) && !isDeleteOnly(t, cats) && !sendsChatMessage(t, in.Screen, cats)))) {
 			add(Payment)
 		}
 	case OpSwipe:
@@ -1254,7 +1260,7 @@ func detect(in Input, cats []string) []Kind {
 		if t != nil && slidesAlong(t, in.Move) {
 			if commit, money := commitParts(t); commit || isCommitIcon(t) {
 				add(Commit)
-				if money || isMoneyIcon(t) || hasCurrency(label) || (screenHasCurrency(in.Screen) && !isSignOutLabel(label) && !isDeleteOnly(t)) {
+				if money || isMoneyIcon(t) || hasCurrency(label) || (screenHasCurrency(in.Screen) && !isDeleteOnly(t, cats)) {
 					add(Payment)
 				}
 			}

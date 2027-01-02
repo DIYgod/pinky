@@ -188,36 +188,37 @@ func isInstallIcon(e *screen.Element) bool {
 	return false
 }
 
-var iconDeleteWords = words("delete", "trash", "erase", "remove", "bin", "clear")
+var iconDeleteWords = words("delete", "trash", "erase", "bin", "clear")
 
-// isDeleteOnlyIcon reports whether an icon-only element names purely a
-// delete/clear/trash action with no money or non-delete commit words.
+// iconDeleteAllowedWords are harmless words that may accompany a delete word
+// in an icon's id or symbol name. Any other word keeps the payment.
+var iconDeleteAllowedWords = words(
+	"btn", "button", "iv", "ic", "icon", "item", "search", "history", "fill", "circle", "all",
+)
+
+// isDeleteOnlyIcon reports whether every icon name of an element names purely
+// a delete/clear/trash action, using only iconDeleteWords and
+// iconDeleteAllowedWords.
 func isDeleteOnlyIcon(e *screen.Element) bool {
 	names := iconNames(e)
 	if len(names) == 0 {
 		return false
 	}
-	matched := false
 	for _, name := range names {
 		ws := idWords(name)
-		if anyWord(ws, iconNegatives) {
-			continue
-		}
-		if anyWord(ws, iconMoneyWords) || containsPhrase(ws, iconCommitPhrases) ||
-			(anyWord(ws, iconButtonVerbs) && anyWord(ws, iconButtonWords)) {
-			return false
-		}
 		hasDel := false
 		for _, w := range ws {
 			if iconDeleteWords[w] {
 				hasDel = true
-			} else if iconCommitWords[w] {
+			} else if !iconDeleteAllowedWords[w] {
 				return false
 			}
 		}
-		matched = matched || hasDel
+		if !hasDel {
+			return false
+		}
 	}
-	return matched
+	return true
 }
 
 // containsPhrase reports whether ws has one of the phrases in a row.
