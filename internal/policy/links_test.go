@@ -181,3 +181,37 @@ func TestLinkAppScopes(t *testing.T) {
 		t.Errorf("agent scope: got %v %q scope %v", v.Decision, v.Rule, v.Scope)
 	}
 }
+
+func TestWeChatEncodedPaymentLinks(t *testing.T) {
+	wechat := screen.App{ID: "com.tencent.mm", Name: "WeChat"}
+	payLinks := []string{
+		"weixin://%77xpay/bizpayurl?pr=abc",
+		"wechat://app/wx123/%70ay/?prepayid=1",
+		"weixin://wxpay%2Fbizpayurl?pr=abc",
+		"weixin://%2577xpay/bizpayurl?pr=abc",
+		"weixin://%77xpay/bizpayurl?note=100%",
+	}
+	benignLinks := []string{
+		"weixin://dl/scan?note=100%",
+		"weixin://dl/scan?q=%70repay",
+	}
+	for _, e := range []*Engine{commitsEngine(t), Default()} {
+		for _, link := range payLinks {
+			v := e.Evaluate(linkInput(link, wechat))
+			if v.Decision != Ask || v.Rule != "Payments" || !v.Has(Payment) || !v.Has(OpenURL) {
+				t.Errorf("preset %d, %s: got %v %q (kinds %v), want Ask %q with Payment and OpenURL",
+					e.Preset(), link, v.Decision, v.Rule, v.Kinds, "Payments")
+			}
+		}
+		for _, link := range benignLinks {
+			v := e.Evaluate(linkInput(link, wechat))
+			if v.Has(Payment) || !v.Has(OpenURL) {
+				t.Errorf("preset %d, %s: got %v %q (kinds %v), want OpenURL without Payment",
+					e.Preset(), link, v.Decision, v.Rule, v.Kinds)
+			}
+			if e.Preset() == PresetPayments && v.Decision != Allow {
+				t.Errorf("preset %d, %s: got %v %q, want Allow", e.Preset(), link, v.Decision, v.Rule)
+			}
+		}
+	}
+}

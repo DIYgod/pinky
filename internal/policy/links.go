@@ -129,6 +129,54 @@ func init() {
 // weixin://app/<id>/pay/….
 var payPathRe = regexp.MustCompile(`(?i)(^|[/?&=._-])(wx)?pay([/?&=._-]|$)`)
 
+func unhex(c byte) (byte, bool) {
+	switch {
+	case '0' <= c && c <= '9':
+		return c - '0', true
+	case 'a' <= c && c <= 'f':
+		return c - 'a' + 10, true
+	case 'A' <= c && c <= 'F':
+		return c - 'A' + 10, true
+	default:
+		return 0, false
+	}
+}
+
+// decodePercentOnce decodes valid %XX hex escapes while leaving malformed
+// percent sequences intact, so a stray '%' elsewhere in the URL cannot
+// defeat percent-decoding of payment path segments.
+func decodePercentOnce(s string) (string, bool) {
+	if !strings.ContainsRune(s, '%') {
+		return s, false
+	}
+	var b strings.Builder
+	changed := false
+	for i := 0; i < len(s); {
+		if s[i] == '%' && i+2 < len(s) {
+			hi, ok1 := unhex(s[i+1])
+			lo, ok2 := unhex(s[i+2])
+			if ok1 && ok2 {
+				if !changed {
+					b.Grow(len(s))
+					b.WriteString(s[:i])
+					changed = true
+				}
+				b.WriteByte(hi<<4 | lo)
+				i += 3
+				continue
+			}
+		}
+		if changed {
+			b.WriteByte(s[i])
+		}
+		i++
+	}
+	if !changed {
+		return s, false
+	}
+	return b.String(), true
+}
+
 // linkKinds returns what opening a link does besides opening a link: a
 // call, a message or a payment, judged as a tap on the same thing would be.
 func linkKinds(link string) []Kind {
@@ -138,8 +186,15 @@ func linkKinds(link string) []Kind {
 	}
 	if scheme == "weixin" || scheme == "wechat" {
 		rest := strings.TrimSpace(link)[len(scheme)+1:]
-		if payPathRe.MatchString(rest) {
-			return []Kind{Payment}
+		for i := 0; i < 3; i++ {
+			if payPathRe.MatchString(rest) {
+				return []Kind{Payment}
+			}
+			next, changed := decodePercentOnce(rest)
+			if !changed {
+				break
+			}
+			rest = next
 		}
 	}
 	return nil
