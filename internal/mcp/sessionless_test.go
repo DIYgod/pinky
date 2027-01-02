@@ -142,40 +142,53 @@ func TestClientWithoutInitialize(t *testing.T) {
 	}
 }
 
-func TestSessionlessInitParamsExpiryAndNull(t *testing.T) {
-	t.Run("expired record ignored and pruned", func(t *testing.T) {
+func TestSessionlessInitParamsEvictionAndNull(t *testing.T) {
+	t.Run("evicted claimed id also removed from inits", func(t *testing.T) {
 		sl := newSessionless()
+		old := time.Now().Add(-httpSessionTimeout - time.Minute)
 		sl.inits["Agent/1"] = []initRecord{{
-			session: "expired-sid",
-			params:  json.RawMessage(`{"protocolVersion":"2025-06-18"}`),
-			at:      time.Now().Add(-httpSessionTimeout - time.Minute),
+			session: "claimed-sid",
+			params:  json.RawMessage(`{"clientInfo":{"name":"stateful"}}`),
+			at:      old,
 		}}
+		sl.claimed["claimed-sid"] = old
+		sl.claim("other-sid")
+		if _, ok := sl.claimed["claimed-sid"]; ok {
+			t.Fatalf("claimed-sid was not evicted from sl.claimed")
+		}
 		if got := sl.initParamsLocked("Agent/1"); got != nil {
-			t.Fatalf("expired initParamsLocked = %s, want nil", got)
+			t.Fatalf("initParamsLocked(Agent/1) = %s, want nil", got)
 		}
 		if len(sl.inits["Agent/1"]) != 0 {
-			t.Fatalf("expired records not pruned: %+v", sl.inits["Agent/1"])
+			t.Fatalf("evicted claimed init record not removed: %+v", sl.inits["Agent/1"])
+		}
+
+		// Mixed case: only the evicted claimed record is removed; the unclaimed init remains.
+		unclaimed := json.RawMessage(`{"clientInfo":{"name":"idless"}}`)
+		sl.inits["Agent/1-mixed"] = []initRecord{
+			{session: "idless-sid", params: unclaimed, at: old},
+			{session: "claimed-sid-2", params: json.RawMessage(`{"clientInfo":{"name":"stateful-2"}}`), at: old},
+		}
+		sl.claimed["claimed-sid-2"] = old
+		sl.claim("other-sid-2")
+		if got := sl.initParamsLocked("Agent/1-mixed"); string(got) != string(unclaimed) {
+			t.Fatalf("initParamsLocked(Agent/1-mixed) = %s, want %s", got, unclaimed)
+		}
+		if len(sl.inits["Agent/1-mixed"]) != 1 || sl.inits["Agent/1-mixed"][0].session != "idless-sid" {
+			t.Fatalf("unexpected remaining records: %+v", sl.inits["Agent/1-mixed"])
 		}
 	})
 
-	t.Run("fresh valid record preferred over expired record", func(t *testing.T) {
+	t.Run("unclaimed init older than session timeout is still reused", func(t *testing.T) {
 		sl := newSessionless()
-		expiredRec := initRecord{
-			session: "expired-sid",
-			params:  json.RawMessage(`{"clientInfo":{"name":"old"}}`),
-			at:      time.Now().Add(-httpSessionTimeout - time.Minute),
-		}
-		freshRec := initRecord{
-			session: "fresh-sid",
-			params:  json.RawMessage(`{"clientInfo":{"name":"fresh"}}`),
-			at:      time.Now(),
-		}
-		sl.inits["Agent/1b"] = []initRecord{expiredRec, freshRec}
-		if got := sl.initParamsLocked("Agent/1b"); string(got) != string(freshRec.params) {
-			t.Fatalf("initParamsLocked = %s, want %s", got, freshRec.params)
-		}
-		if len(sl.inits["Agent/1b"]) != 1 {
-			t.Fatalf("expected 1 remaining record, got %d", len(sl.inits["Agent/1b"]))
+		want := json.RawMessage(`{"clientInfo":{"name":"grok"}}`)
+		sl.inits["Agent/1b"] = []initRecord{{
+			session: "old-idless",
+			params:  want,
+			at:      time.Now().Add(-2 * httpSessionTimeout),
+		}}
+		if got := sl.initParamsLocked("Agent/1b"); string(got) != string(want) {
+			t.Fatalf("initParamsLocked(Agent/1b) = %s, want %s", got, want)
 		}
 	})
 
