@@ -190,10 +190,17 @@ func TestWeChatEncodedPaymentLinks(t *testing.T) {
 		"weixin://wxpay%2Fbizpayurl?pr=abc",
 		"weixin://%2577xpay/bizpayurl?pr=abc",
 		"weixin://%77xpay/bizpayurl?note=100%",
+		"weixin://wxpay#bizpayurl",
+		"weixin://dl/business/#pay",
+		"weixin://dl/business/?t=wxpay#1",
+		"weixin://wxpay%23bizpayurl",
+		"wechat://app:pay",
 	}
 	benignLinks := []string{
 		"weixin://dl/scan?note=100%",
 		"weixin://dl/scan?q=%70repay",
+		"weixin://dl/scan#prepay",
+		"weixin://dl/scan#home",
 	}
 	for _, e := range []*Engine{commitsEngine(t), Default()} {
 		for _, link := range payLinks {
