@@ -127,7 +127,7 @@ func init() {
 
 // payPathRe finds a payment in a WeChat link: weixin://wxpay/…,
 // weixin://app/<id>/pay/….
-var payPathRe = regexp.MustCompile(`(?i)(^|[/?&=._-])(wx)?pay([/?&=._-]|$)`)
+var payPathRe = regexp.MustCompile(`(?i)(^|[/?&#:=._-])(wx)?pay([/?&#:=._-]|$)`)
 
 func unhex(c byte) (byte, bool) {
 	switch {
