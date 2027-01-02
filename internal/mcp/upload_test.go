@@ -352,19 +352,63 @@ func TestUploadLinkRules(t *testing.T) {
 	}
 }
 
+func TestUploadLinkClosedOnCloseSessions(t *testing.T) {
+	h := newHarness(t, withData(t))
+	web := h.srv.HTTP("tok")
+	ts := httptest.NewServer(web)
+	defer ts.Close()
+	cs := httpClient(t, ts.URL, "tok", "codex")
+	defer cs.Close()
+	callText(t, cs, "phone_connect", map[string]any{"task": "Send a picture"})
+	link := uploadLinkOf(t, callText(t, cs, "phone_files", map[string]any{"action": "upload", "paths": []string{"off.png"}}))
+
+	web.CloseSessions()
+	h.srv.mu.Lock()
+	n := len(h.srv.uploads)
+	h.srv.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("%d upload links left immediately after CloseSessions", n)
+	}
+	if code, _ := put(t, link, "", []byte("late")); code != http.StatusNotFound {
+		t.Fatalf("upload link after CloseSessions: %d, want 404", code)
+	}
+	if _, err := os.Stat(filepath.Join(h.g.FilesDir("pixel"), "off.png")); !os.IsNotExist(err) {
+		t.Fatalf("upload link saved file after CloseSessions: %v", err)
+	}
+}
+
 func TestLinkBase(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "http://192.168.1.5:7465/mcp", nil)
 	if got := linkBase(r); got != "http://192.168.1.5:7465" {
 		t.Fatalf("plain: %q", got)
+	}
+	r.Host = "[::1]:7465"
+	if got := linkBase(r); got != "http://[::1]:7465" {
+		t.Fatalf("ipv6: %q", got)
 	}
 	r.Header.Set("X-Forwarded-Proto", "https")
 	r.Header.Set("X-Forwarded-Host", "mac.tail1234.ts.net, 127.0.0.1:7465")
 	if got := linkBase(r); got != "https://mac.tail1234.ts.net" {
 		t.Fatalf("behind a proxy: %q", got)
 	}
-	r.Header.Set("X-Forwarded-Host", "evil.example/'; rm -rf ~")
-	if got := linkBase(r); got != "" {
-		t.Fatalf("odd host: %q", got)
+	for _, proto := range []string{"https, http", "HTTPS"} {
+		r.Header.Set("X-Forwarded-Proto", proto)
+		if got := linkBase(r); got != "https://mac.tail1234.ts.net" {
+			t.Fatalf("proto %q: %q", proto, got)
+		}
+	}
+	for _, bad := range []string{
+		"evil.example/'; rm -rf ~",
+		"evil.example?",
+		"evil.example#",
+		"user@evil.example",
+		"evil.example\necho hi",
+		"evil.example\r\n",
+	} {
+		r.Header.Set("X-Forwarded-Host", bad)
+		if got := linkBase(r); got != "" {
+			t.Fatalf("odd host %q: got %q, want empty", bad, got)
+		}
 	}
 	// What the agent sends in the header is not what the tools see.
 	h := newHarness(t, withData(t))

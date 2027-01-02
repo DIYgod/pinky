@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"mime"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
@@ -181,6 +182,14 @@ func (s *Server) forgetUploadsLocked(gs *gateway.Session) {
 	}
 }
 
+// forgetUploads drops every upload link, as when the person turns
+// remote agents off or rotates the agent token.
+func (s *Server) forgetUploads() {
+	s.mu.Lock()
+	clear(s.uploads)
+	s.mu.Unlock()
+}
+
 // serveUpload takes a file sent to an upload link. The link's token stands
 // for the agent token, so a shell command can send the file without it.
 // The answer is the text phone_files would return.
@@ -242,15 +251,30 @@ func linkBase(r *http.Request) string {
 	if r.TLS != nil {
 		scheme = "https"
 	}
-	if p := r.Header.Get("X-Forwarded-Proto"); p == "http" || p == "https" {
-		scheme = p
+	if fp, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Proto"), ","); fp != "" {
+		if p := strings.ToLower(strings.TrimSpace(fp)); p == "http" || p == "https" {
+			scheme = p
+		}
 	}
 	host := r.Host
-	if fh, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Host"), ","); strings.TrimSpace(fh) != "" {
-		host = strings.TrimSpace(fh)
+	if fh, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Host"), ","); strings.Trim(fh, " \t") != "" {
+		host = strings.Trim(fh, " \t")
 	}
-	if host == "" || strings.ContainsAny(host, "/ '\"\\") {
+	if host == "" || !validLinkHost(host) {
 		return ""
 	}
 	return scheme + "://" + host
+}
+
+func validLinkHost(host string) bool {
+	if strings.ContainsAny(host, "/'\"\\?#@") {
+		return false
+	}
+	for _, r := range host {
+		if r <= 0x20 || r == 0x7f || unicode.IsSpace(r) {
+			return false
+		}
+	}
+	u, err := url.Parse("http://" + host)
+	return err == nil && u.Host == host && u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == ""
 }
