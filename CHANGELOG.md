@@ -2,7 +2,7 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 2027.102.1 (2027-01-02)
 
 - WeChat payment links written with percent-encoding now ask you first like other payments, instead of opening as ordinary links. Thanks to @2422725977.
 - On Android, a finished task in Activity can now be copied or used for a new schedule. Thanks to @davuses.
