@@ -565,8 +565,13 @@ func (s *Server) tailnetOrigin(r *http.Request) (origin, rpID string) {
 }
 
 func sameOrigin(r *http.Request) bool {
-	o, err := url.Parse(r.Header.Get("Origin"))
-	return err == nil && o.Host != "" && strings.EqualFold(o.Host, r.Host)
+	origins := r.Header.Values("Origin")
+	if len(origins) != 1 {
+		return false
+	}
+	o, err := url.Parse(origins[0])
+	return err == nil && o.Scheme == "https" && o.User == nil && o.Host != "" &&
+		o.Path == "" && o.RawQuery == "" && o.Fragment == "" && strings.EqualFold(o.Host, r.Host)
 }
 
 //go:embed page.html
