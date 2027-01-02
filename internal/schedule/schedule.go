@@ -171,15 +171,27 @@ func ParseTimes(s string) ([]string, error) {
 	return out, nil
 }
 
+func asciiDigits(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return len(s) > 0
+}
+
 func parseTime(t string) (string, error) {
 	t = strings.ReplaceAll(strings.TrimSpace(t), "：", ":")
 	h, m, hasMin := strings.Cut(t, ":")
 	if !hasMin {
 		m = "0"
 	}
+	if !asciiDigits(h) || !asciiDigits(m) || len(h) > 2 || len(m) > 2 {
+		return "", ErrTime
+	}
 	hh, err1 := strconv.Atoi(h)
 	mm, err2 := strconv.Atoi(m)
-	if err1 != nil || err2 != nil || hh < 0 || hh > 23 || mm < 0 || mm > 59 || len(h) > 2 || len(m) > 2 || h == "" {
+	if err1 != nil || err2 != nil || hh > 23 || mm > 59 {
 		return "", ErrTime
 	}
 	return fmt.Sprintf("%02d:%02d", hh, mm), nil
@@ -199,9 +211,9 @@ func (s Schedule) Normalize() Schedule {
 	s.Repeat = strings.TrimSpace(s.Repeat)
 	if ts, err := ParseTimes(strings.Join(s.Times, ",")); err == nil {
 		s.Times = ts
-	}
-	if s.Repeat == Once || s.Repeat == Interval {
-		s.Times = s.Times[:min(len(s.Times), 1)]
+		if s.Repeat == Once || s.Repeat == Interval {
+			s.Times = s.Times[:min(len(s.Times), 1)]
+		}
 	}
 	var days []int
 	for _, d := range s.Days {
