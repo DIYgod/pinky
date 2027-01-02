@@ -79,8 +79,8 @@ func TestIconButtons(t *testing.T) {
 			el(screen.RoleButton, "", "com.example.shop:id/btn_place_order"),
 			el(screen.RoleButton, "", "com.example.shop:id/btn_pay"),
 		}, want: map[string]string{
-			// On a screen with an amount, a commit is a payment.
-			"com.example.shop:id/iv_delete_item":  "Payments",
+			// On a screen with an amount, delete-only stays a commit while checkout/pay stay payments.
+			"com.example.shop:id/iv_delete_item":  "Commits",
 			"com.example.shop:id/btn_place_order": "Payments",
 			"com.example.shop:id/btn_pay":         "Payments",
 		}},

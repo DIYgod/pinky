@@ -188,6 +188,39 @@ func isInstallIcon(e *screen.Element) bool {
 	return false
 }
 
+var iconDeleteWords = words("delete", "trash", "erase", "bin", "clear")
+
+// iconDeleteAllowedWords are harmless words that may accompany a delete word
+// in an icon's id or symbol name. Any other word keeps the payment.
+var iconDeleteAllowedWords = words(
+	"btn", "button", "iv", "ic", "icon", "item", "search", "history", "fill", "circle", "all",
+)
+
+// isDeleteOnlyIcon reports whether every icon name of an element names purely
+// a delete/clear/trash action, using only iconDeleteWords and
+// iconDeleteAllowedWords.
+func isDeleteOnlyIcon(e *screen.Element) bool {
+	names := iconNames(e)
+	if len(names) == 0 {
+		return false
+	}
+	for _, name := range names {
+		ws := idWords(name)
+		hasDel := false
+		for _, w := range ws {
+			if iconDeleteWords[w] {
+				hasDel = true
+			} else if !iconDeleteAllowedWords[w] {
+				return false
+			}
+		}
+		if !hasDel {
+			return false
+		}
+	}
+	return true
+}
+
 // containsPhrase reports whether ws has one of the phrases in a row.
 func containsPhrase(ws []string, ps [][]string) bool {
 	for i := range ws {

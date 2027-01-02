@@ -459,6 +459,68 @@ func isSignOutLabel(label string) bool {
 	return false
 }
 
+var deletePhrases = phrases(
+	"delete", "trash", "bin", "erase", "clear",
+	"delete all", "clear all", "clear search", "clear history", "delete history",
+	"move to bin", "move to trash",
+	"eliminar", "borrar", "excluir", "apagar",
+	"supprimer", "löschen",
+	"elimina", "cancella", "удалить",
+)
+
+var cjkDeleteLabels = []string{
+	"删除", "刪除", "清空", "清除",
+	"全部删除", "全部刪除", "全部清空", "全部清除",
+	"删除历史", "刪除歷史", "删除搜索历史", "删除历史搜索",
+	"清空历史", "清空搜索历史", "清除历史", "清除搜索历史",
+	"削除", "すべて削除", "履歴を削除",
+	"삭제", "전체삭제", "모두삭제", "검색어삭제",
+}
+
+// isDeleteOnlyLabel reports whether a label says only to delete or clear,
+// with no digits or money words: an amount elsewhere on the screen does not
+// make tapping it a payment. It stays a commit.
+func isDeleteOnlyLabel(label string) bool {
+	if strings.ContainsFunc(label, unicode.IsDigit) || hasCurrency(label) || movesMoney(label) {
+		return false
+	}
+	if hasCJK(label) {
+		return contains(cjkDeleteLabels, cjkCore(label))
+	}
+	ws := tokenize(label)
+	for _, p := range deletePhrases {
+		if len(ws) == len(p) && equalWords(ws, p) {
+			return true
+		}
+	}
+	return false
+}
+
+func isDeleteOnly(t *screen.Element, cats []string) bool {
+	if t == nil || contains(cats, CatFinance) {
+		return false
+	}
+	if t.Source == screen.SourceOCR {
+		parts := ocrParts(t.Label)
+		if len(parts) == 0 {
+			return false
+		}
+		for _, part := range parts {
+			if !isDeleteOnlyLabel(part) {
+				return false
+			}
+		}
+		return isDeleteOnlyLabel(t.Label)
+	}
+	if names := iconNames(t); len(names) > 0 {
+		if len(names) == 1 && isDeleteOnlyLabel(t.Label) {
+			return true
+		}
+		return isDeleteOnlyIcon(t)
+	}
+	return isDeleteOnlyLabel(t.Label)
+}
+
 // bareNumberRe matches a field's text that is a number alone, as a
 // wallet's amount field holds it ("0.5", "1,200").
 var bareNumberRe = regexp.MustCompile(`^[\s+\-]*\d[\d.,\s]*$`)
@@ -1182,12 +1244,12 @@ func detect(in Input, cats []string) []Kind {
 			add(ChangeSetting)
 		}
 		// A payment: a commit that moves money by itself, or any commit on
-		// a screen that shows an amount, but for signing out and a chat's
-		// send button, whose message an amount in the chat's history does
-		// not make one.
+		// a screen that shows an amount, but for signing out, deleting/clearing,
+		// and a chat's send button, whose action an amount elsewhere on the
+		// screen does not make a payment.
 		if (hasKind(kinds, Commit) || hasKind(kinds, InstallApp)) &&
 			(money || isMoneyIcon(t) || hasCurrency(label) ||
-				(screenHasCurrency(in.Screen) && (hasKind(kinds, InstallApp) || !isSignOutLabel(label) && !sendsChatMessage(t, in.Screen, cats)))) {
+				(screenHasCurrency(in.Screen) && (hasKind(kinds, InstallApp) || !isSignOutLabel(label) && !isDeleteOnly(t, cats) && !sendsChatMessage(t, in.Screen, cats)))) {
 			add(Payment)
 		}
 	case OpSwipe:
@@ -1198,7 +1260,7 @@ func detect(in Input, cats []string) []Kind {
 		if t != nil && slidesAlong(t, in.Move) {
 			if commit, money := commitParts(t); commit || isCommitIcon(t) {
 				add(Commit)
-				if money || isMoneyIcon(t) || hasCurrency(label) || screenHasCurrency(in.Screen) {
+				if money || isMoneyIcon(t) || hasCurrency(label) || (screenHasCurrency(in.Screen) && !isDeleteOnly(t, cats)) {
 					add(Payment)
 				}
 			}
