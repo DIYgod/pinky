@@ -368,6 +368,44 @@ func TestRefused(t *testing.T) {
 			t.Fatalf("got %d", resp.StatusCode)
 		}
 	})
+	t.Run("non-bare or duplicate origin", func(t *testing.T) {
+		h := newHarness(t, g)
+		badCases := []struct {
+			name    string
+			origins []string
+		}{
+			{"http scheme", []string{"http://" + h.host}},
+			{"javascript scheme", []string{"javascript://" + h.host}},
+			{"userinfo", []string{"https://evil@" + h.host}},
+			{"path", []string{"https://" + h.host + "/approvals"}},
+			{"query", []string{"https://" + h.host + "?a=1"}},
+			{"fragment", []string{"https://" + h.host + "#frag"}},
+			{"duplicate valid", []string{"https://" + h.host, "https://" + h.host}},
+			{"valid and evil", []string{"https://" + h.host, "https://evil.example"}},
+		}
+		for _, tc := range badCases {
+			b, _ := json.Marshal(pairBeginReq{Link: h.s.NewLink()})
+			req, _ := http.NewRequest("POST", h.srv.URL+Path+"/api/pair/begin", bytes.NewReader(b))
+			h.headers(req)
+			for _, o := range tc.origins {
+				req.Header.Add("Origin", o)
+			}
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var e apiErr
+			_ = json.NewDecoder(resp.Body).Decode(&e)
+			resp.Body.Close()
+			if resp.StatusCode != http.StatusForbidden || e.Error != "origin" {
+				t.Errorf("%s: got %d %+v, want 403 origin", tc.name, resp.StatusCode, e)
+			}
+		}
+		var ok pairBeginResp
+		if c := h.post("pair/begin", pairBeginReq{Link: h.s.NewLink()}, &ok); c != http.StatusOK {
+			t.Fatalf("valid bare https origin: got %d", c)
+		}
+	})
 }
 
 func TestAnswersThatDoNotCount(t *testing.T) {
