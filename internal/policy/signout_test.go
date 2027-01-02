@@ -33,7 +33,7 @@ func TestSignOutIsNoPayment(t *testing.T) {
 // icon, a dialog's OK and any other commit stay payments beside a price.
 func TestSignOutStaysPayment(t *testing.T) {
 	for _, l := range []string{"Sign out and pay", "Sign out $5", "Log out, buy later", "Sign off", "退出登录并支付", "退出登录 ¥5",
-		"注销", "确认退出登录", "Delete", "Submit", "Confirm"} {
+		"注销", "确认退出登录", "Delete $5", "Submit", "Confirm"} {
 		if v := Default().Evaluate(tapOn(safari, screen.Element{Ref: 1, Role: screen.RoleButton, Label: l}, filmPrice)); v.Decision != Ask || !v.Has(Payment) {
 			t.Errorf("%q: %v %q (kinds %v), want a payment", l, v.Decision, v.Rule, v.Kinds)
 		}
