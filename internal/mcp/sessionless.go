@@ -165,9 +165,27 @@ func (sl *sessionless) claim(sid string) {
 	defer sl.mu.Unlock()
 	now := time.Now()
 	if _, ok := sl.claimed[sid]; !ok {
+		var evicted map[string]struct{}
 		for id, at := range sl.claimed {
 			if now.Sub(at) > httpSessionTimeout {
 				delete(sl.claimed, id)
+				if evicted == nil {
+					evicted = map[string]struct{}{}
+				}
+				evicted[id] = struct{}{}
+			}
+		}
+		if len(evicted) > 0 {
+			for agent, recs := range sl.inits {
+				recs = slices.DeleteFunc(recs, func(ir initRecord) bool {
+					_, ok := evicted[ir.session]
+					return ok
+				})
+				if len(recs) == 0 {
+					delete(sl.inits, agent)
+				} else {
+					sl.inits[agent] = recs
+				}
 			}
 		}
 	}
@@ -192,7 +210,10 @@ func (sl *sessionless) noteInit(agent, sid string, params json.RawMessage) {
 func (sl *sessionless) initParamsLocked(agent string) json.RawMessage {
 	recs := sl.inits[agent]
 	for i := len(recs) - 1; i >= 0; i-- {
-		if _, ok := sl.claimed[recs[i].session]; !ok && len(recs[i].params) > 0 {
+		if _, ok := sl.claimed[recs[i].session]; ok {
+			continue
+		}
+		if bytes.HasPrefix(bytes.TrimSpace(recs[i].params), []byte("{")) {
 			return recs[i].params
 		}
 	}

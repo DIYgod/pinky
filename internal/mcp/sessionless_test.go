@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -139,4 +140,72 @@ func TestClientWithoutInitialize(t *testing.T) {
 	if code != http.StatusUnauthorized || out != nil {
 		t.Fatalf("wrong token: %d %v", code, out)
 	}
+}
+
+func TestSessionlessInitParamsEvictionAndNull(t *testing.T) {
+	t.Run("evicted claimed id also removed from inits", func(t *testing.T) {
+		sl := newSessionless()
+		old := time.Now().Add(-httpSessionTimeout - time.Minute)
+		sl.inits["Agent/1"] = []initRecord{{
+			session: "claimed-sid",
+			params:  json.RawMessage(`{"clientInfo":{"name":"stateful"}}`),
+			at:      old,
+		}}
+		sl.claimed["claimed-sid"] = old
+		sl.claim("other-sid")
+		if _, ok := sl.claimed["claimed-sid"]; ok {
+			t.Fatalf("claimed-sid was not evicted from sl.claimed")
+		}
+		if got := sl.initParamsLocked("Agent/1"); got != nil {
+			t.Fatalf("initParamsLocked(Agent/1) = %s, want nil", got)
+		}
+		if len(sl.inits["Agent/1"]) != 0 {
+			t.Fatalf("evicted claimed init record not removed: %+v", sl.inits["Agent/1"])
+		}
+
+		// Mixed case: only the evicted claimed record is removed; the unclaimed init remains.
+		unclaimed := json.RawMessage(`{"clientInfo":{"name":"idless"}}`)
+		sl.inits["Agent/1-mixed"] = []initRecord{
+			{session: "idless-sid", params: unclaimed, at: old},
+			{session: "claimed-sid-2", params: json.RawMessage(`{"clientInfo":{"name":"stateful-2"}}`), at: old},
+		}
+		sl.claimed["claimed-sid-2"] = old
+		sl.claim("other-sid-2")
+		if got := sl.initParamsLocked("Agent/1-mixed"); string(got) != string(unclaimed) {
+			t.Fatalf("initParamsLocked(Agent/1-mixed) = %s, want %s", got, unclaimed)
+		}
+		if len(sl.inits["Agent/1-mixed"]) != 1 || sl.inits["Agent/1-mixed"][0].session != "idless-sid" {
+			t.Fatalf("unexpected remaining records: %+v", sl.inits["Agent/1-mixed"])
+		}
+	})
+
+	t.Run("unclaimed init older than session timeout is still reused", func(t *testing.T) {
+		sl := newSessionless()
+		want := json.RawMessage(`{"clientInfo":{"name":"grok"}}`)
+		sl.inits["Agent/1b"] = []initRecord{{
+			session: "old-idless",
+			params:  want,
+			at:      time.Now().Add(-2 * httpSessionTimeout),
+		}}
+		if got := sl.initParamsLocked("Agent/1b"); string(got) != string(want) {
+			t.Fatalf("initParamsLocked(Agent/1b) = %s, want %s", got, want)
+		}
+	})
+
+	t.Run("null and non-object params ignored", func(t *testing.T) {
+		sl := newSessionless()
+		valid := json.RawMessage(`{"clientInfo":{"name":"bot"}}`)
+		sl.noteInit("Agent/2", "sid-valid", valid)
+		sl.noteInit("Agent/2", "sid-null", json.RawMessage("null"))
+		sl.noteInit("Agent/2", "sid-arr", json.RawMessage("[]"))
+		sl.noteInit("Agent/2", "sid-ws", json.RawMessage("   "))
+		if got := sl.initParamsLocked("Agent/2"); string(got) != string(valid) {
+			t.Fatalf("initParamsLocked(Agent/2) = %s, want %s", got, valid)
+		}
+
+		sl.noteInit("Agent/3", "sid-only-null", json.RawMessage("null"))
+		if got := sl.initParamsLocked("Agent/3"); got != nil {
+			t.Fatalf("initParamsLocked(Agent/3) = %s, want nil", got)
+		}
+	})
 }
